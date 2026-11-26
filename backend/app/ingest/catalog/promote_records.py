@@ -31,9 +31,9 @@ from app.ingest.catalog.rows import (
     ProgramRecord,
     RfpRecord,
     current_funder_type,
-    legacy_india_csr,
     fiscal_year_of,
     http_url,
+    legacy_india_csr,
     normalise_cin,
 )
 from app.ingest.catalog.writer import SOURCE_PRECEDENCE, Conflict, Owner, write_tags
