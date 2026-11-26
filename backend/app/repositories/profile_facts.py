@@ -45,7 +45,7 @@ WHERE o.slug = %(v)s OR o.id::text = %(v)s
 _FUNDER = f"""
 SELECT f.id, f.slug, f.name, f.funder_type, {public_url('f.website')} AS website,
        {public_text("f.profile->>'funding_trend'")} AS funding_trend, f.legal_form, f.founded_year,
-       f.registered_address, rl.name AS registered_location, f.cin, f.section_135_bound, f.intake_mode,
+       f.registered_address, rl.name AS registered_location, f.cin, f.india_csr, f.intake_mode,
        f.funds_external, f.typical_duration_months, f.grant_size_min, f.grant_size_max, f.aliases,
        {source('f')}, {_PARENT} AS parent
 FROM funders f

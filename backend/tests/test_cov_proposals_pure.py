@@ -69,20 +69,22 @@ def _detail(note="", not_judged=(), cites=(), relationship_points=None):
             "not_judged": list(not_judged)}
 
 
-def test_build_lists_csr1_only_for_section_135_money():
-    csr = gates.build(_detail(), "csr_company")
-    trust = gates.build(_detail(), "trust")
-    bound = gates.build(_detail(), "trust", section_135_bound=True)
+def test_build_asks_csr1_unless_the_money_is_not_indian_csr():
+    csr = gates.build(_detail(), True)
+    foreign = gates.build(_detail(), False)
+    unknown = gates.build(_detail(), None)
     assert [r["key"] for r in csr["requirements"]] == ["12a", "80g", "csr1", "audits"]
-    assert [r["key"] for r in trust["requirements"]] == ["12a", "80g", "audits"]
-    assert "csr1" in [r["key"] for r in bound["requirements"]]
     assert [r["hard"] for r in csr["requirements"]] == [False, False, True, False]
+    assert [r["key"] for r in foreign["requirements"]] == ["12a", "80g", "audits"]
+    # Unknown still asks, but a No does not stop the proposal.
+    assert [(r["key"], r["hard"]) for r in unknown["requirements"]] == [
+        ("12a", False), ("80g", False), ("csr1", False), ("audits", False)]
 
 
 def test_build_says_what_the_match_found_on_record():
     detail = _detail(note="12A registered on 2015-03-01.; 80G not recorded", not_judged=["Audited accounts for 2023"],
                      cites=["[org:7]"])
-    built = gates.build(detail, "trust")
+    built = gates.build(detail, False)
     on_record = {r["key"]: r["on_record"] for r in built["requirements"]}
     assert on_record == {"12a": "12A registered on 2015-03-01", "80g": "80G not recorded",
                          "audits": "Audited accounts for 2023"}

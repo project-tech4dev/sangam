@@ -1034,7 +1034,7 @@ class TestNothingResearchedIsSilentlyDropped:
     evidenced, saved — and thrown away on promotion without a word.
 
     Seven were: five of the ten statutory CSR items, the parent-company link
-    and section_135_bound. That is the "pulled the information but nothing got
+    and india_csr. That is the "pulled the information but nothing got
     saved" complaint in miniature, and nothing in the code would have said so.
     """
 

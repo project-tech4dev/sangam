@@ -83,7 +83,7 @@ class FunderIdentity(ReadModel):
     registered_location: str | None = None
     parent: EntityRef | None = None
     cin: str | None = None
-    section_135_bound: bool | None = None
+    india_csr: bool | None = None
     intake_mode: str | None = None
     funds_external: bool | None = None
     typical_duration_months: int | None = None

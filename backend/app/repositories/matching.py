@@ -156,7 +156,7 @@ async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> li
     funders = {
         r["id"]: FunderProfile(**r)
         for r in await _rows(conn, f"""
-            SELECT id, name, funder_type, section_135_bound, grant_size_min, grant_size_max,
+            SELECT id, name, funder_type, india_csr, grant_size_min, grant_size_max,
                    money_origin FROM funders
             WHERE {where.format(col='id')} ORDER BY id""", params)
     }

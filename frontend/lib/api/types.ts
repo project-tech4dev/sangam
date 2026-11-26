@@ -56,7 +56,7 @@ export type OrgDetail = OrgListItem & {
 };
 
 export type FunderDetail = FunderListItem & {
-  section_135_bound: boolean | null; cin: string | null; aliases: string[];
+  india_csr: boolean | null; cin: string | null; aliases: string[];
   tags: TagRef[]; locations: LocationRef[]; contacts: Contact[];
 };
 
@@ -233,7 +233,7 @@ export type FunderIdentity = {
   id: number; slug: string; name: string; funder_type: string | null; website: string | null;
   funding_trend: string | null; legal_form: string | null; founded_year: number | null;
   registered_address: string | null; registered_location: string | null; parent: EntityRef | null;
-  cin: string | null; section_135_bound: boolean | null; intake_mode: string | null;
+  cin: string | null; india_csr: boolean | null; intake_mode: string | null;
   funds_external: boolean | null; typical_duration_months: number | null;
   grant_size_min: number | null; grant_size_max: number | null; aliases: string[];
   source_name: string | null; source_url: string | null; contacts: ProfileContact[];

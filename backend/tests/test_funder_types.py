@@ -50,3 +50,12 @@ def test_a_real_type_from_a_weaker_source_beats_other_from_a_stronger_one():
     findings = [_identity("impact_investor", "funder"), _identity("hni", "aggregator")]
     assert funder_from(row, findings, {"reasons": [], "held": []}).funder_type == "hni"
     assert funder_from(row, findings[:1], {"reasons": [], "held": []}).funder_type == "other"
+
+
+def test_a_brief_saved_before_0065_keeps_its_section_135_flag():
+    row = {"slug": "tcs", "canonical_name": "TCS", "entity_name": "TCS", "website": None,
+           "researched_at": datetime(2026, 10, 1, tzinfo=UTC)}
+    old = {"concept": "identity", "name": "TCS", "funder_type": "corporate_csr", "section_135_bound": True,
+           "source_url": "https://www.tcs.com", "source_name": "TCS", "confidence": "high",
+           "evidence": "TCS spends its CSR obligation under Section 135 of the Companies Act."}
+    assert funder_from(row, [old], {"reasons": [], "held": []}).india_csr is True

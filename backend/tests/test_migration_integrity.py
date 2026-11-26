@@ -1,6 +1,7 @@
 """Post-migration integrity checks against the live compose Postgres."""
 
 import os
+from pathlib import Path
 
 import psycopg
 import pytest
@@ -76,3 +77,36 @@ def test_funder_types_are_the_nine_and_roll_up(conn):
 def test_funders_refuse_an_unknown_type_or_origin(conn, column, value):
     with pytest.raises(psycopg.errors.CheckViolation), conn.transaction(force_rollback=True):
         conn.execute(f"UPDATE funders SET {column} = %s WHERE slug = 'tata-trusts'", (value,))
+
+
+MIGRATION_0065 = Path(__file__).resolve().parents[2] / "db" / "migrations" / "0065_india_csr.sql"
+
+
+def test_india_csr_backfills_corporate_funders_and_their_undo_log(conn):
+    # Replays 0065 on rows written as Import wrote them before it, then rolls everything back.
+    with conn.transaction(force_rollback=True):
+        conn.execute("ALTER TABLE funders RENAME COLUMN india_csr TO section_135_bound")
+        (promotion,) = conn.execute("INSERT INTO promotions (slug) VALUES ('zz-0065') RETURNING id").fetchone()
+        conn.execute("SELECT set_config('sangam.promotion_id', %s, true)", (str(promotion),))
+        cases = {"zz-company-unknown": ("csr_company", None), "zz-foundation-false": ("csr_foundation", False),
+                 "zz-company-true": ("csr_company", True), "zz-trust-false": ("private_foundation", False)}
+        for slug, (kind, bound) in cases.items():
+            conn.execute("INSERT INTO funders (slug, name, funder_type, section_135_bound) VALUES (%s, %s, %s, %s)",
+                         (slug, slug, kind, bound))
+        conn.execute("UPDATE funders SET website = 'https://zz.example' WHERE slug = 'zz-company-unknown'")
+        conn.execute("SELECT set_config('sangam.promotion_id', '', true)")
+
+        conn.execute(MIGRATION_0065.read_text())
+
+        got = dict(conn.execute("SELECT slug, india_csr FROM funders WHERE slug LIKE 'zz-%'").fetchall())
+        assert got == {"zz-company-unknown": True, "zz-foundation-false": None,
+                       "zz-company-true": True, "zz-trust-false": False}
+        logged = conn.execute("SELECT count(*) FROM catalog_writes WHERE promotion_id = %s AND "
+                              "(new_row ? 'section_135_bound' OR old_row ? 'section_135_bound')", (promotion,))
+        assert logged.fetchone()[0] == 0
+        # Undo's own test: the live row must equal the last row the save logged for it.
+        same = conn.execute(
+            "SELECT bool_and(to_jsonb(f.*) = w.new_row) FROM funders f JOIN LATERAL ("
+            " SELECT new_row FROM catalog_writes WHERE promotion_id = %s AND (new_row->>'id')::bigint = f.id"
+            " ORDER BY id DESC LIMIT 1) w ON true WHERE f.slug LIKE 'zz-%%'", (promotion,)).fetchone()[0]
+        assert same is True

@@ -49,7 +49,7 @@ describe("FunderMandate", () => {
   it("shows identity rows, the funder's eligibility wording, open calls and deduplicated contacts", () => {
     const funder = funderIdentity({
       funder_type: "csr", legal_form: "Section 8", founded_year: 1990, parent: { id: 1, name: "Tata Sons", slug: "tata-sons" },
-      registered_address: "Mumbai", registered_location: "Maharashtra", cin: "U123", section_135_bound: true,
+      registered_address: "Mumbai", registered_location: "Maharashtra", cin: "U123", india_csr: true,
       intake_mode: "invitation_only", funds_external: false, grant_size_min: 1e5, grant_size_max: null,
       typical_duration_months: 24, aliases: ["TT"],
       contacts: [
@@ -73,7 +73,7 @@ describe("FunderMandate", () => {
     expect(screen.getByText("Section 8, formed 1990")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Tata Sons" })).toHaveAttribute("href", "/registry/funders/tata-sons");
     expect(screen.getByText("Mumbai · Maharashtra")).toBeInTheDocument();
-    expect(screen.getByText("Bound by the CSR law")).toBeInTheDocument();
+    expect(screen.getByText("India CSR funder").nextSibling).toHaveTextContent(/^Yes$/);
     expect(screen.getByText("invitation only")).toBeInTheDocument();
     expect(screen.getByText("No, runs its own work")).toBeInTheDocument();
     expect(screen.getByText("₹1 lakh – —")).toBeInTheDocument();
@@ -93,11 +93,11 @@ describe("FunderMandate", () => {
 
   it("says no open call was found when only eligibility is on file", () => {
     render(
-      <FunderMandate funder={funderIdentity({ section_135_bound: false, funds_external: true })} {...base}
+      <FunderMandate funder={funderIdentity({ india_csr: false, funds_external: true })} {...base}
         eligibility={[{ id: 1, title: null, content_md: null, source_name: null, source_url: null }]} hiddenContacts={3} />,
     );
     expect(screen.getByText("No open call found")).toBeInTheDocument();
-    expect(screen.getByText("Not bound by the CSR law")).toBeInTheDocument();
+    expect(screen.getByText("India CSR funder").nextSibling).toHaveTextContent(/^No$/);
     expect(screen.getByText("Yes, through partner organisations")).toBeInTheDocument();
     expect(screen.getByText("3 named office-bearers are on file and not shown publicly.")).toBeInTheDocument();
   });

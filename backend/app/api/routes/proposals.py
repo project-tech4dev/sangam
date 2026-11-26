@@ -49,7 +49,7 @@ READ_ONLY = "You can read this proposal. Ask your organisation's admin to make c
 
 def new_work(match: dict[str, Any], form: dict[str, Any] | None, org_name: str) -> dict[str, Any]:
     """Step 1's requirements from the saved match, and the funder's form when Sangam holds one."""
-    built = gates.build(match["detail"], match["funder_type"], match["section_135_bound"])
+    built = gates.build(match["detail"], match["india_csr"])
     return {
         "rubric_version": rubric.RUBRIC_VERSION,
         "stage": 1,

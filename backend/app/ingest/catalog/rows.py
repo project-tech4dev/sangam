@@ -231,7 +231,7 @@ class FunderRecord(Provenance, Tags):
     name: str = Field(min_length=2)
     funder_type: FunderType | None = None
     website: str | None = None
-    section_135_bound: bool | None = None
+    india_csr: bool | None = None
     parent_name: str | None = None
     """The company a foundation belongs to. Resolved to funders.parent_id by the
     caller, which reports it rather than inventing a row when it will not

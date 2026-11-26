@@ -269,7 +269,8 @@ class IdentityFinding(FindingBase, Tagged):
     concept: Literal["identity"] = "identity"
     name: str = Field(min_length=2, description="the legal name as the strongest source writes it")
     funder_type: FunderType | None = None
-    section_135_bound: bool | None = Field(default=None, description="null means unknown, not false")
+    india_csr: bool | None = Field(
+        default=None, description="true when the money counts as Section 135 CSR spend; null means unknown, not false")
     website: str | None = None
     parent_name: str | None = Field(
         default=None,

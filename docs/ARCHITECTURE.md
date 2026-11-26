@@ -253,6 +253,9 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
   Design and numbers: [2026-11-30-funder-match-v3](features/2026-11-30-funder-match-v3.md).
 - **Theme compares the taxonomy tree**, not Darpan's sector tags; the grain shared and the funder's focus set the points.
 - **Hiding a match is team-wide** and keyed by org and funder, not by run, so it survives a re-run and can be restored.
+- **CSR-1 follows the money, not the funder's type.** It is a check only when `funders.india_csr` is true; NULL is a
+  "Not judged" line, and Pitch step 1 still asks it but a No stops the proposal only when `india_csr` is true. A US
+  company foundation is `csr_foundation` with `india_csr = false`, so it is never asked.
 - **A saved run is written by the people responsible for the org** — staff, or the org's admins and stewards — and no
   role may update or delete one.
 

@@ -25,7 +25,7 @@ Marks in the tables:
 
 | Section | Fields |
 |---|---|
-| 1. Identity | name, other names, type, parent and its CIN, CIN, Section 135, website, founded, legal form, registered office, intake posture (intake mode, funds external, duration, grant band) |
+| 1. Identity | name, other names, type, parent and its CIN, CIN, India CSR money, website, founded, legal form, registered office, intake posture (intake mode, funds external, duration, grant band) |
 | 2. CSR by year | every statutory figure, impact assessment done |
 | 3. Spend lines | per FY per project: name, filed sector → Schedule VII clause⚙, domain / theme, state / district, partner and CSR-1, implementation mode, outlay, amount, project count, ongoing |
 | 4. Programme tree | theme → programme → component → phase, with its own figure per component per FY, documents |
@@ -46,7 +46,7 @@ Marks in the tables:
 | type | `identity.funder_type` | One of nine: `csr_company` (a company spending its own CSR, e.g. ITC), `csr_foundation` (a company's foundation, e.g. Infosys Foundation), `private_foundation` (a private or family foundation or trust, e.g. Azim Premji Foundation, Tata Trusts), `hni` (an individual or giving network), `intermediary` (re-grants others' money, e.g. Global Greengrants Fund), `international_agency` (a foreign development or church agency, e.g. Misereor), `bilateral_multilateral` (a government or multilateral donor, e.g. a UN agency), `government` (an Indian government or statutory body), `other` only when none fits. |
 | parent, and the parent's CIN | `identity.parent_name`; the CIN in the evidence | The Section 135 filer is often the parent. Never merge them; never put the parent's CIN on the foundation. |
 | CIN | `identity.cin` | A company only; a trust has none. Never guessed. |
-| Section 135 | `identity.section_135_bound` | |
+| India CSR money | `identity.india_csr` | `true` when the money counts as Section 135 CSR spend: a company bound by the law, or its foundation spending that company's CSR. `false` for a foreign funder, or an Indian company giving outside its CSR. Null when no source says. |
 | website | `identity.website` | |
 | founded | `identity.founded_year` | The year, as printed. |
 | legal form | `identity.legal_form` | As printed: "Public Charitable Trust", "Section 8 Company". |

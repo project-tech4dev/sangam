@@ -351,7 +351,8 @@ def funder_from(row: dict[str, Any], findings: list[dict[str, Any]],
             funder_type=ident.get("funder_type"),
             website=ident.get("website") or row.get("website")
             or (_with_scheme(domains[0]) if domains else None),
-            section_135_bound=ident.get("section_135_bound"),
+            # Briefs saved before 0065 call it section_135_bound.
+            india_csr=ident.get("india_csr", ident.get("section_135_bound")),
             parent_name=ident.get("parent_name"),
             cin=ident.get("cin") or (cins[0] if cins else None),
             aliases=[*(ident.get("aliases") or []), *old.get("name", [])],

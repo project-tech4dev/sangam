@@ -58,7 +58,7 @@ def org(**kw) -> OrgProfile:
 
 
 def funder(**kw) -> FunderProfile:
-    base = {"id": 7, "name": "HDFC Bank Parivartan", "funder_type": "csr_company", "section_135_bound": True,
+    base = {"id": 7, "name": "HDFC Bank Parivartan", "funder_type": "csr_company", "india_csr": True,
             "location_ids": {3}, "themes": SHG}
     return FunderProfile(**(base | kw))
 
@@ -216,7 +216,7 @@ class TestChecks:
     def test_an_unreadable_registry_is_unreadable(self):
         o = org(identifiers={"12a": [Identifier("check_blocked", None, True, None, None, None)],
                              "80g": [held(), held(status="cancelled")]})
-        st, _, _ = states(o, funder_type="private_foundation", section_135_bound=False)
+        st, _, _ = states(o, funder_type="private_foundation", india_csr=False)
         assert st == {"12a": "unreadable", "80g": "unreadable", "audits": "not_recorded"}
 
     def test_fcra_is_checked_only_for_foreign_or_mixed_money(self):
@@ -225,10 +225,18 @@ class TestChecks:
         assert states(o, money_origin="mixed")[0]["fcra"] == "held"
         assert "fcra" not in states(o, money_origin="domestic")[0]
 
-    def test_an_untyped_funder_has_no_csr1_check_and_says_so(self):
-        st, _, not_judged = states(org(), funder_type=None, section_135_bound=None)
+    def test_unknown_indian_csr_has_no_csr1_check_and_says_so(self):
+        st, _, not_judged = states(org(), funder_type="csr_foundation", india_csr=None)
         assert "csr1" not in st
-        assert any("CSR Form 1" in n for n in not_judged)
+        assert "CSR Form 1: whether this funder's money counts as Indian CSR isn't recorded." in not_judged
+
+    def test_a_foreign_company_foundation_is_not_asked_for_csr1(self):
+        st, _, not_judged = states(org(), funder_type="csr_foundation", india_csr=False, money_origin="foreign")
+        assert "csr1" not in st and "fcra" in st
+        assert not any("CSR Form 1" in n for n in not_judged)
+
+    def test_indian_csr_money_asks_csr1_whatever_the_type(self):
+        assert "csr1" in states(org(), funder_type="private_foundation", india_csr=True)[0]
 
     def test_the_funders_own_bars_are_not_judged(self):
         _, _, not_judged = states(org(), funder(bars=[(5, "Must have 3 years")]))
