@@ -31,6 +31,7 @@ from app.ingest.catalog.rows import (
     ProgramRecord,
     RfpRecord,
     current_funder_type,
+    legacy_india_csr,
     fiscal_year_of,
     http_url,
     normalise_cin,
@@ -351,8 +352,8 @@ def funder_from(row: dict[str, Any], findings: list[dict[str, Any]],
             funder_type=ident.get("funder_type"),
             website=ident.get("website") or row.get("website")
             or (_with_scheme(domains[0]) if domains else None),
-            # Briefs saved before 0065 call it section_135_bound.
-            india_csr=ident.get("india_csr", ident.get("section_135_bound")),
+            india_csr=ident["india_csr"] if "india_csr" in ident
+            else legacy_india_csr(ident.get("funder_type"), ident.get("section_135_bound")),
             parent_name=ident.get("parent_name"),
             cin=ident.get("cin") or (cins[0] if cins else None),
             aliases=[*(ident.get("aliases") or []), *old.get("name", [])],

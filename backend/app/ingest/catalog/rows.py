@@ -217,6 +217,13 @@ def current_funder_type(v: Any) -> str | None:
     return v if v in get_args(FunderType) else "other"
 
 
+def legacy_india_csr(funder_type: Any, bound: bool | None) -> bool | None:
+    """An old brief's section_135_bound as india_csr, the way 0065 mapped stored rows."""
+    if current_funder_type(funder_type) in ("csr_company", "csr_foundation"):
+        return None if bound is False else True
+    return bound
+
+
 class Tags(BaseModel):
     """Taxonomy codes the research gave, already checked against the vocabulary; the writer resolves them."""
 

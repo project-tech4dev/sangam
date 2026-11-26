@@ -88,11 +88,14 @@ def test_india_csr_backfills_corporate_funders_and_their_undo_log(conn):
         conn.execute("ALTER TABLE funders RENAME COLUMN india_csr TO section_135_bound")
         (promotion,) = conn.execute("INSERT INTO promotions (slug) VALUES ('zz-0065') RETURNING id").fetchone()
         conn.execute("SELECT set_config('sangam.promotion_id', %s, true)", (str(promotion),))
-        cases = {"zz-company-unknown": ("csr_company", None), "zz-foundation-false": ("csr_foundation", False),
-                 "zz-company-true": ("csr_company", True), "zz-trust-false": ("private_foundation", False)}
-        for slug, (kind, bound) in cases.items():
-            conn.execute("INSERT INTO funders (slug, name, funder_type, section_135_bound) VALUES (%s, %s, %s, %s)",
-                         (slug, slug, kind, bound))
+        cases = {"zz-company-unknown": ("csr_company", None, "unknown"),
+                 "zz-foundation-false": ("csr_foundation", False, "unknown"),
+                 "zz-company-true": ("csr_company", True, "unknown"),
+                 "zz-trust-false": ("private_foundation", False, "unknown"),
+                 "zz-agency-unknown": ("international_agency", None, "foreign")}
+        for slug, (kind, bound, origin) in cases.items():
+            conn.execute("INSERT INTO funders (slug, name, funder_type, section_135_bound, money_origin) "
+                         "VALUES (%s, %s, %s, %s, %s)", (slug, slug, kind, bound, origin))
         conn.execute("UPDATE funders SET website = 'https://zz.example' WHERE slug = 'zz-company-unknown'")
         conn.execute("SELECT set_config('sangam.promotion_id', '', true)")
 
@@ -100,7 +103,7 @@ def test_india_csr_backfills_corporate_funders_and_their_undo_log(conn):
 
         got = dict(conn.execute("SELECT slug, india_csr FROM funders WHERE slug LIKE 'zz-%'").fetchall())
         assert got == {"zz-company-unknown": True, "zz-foundation-false": None,
-                       "zz-company-true": True, "zz-trust-false": False}
+                       "zz-company-true": True, "zz-trust-false": False, "zz-agency-unknown": False}
         logged = conn.execute("SELECT count(*) FROM catalog_writes WHERE promotion_id = %s AND "
                               "(new_row ? 'section_135_bound' OR old_row ? 'section_135_bound')", (promotion,))
         assert logged.fetchone()[0] == 0
