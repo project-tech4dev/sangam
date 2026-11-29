@@ -161,7 +161,7 @@ code out only when there are really two users of it.
 
 | Part | Runs on | Why |
 |---|---|---|
-| Report, error analysis, proposer, ledger updates | **Claude scheduled task** (claude.ai/code, `/schedule`), weekly cron Monday | It is the Claude Code reading-and-writing part. Each run is a fresh clone of master, so it scores with code it can't change. It opens PRs on a `claude/` branch, uses subscription usage rather than an API bill, and can also fire on a GitHub event. |
+| Report, error analysis, ledger updates (the **analyst**), and a separate **proposer** | **Two Claude scheduled tasks** (claude.ai/code, `/schedule`), weekly cron Monday | The analyst reads traces and holds the Langfuse key. The proposer holds no secret: it reads the analyst's public ledger issues and opens code PRs. Each run is a fresh clone of master, so it scores with code it can't change. It opens PRs on a `claude/` branch, uses subscription usage rather than an API bill, and can also fire on a GitHub event. |
 | Replay | **GitHub Actions** `replay.yml`, run on the PR | Real Scout runs need about 6 × 80-minute jobs, Postgres, and API keys. A scheduled task caps commands at 10 minutes (30 in the background), pauses when idle, and doesn't document a total run limit. Actions gives 6-hour jobs, a matrix, and a required reviewer. |
 | Merge, deploy | A person | — |
 
@@ -176,8 +176,9 @@ Caveats:
 ## 4. Cost and security
 
 - **Credentials are split by workflow:**
-  - The **scheduled task** gets the prod Langfuse key only, as a *network secret* for cloud.langfuse.com. The proxy attaches it, so it never enters the VM's env or files. It gets no Anthropic, Tavily or DB key. Network access is Limited, with cloud.langfuse.com added.
-  - **The proposer must not be able to write the data that scores it.** Langfuse keys are project-wide, so the key counts as write-capable (scores, ingestion, the annotation queue) unless the network secret can be limited to read calls. The first run checks this. If it can't be limited, the task gets no Langfuse key: the trace read and report then run as a deterministic Actions job with the key, and the task reads only its sanitised output.
+  - The **analyst task** gets the prod Langfuse key only, as a *network secret* for cloud.langfuse.com. The proxy attaches it, so it never enters the VM's env or files. It gets no Anthropic, Tavily or DB key. Network access is Limited, with cloud.langfuse.com added.
+  - The **proposer task** gets no secret and no Langfuse access, and it can't be given one: it is a separate task from the analyst, so the session that writes a fix cannot write the data that scores it. It reads only the analyst's ledger issues (counts, ids, pattern names) and the repo.
+  - Langfuse keys are project-wide, so the analyst's key counts as write-capable (scores, ingestion, the annotation queue) unless the network secret can be limited to read calls. The first run checks this. If it can't be limited, the analyst also gets no key: the trace read and report then run as a deterministic Actions job with the key, and the analyst reads only its sanitised output.
   - The **replay** gets a dedicated Anthropic API key in its own workspace with a hard monthly spend limit (the real backstop), plus its own Tavily key and the Langfuse key, writing only env `eval`.
   - **No database credentials** anywhere: the replay uses CI Postgres.
 - **Replay runs proposer-written code,** so the `replay` GitHub environment has a required reviewer. You read the diff before any key is exposed. There are no fork triggers, and `permissions` is limited to contents read and pull-requests write.
