@@ -1,0 +1,256 @@
+# Self-improving agents: a reliable improvement loop, Scout first
+
+## Context
+
+Finding why an agent underperforms is manual today. Edelweiss (trace `1321e019…`) took an hour of trace reading to
+show two things:
+- The CSR figure was in the search provider's raw output but hidden from the model.
+- The coverage report called "blocked" "not attempted".
+
+Those fixes became #517 and PR #518.
+
+v1 of this plan automated "trace → PR → replay". It does not yet survive a critical review:
+- Its headline could rise on wrong facts.
+- 3 runs on 10 funders could pass noise as a gain.
+- It found only the failures we already knew.
+- It forgot what it tried.
+- It counted merged PRs as success.
+
+v2 fixes those, and stays small by reusing what exists.
+
+**What already exists, from reading the code:**
+- Langfuse readers: `scripts/jev_replay.py` uses `observations.get_many`, and `scripts/audit_review.py` uses raw v2 observations plus an annotation queue.
+- `tests/evals/experiment.py`: Langfuse dataset experiments with `run_name` = branch-sha-RUN and numeric scores.
+- `tests/evals/import_harness.py`: `run_import`, `ToolCalls`, and a 900 s timeout.
+- `research/contract.py::quoted_only`: numbers that appear only inside quotes.
+- `reading/fetch.py::archive_page` and `snapshots.py`: archived page text.
+- `deploy/aws/deploy.sh`: records the deployed sha in `deployed.txt`, but prod traces carry no `LANGFUSE_RELEASE`.
+- The funder pool: `funder_pool`, one `ingest_runs` row per funder, sessions `funder-pool-*`, no batch id.
+
+## 1. Goal
+
+**Make Scout measurably better in production every month, where "better" means more correct facts per funder, not
+more PRs, and learn from every experiment, whether it worked or not.**
+
+**Success criteria, all measured on production pool traces before vs after a release:**
+
+| Measure | Baseline (M1 measures it) | Target in 8 weeks |
+|---|---|---|
+| **Verified CSR years:** asked fiscal years with a CSR figure that passes the fact checks (§3) | likely below the raw 62% | +15 points |
+| **Wrong-fact rate** in the weekly 20-fact human sample | measured in M2 | not higher than baseline |
+| **$ per funder** | ~$1.07 | ≤ $1.10 |
+| **Failing runs explained** by a known pattern | measured in M1 | ≥ 80% |
+| **Experiments confirmed in production** | — | tracked, no target, because honesty matters more |
+
+Merged PR count is not a success measure.
+
+## 2. What v1 got wrong, and the fix
+
+| Gap | v1 | v2 |
+|---|---|---|
+| **Accuracy** | headline "cited CSR figure" counted any number, even the parent company's (the Edelweiss BSE snippet) | headline counts only *verified* figures (§3); a 10-funder answer key hard-gates wrong facts; a weekly human sample in production |
+| **Noise** | mean gain > spread, 3 runs | paired per-funder comparison plus a consistency rule, an A/A test to measure noise, and a known-good change (#518) as positive control |
+| **Overfitting** | fixed 10 funders forever | the proposer never sees replay output (one shot per hypothesis); 3 of 10 funders rotate monthly from fresh failures; production is the final judge |
+| **Unknown failures** | predefined checks only | weekly error analysis on *unexplained* failures; new categories become checks only after a person confirms them |
+| **Root cause** | "read 3 traces" | a required root-cause chain with trace evidence; the "available vs shown" check (raw tool output vs what the model saw) is built in |
+| **Memory** | none | an experiment ledger, one GitHub issue per experiment, read before proposing; a discarded idea can't return without new evidence |
+| **Generality** | a profile framework for 3 agents up front | Scout end to end; Ask copies it; shared code is extracted only when Ask needs it; the Pitch stub is dropped |
+| **Cost and credentials** | a budget check against Langfuse | a dedicated Anthropic workspace key with a hard spend limit, split credentials per workflow, and a pre-flight plus in-run cap |
+| **Success** | 3 merged PRs | production before/after by release |
+
+## 3. Design
+
+```
+ ┌─ weekly report (GitHub Actions, prod Langfuse read key only) ──────────────────────────────────┐
+ │ improve/traces.py ─▶ improve/facts.py ─▶ improve/metrics.py ─▶ improve/checks.py ─▶ report     │
+ │  reader (jev_replay)   verify each saved    verified CSR years,    known patterns         │     │
+ │                        figure from the       $/funder, refusals…    + UNEXPLAINED list ───┘     │
+ │                        trace itself                                                             │
+ └──────────────────────────────────────┬──────────────────────────────────────────────────────────┘
+                                        ▼
+ Claude Code /improve-scout  (you start it)
+   1. read the ledger (closed `improve-experiment` issues)
+   2. error analysis: open-code ~15 unexplained traces → candidate new patterns → you confirm
+   3. pick the top pattern by verified-years lost, write the root-cause chain with trace evidence
+   4. open a ledger issue (hypothesis, expected move), then ONE change in a worktree → draft PR
+                                        ▼
+ replay.yml (GitHub environment `replay`, required reviewer, eval-only keys)
+   10 funders × 3 runs × {base, branch} as Langfuse experiments → improve/compare.py → verdict on PR + ledger
+                                        ▼
+ You merge or close → deploy (by hand; deploy.sh now sets LANGFUSE_RELEASE)
+                                        ▼
+ 2 weeks later the report compares production before/after that release → ledger: confirmed | not confirmed | revert
+```
+
+**Verified fact (`improve/facts.py`, pure, computed from the trace alone, so CI needs no Storage):** a saved CSR figure
+counts only if all of these hold:
+1. its number appears in its own quote;
+2. the quote appears in text a tool returned in that run: `read_page`, `read_document_pages` or a search excerpt;
+3. that source names the entity (name or CIN), not only the parent;
+4. its fiscal year matches the year asked.
+
+If any fails, it counts as **unverified**. Unverified figures are a counter-metric that must not rise, so a change
+can't raise the headline by saving loose numbers.
+
+**Metrics and checks are one place, from traces.** The weekly report, the replay verdict and the production
+confirmation all call the same `metrics.py` on traces: production uses env `production`, replay uses env `eval`. The
+proposer may not edit any of these:
+- `improve/`
+- `tests/evals/`
+- `research/{coverage,contract,judge}.py`
+- the workflows
+
+CODEOWNERS and an architecture test enforce this.
+
+**Verdict rule (`improve/compare.py`, code).** Runs are paired per funder (base vs branch, 3 runs each). Keep only if
+all of these hold:
+- (a) the mean verified-years gain is above the A/A noise band;
+- (b) the gain is positive on at least 6 of 10 funders, so one funder can't carry it;
+- (c) wrong facts on the answer key are not higher;
+- (d) unverified figures, $/funder and refusals are each within their own noise band.
+
+Otherwise the verdict is **discard**. Anything borderline is **inconclusive**: rerun once at 5 runs, then discard.
+
+**Answer key (the smallest version of #448).** For the 10 replay funders, a person records the true:
+- CIN,
+- CSR obligation and spend for each asked year,
+- implementing agency.
+
+That's about 3 hours, done once. The replay marks each saved fact right, wrong, missing or not-checkable. The answer
+key is versioned, and only a person edits it, in its own PR.
+
+**Production accuracy sample.** Each week, 20 newly saved verified figures go to a Langfuse annotation queue,
+"Scout fact check", using the `audit_review.py` mechanism. A person marks each right or wrong. This is the wrong-fact
+rate in the success table, and it also checks the verified-fact rule.
+
+**Error analysis, so we find what we don't know yet:**
+- Each week the report lists failing funders that no check explains.
+- `/improve-scout` reads about 15 of them and writes open notes: what was tried, what was available versus what was shown, and where it went wrong. It proposes candidate categories.
+- A person confirms or rejects each one. Confirmed ones become code checks in a separate PR.
+- "Failing runs explained" is tracked, so we know when the checks have gone stale.
+
+**Ledger: one GitHub issue per experiment, label `improve-experiment`.** Fixed template:
+- pattern;
+- root-cause chain with trace ids;
+- hypothesis and expected move;
+- change PR;
+- replay table and verdict;
+- production result;
+- what we learned.
+
+Closed issues are the memory. The proposer must read them first and may not repeat a discarded hypothesis without
+naming new evidence. The repo is public, so issues hold only counts, ids and pattern names: no trace text, emails or
+org names.
+
+**Generalising without a framework.** The shared pieces are only:
+- the trace reader,
+- the verdict rule,
+- the ledger template.
+
+Scout-specific pieces are `facts.py`, `metrics.py` and `checks.py`. Ask (M5) copies the Scout shape and pulls shared
+code out only when there are really two users of it.
+
+**Where the code lives (my call):** `backend/app/improve/`, as a new group with one line in CLAUDE.md's layout.
+- Why: checks need an importable, unit-tested package, and piped scripts can't import siblings.
+- `app.main` never imports it; an architecture test pins that.
+
+## 4. Cost and security
+
+- **Credentials are split by workflow:**
+  - The **report** gets the prod Langfuse key only.
+  - The **replay** gets a dedicated Anthropic API key in its own workspace with a hard monthly spend limit (the real backstop), plus its own Tavily key and the Langfuse key, writing only env `eval`.
+  - **No database credentials** anywhere: the replay uses CI Postgres.
+  - The **proposer** runs in your Claude Code and holds no secrets.
+- **Replay runs proposer-written code,** so the `replay` GitHub environment has a required reviewer. You read the diff before any key is exposed. There are no fork triggers, and `permissions` is limited to contents read and pull-requests write.
+- **Budget:**
+  - The workspace limit is $400 a month, which is the hard cap.
+  - A pre-flight estimate (cases × runs × last mean cost) refuses to start over the weekly $100.
+  - Each job stops starting new cases once its share is spent.
+  - Spending plan: a Scout round about $66, a monthly A/A about $33, the answer-key replays inside those rounds.
+- **Untrusted text:** traces and pages can carry instructions. The proposer treats them as data; its edits are bounded to allowed paths and always reviewed. Learned skill lines come only from confirmed patterns, never from copied page text.
+- **PII:** the reader drops `langfuse_user_id` and `org:` tags on load. Committed fixtures are anonymised.
+
+## 5. Blast radius (built by hand from CLAUDE.md, tests/evals, workflows, deploy.sh)
+
+| Surface | Why affected | Status |
+|---|---|---|
+| `tests/evals/experiment.py` | Import gets its own dataset `import-replay` that reuses `run_name` and the score helpers | in scope; Ask's `ask-golden` names and scores unchanged, pinned by `test_run_stats.py` |
+| `test_import_evals.py`, `TAG=import` canaries | Import runs as an experiment; per-case timeout honoured (2100 s for replay) | in scope; canary checks unchanged |
+| `deploy/aws/deploy.sh` and compose | sets `LANGFUSE_RELEASE=$sha`, so production traces are attributable to a release | in scope; one line plus a pre-deploy check that traces show the sha |
+| `ci.yml` | `replay.yml` copies its Postgres, migrate and seed steps | unaffected |
+| Agents, REST, DB schema, SQL catalog | read-only use of traces; no table or endpoint | unaffected |
+| Langfuse | `eval` runs, the annotation queue "Scout fact check" | in scope |
+| GitHub | ledger issues, weekly report issue, `replay` environment, CODEOWNERS | in scope |
+
+## 6. Milestones: essential (stacked PRs, stop for review after each)
+
+#### M0: Design doc
+- **Deliverable:** this document, committed before any code.
+- **Acceptance:** you approve it.
+
+#### M1: Measure (code only, $0)
+- **Touches:** `backend/app/improve/{traces,facts,metrics,checks,report}.py`, `scripts/improve_report.py`, Makefile, deploy.sh, CLAUDE.md.
+- **Tasks:**
+  - [ ] the reader
+  - [ ] the verified-fact rule
+  - [ ] the Scout metrics
+  - [ ] the known checks: available-vs-shown, own site blocked with no CSR portal tried, host failed twice, typed URL 404, refusal by field
+  - [ ] the unexplained list
+  - [ ] `make improve-report SINCE= UNTIL=`
+  - [ ] `LANGFUSE_RELEASE` in deploy.sh
+  - [ ] anonymised fixtures and unit tests
+- **Acceptance:**
+  - Over 27–28 Nov, the raw numbers match the known batch: CSR year 108/175, refusals 179/358, read_page fail about 32%.
+  - The verified baseline is recorded.
+  - Edelweiss is flagged by available-vs-shown.
+  - The explained-failure share is reported.
+
+#### M2: Trustworthy replay (~$100: A/A $33 plus #518 control $66)
+- **Touches:** tests/evals (`replay.jsonl`, Import experiment, timeout), `improve/compare.py`, `answer_key.jsonl`.
+- **Tasks:**
+  - [ ] choose 10 funders from the M1 report, Edelweiss among them
+  - [ ] a person writes the answer key
+  - [ ] replay as experiment
+  - [ ] paired verdict
+- **Acceptance:**
+  - A/A (master vs master) says **no change**, and the noise band is recorded.
+  - **Positive control:** pre-#518 master vs #518 says **keep**, and Edelweiss gains verified years.
+  - **Negative control:** a branch whose skill says "skip CSR" says **discard**.
+  - If a control fails, the gate is wrong; fix it before going on.
+
+#### M3: Learn, the `/improve-scout` skill plus the ledger (one real round, ~$66)
+- **Touches:** `.claude/skills/improve-scout/SKILL.md`, the issue template `.github/ISSUE_TEMPLATE/improve-experiment.md`.
+- **Steps:** read ledger → error analysis on unexplained runs → pick pattern → root-cause chain → ledger issue → one change → draft PR → replay → verdict recorded in the ledger.
+- **Acceptance:** one full experiment is recorded, whatever its verdict, and at least one new candidate pattern from error analysis is confirmed or rejected by you.
+
+#### M4: Production truth plus Actions
+- **Touches:** `.github/workflows/{improve-report,replay}.yml`, the `replay` environment, CODEOWNERS, the Anthropic workspace key, the annotation queue.
+- **Acceptance:**
+  - The weekly report runs from Actions with no PII in the issue.
+  - The replay runs from the PR after reviewer approval.
+  - The budget pre-flight refuses at a $1 test cap.
+  - The first merged change gets a production before/after in its ledger issue 2 weeks after deploy.
+  - The 20-fact sample is labelled.
+
+#### M5: Ask
+- **Touches:** `improve/checks_ask.py`, plus Ask metrics: held-out pass rate on a seeded 40/21 split of `golden.jsonl`, `answer_audit`, $/question.
+- **Acceptance:** an A/A run and one Ask experiment go through the same verdict and ledger; shared code is extracted then, not before.
+
+## 7. Future (not now)
+
+- Pitch, once it has an eval set.
+- The proposer as a `/schedule` routine, after it has run 3 rounds unchanged by you.
+- The full 30-org answer sheet (#448), replacing the 10-funder key.
+- Several candidate fixes per round (GEPA-style), once a round is cheaper.
+- Automatic clustering of unexplained failures.
+- Learned per-host memory ("site X blocks bots") from verified outcomes.
+- Monthly A/A to catch model or provider drift (scheduled; until then, by hand).
+
+## 8. Open questions and risks
+
+- **Does CI `seed` hold enough catalog for Scout?** If not, M2 adds a small fixture seed. Check first.
+- **Quote-in-page matching needs normalisation** (spaces, ₹/Rs, lakh/crore commas). Tune it on fixtures; the weekly human sample checks it.
+- **Production comparisons can be confounded** by the funder mix. Compare within category (`funder_pool.category`), and report counts alongside rates.
+- **Noise may exceed realistic gains.** If the A/A band is over about 8 points, move to 5 runs per side and alternate weeks.
+- **Person time:** the answer key is about 3 h once, plus about 20 min a week for the sample. Someone needs to own it.
+- **#518's two open decisions** (shared-host exemption, excerpt-only facts) gate M2's positive control.
