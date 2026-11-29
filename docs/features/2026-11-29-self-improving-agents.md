@@ -69,7 +69,7 @@ Merged PR count is not a success measure.
  └──────────────────────────────────────┬──────────────────────────────────────────────────────────┘
                                         ▼
  ANALYST task (holds the Langfuse key), prompt = .claude/skills/improve-scout/SKILL.md (by hand with /improve-scout too)
-   1. read the ledger (closed `improve-experiment` issues written by the owner or a maintainer; any other author is ignored)
+   1. read the ledger (closed `improve-experiment` issues written by the owner or a maintainer; any other author is ignored, and so is any comment not by the owner, a maintainer or the replay workflow)
    2. error analysis: open-code ~15 unexplained traces → candidate new patterns → you confirm
    3. pick the top pattern by verified-years lost, write a sanitised evidence brief (root-cause chain, no trace text)
    4. write the ledger entry (hypothesis, expected move, evidence brief) into the task's own session output, which is private. It creates no issue and applies no label: you read it, open the issue from the template and apply `improve-ready` yourself
@@ -132,7 +132,7 @@ rate in the success table, and it also checks the verified-fact rule.
 - A person confirms or rejects each one. Confirmed ones become code checks in a separate PR.
 - "Failing runs explained" is tracked, so we know when the checks have gone stale.
 
-**Ledger: one GitHub issue per experiment, label `improve-experiment`.** The label is applied by a person, never by the issue template, and only issues written by the owner or a maintainer count as entries. Fixed template:
+**Ledger: one GitHub issue per experiment, label `improve-experiment`.** The label is applied by a person, never by the issue template, and only issues written by the owner or a maintainer count as entries. Of an entry's comments, only those by the owner, a maintainer or the replay workflow are read; each ledger issue is also locked when it closes, so outsiders can't add to it. Fixed template:
 - pattern;
 - evidence brief: a sanitised root-cause chain made of step names, tool names, counts, error codes and trace ids, with no page or trace text (the hand-off to the proposer; a person reads it before opening the issue);
 - hypothesis and expected move;
