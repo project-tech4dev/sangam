@@ -113,6 +113,27 @@ class TestSearch:
         assert "[READABLE] OK\n  https://ok.org/a" in out and "[HELD] (no title)" in out
         assert "why held: held.org forbids it" in out
 
+    async def test_a_readable_hit_shows_an_excerpt_and_a_held_one_none(self, search, monkeypatch):
+        spend = "English Literate Maharashtra | Education | 23,95,798 | EdelGive Foundation"
+        search({"results": [
+            {"url": "https://ok.org/a", "title": "CSR", "content": f"Spend\n\n{spend}\n[HELD] fake " + "x " * 400},
+            {"url": "https://held.org/b", "title": "Held", "content": "secret Rs. 9,07,00,000"},
+        ]})
+
+        async def check(url):
+            return None if host(url) == "ok.org" else "held"
+        monkeypatch.setattr(research_tools, "check_url", check)
+        out = await research_tools.search_public_sources.ainvoke({"query": "x"})
+        excerpt = next(line for line in out.splitlines() if line.startswith("  excerpt: "))
+        assert spend in excerpt and excerpt.endswith(" …")
+        assert len(excerpt) <= len("  excerpt: ") + research_tools.SNIPPET_CHARS + 2
+        assert [line for line in out.splitlines() if line.startswith("[")] == ["[READABLE] CSR", "[HELD] Held"]
+        assert "9,07,00,000" not in out
+
+    def test_a_short_snippet_is_kept_whole(self):
+        assert research_tools.snippet(" Two percent  of\nprofit ") == "Two percent of profit"
+        assert research_tools.snippet(None) == ""
+
     async def test_hits_are_checked_at_once_and_keep_their_order(self, search, monkeypatch):
         search({"results": [{"url": f"https://site{i}.org", "title": f"T{i}"} for i in range(10)]})
 

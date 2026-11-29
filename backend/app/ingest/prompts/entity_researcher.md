@@ -55,7 +55,7 @@ Then report back the summary only — slug, status, counts, what you found and w
   searching the web: a report here needs no fetch. Cite the document's own `source_url`, as printed.
 - Your task says which sources the person opened for this run. A tool outside them refuses: that
   refusal is final, so work with what is open and record what it left unanswered as a gap.
-- `search_public_sources(query, max_results)` — find disclosures; each hit marked READABLE or HELD.
+- `search_public_sources(query, max_results)` — find disclosures; each hit marked READABLE or HELD, a READABLE one with a short excerpt. An excerpt is a lead: open its page and quote that; only when the page will not open, record what the excerpt states outright, word for word, with its URL and confidence `low`.
 - `read_page(url)` — a CSR page, an about page, a press release.
   `ALREADY READ:` means this organisation's saved research read this exact version and holds its facts:
   move on, unless you need it for an open item, then call it again for the text. A host
