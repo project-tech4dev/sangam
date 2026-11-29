@@ -69,12 +69,12 @@ Merged PR count is not a success measure.
  └──────────────────────────────────────┬──────────────────────────────────────────────────────────┘
                                         ▼
  ANALYST task (holds the Langfuse key), prompt = .claude/skills/improve-scout/SKILL.md (by hand with /improve-scout too)
-   1. read the ledger (closed `improve-experiment` issues)
+   1. read the ledger (closed `improve-experiment` issues written by the owner or a maintainer; any other author is ignored)
    2. error analysis: open-code ~15 unexplained traces → candidate new patterns → you confirm
    3. pick the top pattern by verified-years lost, write a sanitised evidence brief (root-cause chain, no trace text)
-   4. open a DRAFT ledger issue (hypothesis, expected move, evidence brief); you read it and publish it, labelled `improve-ready`
+   4. write the ledger entry (hypothesis, expected move, evidence brief) into the task's own session output, which is private. It creates no issue and applies no label: you read it, open the issue from the template and apply `improve-ready` yourself
                                         ▼
- PROPOSER task (no secret, no Langfuse), prompt = .claude/skills/improve-fix/SKILL.md, fires only when you label an issue `improve-ready`
+ PROPOSER task (no secret, no Langfuse), prompt = .claude/skills/improve-fix/SKILL.md, fires only when you label an issue you wrote `improve-ready`
    5. read that issue and the repo → ONE change in a worktree → draft PR
                                         ▼
  replay.yml (GitHub environment `replay`, required reviewer, eval-only keys)
@@ -132,21 +132,22 @@ rate in the success table, and it also checks the verified-fact rule.
 - A person confirms or rejects each one. Confirmed ones become code checks in a separate PR.
 - "Failing runs explained" is tracked, so we know when the checks have gone stale.
 
-**Ledger: one GitHub issue per experiment, label `improve-experiment`.** Fixed template:
+**Ledger: one GitHub issue per experiment, label `improve-experiment`.** The label is applied by a person, never by the issue template, and only issues written by the owner or a maintainer count as entries. Fixed template:
 - pattern;
-- evidence brief: a sanitised root-cause chain made of step names, tool names, counts, error codes and trace ids, with no page or trace text (the hand-off to the proposer; a person reads it before publishing);
+- evidence brief: a sanitised root-cause chain made of step names, tool names, counts, error codes and trace ids, with no page or trace text (the hand-off to the proposer; a person reads it before opening the issue);
 - hypothesis and expected move;
 - change PR;
 - replay table and verdict;
 - production result;
 - what we learned.
 
-Closed issues are the memory. The proposer must read them first and may not repeat a discarded hypothesis without
-naming new evidence. The repo is public, so issues hold only counts, ids and pattern names: no trace text, emails or
-org names. Code enforces this, not the model: the weekly report issue is filled from a fixed template by
-`improve/report.py` (counts, ids, pattern names only). Anything the scheduled task writes in its own words, an
-issue or a PR, is opened as a draft that a person publishes. It never posts free text from a trace to a public
-place.
+Closed issues are the memory. The analyst reads them in step 1 and may not propose a discarded hypothesis again
+without naming new evidence in its brief; the proposer does not read closed issues. The repo is public, so issues hold
+only counts, ids and pattern names: no trace text, emails or org names. Code enforces this, not the model: the weekly
+report issue is filled from a fixed template by `improve/report.py` (counts, ids, pattern names only). GitHub issues
+have no draft state, so the analyst never creates one: what it writes in its own words stays in its private session
+output until a person posts it. The proposer's PR is opened as a draft. No task posts free text from a trace to a
+public place.
 
 **Generalising without a framework.** The shared pieces are only:
 - the trace reader,
@@ -164,7 +165,7 @@ code out only when there are really two users of it.
 
 | Part | Runs on | Why |
 |---|---|---|
-| Report, error analysis, ledger updates (the **analyst**), and a separate **proposer** | **Two Claude scheduled tasks** (claude.ai/code, `/schedule`): the analyst on a weekly cron Monday, the proposer on a GitHub event when a person labels an issue `improve-ready` | The analyst reads traces and holds the Langfuse key. The proposer holds no secret: it reads the analyst's published evidence brief and opens code PRs. Each run is a fresh clone of master, so it scores with code it can't change. It opens PRs on a `claude/` branch, uses subscription usage rather than an API bill, and can also fire on a GitHub event. |
+| Report and error analysis (the **analyst**), and a separate **proposer** | **Two Claude scheduled tasks** (claude.ai/code, `/schedule`): the analyst on a weekly cron Monday, the proposer on a GitHub event when a person labels an issue `improve-ready` | The analyst reads traces and holds the Langfuse key; it cannot create issues or labels. The proposer holds no secret: it reads the evidence brief a person copied into the issue and opens code PRs. Each run is a fresh clone of master, so it scores with code it can't change. It opens PRs on a `claude/` branch, uses subscription usage rather than an API bill, and can also fire on a GitHub event. |
 | Replay | **GitHub Actions** `replay.yml`, run on the PR | Real Scout runs need about 6 × 80-minute jobs, Postgres, and API keys. A scheduled task caps commands at 10 minutes (30 in the background), pauses when idle, and doesn't document a total run limit. Actions gives 6-hour jobs, a matrix, and a required reviewer. |
 | Merge, deploy | A person | — |
 
@@ -173,14 +174,14 @@ runs the test that judges it.
 
 Caveats:
 - Scheduled tasks are a research preview.
-- Runs act as the account owner's GitHub identity.
+- Runs act as the account owner's GitHub identity, so a label or issue from a task cannot be told from a person's. The analyst is therefore given no GitHub write access (no issues, labels or pushes), and the first run checks that it has none. If that can't be set, the ledger read moves to the Actions job, as in the key fallback below, and the analyst gets no GitHub access at all.
 - Whether a Langfuse public+secret key pair works as a "username and password" network secret is checked on the first run.
 
 ## 4. Cost and security
 
 - **Credentials are split by workflow:**
   - The **analyst task** gets the prod Langfuse key only, as a *network secret* for cloud.langfuse.com. The proxy attaches it, so it never enters the VM's env or files. It gets no Anthropic, Tavily or DB key. Network access is Limited, with cloud.langfuse.com added.
-  - The **proposer task** gets no secret and no Langfuse access, and it can't be given one: it is a separate task from the analyst, so the session that writes a fix cannot write the data that scores it. It reads only the published ledger issue that a person labelled `improve-ready` (its evidence brief) and the repo, and it runs only after that label, never on the weekly cron.
+  - The **proposer task** gets no secret and no Langfuse access, and it can't be given one: it is a separate task from the analyst, so the session that writes a fix cannot write the data that scores it. It reads only the body of the issue a person labelled `improve-ready` (its evidence brief) and the repo. It ignores that issue's comments and refuses an issue whose author is not the owner or a maintainer. It runs only after that label, never on the weekly cron.
   - Langfuse keys are project-wide, so the analyst's key counts as write-capable (scores, ingestion, the annotation queue) unless the network secret can be limited to read calls. The first run checks this. If it can't be limited, the analyst also gets no key: the trace read and report then run as a deterministic Actions job with the key, and the analyst reads only its sanitised output.
   - The **replay** gets a dedicated Anthropic API key in its own workspace with a hard monthly spend limit (the real backstop), plus its own Tavily key and the Langfuse key, writing only env `eval`.
   - **No database credentials** anywhere: the replay uses CI Postgres.
@@ -242,9 +243,9 @@ Caveats:
   - If a control fails, the gate is wrong; fix it before going on.
 
 #### M3: Learn, the analyst and proposer tasks plus the ledger (one real round, ~$66)
-- **Touches:** `.claude/skills/improve-scout/SKILL.md` (analyst) and `.claude/skills/improve-fix/SKILL.md` (proposer), both also runnable by hand; the issue template `.github/ISSUE_TEMPLATE/improve-experiment.md`; two Claude scheduled tasks: the analyst (weekly, Limited network plus cloud.langfuse.com, Langfuse network secret) and the proposer (fires on the `improve-ready` label, no network secret, no Langfuse).
+- **Touches:** `.claude/skills/improve-scout/SKILL.md` (analyst) and `.claude/skills/improve-fix/SKILL.md` (proposer), both also runnable by hand; the issue template `.github/ISSUE_TEMPLATE/improve-experiment.md` (it sets no labels); two Claude scheduled tasks: the analyst (weekly, Limited network plus cloud.langfuse.com, Langfuse network secret) and the proposer (fires on the `improve-ready` label, no network secret, no Langfuse).
 - **First round:** run both by hand, then schedule them.
-- **Steps:** analyst: read ledger → error analysis on unexplained runs → pick pattern → evidence brief → draft ledger issue; you publish it as `improve-ready`; proposer: one change → draft PR; then replay → verdict recorded in the ledger.
+- **Steps:** analyst: read ledger → error analysis on unexplained runs → pick pattern → evidence brief in its private session output; you open the ledger issue and apply `improve-ready`; proposer: one change → draft PR; then replay → verdict recorded in the ledger.
 - **Acceptance:** one full experiment is recorded, whatever its verdict, and at least one new candidate pattern from error analysis is confirmed or rejected by you.
 
 #### M4: Production truth plus Actions
