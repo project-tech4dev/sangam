@@ -134,7 +134,11 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   first research, always gets the text, and so does a page only a `wrong_entity` run read. `fetch_document` says the
   same in its reply. A host that timed out twice in an hour is not asked again (in memory, shared by every run on the
   instance, so the window is short; a restart forgets it), and a document gives up after 30 s with
-  no bytes, not 120 s, because NSE held nine reads for 8 minutes in `7925d873`.
+  no bytes, not 120 s, because NSE held nine reads for 8 minutes in `7925d873`. Within one researcher's run (its
+  `Draft`), a host that answered 403 is not asked again by either tool, and neither is a URL that timed out once.
+- **A search excerpt is a lead, not a reading.** `search_public_sources` shows up to 450 characters of a READABLE
+  hit's text on one line, and none for a HELD hit. The researcher opens the page and quotes it; only when that page
+  will not open may it record what the excerpt states outright, word for word, with the hit's URL and confidence `low`.
 - **Research on a later day is a top-up only when `check_changes` says so.** Its NEXT line names the slug, the
   supervisor's task passes it on, and `research_goals(top_up=<slug>)` reads that slug's newest row; without it a run
   is a full research, as after a redesign, and builds on no earlier day. The slug is never taken from a name match no
