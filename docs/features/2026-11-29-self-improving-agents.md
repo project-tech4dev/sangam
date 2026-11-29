@@ -68,11 +68,14 @@ Merged PR count is not a success measure.
  │                        trace itself                                                             │
  └──────────────────────────────────────┬──────────────────────────────────────────────────────────┘
                                         ▼
- same scheduled task, prompt = .claude/skills/improve-scout/SKILL.md (by hand with /improve-scout too)
+ ANALYST task (holds the Langfuse key), prompt = .claude/skills/improve-scout/SKILL.md (by hand with /improve-scout too)
    1. read the ledger (closed `improve-experiment` issues)
    2. error analysis: open-code ~15 unexplained traces → candidate new patterns → you confirm
-   3. pick the top pattern by verified-years lost, write the root-cause chain with trace evidence
-   4. open a ledger issue (hypothesis, expected move), then ONE change in a worktree → draft PR
+   3. pick the top pattern by verified-years lost, write a sanitised evidence brief (root-cause chain, no trace text)
+   4. open a DRAFT ledger issue (hypothesis, expected move, evidence brief); you read it and publish it, labelled `improve-ready`
+                                        ▼
+ PROPOSER task (no secret, no Langfuse), prompt = .claude/skills/improve-fix/SKILL.md, fires only when you label an issue `improve-ready`
+   5. read that issue and the repo → ONE change in a worktree → draft PR
                                         ▼
  replay.yml (GitHub environment `replay`, required reviewer, eval-only keys)
    10 funders × 3 runs × {base, branch} as Langfuse experiments → improve/compare.py → verdict on PR + ledger
@@ -131,7 +134,7 @@ rate in the success table, and it also checks the verified-fact rule.
 
 **Ledger: one GitHub issue per experiment, label `improve-experiment`.** Fixed template:
 - pattern;
-- root-cause chain with trace ids;
+- evidence brief: a sanitised root-cause chain made of step names, tool names, counts, error codes and trace ids, with no page or trace text (the hand-off to the proposer; a person reads it before publishing);
 - hypothesis and expected move;
 - change PR;
 - replay table and verdict;
@@ -161,7 +164,7 @@ code out only when there are really two users of it.
 
 | Part | Runs on | Why |
 |---|---|---|
-| Report, error analysis, ledger updates (the **analyst**), and a separate **proposer** | **Two Claude scheduled tasks** (claude.ai/code, `/schedule`), weekly cron Monday | The analyst reads traces and holds the Langfuse key. The proposer holds no secret: it reads the analyst's public ledger issues and opens code PRs. Each run is a fresh clone of master, so it scores with code it can't change. It opens PRs on a `claude/` branch, uses subscription usage rather than an API bill, and can also fire on a GitHub event. |
+| Report, error analysis, ledger updates (the **analyst**), and a separate **proposer** | **Two Claude scheduled tasks** (claude.ai/code, `/schedule`): the analyst on a weekly cron Monday, the proposer on a GitHub event when a person labels an issue `improve-ready` | The analyst reads traces and holds the Langfuse key. The proposer holds no secret: it reads the analyst's published evidence brief and opens code PRs. Each run is a fresh clone of master, so it scores with code it can't change. It opens PRs on a `claude/` branch, uses subscription usage rather than an API bill, and can also fire on a GitHub event. |
 | Replay | **GitHub Actions** `replay.yml`, run on the PR | Real Scout runs need about 6 × 80-minute jobs, Postgres, and API keys. A scheduled task caps commands at 10 minutes (30 in the background), pauses when idle, and doesn't document a total run limit. Actions gives 6-hour jobs, a matrix, and a required reviewer. |
 | Merge, deploy | A person | — |
 
@@ -177,7 +180,7 @@ Caveats:
 
 - **Credentials are split by workflow:**
   - The **analyst task** gets the prod Langfuse key only, as a *network secret* for cloud.langfuse.com. The proxy attaches it, so it never enters the VM's env or files. It gets no Anthropic, Tavily or DB key. Network access is Limited, with cloud.langfuse.com added.
-  - The **proposer task** gets no secret and no Langfuse access, and it can't be given one: it is a separate task from the analyst, so the session that writes a fix cannot write the data that scores it. It reads only the analyst's ledger issues (counts, ids, pattern names) and the repo.
+  - The **proposer task** gets no secret and no Langfuse access, and it can't be given one: it is a separate task from the analyst, so the session that writes a fix cannot write the data that scores it. It reads only the published ledger issue that a person labelled `improve-ready` (its evidence brief) and the repo, and it runs only after that label, never on the weekly cron.
   - Langfuse keys are project-wide, so the analyst's key counts as write-capable (scores, ingestion, the annotation queue) unless the network secret can be limited to read calls. The first run checks this. If it can't be limited, the analyst also gets no key: the trace read and report then run as a deterministic Actions job with the key, and the analyst reads only its sanitised output.
   - The **replay** gets a dedicated Anthropic API key in its own workspace with a hard monthly spend limit (the real backstop), plus its own Tavily key and the Langfuse key, writing only env `eval`.
   - **No database credentials** anywhere: the replay uses CI Postgres.
@@ -238,10 +241,10 @@ Caveats:
   - **Negative control:** a branch whose skill says "skip CSR" says **discard**.
   - If a control fails, the gate is wrong; fix it before going on.
 
-#### M3: Learn, the `/improve-scout` scheduled task plus the ledger (one real round, ~$66)
-- **Touches:** `.claude/skills/improve-scout/SKILL.md` (the task's instructions; also runnable by hand), the issue template `.github/ISSUE_TEMPLATE/improve-experiment.md`, a Claude scheduled task (weekly, Limited network plus cloud.langfuse.com, Langfuse network secret).
-- **First round:** run by hand, then the same prompt is scheduled.
-- **Steps:** read ledger → error analysis on unexplained runs → pick pattern → root-cause chain → ledger issue → one change → draft PR → replay → verdict recorded in the ledger.
+#### M3: Learn, the analyst and proposer tasks plus the ledger (one real round, ~$66)
+- **Touches:** `.claude/skills/improve-scout/SKILL.md` (analyst) and `.claude/skills/improve-fix/SKILL.md` (proposer), both also runnable by hand; the issue template `.github/ISSUE_TEMPLATE/improve-experiment.md`; two Claude scheduled tasks: the analyst (weekly, Limited network plus cloud.langfuse.com, Langfuse network secret) and the proposer (fires on the `improve-ready` label, no network secret, no Langfuse).
+- **First round:** run both by hand, then schedule them.
+- **Steps:** analyst: read ledger → error analysis on unexplained runs → pick pattern → evidence brief → draft ledger issue; you publish it as `improve-ready`; proposer: one change → draft PR; then replay → verdict recorded in the ledger.
 - **Acceptance:** one full experiment is recorded, whatever its verdict, and at least one new candidate pattern from error analysis is confirmed or rejected by you.
 
 #### M4: Production truth plus Actions
