@@ -231,7 +231,7 @@ class TestReadPage:
         assert "off Give.do's allowed paths" in out
 
     async def test_an_unexpected_failure_is_returned(self, monkeypatch):
-        async def boom(url, subject):
+        async def boom(url, *run):
             raise RuntimeError("x")
         monkeypatch.setattr(research_tools, "read_page_text", boom)
         assert await research_tools.read_page.ainvoke({"url": URL}) == "read_page failed: RuntimeError: x"
@@ -284,7 +284,7 @@ class TestFetchDocument:
         assert (await research_tools.fetch_document.ainvoke({"url": URL})).startswith("REFUSED:")
 
     async def test_an_unexpected_failure_is_returned(self, monkeypatch):
-        async def boom(url, name, subject):
+        async def boom(url, name, *run):
             raise OSError("disk full")
         monkeypatch.setattr(research_tools, "fetch_document_file", boom)
         assert await research_tools.fetch_document.ainvoke({"url": URL}) == "fetch_document failed: OSError: disk full"
@@ -795,3 +795,54 @@ class TestPublishBrief:
     async def test_a_failure_is_returned(self, monkeypatch):
         monkeypatch.setattr(research_tools, "get_pool", lambda: BrokenPool())
         assert await self.publish({}) == "publish_brief failed: RuntimeError: database down"
+
+
+class TestARefusingSourceIsNotAskedTwice:
+    @pytest.fixture
+    def calls(self, monkeypatch):
+        monkeypatch.setattr(fetch, "_TIMEOUTS", {})
+        seen: list[str] = []
+
+        def handler(request):
+            seen.append(str(request.url))
+            if request.url.host == "edelweissarc.in":
+                return httpx.Response(403)
+            if request.url.host == "nsearchives.nseindia.com" and request.url.path == "/slow.pdf":
+                raise httpx.ReadTimeout("slow")
+            return httpx.Response(200, text="CSR text", headers={"content-type": "text/plain"})
+        web(monkeypatch, handler)
+        return seen
+
+    async def test_a_403_closes_the_host_for_the_run_and_both_tools(self, calls):
+        with draft.drafting():
+            first = await research_tools.read_page.ainvoke({"url": "https://edelweissarc.in/csr"})
+            again = await research_tools.read_page.ainvoke({"url": "https://edelweissarc.in/about"})
+            doc = await research_tools.fetch_document.ainvoke({"url": "https://edelweissarc.in/ar.pdf"})
+            other = await research_tools.read_page.ainvoke({"url": URL})
+        assert "HTTP 403" in first and len(calls) == 2  # the 403, then example.org
+        assert again.startswith("ERROR: edelweissarc.in refused this run (HTTP 403)") and "Don't retry" in again
+        assert doc.startswith("ERROR: edelweissarc.in refused this run") and other == "CSR text"
+
+    async def test_a_403_on_a_document_closes_the_host_too(self, calls):
+        with draft.drafting():
+            await research_tools.fetch_document.ainvoke({"url": "https://edelweissarc.in/ar.pdf"})
+            again = await research_tools.read_page.ainvoke({"url": "https://edelweissarc.in/csr"})
+        assert again.startswith("ERROR: edelweissarc.in refused this run") and len(calls) == 1
+
+    async def test_a_timeout_refuses_only_that_url(self, calls):
+        slow = "https://nsearchives.nseindia.com/slow.pdf"
+        with draft.drafting():
+            await research_tools.fetch_document.ainvoke({"url": slow})
+            again = await research_tools.fetch_document.ainvoke({"url": slow})
+            same_host = await research_tools.read_page.ainvoke({"url": "https://nsearchives.nseindia.com/ok"})
+        assert again.startswith(f"ERROR: {slow} already timed out in this run") and same_host == "CSR text"
+        assert calls == [slow, "https://nsearchives.nseindia.com/ok"]
+
+    async def test_runs_do_not_share_what_they_were_refused(self, calls):
+        with draft.drafting():
+            await research_tools.read_page.ainvoke({"url": "https://edelweissarc.in/csr"})
+        with draft.drafting():
+            await research_tools.read_page.ainvoke({"url": "https://edelweissarc.in/csr"})
+        await research_tools.read_page.ainvoke({"url": "https://edelweissarc.in/csr"})  # no run: nothing kept
+        await research_tools.read_page.ainvoke({"url": "https://edelweissarc.in/csr"})
+        assert len(calls) == 4

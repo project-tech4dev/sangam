@@ -145,7 +145,9 @@ async def read_page(url: str) -> str:
     """
     try:
         current = draft.CURRENT.get()
-        return await read_page_text(url, current.slug if current else None)
+        if current is None:
+            return await read_page_text(url)
+        return await read_page_text(url, current.slug, current.refused_hosts, current.timed_out_urls)
     except Exception as exc:  # noqa: BLE001 - errors are return values
         return f"read_page failed: {type(exc).__name__}: {exc}"
 
@@ -160,7 +162,9 @@ async def fetch_document(url: str, filename: str | None = None) -> str:
     """
     try:
         current = draft.CURRENT.get()
-        return await fetch_document_file(url, filename, current.slug if current else None)
+        if current is None:
+            return await fetch_document_file(url, filename)
+        return await fetch_document_file(url, filename, current.slug, current.refused_hosts, current.timed_out_urls)
     except Exception as exc:  # noqa: BLE001 - errors are return values
         return f"fetch_document failed: {type(exc).__name__}: {exc}"
 
