@@ -140,7 +140,10 @@ rate in the success table, and it also checks the verified-fact rule.
 
 Closed issues are the memory. The proposer must read them first and may not repeat a discarded hypothesis without
 naming new evidence. The repo is public, so issues hold only counts, ids and pattern names: no trace text, emails or
-org names.
+org names. Code enforces this, not the model: the weekly report issue is filled from a fixed template by
+`improve/report.py` (counts, ids, pattern names only). Anything the scheduled task writes in its own words, an
+issue or a PR, is opened as a draft that a person publishes. It never posts free text from a trace to a public
+place.
 
 **Generalising without a framework.** The shared pieces are only:
 - the trace reader,
@@ -174,6 +177,7 @@ Caveats:
 
 - **Credentials are split by workflow:**
   - The **scheduled task** gets the prod Langfuse key only, as a *network secret* for cloud.langfuse.com. The proxy attaches it, so it never enters the VM's env or files. It gets no Anthropic, Tavily or DB key. Network access is Limited, with cloud.langfuse.com added.
+  - **The proposer must not be able to write the data that scores it.** Langfuse keys are project-wide, so the key counts as write-capable (scores, ingestion, the annotation queue) unless the network secret can be limited to read calls. The first run checks this. If it can't be limited, the task gets no Langfuse key: the trace read and report then run as a deterministic Actions job with the key, and the task reads only its sanitised output.
   - The **replay** gets a dedicated Anthropic API key in its own workspace with a hard monthly spend limit (the real backstop), plus its own Tavily key and the Langfuse key, writing only env `eval`.
   - **No database credentials** anywhere: the replay uses CI Postgres.
 - **Replay runs proposer-written code,** so the `replay` GitHub environment has a required reviewer. You read the diff before any key is exposed. There are no fork triggers, and `permissions` is limited to contents read and pull-requests write.
@@ -183,7 +187,7 @@ Caveats:
   - Each job stops starting new cases once its share is spent.
   - Spending plan: a Scout round about $66, a monthly A/A about $33, the answer-key replays inside those rounds.
 - **Untrusted text:** traces and pages can carry instructions. The proposer treats them as data; its edits are bounded to allowed paths and always reviewed. Learned skill lines come only from confirmed patterns, never from copied page text.
-- **PII:** the reader drops `langfuse_user_id` and `org:` tags on load. Committed fixtures are anonymised.
+- **PII:** the reader keeps an allow-list of trace fields and drops everything else, including `userId` (the caller's email), `version` (org names), `tags` and caller metadata. A unit test with an interactive trace asserts none survive. Committed fixtures are anonymised.
 
 ## 5. Blast radius (built by hand from CLAUDE.md, tests/evals, workflows, deploy.sh)
 
@@ -242,7 +246,7 @@ Caveats:
 #### M4: Production truth plus Actions
 - **Touches:** `.github/workflows/replay.yml`, the `replay` environment, CODEOWNERS, the Anthropic workspace key, the annotation queue.
 - **Acceptance:**
-  - The scheduled task's weekly report issue has no PII.
+  - The scheduled task's weekly report issue has no PII, and the Langfuse key's write access is checked as in section 4.
   - The replay runs from the PR after reviewer approval.
   - The budget pre-flight refuses at a $1 test cap.
   - The first merged change gets a production before/after in its ledger issue 2 weeks after deploy.
