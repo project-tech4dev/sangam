@@ -829,6 +829,19 @@ class TestARefusingSourceIsNotAskedTwice:
             again = await research_tools.read_page.ainvoke({"url": "https://edelweissarc.in/csr"})
         assert again.startswith("ERROR: edelweissarc.in refused this run") and len(calls) == 1
 
+    async def test_a_redirect_closes_the_host_that_answered_403(self, monkeypatch):
+        def handler(request):
+            if request.url.host == "funder.org" and request.url.path == "/ar":
+                return httpx.Response(302, headers={"location": "https://edelweissarc.in/ar.pdf"})
+            if request.url.host == "edelweissarc.in":
+                return httpx.Response(403)
+            return httpx.Response(200, text="CSR text", headers={"content-type": "text/plain"})
+        web(monkeypatch, handler)
+        with draft.drafting() as current:
+            await research_tools.fetch_document.ainvoke({"url": "https://funder.org/ar"})
+            assert current.refused_hosts == {"edelweissarc.in"}
+            assert await research_tools.read_page.ainvoke({"url": "https://funder.org/csr"}) == "CSR text"
+
     async def test_a_timeout_refuses_only_that_url(self, calls):
         slow = "https://nsearchives.nseindia.com/slow.pdf"
         with draft.drafting():

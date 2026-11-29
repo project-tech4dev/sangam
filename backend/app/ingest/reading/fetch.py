@@ -183,7 +183,7 @@ def _run_refusal(url: str, refused_hosts: set[str] | None, timed_out: set[str] |
 
 def _note_run(got: Fetched, refused_hosts: set[str] | None, timed_out: set[str] | None) -> None:
     if got.status == 403 and refused_hosts is not None:
-        refused_hosts.add(_host(got.url))
+        refused_hosts.add(_host(got.final_url or got.url))  # the host that answered, after any redirect
     if got.timed_out and timed_out is not None:
         timed_out.add(got.url)
 
@@ -331,7 +331,8 @@ async def download(url: str, filename: str | None, directory: Path | None = None
     except _Stop as stop:
         return Fetched(url, refused=stop.reply)
     except httpx.HTTPStatusError as exc:
-        return Fetched(url, status=exc.response.status_code, error=f"{type(exc).__name__}: {exc}")
+        return Fetched(url, final_url=str(exc.response.url), status=exc.response.status_code,
+                       error=f"{type(exc).__name__}: {exc}")
     except httpx.HTTPError as exc:
         return Fetched(url, error=f"{type(exc).__name__}: {exc}", timed_out=isinstance(exc, httpx.TimeoutException))
     return Fetched(url, final_url=final_url, status=200, content_type=content_type, path=destination, size=size)
