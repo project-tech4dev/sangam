@@ -77,8 +77,8 @@ Merged PR count is not a success measure.
  PROPOSER task (one GitHub App token, no Langfuse), prompt = .claude/skills/improve-fix/SKILL.md, fires only when you label an issue you wrote `improve-ready`
    5. read that issue and the repo → ONE change in a worktree → draft PR
                                         ▼
- replay.yml (GitHub environment `replay`, required reviewer, eval-only keys)
-   10 funders × 3 runs × {base, branch} as Langfuse experiments → improve/compare.py → a no-keys `verdict` job posts the verdict on the PR and the ledger issue
+ replay.yml, dispatched by a person on the PR's `claude/` branch (environment `replay`, required reviewer, eval-only keys)
+   `run` jobs: 10 funders × 3 runs × {base, branch} as Langfuse experiments → `compare` job (master's improve/compare.py, no branch code) → a no-keys `verdict` job posts the verdict on the PR and the ledger issue
                                         ▼
  You merge or close → deploy (by hand; deploy.sh now sets LANGFUSE_RELEASE)
                                         ▼
@@ -166,7 +166,7 @@ code out only when there are really two users of it.
 | Part | Runs on | Why |
 |---|---|---|
 | Report and error analysis (the **analyst**), and a separate **proposer** | **Two Claude scheduled tasks** (claude.ai/code, `/schedule`): the analyst on a weekly cron Monday, the proposer on a GitHub event when a person labels an issue `improve-ready` | The analyst reads traces and holds the Langfuse key; it cannot create issues or labels. The proposer holds no secret but its GitHub App token: it reads the evidence brief a person copied into the issue and opens code PRs. Each run is a fresh clone of master, so it scores with code it can't change. It opens PRs on a `claude/` branch, uses subscription usage rather than an API bill, and can also fire on a GitHub event. |
-| Replay | **GitHub Actions** `replay.yml`, run on the PR | Real Scout runs need about 6 × 80-minute jobs, Postgres, and API keys. A scheduled task caps commands at 10 minutes (30 in the background), pauses when idle, and doesn't document a total run limit. Actions gives 6-hour jobs, a matrix, and a required reviewer. |
+| Replay | **GitHub Actions** `replay.yml`, dispatched on the PR's branch | Real Scout runs need about 6 × 80-minute jobs, Postgres, and API keys. A scheduled task caps commands at 10 minutes (30 in the background), pauses when idle, and doesn't document a total run limit. Actions gives 6-hour jobs, a matrix, and a required reviewer. |
 | Merge, deploy | A person | — |
 
 Keeping the replay out of the scheduled task is also maker/checker separation: the session that writes a fix never
@@ -185,7 +185,7 @@ Caveats:
   - Langfuse keys are project-wide, so the analyst's key counts as write-capable (scores, ingestion, the annotation queue) unless the network secret can be limited to read calls. The first run checks this. If it can't be limited, the analyst is not scheduled and gets no key. The report runs as a deterministic Actions job with the key and posts its fixed-template counts as the weekly report issue (`issues: write`, nothing else). Error analysis and the evidence brief then move to you: run `/improve-scout` by hand in a local session with your own Langfuse access.
   - The **replay** gets a dedicated Anthropic API key in its own workspace with a hard monthly spend limit (the real backstop), plus its own Tavily key and the Langfuse key, writing only env `eval`.
   - **No database credentials** anywhere: the replay uses CI Postgres.
-- **Replay runs proposer-written code,** so the `replay` GitHub environment has a required reviewer. You read the diff before any key is exposed. "Prevent self-review" is on and the reviewer is a person, so the proposer's identity can't approve its own run. `replay.yml` runs from master, not from the PR head, and a PR that touches any path in the off-limits list in section 3 is refused for replay. There are no fork triggers, and `permissions` is `contents: read` and nothing else for every job that runs proposer code, so branch code can't comment on or edit the PR. A separate `verdict` job runs none of it: it formats the numbers into a fixed template and has `issues: write`, which covers PR comments, to post the verdict. No automated part posts anywhere else, except the report job in the key fallback above (`issues: write`, fixed template); the production result is posted by you.
+- **Replay runs proposer-written code,** so the `replay` GitHub environment has a required reviewer. You read the diff before any key is exposed. "Prevent self-review" is on and the reviewer is a person, so the proposer's identity can't approve its own run. The person who approves dispatches `replay.yml` on the PR's `claude/` branch, never on master, and the `replay` environment accepts only `claude/**` refs. An Actions cache is scoped to the ref that saved it, so branch code can't poison master's cache, which `ci.yml` and the AWS image build restore. The workflow file on that ref is master's, because the App has no `workflows` permission and can't push a change to it, and a PR that touches any path in the off-limits list in section 3 is refused for replay. There are no fork triggers. The jobs come in three kinds. `run` jobs execute proposer code, hold the keys, have `contents: read` and nothing else, and upload raw results, so branch code can't comment on or edit the PR. A `compare` job runs no branch code: it checks out `improve/` from master, reads the experiments from Langfuse, computes the verdict numbers itself, and has no write permission. A `verdict` job has `issues: write`, which covers PR comments, and posts only the `compare` job's numbers in a fixed template; it reads no output or artifact from a `run` job. Branch code can still write env `eval` traces with the Langfuse key it holds, so the diff review before approval is the control for that. No automated part posts anywhere else, except the report job in the key fallback above (`issues: write`, fixed template); the production result is posted by you.
 - **Budget:**
   - The workspace limit is $400 a month, which is the hard cap.
   - A pre-flight estimate (cases × runs × last mean cost) refuses to start over the weekly $100.
@@ -249,10 +249,10 @@ Caveats:
 - **Acceptance:** one full experiment is recorded, whatever its verdict, and at least one new candidate pattern from error analysis is confirmed or rejected by you.
 
 #### M4: Production truth plus Actions
-- **Touches:** `.github/workflows/replay.yml`, the `replay` environment, `deploy/aws/deploy.sh` (default ref `refs/remotes/origin/master`), the branch and tag rulesets, CODEOWNERS, the Anthropic workspace key, the annotation queue.
+- **Touches:** `.github/workflows/replay.yml`, the `replay` environment (refs `claude/**` only), `deploy/aws/deploy.sh` (default ref `refs/remotes/origin/master`), the branch and tag rulesets, CODEOWNERS, the Anthropic workspace key, the annotation queue.
 - **Acceptance:**
   - The weekly report, posted by you or by the fallback job, has no PII, and the Langfuse key's write access is checked as in section 4.
-  - The replay runs from the PR after reviewer approval.
+  - The replay is dispatched on the PR's `claude/` branch and runs after reviewer approval, and a cache entry saved by a `run` job can't be restored on master.
   - The budget pre-flight refuses at a $1 test cap.
   - The first merged change gets a production before/after in its ledger issue 2 weeks after deploy.
   - The 20-fact sample is labelled.
