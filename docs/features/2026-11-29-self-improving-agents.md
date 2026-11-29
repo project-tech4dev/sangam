@@ -174,7 +174,7 @@ runs the test that judges it.
 
 Caveats:
 - Scheduled tasks are a research preview.
-- Runs act as the account owner's GitHub identity, so a label or issue from a task cannot be told from a person's. The analyst is therefore given no GitHub write access (no issues, labels or pushes), and the first run checks that it has none. If that can't be set, the ledger read moves to the Actions job, as in the key fallback below, and the analyst gets no GitHub access at all.
+- Runs act as the account owner's GitHub identity, so a label or issue from a task cannot be told from a person's. The analyst is therefore given no GitHub write access (no issues, labels or pushes), and the first run checks that it has none. The proposer gets GitHub write only for contents and pull requests, and only on `claude/` branches (a branch ruleset enforces it): no issues, labels, actions or deployment approvals. It acts as the owner too, so the label trigger also checks that the person who applied `improve-ready` is a maintainer. If the analyst can't be denied write, its ledger read moves to the Actions job, as in the key fallback below, and it gets no GitHub access at all. If the proposer can't be limited, it runs under its own GitHub App identity, which is not a maintainer or a `replay` reviewer.
 - Whether a Langfuse public+secret key pair works as a "username and password" network secret is checked on the first run.
 
 ## 4. Cost and security
@@ -185,7 +185,7 @@ Caveats:
   - Langfuse keys are project-wide, so the analyst's key counts as write-capable (scores, ingestion, the annotation queue) unless the network secret can be limited to read calls. The first run checks this. If it can't be limited, the analyst also gets no key: the trace read and report then run as a deterministic Actions job with the key, and the analyst reads only its sanitised output.
   - The **replay** gets a dedicated Anthropic API key in its own workspace with a hard monthly spend limit (the real backstop), plus its own Tavily key and the Langfuse key, writing only env `eval`.
   - **No database credentials** anywhere: the replay uses CI Postgres.
-- **Replay runs proposer-written code,** so the `replay` GitHub environment has a required reviewer. You read the diff before any key is exposed. There are no fork triggers, and `permissions` is limited to contents read and pull-requests write.
+- **Replay runs proposer-written code,** so the `replay` GitHub environment has a required reviewer. You read the diff before any key is exposed. "Prevent self-review" is on and the reviewer is a person, so the proposer's identity can't approve its own run. `replay.yml` runs from master, not from the PR head, and a PR that touches `.github/workflows/` is refused for replay. There are no fork triggers, and `permissions` is limited to contents read and pull-requests write.
 - **Budget:**
   - The workspace limit is $400 a month, which is the hard cap.
   - A pre-flight estimate (cases × runs × last mean cost) refuses to start over the weekly $100.
