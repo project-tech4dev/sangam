@@ -61,14 +61,14 @@ Merged PR count is not a success measure.
 ## 3. Design
 
 ```
- ┌─ weekly report (GitHub Actions, prod Langfuse read key only) ──────────────────────────────────┐
+ ┌─ Claude scheduled task, weekly (Mon): runs `make improve-report` from master's code ───────────┐
  │ improve/traces.py ─▶ improve/facts.py ─▶ improve/metrics.py ─▶ improve/checks.py ─▶ report     │
  │  reader (jev_replay)   verify each saved    verified CSR years,    known patterns         │     │
  │                        figure from the       $/funder, refusals…    + UNEXPLAINED list ───┘     │
  │                        trace itself                                                             │
  └──────────────────────────────────────┬──────────────────────────────────────────────────────────┘
                                         ▼
- Claude Code /improve-scout  (you start it)
+ same scheduled task, prompt = .claude/skills/improve-scout/SKILL.md (by hand with /improve-scout too)
    1. read the ledger (closed `improve-experiment` issues)
    2. error analysis: open-code ~15 unexplained traces → candidate new patterns → you confirm
    3. pick the top pattern by verified-years lost, write the root-cause chain with trace evidence
@@ -154,13 +154,28 @@ code out only when there are really two users of it.
 - Why: checks need an importable, unit-tested package, and piped scripts can't import siblings.
 - `app.main` never imports it; an architecture test pins that.
 
+**Where each part runs, and why:**
+
+| Part | Runs on | Why |
+|---|---|---|
+| Report, error analysis, proposer, ledger updates | **Claude scheduled task** (claude.ai/code, `/schedule`), weekly cron Monday | It is the Claude Code reading-and-writing part. Each run is a fresh clone of master, so it scores with code it can't change. It opens PRs on a `claude/` branch, uses subscription usage rather than an API bill, and can also fire on a GitHub event. |
+| Replay | **GitHub Actions** `replay.yml`, run on the PR | Real Scout runs need about 6 × 80-minute jobs, Postgres, and API keys. A scheduled task caps commands at 10 minutes (30 in the background), pauses when idle, and doesn't document a total run limit. Actions gives 6-hour jobs, a matrix, and a required reviewer. |
+| Merge, deploy | A person | — |
+
+Keeping the replay out of the scheduled task is also maker/checker separation: the session that writes a fix never
+runs the test that judges it.
+
+Caveats:
+- Scheduled tasks are a research preview.
+- Runs act as the account owner's GitHub identity.
+- Whether a Langfuse public+secret key pair works as a "username and password" network secret is checked on the first run.
+
 ## 4. Cost and security
 
 - **Credentials are split by workflow:**
-  - The **report** gets the prod Langfuse key only.
+  - The **scheduled task** gets the prod Langfuse key only, as a *network secret* for cloud.langfuse.com. The proxy attaches it, so it never enters the VM's env or files. It gets no Anthropic, Tavily or DB key. Network access is Limited, with cloud.langfuse.com added.
   - The **replay** gets a dedicated Anthropic API key in its own workspace with a hard monthly spend limit (the real backstop), plus its own Tavily key and the Langfuse key, writing only env `eval`.
   - **No database credentials** anywhere: the replay uses CI Postgres.
-  - The **proposer** runs in your Claude Code and holds no secrets.
 - **Replay runs proposer-written code,** so the `replay` GitHub environment has a required reviewer. You read the diff before any key is exposed. There are no fork triggers, and `permissions` is limited to contents read and pull-requests write.
 - **Budget:**
   - The workspace limit is $400 a month, which is the hard cap.
@@ -218,15 +233,16 @@ code out only when there are really two users of it.
   - **Negative control:** a branch whose skill says "skip CSR" says **discard**.
   - If a control fails, the gate is wrong; fix it before going on.
 
-#### M3: Learn, the `/improve-scout` skill plus the ledger (one real round, ~$66)
-- **Touches:** `.claude/skills/improve-scout/SKILL.md`, the issue template `.github/ISSUE_TEMPLATE/improve-experiment.md`.
+#### M3: Learn, the `/improve-scout` scheduled task plus the ledger (one real round, ~$66)
+- **Touches:** `.claude/skills/improve-scout/SKILL.md` (the task's instructions; also runnable by hand), the issue template `.github/ISSUE_TEMPLATE/improve-experiment.md`, a Claude scheduled task (weekly, Limited network plus cloud.langfuse.com, Langfuse network secret).
+- **First round:** run by hand, then the same prompt is scheduled.
 - **Steps:** read ledger → error analysis on unexplained runs → pick pattern → root-cause chain → ledger issue → one change → draft PR → replay → verdict recorded in the ledger.
 - **Acceptance:** one full experiment is recorded, whatever its verdict, and at least one new candidate pattern from error analysis is confirmed or rejected by you.
 
 #### M4: Production truth plus Actions
-- **Touches:** `.github/workflows/{improve-report,replay}.yml`, the `replay` environment, CODEOWNERS, the Anthropic workspace key, the annotation queue.
+- **Touches:** `.github/workflows/replay.yml`, the `replay` environment, CODEOWNERS, the Anthropic workspace key, the annotation queue.
 - **Acceptance:**
-  - The weekly report runs from Actions with no PII in the issue.
+  - The scheduled task's weekly report issue has no PII.
   - The replay runs from the PR after reviewer approval.
   - The budget pre-flight refuses at a $1 test cap.
   - The first merged change gets a production before/after in its ledger issue 2 weeks after deploy.
@@ -239,7 +255,7 @@ code out only when there are really two users of it.
 ## 7. Future (not now)
 
 - Pitch, once it has an eval set.
-- The proposer as a `/schedule` routine, after it has run 3 rounds unchanged by you.
+- Trigger the scheduled task on a GitHub event (the replay verdict comment) to update the ledger at once, instead of the next Monday.
 - The full 30-org answer sheet (#448), replacing the 10-funder key.
 - Several candidate fixes per round (GEPA-style), once a round is cheaper.
 - Automatic clustering of unexplained failures.
