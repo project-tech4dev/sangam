@@ -78,11 +78,11 @@ Merged PR count is not a success measure.
    5. read that issue and the repo → ONE change in a worktree → draft PR
                                         ▼
  replay.yml (GitHub environment `replay`, required reviewer, eval-only keys)
-   10 funders × 3 runs × {base, branch} as Langfuse experiments → improve/compare.py → verdict on PR + ledger
+   10 funders × 3 runs × {base, branch} as Langfuse experiments → improve/compare.py → a no-keys `verdict` job posts the verdict on the PR and the ledger issue
                                         ▼
  You merge or close → deploy (by hand; deploy.sh now sets LANGFUSE_RELEASE)
                                         ▼
- 2 weeks later the report compares production before/after that release → ledger: confirmed | not confirmed | revert
+ 2 weeks later the report compares production before/after that release → you record it in the ledger issue: confirmed | not confirmed | revert
 ```
 
 **Verified fact (`improve/facts.py`, pure, computed from the trace alone, so CI needs no Storage):** a saved CSR figure
@@ -144,7 +144,7 @@ rate in the success table, and it also checks the verified-fact rule.
 Closed issues are the memory. The analyst reads them in step 1 and may not propose a discarded hypothesis again
 without naming new evidence in its brief; the proposer does not read closed issues. The repo is public, so issues hold
 only counts, ids and pattern names: no trace text, emails or org names. Code enforces this, not the model: the weekly
-report issue is filled from a fixed template by `improve/report.py` (counts, ids, pattern names only). GitHub issues
+report is filled from a fixed template by `improve/report.py` (counts, ids, pattern names only) and a person posts it as the report issue. GitHub issues
 have no draft state, so the analyst never creates one: what it writes in its own words stays in its private session
 output until a person posts it. The proposer's PR is opened as a draft. No task posts free text from a trace to a
 public place.
@@ -174,7 +174,7 @@ runs the test that judges it.
 
 Caveats:
 - Scheduled tasks are a research preview.
-- Runs act as the account owner's GitHub identity, so a label or issue from a task cannot be told from a person's. The analyst is therefore given no GitHub write access (no issues, labels or pushes), and the first run checks that it has none. The proposer gets GitHub write only for contents and pull requests, and only on `claude/` branches (a branch ruleset enforces it): no issues, labels, actions or deployment approvals. It acts as the owner too, so the label trigger also checks that the person who applied `improve-ready` is a maintainer. If the analyst can't be denied write, its ledger read moves to the Actions job, as in the key fallback below, and it gets no GitHub access at all. If the proposer can't be limited, it runs under its own GitHub App identity, which is not a maintainer or a `replay` reviewer.
+- A task that runs as the account owner's GitHub identity can't be told from a person, and a branch ruleset can't single out one session of the owner. So the proposer pushes as its own GitHub App, installed with contents and pull-requests write only (no issues, labels, actions or deployments). A ruleset blocks updates outside `claude/**`, and its bypass list names the owner's role but not that App. The App is not a maintainer or a `replay` reviewer, and the label trigger checks that the person who applied `improve-ready` is a maintainer. The analyst gets no GitHub write access at all, and the first run checks that. If that can't be set, the analyst isn't scheduled: a person runs `/improve-scout` by hand, as in the key fallback below.
 - Whether a Langfuse public+secret key pair works as a "username and password" network secret is checked on the first run.
 
 ## 4. Cost and security
@@ -182,10 +182,10 @@ Caveats:
 - **Credentials are split by workflow:**
   - The **analyst task** gets the prod Langfuse key only, as a *network secret* for cloud.langfuse.com. The proxy attaches it, so it never enters the VM's env or files. It gets no Anthropic, Tavily or DB key. Network access is Limited, with cloud.langfuse.com added.
   - The **proposer task** gets no secret and no Langfuse access, and it can't be given one: it is a separate task from the analyst, so the session that writes a fix cannot write the data that scores it. It reads only the body of the issue a person labelled `improve-ready` (its evidence brief) and the repo. It ignores that issue's comments and refuses an issue whose author is not the owner or a maintainer. It runs only after that label, never on the weekly cron.
-  - Langfuse keys are project-wide, so the analyst's key counts as write-capable (scores, ingestion, the annotation queue) unless the network secret can be limited to read calls. The first run checks this. If it can't be limited, the analyst also gets no key: the trace read and report then run as a deterministic Actions job with the key, and the analyst reads only its sanitised output.
+  - Langfuse keys are project-wide, so the analyst's key counts as write-capable (scores, ingestion, the annotation queue) unless the network secret can be limited to read calls. The first run checks this. If it can't be limited, the analyst is not scheduled and gets no key. The report runs as a deterministic Actions job with the key and posts its fixed-template counts as the weekly report issue (`issues: write`, nothing else). Error analysis and the evidence brief then move to you: run `/improve-scout` by hand in a local session with your own Langfuse access.
   - The **replay** gets a dedicated Anthropic API key in its own workspace with a hard monthly spend limit (the real backstop), plus its own Tavily key and the Langfuse key, writing only env `eval`.
   - **No database credentials** anywhere: the replay uses CI Postgres.
-- **Replay runs proposer-written code,** so the `replay` GitHub environment has a required reviewer. You read the diff before any key is exposed. "Prevent self-review" is on and the reviewer is a person, so the proposer's identity can't approve its own run. `replay.yml` runs from master, not from the PR head, and a PR that touches `.github/workflows/` is refused for replay. There are no fork triggers, and `permissions` is limited to contents read and pull-requests write.
+- **Replay runs proposer-written code,** so the `replay` GitHub environment has a required reviewer. You read the diff before any key is exposed. "Prevent self-review" is on and the reviewer is a person, so the proposer's identity can't approve its own run. `replay.yml` runs from master, not from the PR head, and a PR that touches `.github/workflows/` is refused for replay. There are no fork triggers, and `permissions` is limited to contents read and pull-requests write for every job that runs proposer code. A separate `verdict` job runs none of it: it formats the numbers into a fixed template and has `issues: write` to post the verdict. No automated part posts anywhere else; the weekly report and the production result are posted by you.
 - **Budget:**
   - The workspace limit is $400 a month, which is the hard cap.
   - A pre-flight estimate (cases × runs × last mean cost) refuses to start over the weekly $100.
@@ -251,7 +251,7 @@ Caveats:
 #### M4: Production truth plus Actions
 - **Touches:** `.github/workflows/replay.yml`, the `replay` environment, CODEOWNERS, the Anthropic workspace key, the annotation queue.
 - **Acceptance:**
-  - The scheduled task's weekly report issue has no PII, and the Langfuse key's write access is checked as in section 4.
+  - The weekly report you post has no PII, and the Langfuse key's write access is checked as in section 4.
   - The replay runs from the PR after reviewer approval.
   - The budget pre-flight refuses at a $1 test cap.
   - The first merged change gets a production before/after in its ledger issue 2 weeks after deploy.
