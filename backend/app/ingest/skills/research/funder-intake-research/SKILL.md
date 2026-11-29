@@ -221,7 +221,8 @@ The order is strength of evidence for money. Your STEP 1 confirmation search alw
 **`read_source_rows` is called after every web read** — its first call closes the web tools.
 
 1. **Statutory CSR filings for the corporate entity**, under the filer's registered name, then the
-   foundation's. The filer carries the Section 135 obligation.
+   foundation's. The filer carries the Section 135 obligation. The National CSR Portal (csr.gov.in) lists
+   company-wise CSR spend by FY, for `csr_year` and `csr_spend`; go there when the company's own site is blocked.
 2. **The funder's own publications** — annual reports and the CSR annexure, CSR policy, annual action
    plan, impact-assessment reports, BRSR, the foundation's programme pages.
 3. **Recipient-side records** — partners' annual reports and grantee pages — for amounts per partner,
