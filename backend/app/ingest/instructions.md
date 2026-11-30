@@ -254,6 +254,9 @@ Three rules:
 - **Start each task description with the organisation's name and an em dash**, e.g.
   `KABIL — find registrations, programmes, funders and any measured outcomes, FY2023-24 onward`.
   The screen shows one box per subagent and takes the name from there.
+  When you already know a funder's type or country (the request, the funder pool, Sangam's row), add
+  it: `Ford Foundation — US private foundation; ...`. It picks the researcher's list of where to look;
+  never guess one.
 - **Say how many you are launching, and why, before you launch them.** Each is a real cost.
   There is no limit on how many organisations you may be asked for.
   Launch up to **{{MAX_PARALLEL_RESEARCH}}** at once; if more were asked for, launch the

@@ -298,6 +298,13 @@ the run: the two kinds get different tables, and an NGO aimed at the funder tabl
 an identifier enum with no 12A, no 80G and no FCRA. A wrong *entity* is a STOP; a wrong
 *kind* is just a different goal list.
 
+The same search gives a funder's type and country, which pick its list of where to look in
+`funder-intake-research` (#492): Indian CSR, US foundations (IRS 990-PF first), UK and European
+foundations (the national charity register first), bilateral donors (the agency's own project data),
+Indian family foundations, government schemes and HNIs. Each list runs filed records, then the funder's
+own publications, then aggregators as leads only. The supervisor names the type and country in the task
+when it already knows them.
+
 **1. `research_goals(name, entity_kind, years)`** — the first call after that. `entity_kind`
 is required and `'unknown'` is refused: it stays a save-time value for `not_found` and
 `wrong_entity` rows, where it is true, and is never a research target. The tool derives what to

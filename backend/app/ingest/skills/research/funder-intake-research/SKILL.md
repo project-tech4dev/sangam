@@ -225,9 +225,15 @@ classification, not a tag. SDGs are ⚙, derived from the themes.
 
 ## Where to look, in this order
 
-The order is strength of evidence for money. Your STEP 1 confirmation search always comes first, and
+The order is strength of evidence for money. Your STEP 1 confirmation search always comes first; it tells
+you the funder's type and country, and those pick the list below (your task may name them already).
 **`read_source_rows` is called after every web read** — its first call closes the web tools.
 
+Every list has three classes, strongest first (#492): **filed or official records**, then **the funder's
+own publications**, then **aggregators and press as leads only** — never cited; find the same fact in
+the first two. A source a list names may still be refused: `read_page`'s answer is final.
+
+**Indian CSR (`csr_company`, `csr_foundation` with Indian money)**
 1. **Statutory CSR filings for the corporate entity**, under the filer's registered name, then the
    foundation's. The filer carries the Section 135 obligation.
 2. **The funder's own publications** — annual reports and the CSR annexure, CSR policy, annual action
@@ -236,6 +242,42 @@ The order is strength of evidence for money. Your STEP 1 confirmation search alw
    which funders rarely publish.
 4. **Staff workbooks, last** — the files picked on the sources card, read with `read_source_rows`.
    Their layouts and units are in your prompt ("The staff sheets").
+
+**US foundations, corporate and community foundations, public charities**
+1. **IRS records** — the 990-PF (Part XV lists grants paid; a public charity's 990 Schedule F lists foreign
+   grants) for the latest three tax years, and the EIN and foundation status from the IRS's Tax Exempt
+   Organization Search. A year is `TY2024`; amounts in USD.
+2. **Its own site** — India or South Asia programme pages, grants database, eligibility, how to apply,
+   annual report.
+3. **Recipients' records** for Indian grantees the filing names.
+Leads only: ProPublica Nonprofit Explorer (it points to the filing; cite the filing), Candid, press.
+
+**UK and European foundations, church and development agencies**
+1. **The national register** — the Charity Commission for England and Wales (charity number, accounts,
+   income), OSCR for Scotland, the Dutch ANBI register; elsewhere the register named on the funder's site.
+2. **Its own site and annual report** — grant and partner lists, India programmes; its IATI or 360Giving
+   data when it publishes them.
+Leads only: Stiftungssuche, Philea, Candid, Devex, press.
+
+**Bilateral and multilateral donors (`bilateral_multilateral`)**
+1. **What the agency publishes** — its India country page and project database (FCDO DevTracker, GIZ
+   project data, World Bank projects), its IATI feed, its calls portal (EU Funding and Tenders).
+2. **Government of India records** of the assistance, where online.
+Leads only: OECD CRS figures (aggregate, often refused to automated reading), DevelopmentAid, Devex, press.
+
+**Indian private and family foundations, trusts (`private_foundation` with Indian money)**
+1. **Official records that are online** — MCA company master data for a Section 8 company, the
+   NGO-DARPAN profile. The FCRA and 12A/80G lookups do not open from outside India: a gap, not a guess.
+2. **Its own site** — annual report, audited accounts, grants list, programmes, how to apply.
+Leads only: Hurun India Philanthropy List, the India Philanthropy Report, Daanveda, press.
+
+**Indian government agencies and schemes (`government`)** — the agency is the funder, its schemes programmes.
+1. **Scheme guidelines and notifications**, Union Budget grants-in-aid, Parliament answers on releases.
+2. **The agency's own site** — scheme pages, calls, nodal officers.
+Leads only: CSR and grant listing sites, press.
+
+**HNIs (`hni`)** — research the family foundation as above; a named person only as a public list publishes
+them (name, rank, amount, cause, foundation, city), and never their contact details.
 
 **When a source will not open,** try the Internet Archive copy of the same URL and label it `archived`.
 If a primary legal source (mca.gov.in, csr.gov.in, indiacode.nic.in) is unreachable, say so: a statutory
