@@ -1,6 +1,6 @@
 ---
 name: funder-comparison
-description: Use when the user names the funders to judge for one organisation — "how does KABIL fit HDFC?", "compare SBI Foundation and Tata Trusts for Goonj", "why is HDFC only a medium fit for KABIL?". One named funder gets its seven criteria explained; two or more get a side-by-side table. No narrowing step. To find funders the user has not named, use funder-matching instead.
+description: Use when the user names the funders to judge for one organisation — "how does KABIL fit HDFC?", "compare SBI Foundation and Tata Trusts for Goonj", "why is HDFC only a medium fit for KABIL?". One named funder gets its six criteria explained; two or more get a side-by-side table. No narrowing step. To find funders the user has not named, use funder-matching instead.
 ---
 
 # Named funders, scored and laid side by side
@@ -23,7 +23,7 @@ organisation is for its stewards, admins and Sangam staff, and stop.
 
 ## 3a. One funder: explain it
 
-- The score out of 100 and its tier, with "judged on N of M points" when some
+- The score out of 100 and its tier, with "judged on N of 100 points" when some
   criteria were unknown, then its `summary:` line.
 - Then every criterion in the order given: points/max or "unknown", the note,
   and its cites.
@@ -34,11 +34,11 @@ organisation is for its stewards, admins and Sangam staff, and stop.
 | criterion | HDFC Bank Parivartan [funder:7] | SBI Foundation [funder:3] |
 |---|---|---|
 | score · tier | 73/100 · medium | 40/100 · weak |
-| Theme alignment (25) | 25 met [org:9] [funder:7] | 15 partial [org:9] [funder:3] |
-| Geography (15) | 12 met — Assam | 6 partial — across India |
-| Funding size (10) | unknown | unknown |
+| Theme alignment (35) | 35 met [org:9] [funder:7] | 21 partial [org:9] [funder:3] |
+| Geography (30) | 24 met — Assam | 5 partial — across India |
+| Funding size (15) | unknown | unknown |
 
-- The seven criteria are rows, in the rubric's order, with score and tier on top.
+- The six criteria are rows, in the rubric's order, with score and tier on top; eligibility checks go in a line under the table, not as a row.
 - Under the table: where to start, in one or two sentences, from the scores
   and each funder's first `to raise the score:` action.
 
@@ -48,5 +48,5 @@ organisation is for its stewards, admins and Sangam staff, and stop.
   them. Never compute, adjust or round one yourself.
 - An `unknown` is "not recorded" and was left out of the score. Never
   "ineligible", "not met" or "poor fit".
-- A score is Sangam's own arithmetic under the match-v2 rubric over the cited
+- A score is Sangam's own arithmetic under the match-v3 rubric over the cited
   rows, with no source of its own; say so once.

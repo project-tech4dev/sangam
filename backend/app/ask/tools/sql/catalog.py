@@ -1052,6 +1052,8 @@ KNOWN_EXCLUDED: frozenset[str] = frozenset(
         # Funder Match's saved runs, private to each org; served by /api/funder-matches, read by the page.
         "funder_matches",
         "funder_match_details",
+        # Which funders an org has hidden from its match list.
+        "funder_match_hidden",
         # Infrastructure.
         "schema_migrations",
         "graph_ingest_log",

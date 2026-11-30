@@ -6,6 +6,7 @@ import uuid
 
 import pytest
 
+from app.matching.rules import Themes
 from app.repositories import matching
 from tests.test_cov_promote import funder, one, org, tag
 from tests.test_storage import _PoolOf
@@ -108,3 +109,30 @@ async def test_only_staff_and_the_orgs_stewards_and_admins_may_run(db):
     allowed = {role: await matching.may_run(pool, uid, oid) for role, uid in people.items()}
     assert allowed == {"staff": True, "steward": True, "admin": True, "member": False, "stranger": False}
     assert not await matching.may_run(pool, None, oid)
+
+
+async def test_spend_is_read_by_theme_and_clause_with_the_money_origin(db):
+    _, fid, _, _, ids = await _profiles(db)
+    clause = await _tag(db, "csr-rural-development")
+    await db.execute("UPDATE funders SET money_origin = 'foreign' WHERE id = %s", (fid,))
+    for year, amount, theme, csr in (
+            ("FY2020-21", 60, ids["sub"], None), ("FY2021-22", 40, None, clause), ("FY2022-23", 10, None, None)):
+        await db.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, amount, theme_tag_id, "
+                         "csr_sector_id, classified_by) VALUES (%s, 'spend', %s, %s, %s, %s, 'report')",
+                         (fid, year, amount, theme, csr))
+    tax = await matching._taxonomy(db)
+    f = (await matching._funders(db, [fid], tax))[0]
+    # _profiles' own 500 line has only a domain tag, so it is not tagged by theme or clause.
+    assert [(a, t.sub_themes, t.themes) for a, t in f.spend_lines[:1]] == [
+        (60, {"sub_theme-vocational-foundational"}, {"theme-skilling"})]
+    assert f.spend_lines[1] == (40, Themes(clauses=frozenset({"csr-rural-development"}))) and f.tagged_spend == 100
+    assert f.money_origin == "foreign" and f.sub_theme_count == 1
+
+
+async def test_a_spend_line_on_a_plain_theme_counts_once(db):
+    _, fid, _, _, _ = await _profiles(db)
+    theme = await _tag(db, "theme-skilling")
+    await db.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, amount, theme_tag_id, "
+                     "classified_by) VALUES (%s, 'spend', 'FY2020-21', 60, %s, 'report')", (fid, theme))
+    f = (await matching._funders(db, [fid], await matching._taxonomy(db)))[0]
+    assert [(a, t.themes) for a, t in f.spend_lines] == [(60, {"theme-skilling"})] and f.tagged_spend == 60

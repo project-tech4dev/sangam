@@ -5,11 +5,8 @@ import type { MatchDetail, MatchRow } from "@/lib/api";
 
 const call = vi.fn();
 vi.mock("@/lib/api/rest", () => ({ call: (...a: unknown[]) => call(...a) }));
-const proposals = vi.hoisted(() => ({ rows: [] as unknown[], start: vi.fn() }));
-vi.mock("@/features/ask/views/proposals/api", () => ({
-  useProposals: () => proposals.rows,
-  startProposal: (...a: unknown[]) => proposals.start(...a),
-}));
+const start = vi.hoisted(() => vi.fn());
+vi.mock("@/features/ask/views/proposals/api", () => ({ startProposal: (...a: unknown[]) => start(...a) }));
 
 import { MatchCard } from "@/features/ask/views/funder-match/MatchCard";
 
@@ -19,103 +16,175 @@ const match: MatchRow = {
   score: 60,
   prev_score: 72,
   tier: "medium",
-  card: { reasons: [{ kind: "gap", criterion: "geo", text: "Works outside Assam" }] },
+  held_back: false,
+  hidden: false,
+  hidden_by: null,
+  hidden_at: null,
+  card: { judged: 65, checks: [], reasons: [] },
 };
 const detail: MatchDetail = {
   id: 5,
   run_at: "2026-10-01T00:00:00Z",
-  rubric_version: "match-v2",
+  rubric_version: "match-v3",
   detail: {
     summary: "A medium fit on theme.",
     criteria: [
       { code: "theme", label: "Theme", max: 25, points: 15, status: "partial", note: "Education clause", cites: ["[org:1]"] },
-      { code: "geo", label: "Geography", max: 15, points: null, status: "unknown", note: "No places", cites: [] },
+      { code: "funding_size", label: "Funding size", max: 10, points: null, status: "unknown", note: "No grant sizes", cites: [] },
     ],
-    score: null,
-    not_judged: ["Capacity is not recorded."],
+    score: { earned: 15, judged_max: 65, of_100: 60 },
+    not_judged: ["Funding size: No grant sizes.", "The funder's own bar (document 3): three years in Assam"],
     improve: ["Add districts served."],
+    checks: [
+      { key: "12a", label: "12A", state: "held", note: "12A held", action: null },
+      { key: "audits", label: "Audited accounts", state: "short", note: "Audited accounts: 2 of 3 years", action: "Upload three years of audited accounts" },
+    ],
   },
 };
 const org = { slug: "kabil", name: "KABIL" };
-const nav = { open: vi.fn(), list: vi.fn() };
+const one = [{ id: 1, funder: { id: 50 } }];
+const two = [...one, { id: 2, funder: { id: 50 } }];
 
-// jsdom fires the toggle event itself once `open` changes.
-const openDetails = () => userEvent.click(screen.getByText("Why this score"));
+function show(over: Partial<React.ComponentProps<typeof MatchCard>> = {}) {
+  const props = { match, org, proposals: [], mayRun: true, onOpen: vi.fn(), onMoved: vi.fn(), ...over };
+  render(<MatchCard {...props} />);
+  return props;
+}
 
-afterEach(() => {
-  vi.clearAllMocks();
-  proposals.rows = [];
-});
+afterEach(() => vi.clearAllMocks());
 
 describe("MatchCard", () => {
-  it("shows the score, a drop since the last run and the reasons", () => {
-    render(<MatchCard match={match} rank={3} org={org} nav={nav} mayStart />);
-    expect(screen.getByText("#3")).toBeInTheDocument();
-    expect(screen.getByText("Medium fit")).toBeInTheDocument();
+  it("shows the score, each criterion, what was judged and the checks", async () => {
+    call.mockResolvedValue(detail);
+    show();
+    expect(await screen.findByText("15/25")).toBeInTheDocument();
+    expect(call).toHaveBeenCalledWith("/api/funder-matches/5/detail");
     expect(screen.getByText("▼ 12 since the last run")).toBeInTheDocument();
-    expect(screen.getByText("Other")).toBeInTheDocument();
-    expect(screen.getByText("Works outside Assam")).toBeInTheDocument();
+    expect(screen.getByText(/Not recorded, left out of the score/)).toBeInTheDocument();
+    expect(screen.getByText("Judged on 65 of 100 points")).toBeInTheDocument();
+    expect(screen.queryByText("Funding size: No grant sizes.")).toBeNull();
+    expect(screen.getByText(/three years in Assam/)).toBeInTheDocument();
+    expect(screen.getByText("What would make this match stronger")).toBeInTheDocument();
+    expect(screen.getByText("Add districts served.")).toBeInTheDocument();
+    expect(screen.getByText(/Checks do not change the score/)).toBeInTheDocument();
+    expect(screen.getByText("Upload three years of audited accounts")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open funder profile" })).toHaveAttribute("href", "/registry/funders/axis");
   });
 
-  it("loads the criterion-by-criterion detail once, on opening", async () => {
-    call.mockResolvedValue(detail);
-    render(<MatchCard match={match} rank={1} org={org} nav={nav} mayStart />);
-    await openDetails();
-    expect(await screen.findByText("A medium fit on theme.")).toBeInTheDocument();
-    expect(call).toHaveBeenCalledWith("/api/funder-matches/5/detail");
-    expect(screen.getByText("15 / 25")).toBeInTheDocument();
-    expect(screen.getByText("unknown")).toBeInTheDocument();
-    expect(screen.getByText("Capacity is not recorded.")).toBeInTheDocument();
-    expect(screen.getByText("Add districts served.")).toBeInTheDocument();
-    await openDetails();
-    await openDetails();
-    expect(call).toHaveBeenCalledOnce();
+  it("still renders a v2 detail with an eligibility criterion, no checks, and the funder's own bar", async () => {
+    const v2: MatchDetail = {
+      ...detail,
+      rubric_version: "match-v2",
+      detail: {
+        ...detail.detail,
+        criteria: [{ code: "eligibility", label: "Eligibility", max: 20, points: 10, status: "partial", note: "12A held", cites: [] }],
+        score: { earned: 10, judged_max: 100, of_100: 10 },
+        checks: undefined,
+      },
+    };
+    call.mockResolvedValue(v2);
+    show({ match: { ...match, card: { ...match.card, judged: null } } });
+    expect(await screen.findByText("10/20")).toBeInTheDocument();
+    expect(screen.getByText(/three years in Assam/)).toBeInTheDocument();
+    expect(document.querySelector(".fm-check-grid")).toBeNull();
+    expect(screen.queryByText(/Judged on/)).toBeNull();
   });
 
   it("shows a failed detail load", async () => {
     call.mockRejectedValue(new Error("Detail gone"));
-    render(<MatchCard match={match} rank={1} org={org} nav={nav} mayStart />);
-    await openDetails();
+    show();
     expect(await screen.findByText("Detail gone")).toBeInTheDocument();
   });
 
-  it("starts a named proposal and opens it", async () => {
-    proposals.start.mockResolvedValue(42);
-    render(<MatchCard match={match} rank={1} org={org} nav={nav} mayStart />);
-    await userEvent.click(screen.getByRole("button", { name: "Start a proposal" }));
-    const name = screen.getByRole("textbox", { name: "Proposal name" });
-    expect(name).toHaveValue("Axis proposal");
-    await userEvent.clear(name);
-    expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
-    await userEvent.type(name, " Axis 2027 ");
+  it("gives a member no proposal button and no Hide", async () => {
+    call.mockResolvedValue(detail);
+    show({ mayRun: false });
+    await screen.findByText("15/25");
+    expect(screen.queryByRole("button", { name: /proposal/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Hide/ })).toBeNull();
+  });
+
+  it("starts a proposal named for the funder and opens it", async () => {
+    call.mockResolvedValue(detail);
+    start.mockResolvedValue(42);
+    const p = show();
+    await userEvent.click(screen.getByRole("button", { name: "Start a proposal brief" }));
+    expect(screen.getByRole("textbox", { name: "Proposal name" })).toHaveValue("Axis proposal");
     await userEvent.click(screen.getByRole("button", { name: "Start" }));
-    expect(proposals.start).toHaveBeenCalledWith("kabil", 50, "Axis 2027");
-    await waitFor(() => expect(nav.open).toHaveBeenCalledWith(42));
+    expect(start).toHaveBeenCalledWith("kabil", 50, "Axis proposal");
+    await waitFor(() => expect(p.onOpen).toHaveBeenCalledWith({ id: 42 }));
   });
 
   it("keeps the form open with the reason when starting fails, and cancels", async () => {
-    proposals.start.mockRejectedValue(new Error("Not allowed"));
-    render(<MatchCard match={match} rank={1} org={org} nav={nav} mayStart />);
-    await userEvent.click(screen.getByRole("button", { name: "Start a proposal" }));
+    call.mockResolvedValue(detail);
+    start.mockRejectedValue(new Error("Not allowed"));
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Start a proposal brief" }));
     await userEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(await screen.findByText("Not allowed")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.getByRole("button", { name: "Start a proposal" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start a proposal brief" })).toBeInTheDocument();
   });
 
-  it("lists several started proposals, and a member only views one", async () => {
-    proposals.rows = [
-      { id: 1, org: { slug: "kabil" }, funder: { id: 50 } },
-      { id: 2, org: { slug: "kabil" }, funder: { id: 50 } },
-    ];
-    const { unmount } = render(<MatchCard match={match} rank={1} org={org} nav={nav} mayStart />);
-    await userEvent.click(screen.getByRole("button", { name: "Proposals (2) →" }));
-    expect(nav.list).toHaveBeenCalledWith(50);
-    expect(screen.getByRole("button", { name: "Start another" })).toBeInTheDocument();
-    unmount();
-    proposals.rows = [{ id: 1, org: { slug: "kabil" }, funder: { id: 50 } }];
-    render(<MatchCard match={match} rank={1} org={org} nav={nav} mayStart={false} />);
-    expect(screen.getByRole("button", { name: "View proposal →" })).toBeInTheDocument();
+  it("opens the one proposal, or the funder's list when there are several, for anyone", async () => {
+    call.mockResolvedValue(detail);
+    const a = show({ proposals: one, mayRun: false });
+    await userEvent.click(screen.getByRole("button", { name: "Open proposal →" }));
+    expect(a.onOpen).toHaveBeenCalledWith({ id: 1 });
+    const b = show({ proposals: two });
+    await userEvent.click(screen.getAllByRole("button", { name: "Open proposal →" })[1]);
+    expect(b.onOpen).toHaveBeenCalledWith({ funderId: 50 });
     expect(screen.queryByRole("button", { name: /Start/ })).toBeNull();
+  });
+
+  it("hides the funder and reports the move", async () => {
+    call.mockResolvedValue(detail);
+    const p = show();
+    await userEvent.click(screen.getByRole("button", { name: /Hide/ }));
+    expect(call).toHaveBeenCalledWith("/api/funder-matches/hidden/50?org=kabil", "PUT");
+    await waitFor(() => expect(p.onMoved).toHaveBeenCalledWith(true));
+  });
+
+  it("restores a hidden funder, and shows a failure", async () => {
+    call.mockImplementation(async (path: string, method?: string) => {
+      if (method === "DELETE") throw new Error("Only staff");
+      return detail;
+    });
+    const p = show({ match: { ...match, hidden: true } });
+    await userEvent.click(screen.getByRole("button", { name: /Restore/ }));
+    expect(call).toHaveBeenCalledWith("/api/funder-matches/hidden/50?org=kabil", "DELETE");
+    expect(await screen.findByText("Only staff")).toBeInTheDocument();
+    expect(p.onMoved).not.toHaveBeenCalled();
+  });
+
+  it("keeps Start disabled for an empty or blank title", async () => {
+    call.mockResolvedValue(detail);
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Start a proposal brief" }));
+    const name = screen.getByRole("textbox", { name: "Proposal name" });
+    await userEvent.clear(name);
+    expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
+    await userEvent.type(name, "   ");
+    expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
+  });
+
+  it("leaves the row alone and shows the error when Hide fails, even if the detail failed to load", async () => {
+    call.mockImplementation(async (path: string, method?: string) => {
+      throw new Error(method === "PUT" ? "Hide refused" : "Detail gone");
+    });
+    const p = show();
+    expect(await screen.findByText("Detail gone")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Hide/ }));
+    expect(await screen.findByText("Hide refused")).toBeInTheDocument();
+    expect(screen.getByText("Detail gone")).toBeInTheDocument();
+    expect(p.onMoved).not.toHaveBeenCalled();
+  });
+
+  it("sends one request on a double click of Hide", async () => {
+    call.mockImplementation(async (path: string, method?: string) => (method ? new Promise(() => {}) : detail));
+    show();
+    const hide = screen.getByRole("button", { name: /Hide/ });
+    await userEvent.dblClick(hide);
+    expect(call.mock.calls.filter((c) => c[1] === "PUT")).toHaveLength(1);
   });
 });

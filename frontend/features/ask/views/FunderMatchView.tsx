@@ -3,18 +3,23 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { RefreshCw } from "lucide-react";
-import { BucketCards, FilterRow, SearchBox } from "@/components/ui";
+import { BucketCards, FilterRow, ListMore, SearchBox, useShowMore } from "@/components/ui";
 import type { MatchList, MatchRow, MeOut } from "@/lib/api";
 import { useOrgChoices } from "../lib/useOrgChoices";
 import { getMatches, runMatch } from "./funder-match/api";
 import { funderTypeGroup, funderTypeLabel } from "./funder-match/funderType";
 import { shortDate } from "@/lib/format";
 import { setUrlParams } from "@/lib/url";
-import { MatchCard, type ProposalNav } from "./funder-match/MatchCard";
+import { MatchCard } from "./funder-match/MatchCard";
+import { MatchRow as Row } from "./funder-match/MatchRow";
 import { useProposals } from "./proposals/api";
 import { COMING_SOON } from "../lib/comingSoon";
 
-type Bucket = "all" | "strong" | "medium";
+export type ProposalNav = { open: (id: number) => void; list: (funderId: number) => void };
+
+type Bucket = "shortlist" | "strong" | "medium" | "weak" | "hidden";
+
+const SHORTLIST = 15;
 
 // What search reads: the funder's name and type, and every reason on its card.
 const haystack = (m: MatchRow) =>
@@ -34,9 +39,11 @@ export function FunderMatchView({
   const orgParam = useSearchParams().get("org") ?? "";
   const [list, setList] = useState<MatchList | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [bucket, setBucket] = useState<Bucket>("all");
+  const [bucket, setBucket] = useState<Bucket>("shortlist");
   const [type, setType] = useState("all");
   const [proposal, setProposal] = useState("any");
+  const [checks, setChecks] = useState("any");
+  const [openId, setOpenId] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [running, setRunning] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
@@ -59,12 +66,20 @@ export function FunderMatchView({
     );
   }, [active, reload]);
 
+  // A change of bucket, filter or search closes the open row.
+  const closing = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v);
+    setOpenId(null);
+  };
+
   function pick(slug: string) {
     setList(null);
     setSaved(null);
-    setBucket("all");
+    setBucket("shortlist");
     setType("all");
     setProposal("any");
+    setChecks("any");
+    setOpenId(null);
     setQuery("");
     setUrlParams({ org: slug }, "replace");
   }
@@ -85,20 +100,36 @@ export function FunderMatchView({
     }
   }
 
+  // The row moves between the list and Hidden at once; the next load carries who hid it.
+  function moved(id: number, hidden: boolean) {
+    setList((l) => l && { ...l, matches: l.matches.map((m) => (m.id === id ? { ...m, hidden, hidden_at: hidden ? new Date().toISOString() : null, hidden_by: null } : m)) });
+    setOpenId(null);
+  }
+
   const proposals = useProposals();
-  const started = new Set(proposals.filter((p) => p.org.slug === list?.org.slug).map((p) => p.funder.id));
+  const forOrg = proposals.filter((p) => p.org.slug === list?.org.slug);
+  const started = new Set(forOrg.map((p) => p.funder.id));
   const all = list?.matches ?? [];
-  const ranked = all.filter((m) => m.tier === "strong" || m.tier === "medium");
-  const folded = all.filter((m) => m.tier === "weak" || m.tier === "not_scored");
+  // Rank counts the visible rows only, in the order the route sends them.
+  const visible = all.filter((m) => !m.hidden);
   const q = query.trim().toLowerCase();
-  // The dropdown and the search narrow every bucket; the bucket picks the tier.
   const passes = (m: MatchRow) =>
     (type === "all" || funderTypeGroup(m.funder.funder_type) === type) &&
     (proposal === "any" || (proposal === "has") === started.has(m.funder.id)) &&
+    (checks === "any" ||
+      (checks === "held" ? m.card.checks.length > 0 && m.card.checks.every((c) => c.state === "held")
+        : m.card.checks.some((c) => c.state === "short" || c.state === "not_recorded"))) &&
     (!q || haystack(m).includes(q));
-  const narrowed = ranked.filter(passes);
-  const shown = bucket === "all" ? narrowed : narrowed.filter((m) => m.tier === bucket);
-  const atDefault = bucket === "all" && type === "all" && proposal === "any" && !q;
+  const narrowed = visible.filter(passes);
+  const inBucket: Record<Bucket, MatchRow[]> = {
+    shortlist: narrowed.slice(0, SHORTLIST),
+    strong: narrowed.filter((m) => m.tier === "strong"),
+    medium: narrowed.filter((m) => m.tier === "medium"),
+    weak: narrowed.filter((m) => m.tier === "weak" || m.tier === "not_scored"),
+    hidden: all.filter((m) => m.hidden && passes(m)),
+  };
+  const shown = inBucket[bucket];
+  const [limit, showMore] = useShowMore(`${active}|${bucket}|${type}|${proposal}|${checks}|${q}`, SHORTLIST);
   const types = [...new Set(all.map((m) => funderTypeGroup(m.funder.funder_type)))].sort();
   const stewarded = me?.memberships.filter((m) => m.role === "steward").length ?? 0;
   const run = list?.run ?? null;
@@ -178,12 +209,14 @@ export function FunderMatchView({
         <>
           <BucketCards<Bucket>
             items={[
-              { key: "all", label: "All fits", count: narrowed.length, sub: "Ranked by fit score" },
-              { key: "strong", label: "Strong", count: narrowed.filter((m) => m.tier === "strong").length, sub: "Score 75 or more" },
-              { key: "medium", label: "Medium", count: narrowed.filter((m) => m.tier === "medium").length, sub: "Score 55–74" },
+              { key: "shortlist", label: "Shortlist", count: inBucket.shortlist.length, sub: "Best first" },
+              { key: "strong", label: "Strong", count: inBucket.strong.length, sub: "75 and above, on 65+ judged points" },
+              { key: "medium", label: "Medium", count: inBucket.medium.length, sub: "55 to 74, or thin evidence" },
+              { key: "weak", label: "Low", count: inBucket.weak.length, sub: "Under 55" },
+              { key: "hidden", label: "Hidden", count: inBucket.hidden.length, sub: "Set aside by your team" },
             ]}
             active={bucket}
-            onPick={setBucket}
+            onPick={closing(setBucket)}
           />
           <FilterRow
             filters={[
@@ -193,7 +226,15 @@ export function FunderMatchView({
                 value: type,
                 defaultValue: "all",
                 options: [["all", "All funder types"], ...types.map((t): [string, string] => [t, t])],
-                onChange: setType,
+                onChange: closing(setType),
+              },
+              {
+                key: "checks",
+                label: "Checks",
+                value: checks,
+                defaultValue: "any",
+                options: [["any", "Any check state"], ["held", "All held"], ["missing", "Something missing"]],
+                onChange: closing(setChecks),
               },
               ...(COMING_SOON.has("proposals")
                 ? []
@@ -208,38 +249,38 @@ export function FunderMatchView({
                         ["has", "Has a proposal"],
                         ["none", "No proposal yet"],
                       ] as [string, string][],
-                      onChange: setProposal,
+                      onChange: closing(setProposal),
                     },
                   ]),
             ]}
           />
-          <SearchBox value={query} onChange={setQuery} placeholder="Search funders and reasons…" />
-          <p className="list-count">
-            {shown.length} of {ranked.length} scored funders · ranked by fit score, highest first
-          </p>
-
+          <SearchBox value={query} onChange={closing(setQuery)} placeholder="Search funders and reasons…" />
           {shown.length === 0 ? (
             <div className="muted">No funders match these filters for {list.org.name}.</div>
           ) : (
-            shown.map((m) => <MatchCard key={m.id} match={m} rank={ranked.indexOf(m) + 1} org={list.org} nav={nav} mayStart={list.may_run} />)
+            <div className="match-list">
+              {shown.slice(0, limit).map((m) => (
+                <Row
+                  key={m.id}
+                  match={m}
+                  rank={m.hidden ? null : visible.indexOf(m) + 1}
+                  open={openId === m.id}
+                  onToggle={() => setOpenId(openId === m.id ? null : m.id)}
+                  proposals={forOrg}
+                >
+                  <MatchCard
+                    match={m}
+                    org={list.org}
+                    proposals={forOrg}
+                    mayRun={list.may_run}
+                    onOpen={(t) => ("id" in t ? nav.open(t.id) : nav.list(t.funderId))}
+                    onMoved={(hidden) => moved(m.id, hidden)}
+                  />
+                </Row>
+              ))}
+            </div>
           )}
-
-          {atDefault && folded.length > 0 && (
-            <details className="import-disclosure fm-weak">
-              <summary>
-                Weak or no fit · {folded.length} scored below 55 or checked with nothing in common
-              </summary>
-              <div className="fm-weak-list">
-                {folded.map((m) => (
-                  <div key={m.id} className="fm-weak-row">
-                    <span className="fm-weak-name">{m.funder.name}</span>
-                    <span className="muted">{m.score === null ? "Not scored" : `${m.score} / 100`}</span>
-                    <span className="muted">{m.card.reasons.find((r) => r.kind === "gap")?.text ?? ""}</span>
-                  </div>
-                ))}
-              </div>
-            </details>
-          )}
+          <ListMore shown={Math.min(limit, shown.length)} total={shown.length} onMore={showMore} page={SHORTLIST} />
         </>
       )}
     </div>

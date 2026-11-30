@@ -27,15 +27,15 @@ from app.integrations.tracing import configure_langfuse, flush_traces
 
 log = logging.getLogger("funder_pool")
 
-# Its automatic saves are recorded as this user (0067_funder_pool_worker_user.sql).
+# Its automatic saves are recorded as this user (0069_funder_pool_worker_user.sql).
 WORKER_USER_ID = UUID("00000000-0000-0000-0000-000000000002")
 TICK_SECONDS = 60
 # One funder is 10-20 min of reading; past this the attempt counts as failed and the row retries.
 RUN_TIMEOUT_SECONDS = 1800
 # On SIGTERM running jobs get this long before they are cut off and put back to pending.
-SHUTDOWN_GRACE_SECONDS = int(os.environ.get("POOL_SHUTDOWN_GRACE_SECONDS", "120"))
-# One job peaked near 940 MiB against the container's 2g, so the whole process runs at most this many at once.
-MAX_JOBS = int(os.environ.get("POOL_MAX_JOBS", "2"))
+SHUTDOWN_GRACE_SECONDS = int(os.environ.get("POOL_SHUTDOWN_GRACE_SECONDS") or 120)
+# One job peaked near 940 MiB, so raise POOL_WORKER_MEM_LIMIT with this: about 1g per job.
+MAX_JOBS = int(os.environ.get("POOL_MAX_JOBS") or 2)
 # Scout reads the open web and Sangam's library, as "Only public websites" plus the library on the sources card.
 SOURCES = {"web": True, "library": True, "vault_org": None, "vault_docs": [], "staff_paths": []}
 

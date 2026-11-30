@@ -63,6 +63,23 @@ async def insert_run(pool: Any, org_id: int, run_id: UUID, run_by: UUID | None, 
     return {"run_id": run_id, "run_at": run_at}
 
 
+async def hide(pool: Any, org_id: int, funder_id: int) -> None:
+    """Hide a funder for the org's team; hiding twice keeps the first row."""
+    async with pool.connection() as conn:
+        await conn.execute(
+            """INSERT INTO funder_match_hidden (org_id, funder_id, hidden_by, hidden_by_name)
+               VALUES (%s, %s, app.user_id(), (SELECT coalesce(nullif(display_name, ''), split_part(email, '@', 1))
+                                              FROM users WHERE id = app.user_id()))
+               ON CONFLICT DO NOTHING""",
+            (org_id, funder_id),
+        )
+
+
+async def restore(pool: Any, org_id: int, funder_id: int) -> None:
+    async with pool.connection() as conn:
+        await conn.execute("DELETE FROM funder_match_hidden WHERE org_id = %s AND funder_id = %s", (org_id, funder_id))
+
+
 async def _latest_run(conn: Any, org_id: int) -> dict | None:
     """The org's latest run, the one before it, and how many runs came earlier."""
     runs = await (await conn.execute(
@@ -72,16 +89,21 @@ async def _latest_run(conn: Any, org_id: int) -> dict | None:
     )).fetchall()
     if not runs:
         return None
-    return {**runs[0], "earlier_runs": len(runs) - 1, "prev_run_id": runs[1]["run_id"] if len(runs) > 1 else None}
+    # The score change compares like with like: a run under another rubric is not "the last run".
+    prev = next((r["run_id"] for r in runs[1:] if r["rubric_version"] == runs[0]["rubric_version"]), None)
+    return {**runs[0], "earlier_runs": len(runs) - 1, "prev_run_id": prev}
 
 
 async def _list_matches(conn: Any, run_id: UUID, prev_run_id: UUID | None) -> list[dict]:
     """One run's rows with each funder, and its score in the run before; NULL scores last."""
     return await (await conn.execute(
         """SELECT m.id, m.score, m.card, p.score AS prev_score,
-                  f.id AS funder_id, f.slug AS funder_slug, f.name AS funder_name, f.funder_type
+                  f.id AS funder_id, f.slug AS funder_slug, f.name AS funder_name, f.funder_type,
+                  (h.funder_id IS NOT NULL) AS hidden, h.hidden_at,
+                  h.hidden_by_name AS hidden_by
            FROM funder_matches m
            JOIN funders f ON f.id = m.funder_id
+           LEFT JOIN funder_match_hidden h ON h.org_id = m.org_id AND h.funder_id = m.funder_id
            LEFT JOIN funder_matches p ON p.run_id = %s AND p.funder_id = m.funder_id
            WHERE m.run_id = %s
            ORDER BY m.score DESC NULLS LAST, f.name""",

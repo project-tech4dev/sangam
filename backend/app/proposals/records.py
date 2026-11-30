@@ -32,6 +32,9 @@ def match_text(match: dict[str, Any]) -> str:
     for c in detail.get("criteria") or []:
         points = "not judged" if c.get("points") is None else f"{c['points']} of {c['max']}"
         lines.append(f"- {c['label']}: {points}, {c['status']}. {c.get('note') or ''} {' '.join(c.get('cites') or [])}")
+    if detail.get("checks"):
+        lines += ["Checks on record (they earn no points):",
+                  *[f"- {c['label']}: {c['state']}. {c.get('note') or ''} {marker}" for c in detail["checks"]]]
     if detail.get("not_judged"):
         lines += ["Not judged:", *[f"- {line}" for line in detail["not_judged"]]]
     if detail.get("improve"):
