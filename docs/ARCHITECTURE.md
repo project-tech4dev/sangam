@@ -205,7 +205,8 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   rank_in_category` order; a lock older than `lock_timeout_min` goes back to pending, or failed after `max_attempts`.
 - **Jobs are asyncio tasks, not threads**, because the psycopg pool and Scout's graph belong to one event loop.
   The whole process runs at most `POOL_MAX_JOBS` (default 2) at once, whatever the categories' `max_parallel` add up to:
-  one job peaked near 940 MiB against the container's 2g.
+  one job peaked near 940 MiB, so `POOL_WORKER_MEM_LIMIT` (default 2g) rises with it, about 1g a job. A category's
+  `max_parallel` defaults to 5 (`0067`), so on one machine `POOL_MAX_JOBS` is normally the limit that binds.
 - **`done` means research saved, not promoted.** The worker asks Scout to research and not save, and links the
   `entity_research` row to the row's `ingest_runs` entry; a person promotes it from Review. A funder already in Sangam
   is `skipped`; a close name, a CIN already on another funder, or research that did not find the funder is `needs_review`.
