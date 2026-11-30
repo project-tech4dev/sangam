@@ -113,10 +113,11 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 - **The pull skills are the researcher's contract.** Every field ends as a finding or a gap: `save_research` saves one
   left with neither as a `not_reached` gap and names it, and writes their count as the `research_unrecorded_fields`
   score. It used to refuse the save, and in 58 of 60 sampled refusals the researcher read nothing more and sent a
-  `not_stated` gap no one had checked. Constraints never live in skills, because loading a skill is the model's choice.
+  `not_stated` gap no one had checked. Those gaps alone never send a researcher back (`Saved.worth_a_run`): a
+  change check launches a top-up only for a gap a researcher recorded, and that top-up lists them too.
+  Constraints never live in skills, because loading a skill is the model's choice.
 - **A save is repaired only where nothing is lost, and refused once.** A URL split at its colon, the summary's
-  counts and a year on a gap that is not by year are fixed in place; a refusal for the schema also lists what the
-  contract would refuse next (#171).
+  counts and a year on a gap that is not by year are fixed in place (#171).
 - **Code checks the shape; a model judges the quality, as a score.** `record_findings` validates each finding, gap and
   unplaced fact on its own, drops (and names) unknown keys, and refuses only the bad items, so only those are sent
   again. The draft lives in a ContextVar beside `snapshots.COLLECTED`, outside the messages, so summarisation and

@@ -58,6 +58,11 @@ class Hole:
                 "reason": "not_reached", "detail": detail}
 
 
+def written_by_save(gap: dict[str, Any]) -> bool:
+    """A gap the save wrote for a field the researcher never looked at, not one a researcher recorded."""
+    return gap.get("reason") == "not_reached" and str(gap.get("detail") or "").endswith(UNRECORDED)
+
+
 def holes(entity_kind: str, years: list[str], findings: list[Any], gaps: list[Any]) -> list[Hole]:
     """Each field with neither a finding nor a gap, for any objects with the finding and gap attributes."""
     missing: list[Hole] = []
