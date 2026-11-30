@@ -48,16 +48,16 @@ class Taxonomy:
                 self.clauses[t["parent_id"]] |= self.clauses[t["id"]]
 
     def themes(self, tag_ids: Any) -> Themes:
-        themes, clauses, domains = set(), set(), set()
+        themes, sub_themes, clauses, domains = set(), set(), set(), set()
         for tid in tag_ids:
             # Clauses from the tag itself only: a sub-theme must not inherit its siblings' through the theme.
             clauses |= self.clauses[tid]
             seen: set[int] = set()
             while (t := self.by_id.get(tid)) is not None and tid not in seen:
                 seen.add(tid)
-                {"sub_theme": themes, "theme": themes, "csr_sector": clauses, "domain": domains}[t["kind"]].add(t["slug"])
+                {"sub_theme": sub_themes, "theme": themes, "csr_sector": clauses, "domain": domains}[t["kind"]].add(t["slug"])
                 tid = t["parent_id"]
-        return Themes(frozenset(themes), frozenset(clauses), frozenset(domains))
+        return Themes(frozenset(themes), frozenset(clauses), frozenset(domains), frozenset(sub_themes))
 
     def labels(self) -> dict[str, str]:
         return {t["slug"]: t["label"] for t in self.by_id.values()}
@@ -156,7 +156,8 @@ async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> li
     funders = {
         r["id"]: FunderProfile(**r)
         for r in await _rows(conn, f"""
-            SELECT id, name, funder_type, section_135_bound, grant_size_min, grant_size_max FROM funders
+            SELECT id, name, funder_type, section_135_bound, grant_size_min, grant_size_max,
+                   money_origin FROM funders
             WHERE {where.format(col='id')} ORDER BY id""", params)
     }
     for r in await _rows(conn, f"""
@@ -189,6 +190,27 @@ async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> li
             f = funders[fid]
             f.themes, f.population, pop_labels = _split(rows, tax)
             f.labels = labels | pop_labels
+
+    for r in await _rows(conn, f"""
+        SELECT ft.funder_id, count(*) AS n FROM funder_tags ft JOIN tags t ON t.id = ft.tag_id
+        WHERE t.kind = 'sub_theme' AND {where.format(col='ft.funder_id')} GROUP BY ft.funder_id""", params):
+        if r["funder_id"] in funders:
+            funders[r["funder_id"]].sub_theme_count = r["n"]
+
+    # What each spend line funds: a theme tag, else a clause; a domain-only line is not tagged.
+    for r in await _rows(conn, f"""
+        SELECT funder_id, amount, theme_tag_id, csr_sector_id FROM funder_activity
+        WHERE kind = 'spend' AND amount > 0 AND {where.format(col='funder_id')}""", params):
+        f = funders.get(r["funder_id"])
+        if f is None:
+            continue
+        if r["theme_tag_id"] in tax.by_id and tax.by_id[r["theme_tag_id"]]["kind"] in ("theme", "sub_theme"):
+            f.spend_lines.append((r["amount"], tax.themes([r["theme_tag_id"]])))
+        elif r["csr_sector_id"] in tax.by_id:
+            f.spend_lines.append((r["amount"], Themes(clauses=frozenset({tax.by_id[r["csr_sector_id"]]["slug"]}))))
+        else:
+            continue
+        f.tagged_spend += r["amount"]
 
     for r in await _rows(conn, f"""
         SELECT id, funder_id, fiscal_year FROM funder_activity

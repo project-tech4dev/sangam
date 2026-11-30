@@ -105,6 +105,9 @@ class Settings(BaseSettings):
     source_check_gap_model: str = ""
     # Scores each saved research's quality to Langfuse, never retrying it. Blank follows UTILITY_MODEL; `off` disables.
     research_judge_model: str = ""
+    # Decides whether research whose name is close to a stored funder or NGO is the same one, before an automatic
+    # save. Blank follows RESEARCH_MODEL; `off` holds every close name for a person.
+    identity_model: str = ""
 
     # Graph steps per turn, not tool calls: every middleware hook is its own node, so one model-then-tool
     # cycle costs several. Bound in build_agent(); LangGraph's own default is 25, which a SQL turn exceeds.
@@ -126,6 +129,10 @@ class Settings(BaseSettings):
     # pages and it saves what it has, and the model-call cap ends a run that loops.
     research_page_limit: int | None = None
     research_model_call_limit: int | None = None
+    # Scout saves a new organisation itself once its researcher returns; one Sangam holds waits for Review.
+    scout_auto_save: bool = True
+    # Below this share of topics with anything in Sangam, an automatic save rolls back and waits for Review.
+    auto_save_floor: float = 0.30
     # Connections this process may open. The ceiling is the database's, not ours: the Supabase project
     # allows 60 with 3 reserved, and a deployed backend runs several instances, so 10 leaves room for
     # roughly four of them plus the dashboard. The checkpointer writes on every graph step and shares
@@ -149,8 +156,9 @@ class Settings(BaseSettings):
         "source_check_judge_model",
         "source_check_gap_model",
         "research_judge_model",
+        "identity_model",
         "max_parallel_research", "research_page_limit", "research_model_call_limit", "ask_model_call_limit",
-        "free_questions",
+        "free_questions", "scout_auto_save", "auto_save_floor",
         "db_pool_max_size", "db_pool_timeout_s", "db_connect_timeout_s", "db_statement_timeout_ms",
         mode="before",
     )
@@ -179,6 +187,8 @@ class Settings(BaseSettings):
             self.source_check_gap_model = self.utility_model
         judge = self.research_judge_model.strip()
         self.research_judge_model = "" if judge.lower() == "off" else judge or self.utility_model
+        identity = self.identity_model.strip()
+        self.identity_model = "" if identity.lower() == "off" else identity or self.research_model
         return self
 
     @model_validator(mode="after")
@@ -191,6 +201,8 @@ class Settings(BaseSettings):
         tiers["SOURCE_CHECK_GAP_MODEL"] = self.source_check_gap_model
         if self.research_judge_model:
             tiers["RESEARCH_JUDGE_MODEL"] = self.research_judge_model
+        if self.identity_model:
+            tiers["IDENTITY_MODEL"] = self.identity_model
         others = [name for name, spec in tiers.items() if not spec.startswith("compat:")]
         if others and len(others) < len(tiers):
             raise ValueError(f"a compat: tier needs every tier on compat:, but {', '.join(others)} is not "

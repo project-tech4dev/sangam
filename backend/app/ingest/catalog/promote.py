@@ -193,7 +193,7 @@ async def _reconcile_with_stored(
 def _answered(asking: Gate | None, table: str, name: str, match: Match, report: dict[str, Any]) -> Match | None:
     """A name that only resembles a stored one is merged or kept apart on a person's answer; None holds it."""
     top = match.candidates[0]
-    choice = asking.on_entity(table, name, top) if asking else "ask"
+    choice = asking.on_entity(table, name, top, [c["id"] for c in match.candidates[1:]]) if asking else "ask"
     if choice == "update":
         return Match("alias", top["id"], top["score"])
     if choice == "new":

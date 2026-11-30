@@ -113,10 +113,14 @@ export function MethodologyArticle() {
 
       <ArticleSection id="fit-scores" title="How a fit score is made">
         <p className="measure m-0">
-          A versioned rubric — v1 has seven criteria worth 100 points; v2 splits the same criteria
-          into weighted sub-criteria — is applied to each organisation and funder pair. Every
-          criterion score carries a written justification, and any manual correction is kept as an
-          adjustment with its reason, so the audit trail ships with the score.
+          A versioned rubric is applied to each organisation and funder pair. The current one, v3,
+          has six criteria worth 100 points: theme 35, geography 30, funding size 15, relationship
+          10, target population 5 and funder capacity 5. A criterion with nothing recorded is left
+          out rather than scored as zero, so a score reads &ldquo;judged on N of 100&rdquo;. Strong needs a score
+          of 75 or more on at least 65 judged points. Eligibility is a check that earns nothing and
+          is never a verdict. Every criterion score carries a written justification, and any manual
+          correction is kept as an adjustment with its reason, so the audit trail ships with the
+          score.
         </p>
       </ArticleSection>
 

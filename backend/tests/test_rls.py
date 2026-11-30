@@ -402,3 +402,56 @@ def test_a_saved_run_cannot_be_edited_or_deleted(db):
         with pytest.raises(InsufficientPrivilege), conn.transaction(force_rollback=True):
             _as(conn, world["people"]["staff"])
             conn.execute(sql, (match_id,))
+
+
+def _hide_row(conn, world, name, org, funder, hidden_by=None):
+    with conn.transaction():
+        _as(conn, world["people"][name])
+        conn.execute("INSERT INTO funder_match_hidden (org_id, funder_id, hidden_by) VALUES (%s, %s, %s)",
+                     (org, funder, hidden_by or world["people"][name]["user_id"]))
+        conn.execute("RESET role")
+
+
+def _funder(conn) -> int:
+    return conn.execute("INSERT INTO funders (slug, name) VALUES (%s, 'F') RETURNING id",
+                        (f"rls-f-{uuid4().hex[:8]}",)).fetchone()["id"]
+
+
+@pytest.mark.parametrize("name, allowed", [("admin_a", True), ("steward_a", True), ("staff", True),
+                                           ("member_a", False), ("member_b", False), ("nobody", False)])
+def test_only_staff_stewards_and_admins_hide_a_funder(db, name, allowed):
+    conn, world = db
+    funder = _funder(conn)
+    if allowed:
+        _hide_row(conn, world, name, world["a"], funder)
+    else:
+        with pytest.raises(InsufficientPrivilege), conn.transaction(force_rollback=True):
+            _hide_row(conn, world, name, world["a"], funder)
+
+
+def test_a_hide_cannot_be_made_in_someone_elses_name(db):
+    conn, world = db
+    with pytest.raises(InsufficientPrivilege), conn.transaction(force_rollback=True):
+        _hide_row(conn, world, "admin_a", world["a"], _funder(conn), world["people"]["staff"]["user_id"])
+
+
+@pytest.mark.parametrize("name, expected", [("member_a", 1), ("steward_a", 1), ("staff", 1),
+                                            ("member_b", 0), ("nobody", 0)])
+def test_a_hidden_funder_reaches_the_orgs_members_and_staff(db, name, expected):
+    conn, world = db
+    _hide_row(conn, world, "admin_a", world["a"], _funder(conn))
+    assert _sees(conn, world["people"][name], "SELECT 1 FROM funder_match_hidden WHERE org_id = %s",
+                 (world["a"],)) == expected
+
+
+def test_a_member_cannot_restore_and_a_hidden_row_survives_a_rerun(db):
+    conn, world = db
+    funder = _funder(conn)
+    _hide_row(conn, world, "admin_a", world["a"], funder)
+    _save_run(conn, world, "admin_a", world["a"])
+    _save_run(conn, world, "admin_a", world["a"])
+    with conn.transaction(force_rollback=True):
+        _as(conn, world["people"]["member_a"])
+        assert conn.execute("DELETE FROM funder_match_hidden WHERE org_id = %s", (world["a"],)).rowcount == 0
+    assert conn.execute("SELECT count(*) AS n FROM funder_match_hidden WHERE org_id = %s",
+                        (world["a"],)).fetchone()["n"] == 1

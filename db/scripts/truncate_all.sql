@@ -28,3 +28,9 @@ BEGIN
     WHERE id = '00000000-0000-0000-0000-000000000001';
   END IF;
 END $$;
+
+-- The funder pool worker's user (0067): its automatic saves are recorded as it.
+INSERT INTO users (id, email, display_name, auth_user_id)
+VALUES ('00000000-0000-0000-0000-000000000002', 'funder-pool-worker@sangam.invalid', 'Funder pool worker',
+        '00000000-0000-0000-0000-000000000002')
+ON CONFLICT (id) DO NOTHING;

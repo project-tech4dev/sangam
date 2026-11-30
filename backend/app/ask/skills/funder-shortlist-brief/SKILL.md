@@ -7,7 +7,7 @@ description: Use when a compare_fit reply for one organisation needs writing up 
 
 The reader wants to know who to approach first and why. Every score, tier,
 point and status in compare_fit's reply is Sangam's arithmetic under the
-match-v2 rubric over the cited rows, with no source of its own: say so once,
+match-v3 rubric over the cited rows, with no source of its own: say so once,
 at the top.
 
 ## Order
@@ -31,10 +31,10 @@ at the top.
 ## One entry (strong and medium)
 
 - The funder with its marker, its type, and `score/100 · tier`, plus "judged on
-  66 of 90 points" when some criteria were unknown.
+  65 of 100 points" when some criteria were unknown.
 - Its card lines as given: ✓ for a fit, ! for a gap.
 - The criteria that earned or lost the most, each with its points and cites,
-  e.g. "Geography 12/15 — Assam is one of its states [org:9] [funder:7]".
+  e.g. "Geography 24/30 — Assam is one of its states [org:9] [funder:7]".
 - Its first `to raise the score:` action.
 
 Keep an entry to five lines.

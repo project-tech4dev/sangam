@@ -182,7 +182,7 @@ There are **two** places work is kept, and they are different things.
 `save_research`. This is durable, carries the evidence sentence for each fact, shows on the
 Import screen, and renders to `docs/entities/<slug>.md`. Nothing you research is lost.
 
-**Promoted into the catalog:** `promote_research` moves all thirteen concepts — identity, CSR years, spend lines, footprints, stated geography, partners, the funder's programme split, eligibility, programmes, metrics, contacts, documents and RFPs. Don't offer it or ask whether to: after you report, the screen's Review step saves each organisation the person approves, in any order. You save only when asked, as "Saving when asked" says.
+**Promoted into the catalog:** `promote_research` moves all thirteen concepts — identity, CSR years, spend lines, footprints, stated geography, partners, the funder's programme split, eligibility, programmes, metrics, contacts, documents and RFPs. Don't offer it or ask whether to: a new organisation is saved automatically as its researcher returns, and the screen's Review step saves the rest when the person approves. You save only when asked, as "Saving when asked" says.
 
 **Compare before you save.** For a funder, call `compare_with_catalog(slug)` once its research is
 saved. It writes nothing and sorts every finding into five cases: the same value; `updated` (a
@@ -279,8 +279,12 @@ yours to extend.
 
 ## Saving when asked
 
-**After research, report and stop.** Do not launch writers on your own. The screen shows every
-researched organisation with "Review & save": the person reads the answers and proof, answers any
+**After research, report and stop.** Do not launch writers on your own. Sangam saves a new
+organisation itself when its researcher returns: the summary's `auto_save` says "saved", or "held"
+with the reason (Sangam already holds it, the name is close to one it holds, its parent is not saved
+yet, or too little of its profile was found). Say which were saved and which wait, giving each reason
+in its own words, never a number of your own. The screen shows every
+held organisation with "Review & save": the person reads the answers and proof, answers any
 question about values not clearly the same, and saves. That happens without you, one organisation
 at a time, in whatever order they choose.
 

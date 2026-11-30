@@ -114,14 +114,22 @@ export type MatchRow = {
   score: number | null;
   prev_score: number | null; // this funder's score in the run before
   tier: MatchTier;
-  card: { reasons: { kind: "fit" | "gap"; criterion: string; text: string }[] };
+  hidden: boolean; // hidden by the org team; left out of the tier counts
+  hidden_by: string | null; // the hider's name
+  hidden_at: string | null;
+  held_back: boolean; // a strong score on too few judged points, shown as medium
+  card: {
+    reasons: { kind: "fit" | "gap"; criterion: string; text: string }[];
+    judged: number | null; // judged points out of 100; null on a v2 row
+    checks: { key: "12a" | "80g" | "audits" | "csr1" | "fcra"; state: "held" | "short" | "not_recorded" | "unreadable" }[];
+  };
 };
 
 export type MatchList = {
   org: { id: number; slug: string; name: string };
   may_run: boolean; // staff, or a steward or admin of the org
   run: { run_id: string; run_at: string; rubric_version: string; funders_checked: number; earlier_runs: number } | null;
-  counts: Record<MatchTier, number>;
+  counts: Record<MatchTier, number> & { hidden?: number };
   matches: MatchRow[];
 };
 
@@ -136,6 +144,7 @@ export type MatchDetail = {
     summary: string; criteria: MatchCriterion[];
     score: { earned: number; judged_max: number; of_100: number } | null;
     not_judged: string[]; improve: string[];
+    checks?: { key: "12a" | "80g" | "audits" | "csr1" | "fcra"; label: string; state: "held" | "short" | "not_recorded" | "unreadable"; note: string; action: string | null }[]; // v3 only
   };
 };
 

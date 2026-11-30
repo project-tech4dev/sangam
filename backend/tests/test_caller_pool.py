@@ -1,6 +1,6 @@
 import json
 from types import SimpleNamespace
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 import psycopg
@@ -105,3 +105,42 @@ async def test_the_access_functions_see_the_dev_user(real_pool):
     async with dev.connection() as conn:
         row = await (await conn.execute("SELECT app.user_id() AS id, app.is_staff() AS staff")).fetchone()
     assert row == {"id": DEV_USER.id, "staff": staff}
+
+
+@pytest.mark.integration
+async def test_hide_stores_the_hiders_name_once(real_pool):
+    from app.repositories import funder_matches as repo
+
+    tag = uuid4().hex[:8]
+    async with real_pool.connection() as conn:
+        org = (await (await conn.execute(
+            "INSERT INTO orgs (slug, name) VALUES (%s, 'H') RETURNING id", (f"hide-{tag}",))).fetchone())["id"]
+        funder = (await (await conn.execute(
+            "INSERT INTO funders (slug, name) VALUES (%s, 'F') RETURNING id", (f"hide-{tag}",))).fetchone())["id"]
+        people = []
+        for name, display in [("a", "Asha Rao"), ("b", "")]:
+            auth_id = uuid4()
+            uid = (await (await conn.execute(
+                "INSERT INTO users (email, display_name, auth_user_id, is_staff) VALUES (%s, %s, %s, true) RETURNING id",
+                (f"{name}-{tag}@hide.test", display, auth_id))).fetchone())["id"]
+            people.append((uid, json.dumps({"sub": str(auth_id)})))
+    try:
+        first = CallerPool(real_pool, role="authenticated", claims=people[0][1])
+        second = CallerPool(real_pool, role="authenticated", claims=people[1][1])
+        await repo.hide(first, org, funder)
+        await repo.hide(second, org, funder)
+        async with real_pool.connection() as conn:
+            row = await (await conn.execute(
+                "SELECT hidden_by, hidden_by_name FROM funder_match_hidden WHERE org_id = %s", (org,))).fetchone()
+        assert row == {"hidden_by": people[0][0], "hidden_by_name": "Asha Rao"}
+        await repo.restore(first, org, funder)
+        await repo.hide(second, org, funder)
+        async with real_pool.connection() as conn:
+            row = await (await conn.execute(
+                "SELECT hidden_by_name FROM funder_match_hidden WHERE org_id = %s", (org,))).fetchone()
+        assert row["hidden_by_name"] == f"b-{tag}"  # an empty display name falls back to the email's local part
+    finally:
+        async with real_pool.connection() as conn:
+            await conn.execute("DELETE FROM orgs WHERE id = %s", (org,))
+            await conn.execute("DELETE FROM funders WHERE id = %s", (funder,))
+            await conn.execute("DELETE FROM users WHERE id = ANY(%s)", ([p[0] for p in people],))

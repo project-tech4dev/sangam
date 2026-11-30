@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { EntityMark } from "@/components/ui/primitives";
 import { authHeaders } from "@/lib/api/auth-headers";
-import { addedOf, completeness, gapDetail, isSaved, profileOf, topicBar, topicLine, wasFound } from "../lib/done";
+import { addedOf, autoSaveLine, completeness, gapDetail, isSaved, profileOf, topicBar, topicLine, wasFound } from "../lib/done";
 import type { QueueItem, ResearchCoverage, ResearchReview } from "../lib/types";
 import { Answer, Missing } from "./ReviewFields";
 import { ScreenReview } from "./ScreenReview";
@@ -165,6 +165,7 @@ function OrgRow({
   const had = Math.round(share.before * CELLS);
   const now = saved ? Math.round(share.after * CELLS) : had;
   const found = c.concepts.filter(wasFound).length;
+  const note = autoSaveLine(c);
   // Before a save an NGO has no dry run, so its bars would all be empty: say what was found instead.
   const bars = saved || share.before > 0;
   return (
@@ -173,7 +174,10 @@ function OrgRow({
         <button type="button" className="done-row-head" aria-expanded={open} onClick={() => setOpen(!open)}>
           <span className="done-row-name">
             <EntityMark name={c.name} size={28} />
-            <strong>{c.name}</strong>
+            <span className="done-row-title">
+              <strong>{c.name}</strong>
+              {note && <span className="done-row-note">{note}</span>}
+            </span>
           </span>
           {bars ? (
             <span

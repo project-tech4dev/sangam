@@ -1,4 +1,4 @@
-"""compare_fit: an organisation against funders, judged and scored in code under match-v2."""
+"""compare_fit: an organisation against funders, judged and scored in code under match-v3."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from langchain_core.tools import tool
 from app.core.config import get_settings
 from app.core.security import chat_user_id
 from app.db.pool import get_pool
+from app.matching import rubric
 from app.matching.assessment import Match
 from app.matching.match import match
 from app.matching.rubric import RUBRIC_VERSION
@@ -22,7 +23,7 @@ def _entry(m: Match) -> dict:
         "funder_type": m.funder_type,
         "score": m.score["of_100"] if m.score else None,
         "tier": m.tier,
-        "judged": f"{m.score['earned']} of {m.score['judged_max']} points" if m.score else None,
+        "judged": f"{m.score['judged_max']} of {rubric.TOTAL} points" if m.score else None,
         "card": [f"{'✓' if r.kind == 'fit' else '!'} {r.text}" for r in m.card],
         "summary": m.summary,
         "criteria": [
@@ -30,6 +31,7 @@ def _entry(m: Match) -> dict:
              "status": c.status, "note": c.note, "cites": c.cites}
             for c in m.criteria
         ],
+        "checks": "; ".join(f"{c.text} ({c.note})" for c in m.checks) + (f" [org:{m.org_id}]" if m.checks else ""),
         "not_judged": m.not_judged,
         "improve": m.improve,
     }
@@ -37,6 +39,7 @@ def _entry(m: Match) -> dict:
 
 # deepagents moves any tool reply over 20k tokens to a file; the shortlist must stay well under it.
 FULL_DETAIL_MAX = 10
+TIERS = ("strong", "medium", "weak", "not_scored")
 
 
 def _gap(entry: dict) -> str:
@@ -60,6 +63,8 @@ def _full(n: int, entry: dict, *, summary: bool) -> list[str]:
         cites = f" {' '.join(c['cites'])}" if c["cites"] else ""
         judged = c["status"] if c["status"] == "unknown" else f"{c['points']} {c['status']}"
         lines.append(f"   - {c['criterion']} {judged}: {c['note']}{cites}")
+    if entry["checks"]:
+        lines.append(f"   checks (no points): {entry['checks']}")
     if entry["not_judged"]:
         lines.append(f"   not judged: {'; '.join(entry['not_judged'])}")
     lines += [f"   to raise the score: {action}" for action in entry["improve"]]
@@ -103,7 +108,7 @@ def compare(org: OrgProfile, funders: list[FunderProfile], places: Places, *, sh
     matches = [match(org, f, places) for f in funders]
     has_data = {f.id: has_places_or_themes(f) for f in funders}
     shown = [m for m in matches if m.score or not shortlist]
-    shown.sort(key=lambda m: (m.score is None, -(m.score or {}).get("of_100", 0), m.funder_id))
+    shown.sort(key=lambda m: (TIERS.index(m.tier), -(m.score["of_100"] if m.score else 0), m.funder_name.lower()))
     unscored = [m for m in matches if m.score is None and shortlist]
     return {
         "org": f"{org.name} [org:{org.id}]",
@@ -123,19 +128,20 @@ def compare(org: OrgProfile, funders: list[FunderProfile], places: Places, *, sh
 
 @tool
 async def compare_fit(org_id: int, funder_ids: list[int] | None = None) -> str:
-    """Score one organisation against funders under the match-v2 rubric, from the database, in one call.
+    """Score one organisation against funders under the match-v3 rubric, from the database, in one call.
 
     Args:
         org_id: the organisation's id (resolve the name with db_query first).
         funder_ids: the funders to score. Omit it to check every funder: those sharing a place or
             a theme are scored, the rest are listed under not_scored.
 
-    Returns text, ranked by score (out of 100, highest first). A header gives the funders checked,
-    the count per tier (strong >= 75, medium 55-74, weak < 55) and which criteria were unknown how
-    often. Then each funder in full: score, tier, "judged on N of M points", card lines (✓ fit,
-    ! gap), the seven criteria (theme 25, geography 15, population 15, eligibility 20,
-    relationship 10, funding size 10, capacity 5) as "- label points status: note cites",
-    "not judged" and "to raise the score" lines. With funder_ids every funder named is in full,
+    Returns text, ranked by tier, then score (out of 100), then name. A header gives the funders checked,
+    the count per tier (strong >= 75 with at least 65 of 100 points judged, medium 55-74, weak < 55) and which criteria were unknown how
+    often. Then each funder in full: score, tier, "judged on N of 100 points", card lines (✓ fit,
+    ! gap), the six criteria (theme 35, geography 30, population 5, relationship 10,
+    funding size 15, capacity 5) as "- label points status: note cites", a "checks" line
+    (12A, 80G, audits, FCRA for funders whose money is foreign or mixed and, for CSR funders, CSR-1: eligibility is a check that earns no points
+    and never moves the score), "not judged" and "to raise the score" lines. With funder_ids every funder named is in full,
     with its summary. Without, the top strong and medium fits (up to 10) are in full and every
     other scored funder is one line: score, tier and its first gap; call
     compare_fit(org_id, [their ids]) once for any you need in full. Last come the funders not
