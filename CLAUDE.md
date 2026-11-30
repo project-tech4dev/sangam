@@ -612,7 +612,6 @@ that they ran:
    PR title and body. It also shows:
    - **Deploy order and rollback**: what must run before or after the Deploy workflow (a migration, a
      `make match`), and what breaks if a step is skipped.
-   - **Screenshots** of every changed screen, desktop and phone, from the Playwright run.
    - **A public-repo check**: no CSV, funder list, Drive link, production data or real name in the diff.
 
    Push only after the author signs off on it.
