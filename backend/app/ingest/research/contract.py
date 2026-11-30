@@ -10,6 +10,7 @@ from typing import Any
 from app.ingest.research.expectations import concepts_for, expected_fields, filled, recent_fiscal_years
 from app.ingest.research.finding_types import YEARLY
 from app.ingest.research.findings import EntityResearch
+from app.ingest.research.source_guards import is_private_source
 
 # Identity fields every complete save answers; a note or a timestamp is not a field of its own.
 _IDENTITY = {"identity", "org_identity"}
@@ -98,7 +99,9 @@ def unanswered(research: EntityResearch, held: list[dict[str, Any]] | None = Non
     themes_gaps = [g.detail.lower() for g in gaps if g.concept == "program" and g.field == "themes"]
     untagged: set[str] = set()  # the same programme from two sources is one hole
     for f in findings:
+        # A private source's programme is never named: the gap prints in a brief every user can open.
         if f.concept == "program" and f.description and not f.themes and f.name.lower() not in untagged \
+                and not is_private_source(f.source_url) \
                 and not any(f.name.lower() in d for d in themes_gaps):
             untagged.add(f.name.lower())
             missing.append(Hole(f"program {f.name!r}: a description and no theme, and no themes gap naming it",
