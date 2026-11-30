@@ -20,11 +20,13 @@ from typing import Annotated, Any, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
+from app.core import fx
 from app.ingest.catalog.rows import (
     CIN_FORMAT,
     PERIOD_SHAPES,
     ClassifiedBy,
     EvidenceTier,
+    ExternalIdKey,
     FindingSourceType,
     FunderType,
     IdentifierStatus,
@@ -34,6 +36,7 @@ from app.ingest.catalog.rows import (
     fiscal_year_of,
     http_url,
     normalise_cin,
+    normalise_external_ids,
     shape_period,
 )
 from app.ingest.research.expectations import CONCEPTS as _REGISTRY
@@ -119,19 +122,40 @@ class Money(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    value: float = Field(ge=0, description="the number as printed, e.g. 1068.03")
-    unit: Literal["inr", "lakh", "crore"] = Field(description="the unit that number is in")
-    text: str = Field(min_length=1, description="verbatim, e.g. 'Rs 1,068.03 crore'")
+    value: float = Field(ge=0, description="the number as printed, e.g. 1068.03; a foreign amount in full, e.g. 2500000")
+    unit: Literal["inr", "lakh", "crore", "as_printed"] = Field(
+        description="the unit that number is in: inr, lakh or crore for rupees, as_printed for any other currency"
+    )
+    currency: Literal[("INR", *fx.CURRENCIES)] = Field(
+        default="INR", description="the currency the source printed; never convert it yourself"
+    )
+    text: str = Field(min_length=1, description="verbatim, e.g. 'Rs 1,068.03 crore' or 'USD 2.5 million'")
+
+    @model_validator(mode="after")
+    def _unit_fits_currency(self) -> Money:
+        if (self.currency == "INR") == (self.unit == "as_printed"):
+            raise ValueError(
+                f"{self.text!r}: rupees take unit inr, lakh or crore; any other currency takes as_printed, "
+                f"with the full number as value"
+            )
+        return self
 
     @property
-    def inr(self) -> float:
-        """The only conversion. Column contract for every amount here is INR.
+    def inr(self) -> float | None:
+        """INR amounts only; a foreign one converts with its year in `inr_for`, never here.
 
         Rounded to paise because binary floats cannot hold 4.73 exactly:
-        4.73 * 10_000_000 is 47300000.00000001, which is not a rupee amount,
-        and made every re-promote look like an edit.
+        4.73 * 10_000_000 is 47300000.00000001, which made every re-promote look like an edit.
         """
+        if self.currency != "INR":
+            return None
         return round(self.value * _UNITS[self.unit], 2)
+
+    def inr_for(self, fiscal_year: str | None) -> tuple[float, str] | None:
+        """INR and the rate's note, at that year's average (fx.py); None when there is no rate to use."""
+        if self.currency == "INR":
+            return self.inr, ""
+        return fx.inr_for(self.value, self.currency, fiscal_year)
 
 
 def to_inr(money: dict[str, Any] | None) -> float | None:
@@ -140,7 +164,7 @@ def to_inr(money: dict[str, Any] | None) -> float | None:
     Findings come back out of jsonb as plain dicts, and every caller that
     needed a number was re-deriving the unit table. There is one table.
     """
-    if not money or money.get("unit") not in _UNITS:
+    if not money or money.get("unit") not in _UNITS or money.get("currency", "INR") != "INR":
         return None
     return round(float(money["value"]) * _UNITS[money["unit"]], 2)
 
@@ -212,7 +236,21 @@ class OptionallySourced(BaseModel):
 
 
 class YearlyFinding(FindingBase):
-    fiscal_year: str = Field(description="FY2024-25. Never mix years in one record")
+    fiscal_year: str = Field(
+        description="FY2024-25. A foreign source that reports by calendar or tax year: CY2024 or TY2024, and it "
+                    "is filed as FY2024-25. Never mix years in one record"
+    )
+    source_year: str | None = Field(default=None, description="set for you: the source's own year when it was not an FY")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _calendar_year(cls, data: Any) -> Any:
+        # A US or UK funder's 2024 is FY2024-25 here, by #492's rule, and the year as printed is kept.
+        if isinstance(data, dict) and isinstance(data.get("fiscal_year"), str):
+            fy = fx.fiscal_year_for(data["fiscal_year"])
+            if fy:
+                data = {**data, "fiscal_year": fy, "source_year": data.get("source_year") or data["fiscal_year"].strip()}
+        return data
 
     @field_validator("fiscal_year")
     @classmethod
@@ -292,6 +330,12 @@ class IdentityFinding(FindingBase, Tagged):
         default_factory=list,
         description="other names it files or is reported under, e.g. the name on its MCA filings",
     )
+    external_ids: dict[ExternalIdKey, str] = Field(
+        default_factory=dict,
+        description="a foreign funder's registry numbers, from the registry's own page: ein (US IRS), "
+                    "uk_charity_no (Charity Commission), oscr_no (Scotland), rsin (Netherlands), iati_org_id, "
+                    "oecd_donor_code. Never guess one, and never a parent's",
+    )
     legal_form: str | None = Field(default=None, description="free text as printed, e.g. 'Section 8 Company'")
     founded_year: int | None = Field(
         default=None, ge=1800, le=2100, description="the year it says it was founded or incorporated"
@@ -316,6 +360,11 @@ class IdentityFinding(FindingBase, Tagged):
                     "Without it a value that differs from the catalog's waits for a person",
     )
 
+    @field_validator("external_ids")
+    @classmethod
+    def _external_ids(cls, v: dict[str, str]) -> dict[str, str]:
+        return normalise_external_ids(v)
+
     @field_validator("cin")
     @classmethod
     def _cin(cls, v: str | None) -> str | None:
@@ -331,7 +380,8 @@ class IdentityFinding(FindingBase, Tagged):
     @model_validator(mode="after")
     def _band_is_the_right_way_round(self) -> IdentityFinding:
         lo, hi = self.grant_size_min, self.grant_size_max
-        if lo is not None and hi is not None and hi.inr < lo.inr:
+        scale = lambda m: m.value * _UNITS.get(m.unit, 1)
+        if lo is not None and hi is not None and lo.currency == hi.currency and scale(hi) < scale(lo):
             raise ValueError(f"grant band is inverted: {lo.text} above {hi.text}")
         return self
 

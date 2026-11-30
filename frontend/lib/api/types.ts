@@ -72,6 +72,7 @@ export type PartnerLineRow = {
   partner_name: string; partner_org_id: number | null; partner_org_slug: string | null;
   partner_org_name: string | null; project_name: string | null;
   program_id: number | null; program_name: string | null; amount: number | null;
+  amount_original?: number | null; currency?: string | null; // a foreign amount as printed; amount is INR
   start_date: string | null; end_date: string | null; relationship_status: string | null; notes: string | null;
   source_name: string | null; source_url: string | null; fetched_at: string | null;
   fy_is_dated: boolean; // false when fiscal_year is only when the source was read

@@ -118,6 +118,17 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   promotion folds them into one record (`promote.merged_identity`): lists unioned, each other field from the strongest
   source stating it, at most three themes, and every value or theme left out named in `reasons`. An org record takes the
   tier of the weakest source it carries, so a claimed value never rides in on an evidenced one.
+- **Every `amount` is INR; a foreign one keeps what was printed beside it.** A `Money` finding carries its currency;
+  `.inr` and `to_inr` return None for anything but rupees, so a dollar figure can never pass as one. A grant, spend or
+  programme line converts at its year's RBI average (`core/fx.py`, Table 133) into `amount`, keeps `amount_original` and
+  `currency` (0071, any ISO code), and names the rate in `notes`. A currency RBI does not publish (SEK, CHF, AUD…)
+  crosses through the euro: RBI's INR per EUR over ECB's fiscal-year mean of units per EUR (`core/fx_ecb.py`, generated
+  by `scripts/fx_ecb_rates.py`). No rate for the year, or any other concept, and the figure is held
+  with its reason. A foreign band has no year, so `grant_size_*` stay NULL for it. A tax or calendar year is `TY2024`/
+  `CY2024` and is filed as FY2024-25 (#492), the source's year in `as_of`; a bare "2024" is still refused.
+- **A foreign funder is found again by its registry number.** `funders.external_ids` (0071; `ein` is unique) is matched
+  before the CIN with the same same-organisation guard; a number another funder holds, or one differing from the stored
+  one, is held, never written.
 - **A programme's tags are its owner's too.** Promotion writes each programme's themes, populations and lenses onto
   `funder_tags`/`org_tags` as `role = 'secondary'` (the Registry reads only those), never over a primary one. A programme
   with a description and no theme is saved with a `not_reached` `themes` gap naming it, unless one names it already.

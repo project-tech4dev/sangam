@@ -151,12 +151,23 @@ def _same_organisation(name: str, held: str, aliases: list[str]) -> bool:
     return any(same(n) for n in (held, *aliases))
 
 
-async def resolve_funder(conn: Any, name: str, cin: str | None = None, website: str | None = None) -> Match:
-    """In order: CIN, exact name, alias, the name's variants, website domain, boilerplate, trigram.
+async def resolve_funder(
+    conn: Any, name: str, cin: str | None = None, website: str | None = None,
+    external_ids: dict[str, str] | None = None,
+) -> Match:
+    """In order: foreign registry ids, CIN, exact name, alias, the name's variants, website domain, boilerplate, trigram.
 
     A CIN hit must also look like the same organisation: filings attach to the parent (D7), so a
     foundation's research often carries its parent's CIN. Such a hit falls through to the name steps.
     """
+    for key, value in (external_ids or {}).items():
+        row = await (
+            await conn.execute(
+                "SELECT id, name, aliases FROM funders WHERE external_ids->>%s = %s", (key, value)
+            )
+        ).fetchone()
+        if row and _same_organisation(name, row["name"], row["aliases"] or []):
+            return Match("identifier", row["id"])
     if cin:
         row = await (
             await conn.execute(

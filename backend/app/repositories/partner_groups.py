@@ -27,7 +27,8 @@ _OWNER = {"funder": "a.funder_id", "org": "a.partner_org_id"}
 _LINES = """
 SELECT a.id, a.funder_id, f.slug AS funder_slug, f.name AS funder_name, a.fiscal_year,
        a.partner_name, o.id AS partner_org_id, o.slug AS partner_org_slug, o.name AS partner_org_name,
-       a.project_name, a.program_id, p.name AS program_name, a.amount, a.start_date, a.end_date,
+       a.project_name, a.program_id, p.name AS program_name, a.amount, a.amount_original, a.currency,
+       a.start_date, a.end_date,
        a.relationship_status, {notes} AS notes, {source}, a.fetched_at,
        {dated} AS fy_is_dated, {year} AS yr, {key} AS gkey, {name} AS gname
 FROM funder_activity a

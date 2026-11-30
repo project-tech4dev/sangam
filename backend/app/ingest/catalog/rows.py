@@ -8,6 +8,7 @@ from typing import Any, ClassVar, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.core import fx
 from app.ingest.research.expectations import activity_kind
 
 FISCAL_YEAR = re.compile(r"^FY\d{4}-\d{2}$")
@@ -79,6 +80,27 @@ def distinct_names(v: list[str]) -> list[str]:
         if name and name.lower() not in seen:
             seen.add(name.lower())
             out.append(name)
+    return out
+
+
+# A foreign funder's registry numbers, the keys 0071's CHECK allows; funders_ein_key makes an EIN unique.
+EXTERNAL_ID_KEYS = ("ein", "uk_charity_no", "oscr_no", "rsin", "iati_org_id", "oecd_donor_code")
+ExternalIdKey = Literal[*EXTERNAL_ID_KEYS]
+EIN_FORMAT = re.compile(r"^(\d{2})-?(\d{7})$")
+
+
+def normalise_external_ids(ids: dict[str, str]) -> dict[str, str]:
+    """One spelling per number, so a re-run matches: an EIN is NN-NNNNNNN, and a bad one is refused."""
+    out = {}
+    for key, value in ids.items():
+        v = value.strip()
+        if key == "ein":
+            m = EIN_FORMAT.fullmatch(v)
+            if not m:
+                raise ValueError(f"{value!r} is not an EIN: nine digits, e.g. '13-1684331'. Never guess one")
+            v = f"{m.group(1)}-{m.group(2)}"
+        if v:
+            out[key] = v
     return out
 
 
@@ -254,6 +276,7 @@ class FunderRecord(Provenance, Tags):
     caller, which reports it rather than inventing a row when it will not
     resolve: Axis Bank Foundation and Axis Bank Limited are two rows and a link,
     never one row, and a placeholder parent is a fact nobody sourced."""
+    external_ids: dict[ExternalIdKey, str] = Field(default_factory=dict)
     cin: str | None = None
     """Corporate funders only. Normalised here and refused on the finding, so a malformed CIN costs
     one field at save time rather than the whole funder at promotion."""
@@ -271,6 +294,11 @@ class FunderRecord(Provenance, Tags):
     @classmethod
     def _one_spelling(cls, v: str | None) -> str | None:
         return normalise_cin(v) if v else None
+
+    @field_validator("external_ids")
+    @classmethod
+    def _one_id_spelling(cls, v: dict[str, str]) -> dict[str, str]:
+        return normalise_external_ids(v)
 
     @field_validator("funder_type", mode="before")
     @classmethod
@@ -341,7 +369,14 @@ class FunderCsrYearRecord(Provenance):
         return v
 
 
-class FunderCsrSpendRecord(Provenance):
+class Original(BaseModel):
+    """A foreign amount as the source printed it; `amount` beside it is always INR."""
+
+    amount_original: float | None = Field(default=None, ge=0)
+    currency: Literal[fx.CURRENCIES] | None = None
+
+
+class FunderCsrSpendRecord(Provenance, Original):
     """One spend line: a project, or an aggregate of several. Never both, and never divided."""
 
     kind: Literal["funder_csr_spend"] = "funder_csr_spend"
@@ -401,7 +436,7 @@ class FunderLocationRecord(Provenance):
     _org = field_validator("funder_name")(lambda v: reject_if_aggregate(v))
 
 
-class FunderPartnerRecord(Provenance, Tiered):
+class FunderPartnerRecord(Provenance, Tiered, Original):
     """A named partner and, with an amount, a grant: what the partner received (INR). Without one, NOT proof
     that money changed hands. A multi-year grant is one line: the whole amount, with both dates."""
 
@@ -426,7 +461,7 @@ class FunderPartnerRecord(Provenance, Tiered):
     _org = field_validator("funder_name")(lambda v: reject_if_aggregate(v))
 
 
-class FunderProgrammeSpendRecord(Provenance):
+class FunderProgrammeSpendRecord(Provenance, Original):
     """The funder's own programme total for a year (D12)."""
 
     kind: Literal["funder_programme_spend"] = "funder_programme_spend"

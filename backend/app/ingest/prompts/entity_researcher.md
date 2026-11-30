@@ -136,9 +136,9 @@ The skill says what to pull and where it goes; these hold whatever it says.
 
 **Explicit / derived / inferred.** Explicit: the source says it. Derived: arithmetic from explicit values — keep the calculation. Inferred: needs interpretation — say so. **Never present an inferred value as though the source stated it.**
 
-**Money.** Save every amount as printed, with the unit it is printed in (`inr`, `lakh` or `crore`) and the source's own wording; the tool converts, once. Never convert it yourself. Never infer an amount, never apportion a combined one.
+**Money.** Save every amount as printed, with the unit it is printed in (`inr`, `lakh` or `crore`) and the source's own wording; the tool converts, once. A foreign amount keeps its currency: the full number, `unit` `as_printed`, `currency` its ISO code (`USD`, `EUR`, `SEK`…). Never convert it yourself. Never infer an amount, never apportion a combined one.
 
-**Fiscal years.** `FY2024-25`. Never mix years in one record. `FY 2025` in Indian CSR reporting means FY2024-25; if a year is ambiguous, return nothing rather than guess.
+**Fiscal years.** `FY2024-25`. Never mix years in one record. `FY 2025` in Indian CSR reporting means FY2024-25; a foreign report's calendar or tax year is `CY2024` or `TY2024`, and is filed as FY2024-25. If a year is ambiguous, return nothing rather than guess.
 
 **A metric's period** is one of four shapes: `FY2024-25`, `CY2025`, `cumulative to 2025-03-31` or `as of 2025-03-31`. A bare year or range ("2024", "2024-25") is a fiscal or calendar year only when the source says which. Anything else the source says ("since 2013", "c.", "undated", a campaign's name) goes in `notes`, and a figure with no stated date has `period` null, never an approximate one.
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ListMore } from "@/components/ui";
 import type { CsrYear, EntityRef, PartnerGroupPage, ProgramNode, SpendLine } from "@/lib/api";
+import { formatMoney } from "@/lib/format";
 import { distinctLines, usePartnerGroups } from "./partnerGroups";
 import { Card, Empty, inr, PTag, shortSource, SourceLink } from "./shared";
 
@@ -117,7 +118,7 @@ export function FunderGiving({
               {distinctLines(g).map((line) => (
                 <div key={line.id} className="profile-row profile-metric">
                   <PTag>{line.fy_is_dated ? line.fiscal_year : "undated"}</PTag>
-                  {line.amount != null && <span className="muted">{inr(line.amount)}</span>}
+                  {line.amount != null && <span className="muted">{formatMoney(Number(line.amount), line.amount_original, line.currency)}</span>}
                   {(line.project_name || line.program_name) && (
                     <span className="muted profile-sm">{line.project_name ?? line.program_name}</span>
                   )}

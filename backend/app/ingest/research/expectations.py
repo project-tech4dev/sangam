@@ -294,6 +294,15 @@ EXTRA: dict[str, tuple[Expected, ...]] = {
             values=(),
             required=False,
         ),
+        # A jsonb column, so the derivation drops it; a foreign funder's registry numbers.
+        Expected(
+            name="external_ids",
+            type="jsonb",
+            note="a foreign funder's registry numbers by key: ein, uk_charity_no, oscr_no, rsin, iati_org_id, "
+                 "oecd_donor_code. Indian funders have none",
+            values=(),
+            required=False,
+        ),
         *_TAGS,
     ),
     "footprint": (_DISTRICT,),

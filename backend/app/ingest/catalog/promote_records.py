@@ -309,7 +309,10 @@ def merged_identity(
     vague = False
     for f in ranked:
         for k, v in f.items():
-            if k in _IDENTITY_META or v is None or v == "" or v == []:
+            if k in _IDENTITY_META or v is None or v == "" or v == [] or v == {}:
+                continue
+            if k == "external_ids":  # each number from the strongest source naming it
+                fields[k] = {**v, **fields.get(k, {})}
                 continue
             if k == "funder_type" and (v := current_funder_type(v)) == "other":
                 # 'other' says nothing fitted, so any real type, even from a weaker source, beats it.
@@ -349,6 +352,10 @@ def funder_from(row: dict[str, Any], findings: list[dict[str, Any]],
     old = _legacy_identifiers(legacy)
     cins = [c for c in map(normalise_cin, old.get("cin", [])) if CIN_FORMAT.fullmatch(c)]
     domains = old.get("domain", [])
+    for end in ("grant_size_min", "grant_size_max"):
+        m = ident.get(end)
+        if report is not None and m and m.get("currency", "INR") != "INR":
+            report["held"].append(f"{end}: {m['text']} is {m['currency']} with no fiscal year to convert it at")
     try:
         return FunderRecord(
             name=ident.get("name") or row["canonical_name"] or row["entity_name"],
@@ -362,6 +369,7 @@ def funder_from(row: dict[str, Any], findings: list[dict[str, Any]],
             money_origin_source=ident.get("money_origin_source"),
             parent_name=ident.get("parent_name"),
             cin=ident.get("cin") or (cins[0] if cins else None),
+            external_ids=ident.get("external_ids") or {},
             aliases=[*(ident.get("aliases") or []), *old.get("name", [])],
             intake_mode=ident.get("intake_mode"),
             funds_external=ident.get("funds_external"),

@@ -436,11 +436,21 @@ path, and `to_inr()` reads the same table for findings that have been through js
 
 The column contract everywhere is INR. ₹1 crore = 10,000,000.
 
+A foreign amount carries its `currency` (USD, GBP, EUR, JPY, or any currency the ECB quotes) and
+`unit: as_printed`, the full number.
+`.inr` and `to_inr()` return None for it, so it can never pass as rupees. Grant, spend and programme
+lines convert it at the fiscal year's RBI average (`core/fx.py`, RBI Handbook Table 133), or for another
+currency RBI's euro average over ECB's fiscal-year mean per euro (`core/fx_ecb.py`), into `amount`,
+and keep `amount_original`, `currency` and the rate (in `notes`) beside it. With no rate for the year,
+and on every other concept, the figure is held with its reason.
+
 ## Fiscal years
 
 `FY2024-25`, enforced by a CHECK on five tables and by the finding models. "FY 2025" in Indian CSR
 reporting means FY2024-25; an ambiguous year returns nothing rather than a guess. Never mix years
 in one record — recurrence across years is the signal, and collapsing them destroys it.
+A foreign report's calendar or tax year is written `CY2024`/`TY2024` and filed as FY2024-25 (#492's
+rule); the year as printed goes to `as_of`. A bare "2024" is still refused.
 
 ## What a run produces
 

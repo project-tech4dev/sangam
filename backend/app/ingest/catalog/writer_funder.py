@@ -78,7 +78,7 @@ async def write_funder(
     if match.resolved:
         existing = await (
             await conn.execute(
-                f"SELECT id, name, aliases, {', '.join(FUNDER_UPDATABLE)}, "
+                f"SELECT id, name, aliases, external_ids, {', '.join(FUNDER_UPDATABLE)}, "
                 "coalesce(profile ? 'funder_type_reviewed', false) AS type_reviewed FROM funders WHERE id = %s",
                 (match.entity_id,),
             )
@@ -93,7 +93,9 @@ async def write_funder(
             changes = {}
         held = list(existing["aliases"] or [])
         added = new_aliases(held, rec.aliases, existing["name"])
-        if not changes and not added:
+        # Registry numbers only grow, like aliases; a differing one was held by the caller.
+        ids = {k: v for k, v in rec.external_ids.items() if k not in (existing["external_ids"] or {})}
+        if not changes and not added and not ids:
             return "matched", match.entity_id, {}
         if gate and gate.plan:
             return "updated", match.entity_id, changes
@@ -102,6 +104,10 @@ async def write_funder(
         if "money_origin" in changes and rec.money_origin_source:
             sets.append("profile = coalesce(profile, '{}'::jsonb) || jsonb_build_object('money_origin_source', %s::text)")
             values.append(rec.money_origin_source)
+        if ids:
+            sets.append("external_ids = external_ids || %s::jsonb")
+            values.append(json.dumps(ids))
+            changes["external_ids"] = {"old": existing["external_ids"], "new": {**existing["external_ids"], **ids}}
         if added:
             sets.append("aliases = aliases || %s::text[]")
             values.append(added)
@@ -119,15 +125,15 @@ async def write_funder(
     slug = await free_slug(conn, slugify(rec.name))
     row = await (
         await conn.execute(
-            "INSERT INTO funders (slug, name, funder_type, website, india_csr, money_origin, profile, parent_id, cin, "
+            "INSERT INTO funders (slug, name, funder_type, website, india_csr, money_origin, profile, parent_id, cin, external_ids, "
             "aliases, intake_mode, funds_external, typical_duration_months, grant_size_min, "
             "grant_size_max, legal_form, founded_year, registered_address, registry_status, source_url, "
             "source_name, fetched_at, as_of, content_hash, extractor_version) "
-            "VALUES (%s, %s, %s, %s, %s, coalesce(%s, 'unknown'), %s::jsonb, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
+            "VALUES (%s, %s, %s, %s, %s, coalesce(%s, 'unknown'), %s::jsonb, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s, "
             "%s, %s, 'placeholder', %s, %s, %s, %s, %s, %s) RETURNING id",
             (slug, rec.name, rec.funder_type, rec.website, rec.india_csr, rec.money_origin,
              json.dumps({"money_origin_source": rec.money_origin_source} if rec.money_origin_source else {}),
-             parent_id, rec.cin,
+             parent_id, rec.cin, json.dumps(rec.external_ids),
              new_aliases([], rec.aliases, rec.name), rec.intake_mode, rec.funds_external,
              rec.typical_duration_months, rec.grant_size_min, rec.grant_size_max,
              rec.legal_form, rec.founded_year, rec.registered_address, rec.source_url, rec.source_name, rec.fetched_at, rec.as_of,
@@ -217,7 +223,7 @@ FUNDER_ACTIVITY_UPDATABLE = ("domain_tag_id", "theme_tag_id", "classified_by", "
                              "partner_csr1", "partner_kind", "outlay", "amount", "project_count",
                              "is_ongoing", "notes", "source_url", "source_name", "fetched_at", "as_of",
                              "start_date", "end_date", "relationship_status", "partner_org_id",
-                             "source_type", "evidence")
+                             "source_type", "evidence", "amount_original", "currency")
 
 
 FUNDER_LOCATION_KEY = ("funder_id", "location_id")
@@ -308,6 +314,7 @@ async def write_csr_spend(
         "classified_by": rec.classified_by, "classification_note": rec.classification_note,
         "implementation_mode": rec.implementation_mode, "partner_csr1": rec.partner_csr1,
         "outlay": rec.outlay, "amount": rec.amount, "project_count": rec.project_count,
+        "amount_original": rec.amount_original, "currency": rec.currency,
         "is_ongoing": rec.is_ongoing, "notes": rec.notes, "source_url": rec.source_url,
         "source_name": rec.source_name, "fetched_at": rec.fetched_at, "as_of": rec.as_of,
     }
@@ -366,6 +373,7 @@ async def write_partner(
         "partner_canonical": rec.partner_canonical or rec.partner_name,
         "partner_kind": rec.partner_kind, "partner_csr1": rec.partner_csr1, "partner_org_id": partner_org_id,
         "outlay": rec.outlay, "amount": rec.amount, "start_date": rec.start_date, "end_date": rec.end_date,
+        "amount_original": rec.amount_original, "currency": rec.currency,
         "relationship_status": rec.relationship_status, "notes": rec.notes,
         "source_url": rec.source_url, "source_name": rec.source_name,
         "fetched_at": rec.fetched_at, "as_of": rec.as_of,
@@ -398,6 +406,7 @@ async def write_programme_spend(
     proposed = {
         "domain_tag_id": domain_id, "theme_tag_id": theme_id, "classified_by": rec.classified_by,
         "classification_note": rec.classification_note, "amount": rec.amount, "notes": rec.notes,
+        "amount_original": rec.amount_original, "currency": rec.currency,
         "source_url": rec.source_url, "source_name": rec.source_name,
         "fetched_at": rec.fetched_at, "as_of": rec.as_of,
     }
