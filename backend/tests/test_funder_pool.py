@@ -41,11 +41,11 @@ class TestLoaderRows:
 
 
 class TestScoutRequest:
-    def test_names_the_funder_and_forbids_a_save(self):
+    def test_names_the_funder_and_leaves_the_save_to_scout(self):
         text = worker.request({"name": "Acme Ltd", "category": "indian_csr", "cin": None,
                                "signals": {"aliases": ["Acme"], "parent_name": "Acme Group"}})
         assert "Acme Ltd" in text and "Acme Group" in text and "indian csr" in text
-        assert "Do not save" in text
+        assert "save" not in text.lower()
 
     def test_aliases_read_as_a_list_not_python(self):
         text = worker.request({"name": "Acme", "category": "indian_csr", "cin": None,

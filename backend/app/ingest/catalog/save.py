@@ -211,8 +211,9 @@ async def coverage_view(slug: str, caller: CallerScope | None = None) -> dict[st
             entity = {**entity, "id": None}  # a funder the plan would add has no id to link to yet
     else:
         stage = "unsaved"
-    return coverage.view(row, stage=stage, report=report, entity=entity, reasons=reasons, held=held,
+    view = coverage.view(row, stage=stage, report=report, entity=entity, reasons=reasons, held=held,
                          questions=questions, changes=changes, before=before, after=after)
+    return {**view, "auto_save": row.get("auto_save")}
 
 
 async def review_view(slug: str, caller: CallerScope | None = None) -> dict[str, Any] | None:
@@ -269,9 +270,27 @@ class SaveRefused(Exception):
     """This caller may not save this research; the message says why, in the person's words."""
 
 
-async def save_to_catalog(slug: str, caller: CallerScope, decisions: dict[str, str] | None = None) -> list[dict[str, Any]]:
+def profile_share(rows: dict[str, int]) -> float:
+    """Share of topics with anything in Sangam: the Done screen's "profile complete" (done.ts `completeness`)."""
+    return sum(1 for n in rows.values() if n > 0) / len(rows) if rows else 0.0
+
+
+async def _under_floor(conn: Any, report: dict[str, Any], floor: float) -> str | None:
+    """Why this save leaves the profile too thin to keep, or None."""
+    entity = report.get("entity")
+    rows = await _rows_now(conn, entity["kind"], entity["id"]) if entity else None
+    if rows is None or profile_share(rows) >= floor:
+        return None
+    filled = sum(1 for n in rows.values() if n > 0)
+    return (f"{round(profile_share(rows) * 100)}% complete ({filled} of {len(rows)} topics), under the "
+            f"{round(floor * 100)}% an automatic save needs.")
+
+
+async def save_to_catalog(
+    slug: str, caller: CallerScope, decisions: dict[str, str] | None = None, *, floor: float | None = None
+) -> list[dict[str, Any]]:
     """Write saved research into the catalog, one transaction and one undoable promotion per row.
-    Raises LookupError with no research, SaveRefused when the caller's role may not save it."""
+    Raises LookupError with no research, SaveRefused when the caller may not save it or it ends under `floor`."""
     if not slug and not caller.is_staff:
         raise SaveRefused("promote one researched organisation at a time: pass its slug.")
     pool = get_pool()
@@ -290,6 +309,9 @@ async def save_to_catalog(slug: str, caller: CallerScope, decisions: dict[str, s
                     async with pool.connection() as conn, conn.transaction():
                         promotion = await undo.start(conn, row.get("id"), row["slug"], caller.user_id)
                         report = await promote(conn, row, gate=Gate(decisions or {}))
+                        # Raised inside the transaction, so a profile under the floor rolls back whole.
+                        if floor is not None and (thin := await _under_floor(conn, report, floor)):
+                            raise SaveRefused(thin)
                         await _record_save(conn, row, report)
                         report["promotion_id"] = promotion if await undo.finish(conn, promotion) else None
                     break

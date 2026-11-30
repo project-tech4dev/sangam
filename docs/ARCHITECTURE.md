@@ -95,8 +95,19 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 
 > `docs/INGEST.md` predates #192–#197 and is wrong in places (its header lists where).
 
-- **The person makes every choice.** `choose_sources` comes before any read, and `RunSources` refuses a read outside it;
-  `run_import_now` and every catalog-writer `promote_research` pause too.
+- **The person makes every choice but one.** `choose_sources` comes before any read, and `RunSources` refuses a read
+  outside it; `run_import_now` and every catalog-writer `promote_research` pause too. The exception is saving a new
+  organisation, below.
+- **A new organisation saves itself; anything a person must judge waits.** `AutoSave` (supervisor middleware) runs
+  `catalog/autosave.py` as each researcher returns: a funder or NGO Sangam already holds, a close name, one whose parent
+  Sangam cannot link yet (saving first would drop the link for good), or a save that
+  leaves the profile under `AUTO_SAVE_FLOOR` (30%, rolled back inside the save's transaction) is held for Review with
+  its reason in `entity_research.auto_save`. A close name goes to `catalog/identity.py`: one call on `IDENTITY_MODEL`
+  (blank = `RESEARCH_MODEL`), no web, comparing CIN, website, address and parent from public findings only: its reason
+  is stored on the shared research row. Only DIFFERENT saves, as a new
+  organisation, and only when it differs from every close candidate, not just the nearest; SAME and UNSURE wait. The
+  stored records are read first and the model is asked with no connection held. Its verdict is the `identity_verdict` Langfuse score. The floor binds only the automatic save; a person may save a thin profile.
+  `SCOUT_AUTO_SAVE=0` turns it off. A run with no user does not auto-save; the funder pool saves as its own user (`0069`).
 - **The supervisor never reads the web or writes catalog rows.** Researchers read; `catalog/writer*.py` writes, always with fixed
   SQL. The model never writes SQL here.
 - **The brief is the record** (`source-archive/entities/<slug>.md`, no table). Every run merges into it by `fact_key`; the
@@ -207,13 +218,18 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   The whole process runs at most `POOL_MAX_JOBS` (default 2) at once, whatever the categories' `max_parallel` add up to:
   one job peaked near 940 MiB, so `POOL_WORKER_MEM_LIMIT` (default 2g) rises with it, about 1g a job. A category's
   `max_parallel` defaults to 5 (`0067`), so on one machine `POOL_MAX_JOBS` is normally the limit that binds.
-- **`done` means research saved, not promoted.** The worker asks Scout to research and not save, and links the
-  `entity_research` row to the row's `ingest_runs` entry; a person promotes it from Review. A funder already in Sangam
-  is `skipped`; a close name, a CIN already on another funder, or research that did not find the funder is `needs_review`.
-  Only a researcher that saved counts, and research for other entities with none named for the row never gives it a CIN.
-  A close name a reviewer rejected is researched as its own funder; one they accepted is `skipped` with that funder.
-  Answering it puts every pool row of that name still parked as a close name back to `pending` (`answer_queue`),
-  since the worker claims nothing else, and gives back the attempt that claim spent.
+- **`done` means research saved; Scout's automatic save decides the rest.** The worker runs Scout as the pool worker's
+  user (`WORKER_USER_ID`, `0069`) and links the `entity_research` row to the row's `ingest_runs` entry. A new funder is
+  saved and its id goes on the row; one held is still `done`, with the hold reason in `last_error`, for Review. A funder
+  already in Sangam is `skipped`; a CIN already on another funder, or research that did not find the funder, is
+  `needs_review`. Only a researcher that saved counts, and research for other entities with none named for the row
+  never gives it a CIN or a funder.
+- **A close name is asked of the model before research** when the pool row has a CIN or website to compare, on its
+  name, CIN, website and parent against each candidate (`job.same_or_not`, `identity.against_all`): SAME is `skipped` with that funder, DIFFERENT from every candidate is researched,
+  anything else is `needs_review`. The answer is written to `resolution_queue` as accepted or rejected with the reason,
+  as a reviewer's would be; a reviewer's own answer is never asked again. Answering a parked close name puts every pool
+  row of that name still parked back to `pending` (`answer_queue`), since the worker claims nothing else, and gives
+  back the attempt that claim spent.
 - **The loader never resets progress.** A rerun of `make pool-load` updates name, rank, score, spend, signals and
   export version only; status, `funder_id`, `cin`, attempts and locks are the worker's.
 - **The pool is not Ask's.** `funder_pool`, `funder_ingest_settings` and `funder_pool_status` are in `KNOWN_EXCLUDED`;
