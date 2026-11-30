@@ -12,6 +12,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from app.ingest.brief import fact_key
+from app.ingest.catalog.matcher import name_key
 from app.ingest.catalog.rows import (
     CIN_FORMAT,
     ContactRecord,
@@ -301,9 +302,16 @@ def merged_identity(
     """Every identity finding as one (fields, anchor): lists unioned, each other field from the strongest source
     stating it. The anchor is the weakest source a field came from, so the record never outranks a value it holds."""
     ranked = sorted((f for f in findings if f.get("concept") == concept), key=_source_rank, reverse=True)
+    reasons = report["reasons"] if report is not None else []
+    # An identity whose parent is another identity here is a child (an India office), not this organisation.
+    names = {name_key(n) for f in ranked if (n := f.get("name"))}
+    children = [f for f in ranked if (p := f.get("parent_name")) and name_key(p) in names
+                and name_key(p) != name_key(f.get("name") or "")]
+    reasons.extend(f"{concept}: {f.get('name')!r} is a part of {f['parent_name']!r}, not merged into it "
+                   f"({f.get('source_url')})" for f in children)
+    ranked = [f for f in ranked if f not in children]
     if not ranked:
         return None
-    reasons = report["reasons"] if report is not None else []
     fields: dict[str, Any] = {k: [] for k in _IDENTITY_LISTS}
     used = [ranked[0]]
     vague = False

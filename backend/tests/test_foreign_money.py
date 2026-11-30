@@ -6,6 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.core import fx
+from app.ingest.catalog.promote_records import merged_identity
 from app.ingest.catalog.rows import FunderRecord, normalise_external_ids
 from app.ingest.research.finding_types import IdentityFinding, Money, PartnerFinding, to_inr
 
@@ -87,3 +88,17 @@ class TestExternalIds:
     def test_an_unknown_registry_is_refused(self):
         with pytest.raises(ValidationError):
             FunderRecord(name="Zz", external_ids={"ssn": "1"}, source_url="https://a.org")
+
+
+class TestAnIndiaArmIsNotMergedIntoItsParent:
+    def test_the_child_identity_is_reported_and_the_parent_keeps_its_name_and_ein(self):
+        parent = {"concept": "identity", "name": "Michael & Susan Dell Foundation", "external_ids": {"ein": "36-4336415"},
+                  "source_url": "https://dell.org/990-pf.pdf"}
+        child = {"concept": "identity", "name": "Michael & Susan Dell Foundation India LLP",
+                 "parent_name": "Michael & Susan Dell Foundation", "cin": "AAI-0398",
+                 "source_url": "https://www.zaubacorp.com/x"}
+        report = {"reasons": []}
+        fields, _ = merged_identity([child, parent], "identity", report)
+        assert fields["name"] == "Michael & Susan Dell Foundation" and "parent_name" not in fields
+        assert fields["external_ids"] == {"ein": "36-4336415"} and "cin" not in fields
+        assert any("India LLP" in r and "not merged" in r for r in report["reasons"])
