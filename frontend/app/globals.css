@@ -1425,6 +1425,8 @@ body:has(.import-shell) > footer { display: none; }
 .done-row-found { font-size: var(--fs-sm); color: var(--color-neutral-700); }
 .done-row-name { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: var(--fs-sm); }
 .done-row-name strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.done-row-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.done-row-note { font-size: var(--fs-xs); color: var(--color-neutral-700); text-wrap: pretty; }
 .done-cells { display: flex; gap: 2px; height: 16px; }
 .done-cells-topic { height: 12px; }
 .done-cell { flex: 1; border-radius: 2px; }

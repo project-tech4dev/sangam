@@ -355,6 +355,11 @@ class TestCoverageView:
         assert out["stage"] == "planned" and out["entity"] == {"id": None, "name": "Acme"}
         assert out["questions"] == 1 and out["before"]["csr_year"] == 0 and out["after"]["csr_year"] == 2
 
+    async def test_the_automatic_save_s_outcome_is_passed_on(self, monkeypatch, pool):
+        held = {"outcome": "held", "reason": "23% complete.", "at": "2026-11-30T10:00:00Z"}
+        rows(monkeypatch, {"slug": "arpan", "entity_kind": "org", "auto_save": held})
+        assert (await catalog_save.coverage_view("arpan", STAFF))["auto_save"] == held
+
     async def test_an_unsaved_ngo_has_no_numbers(self, monkeypatch, pool):
         rows(monkeypatch, {"slug": "arpan", "entity_kind": "org"})
         out = await catalog_save.coverage_view("arpan", STAFF)

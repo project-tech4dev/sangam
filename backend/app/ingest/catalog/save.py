@@ -211,8 +211,9 @@ async def coverage_view(slug: str, caller: CallerScope | None = None) -> dict[st
             entity = {**entity, "id": None}  # a funder the plan would add has no id to link to yet
     else:
         stage = "unsaved"
-    return coverage.view(row, stage=stage, report=report, entity=entity, reasons=reasons, held=held,
+    view = coverage.view(row, stage=stage, report=report, entity=entity, reasons=reasons, held=held,
                          questions=questions, changes=changes, before=before, after=after)
+    return {**view, "auto_save": row.get("auto_save")}
 
 
 async def review_view(slug: str, caller: CallerScope | None = None) -> dict[str, Any] | None:

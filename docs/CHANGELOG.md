@@ -140,6 +140,7 @@ Which PR brought each remaining migration: `0011`–`0019` #58 · `0020` #61 · 
 - 2026-11-30 · (unmerged) · Scout saves a new organisation itself as its researcher returns (`AutoSave`, `catalog/autosave.py`); one Sangam holds, a close name or a profile under 30% is held for Review with its reason in `entity_research.auto_save` (`0066`). `SCOUT_AUTO_SAVE`, `AUTO_SAVE_FLOOR`.
 - 2026-11-30 · (unmerged) · A close name before an automatic save is decided by one model call (`catalog/identity.py`, `IDENTITY_MODEL`): DIFFERENT saves it as new, SAME or UNSURE holds it; `identity_verdict` score; `make evals TAG=identity` on the pool's parked pairs and one rename.
 - 2026-11-30 · (unmerged) · The funder pool saves the funders it researches by the same rules, as its own user (`0067`), replacing #520's seven: a close name is asked of the model before research (SAME skipped, DIFFERENT researched, UNSURE `needs_review`), and a held save keeps its reason in `last_error`.
+- 2026-11-30 · (unmerged) · Scout's Done screen says under each name what the automatic save did: "Saved automatically", or "Held:" and why; a person's later save replaces the hold (`CoverageOut.auto_save`).
 
 ## Funder Match and the taxonomy
 
