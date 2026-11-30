@@ -216,10 +216,11 @@ class Gate:
         choice = self._same_or_not(item)
         return {"update": "update", "new": "insert", "skip": "skip"}.get(choice or "", "ask"), candidate["id"]
 
-    def on_entity(self, table: str, name: str, candidate: dict[str, Any]) -> str:
+    def on_entity(self, table: str, name: str, candidate: dict[str, Any], others: list[int] | None = None) -> str:
         """update | new | skip | ask, for research whose name only resembles a stored funder or NGO."""
         item = self._item(4, table, {"name": name}, row=_cite(table, candidate["id"]), column="name",
-                          stored_name=candidate["name"], new_name=name, score=candidate.get("score"))
+                          stored_name=candidate["name"], new_name=name, score=candidate.get("score"),
+                          candidates=[candidate["id"], *(others or [])])
         return self._same_or_not(item) or "ask"
 
     def _same_or_not(self, item: dict[str, Any]) -> str | None:

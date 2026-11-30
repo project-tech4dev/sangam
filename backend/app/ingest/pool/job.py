@@ -1,4 +1,4 @@
-"""One claimed pool row: resolve it against Sangam's funders, else research it with Scout and leave it for review."""
+"""One claimed pool row: resolve it against Sangam's funders, else research it with Scout, which saves a new one."""
 
 from __future__ import annotations
 
@@ -6,7 +6,8 @@ import json
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from app.ingest.catalog.matcher import resolve_funder
+from app.ingest.catalog import identity
+from app.ingest.catalog.matcher import Match, resolve_funder
 from app.ingest.catalog.writer_funder import cin_holder
 from app.ingest.pool import queue
 from app.ingest.runner import record_item
@@ -17,7 +18,7 @@ Research = Callable[[dict[str, Any]], Awaitable[list[dict[str, Any]]]]
 
 # Each slug's latest research, with the CIN its identity finding names.
 IDENTITY_CIN = """
-SELECT r.slug, r.entity_name, r.canonical_name, r.status, f->>'cin' AS cin
+SELECT r.slug, r.entity_name, r.canonical_name, r.status, r.auto_save, r.resolved_funder_id, f->>'cin' AS cin
   FROM entity_research r LEFT JOIN LATERAL jsonb_array_elements(r.findings) f ON f->>'concept' = 'identity'
  WHERE r.slug = ANY(%s)
    AND r.researched_on = (SELECT max(researched_on) FROM entity_research WHERE slug = r.slug)
@@ -34,6 +35,27 @@ SELECT slug FROM entity_research
 def method(match_method: str) -> str:
     """ingest_run_items.match_method has no 'website'; a website match is an identifier match there."""
     return "identifier" if match_method == "website" else match_method
+
+
+async def same_or_not(pool: Any, row: dict[str, Any], match: Match) -> tuple[identity.Verdict, int | None]:
+    """The model's answer for a close name; a row with no CIN or website has nothing to tell them apart by."""
+    signals = row["signals"] or {}
+    if not (row["cin"] or signals.get("website")):
+        return identity.Verdict(decision="UNSURE", reason="no CIN or website to compare."), None
+    pooled = {"name": row["name"], "cin": row["cin"], "website": signals.get("website"),
+              "parent_name": signals.get("parent_name"), "aliases": signals.get("aliases")}
+    verdict, same = await identity.against_all(pooled, "funders", [c["id"] for c in match.candidates], pool)
+    return verdict, same["id"] if same else None
+
+
+async def decided_by_model(conn: Any, row: dict[str, Any], status: str, funder_id: int | None, notes: str) -> None:
+    await conn.execute(
+        "INSERT INTO resolution_queue (raw_name, entity_kind, context, status, resolved_funder_id, notes, source) "
+        "VALUES (%s, 'funder', %s::jsonb, %s, %s, %s, %s) ON CONFLICT (entity_kind, raw_name, source) "
+        "DO UPDATE SET status = excluded.status, resolved_funder_id = excluded.resolved_funder_id, "
+        "notes = excluded.notes",
+        (row["name"], json.dumps({"pool_funder_id": row["pool_funder_id"], "category": row["category"]}),
+         status, funder_id, notes, SOURCE))
 
 
 async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[str, str | None]:
@@ -57,6 +79,18 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
                               match_score=match.score)
             await queue.finish(conn, row, "skipped", funder_id=prior["resolved_funder_id"])
             return "skipped", None
+        if match.method == "trigram" and decided == "pending" and match.candidates:
+            answer, same_id = await same_or_not(pool, row, match)
+            if same_id:
+                await decided_by_model(conn, row, "accepted", same_id, f"identity check: {answer.reason}")
+                await record_item(conn, run_id, SOURCE, "funder", "matched", subject=row["name"],
+                                  target_table="funders", target_id=str(same_id), match_method="trigram",
+                                  match_score=match.score)
+                await queue.finish(conn, row, "skipped", funder_id=same_id)
+                return "skipped", None
+            if answer.decision == "DIFFERENT":
+                await decided_by_model(conn, row, "rejected", None, f"identity check: {answer.reason}")
+                decided = "rejected"
         if match.method == "trigram" and decided != "rejected":  # a rejected close name is researched as its own funder
             reason = "a close name in Sangam; a person decides whether it is the same funder"
             await record_item(conn, run_id, SOURCE, "funder", "queued", reason=reason, subject=row["name"],
@@ -88,13 +122,22 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
             "WHERE slug = ANY(%s) AND researched_on = current_date AND run_id IS NULL", (run_id, slugs))
         found = pick(saved, row["name"])
         status, error = verdict(found)
-        holder = await cin_holder(conn, found["cin"]) if found["cin"] else None
+        auto = (found.get("auto_save") or {}) if status == "done" else {}
+        # A re-run of a funder an earlier attempt saved is held as "already in Sangam" and still names it.
+        funder_id = found.get("resolved_funder_id") if status == "done" else None
+        holder = await cin_holder(conn, found["cin"]) if found["cin"] and not funder_id else None
         if holder:
             status, error = "needs_review", f"CIN {found['cin']} is already on {holder['name']} [funder:{holder['id']}]"
-        await record_item(conn, run_id, SOURCE, "funder", "queued", reason=error or "research saved; waits for Review",
-                          subject=row["name"], target_table="entity_research", target_id=found["slug"],
-                          match_method="none")
-        await queue.finish(conn, row, status, cin=found["cin"], error=error)
+        elif auto.get("outcome") == "held":
+            error = f"held for Review: {auto.get('reason')}"
+        if auto.get("outcome") == "saved" and funder_id:
+            await record_item(conn, run_id, SOURCE, "funder", "added", subject=row["name"], target_table="funders",
+                              target_id=str(funder_id), match_method="none")
+        else:
+            await record_item(conn, run_id, SOURCE, "funder", "queued",
+                              reason=error or "research saved; waits for Review", subject=row["name"],
+                              target_table="entity_research", target_id=found["slug"], match_method="none")
+        await queue.finish(conn, row, status, funder_id=funder_id, cin=found["cin"], error=error)
     return status, error
 
 

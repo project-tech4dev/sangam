@@ -114,6 +114,8 @@ export type ResearchCoverage = {
   fields_filled: number;
   fields_total: number;
   concepts: CoverageConcept[];
+  /** What Scout's automatic save did; absent when it never ran on this research. */
+  auto_save?: { outcome: "saved" | "held"; reason: string; at: string } | null;
 };
 
 /** One workbook in a bucket; `path` is what choose_sources takes as a staff_path. */
