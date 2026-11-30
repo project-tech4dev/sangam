@@ -120,7 +120,8 @@ The design system's `readme.md` is the full statement. The ones most often neede
   fill carries white text and is `accent-750`. Muted text is sand-700. Lighter tints are fills
   only.
 - **Icons:** Lucide (`lucide-react`), sized, stroked and coloured by the `.icon` classes, never by
-  props. Text-like marks (⟨ ⟩ ✓ → ⌘↵) stay glyphs.
+  props. Text-like marks (⟨ ⟩ ✓ → ⌘↵) stay glyphs. A brand mark Lucide lacks (GitHub) is the brand's official
+  asset in `public/brand/`, drawn as a CSS mask (`.icon-brand-github`) so it follows the text colour.
 - **Layout:** one `--page-max` (1160px) column on every page; long text caps itself with
   `.measure` (72ch) rather than narrowing the page.
 - **Wording:** "CSO" in data and registry UI, "NGO" in marketing copy, "vetted" (never

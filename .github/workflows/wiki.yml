@@ -1,0 +1,38 @@
+# Publishes openwiki/ to GitHub Pages (wiki.asksangam.org) when a merge to master changes it.
+# Only the static export runs here; refreshing the pages is `make wiki-update`, which costs money.
+name: Wiki
+
+on:
+  push:
+    branches: [master]
+    paths: ["openwiki/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: wiki
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx -y openwiki@0.7.2 visualize openwiki --export _site
+        env:
+          OPENWIKI_TELEMETRY_DISABLED: "1"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

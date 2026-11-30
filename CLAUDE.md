@@ -62,7 +62,7 @@ make prune-checkpoints   # delete old subagent checkpoints; dry run unless APPLY
 make wiki-update         # refresh openwiki/ pages whose source changed (no model call when none did)
 make wiki-fix MSG="..."  # have OpenWiki correct a wrong page; never hand-edit openwiki/
 make wiki                # regenerate openwiki/ from scratch (~20 min, COSTS MONEY)
-make wiki-deploy         # publish openwiki/ to https://sangam-wiki.vercel.app (by hand, like the app)
+make wiki-preview        # view the wiki site locally; a merge publishes it to https://wiki.asksangam.org
 ```
 
 Running a piece outside Docker:
@@ -539,8 +539,8 @@ and `ngo-brief-for-funders` for a comparison across several), and **what the cat
 with it** (`catalog-mapping` before a write, `catalog-write-report` after). The two outer
 groups split by entity kind because the kinds genuinely differ; the record, the mapping and the report do not. **The pull pair is the researcher's contract**: they live under
 `skills/research/`, which `entity-researcher` declares and the supervisor's listing skips (that folder holds no
-`SKILL.md` itself). It reads the one for its kind with `read_file`, and `save_research` refuses a save that
-leaves a field with neither a finding nor a gap (`app/ingest/research/contract.py`). The other five are the supervisor's. Constraints never live there: progressive disclosure
+`SKILL.md` itself). It reads the one for its kind with `read_file`, and `save_research` saves a field left with neither a finding
+nor a gap as a `not_reached` gap, so a top-up asks for it again (`app/ingest/research/contract.py`). The other five are the supervisor's. Constraints never live there: progressive disclosure
 means the model chooses whether to load, and the money-unit rule, the entity-confirmation step and
 the access rules cannot be optional. `docs/SKILLS.md` has the mechanism, the discovery rules and
 the honest cost.

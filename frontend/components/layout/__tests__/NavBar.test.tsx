@@ -37,7 +37,13 @@ describe("NavBar", () => {
   });
 });
 
-it("Footer links to the terms", () => {
+it("Footer links to the terms, the repo and the wiki", () => {
   render(<Footer />);
   expect(screen.getByRole("link", { name: "Terms & Privacy" })).toHaveAttribute("href", "/terms");
+  for (const [name, href] of [["GitHub", "https://github.com/project-tech4dev/sangam"], ["OpenWiki", "https://wiki.asksangam.org"]]) {
+    const link = screen.getByRole("link", { name });
+    expect(link).toHaveAttribute("href", href);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  }
 });

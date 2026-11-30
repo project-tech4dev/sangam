@@ -438,7 +438,7 @@ async def research_goals(name: str, entity_kind: str, years: str = "", top_up: s
             "\nFields nothing can fill are as useful as fields you fill: say which you looked "
             "for and did not get, and record each with record_findings as a gap: blocked if the source "
             "could not be read, not_stated if it was read and does not say, not_reached if the run "
-            "stopped first. Every field gets a finding or a gap, or the save is refused."
+            "stopped first. A field left with neither is saved as not_reached: you never looked."
         )
         return "\n".join(out)
     except Exception as exc:
@@ -535,7 +535,7 @@ def _changes_next(slug: str, verdict: str | None, changed: list[str], saved: Any
                   opened: int = 0) -> str:
     """What the supervisor does with a free check's decision; it never waits on the person."""
     to_try = len(saved.to_try)
-    top_up = _top_up_task(saved, f"the {to_try} items research_goals will list") if to_try else ""
+    top_up = _top_up_task(saved, f"the {to_try} items research_goals will list") if saved.worth_a_run else ""
     if verdict == decision.NOTHING and unread and not opened:
         return (f"NEXT: none of its {unread} sources could be opened, so nothing was checked and it may be out of "
                 "date: research it in full as usual.")
