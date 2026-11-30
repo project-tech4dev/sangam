@@ -291,6 +291,14 @@ class TestMatch:
         theme_line = next(r for r in m.card if r.criterion == "theme")
         assert m.criteria[0].status == "partial" and theme_line.kind == "fit"
 
+    def test_a_shared_theme_with_no_programme_is_a_fit_line_and_a_separate_gap_line(self):
+        parent = themes({"theme-shg-empowerment"}, {"csr-education-and-livelihoods"}, {"domain-livelihoods"})
+        m = match(org(programs=[]), funder(themes=parent), PLACES, today=TODAY)
+        fits = [r.text for r in m.card if r.kind == "fit" and r.criterion == "theme"]
+        gaps = [r.text for r in m.card if r.kind == "gap" and r.criterion == "theme"]
+        assert fits and not fits[0].startswith("No programme recorded")
+        assert gaps and gaps[0].startswith("No programme recorded in")
+
     def test_nothing_in_common_is_not_scored_with_one_line(self):
         m = match(org(), funder(location_ids={5}, themes=themes({"theme-mch-nutrition"})), PLACES, today=TODAY)
         assert m.score is None and m.tier == "not_scored"

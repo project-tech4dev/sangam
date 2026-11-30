@@ -139,6 +139,7 @@ class Finding:
     line: str
     improve: list[str] = field(default_factory=list)
     not_judged: list[str] = field(default_factory=list)
+    gap: str = ""
 
 
 class Places:
@@ -248,8 +249,8 @@ def theme(org: OrgProfile, funder: FunderProfile) -> Finding:
         why, act = "no programmes recorded", f"Record the organisation's programmes in {what}"
     points, full = round(min(pts, rubric.THEME_NO_PROGRAMME) * mult), round(pts * mult)
     improve = [f"{act} (up to {full - points} points)."] if full > points else []
-    return _found("theme", points, f"{shared_as}: {what}; {why}; {focus_words}", cites,
-                  f"No programme recorded in {what}", improve=improve)
+    return _found("theme", points, f"{shared_as}: {what}; {why}; {focus_words}", cites, line, improve=improve,
+                  gap=f"No programme recorded in {what}")
 
 
 def geography(org: OrgProfile, funder: FunderProfile, places: Places) -> Finding:

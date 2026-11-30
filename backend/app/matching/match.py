@@ -20,8 +20,10 @@ def _card(findings: list[Finding], scored: bool) -> list[Reason]:
     fits = sorted(fit, key=lambda f: -f.criterion.points)[:2]
     lost = sorted((f for f in judged if f not in fit and f.criterion.status in ("partial", "fail")),
                   key=lambda f: f.criterion.points - f.criterion.max)[:2]
+    gaps = [(f.criterion.code, f.gap) for f in fit if f.gap]
+    gaps += [(f.criterion.code, f.line) for f in lost]
     return [*(Reason(kind="fit", criterion=f.criterion.code, text=f.line) for f in fits),
-            *(Reason(kind="gap", criterion=f.criterion.code, text=f.line) for f in lost)]
+            *(Reason(kind="gap", criterion=code, text=text) for code, text in gaps[:2])]
 
 
 def _summary(m: Match, org: OrgProfile) -> str:
