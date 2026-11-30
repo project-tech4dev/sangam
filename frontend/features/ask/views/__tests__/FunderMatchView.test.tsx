@@ -32,7 +32,11 @@ const row = (id: number, name: string, score: number | null, tier: MatchRow["tie
   score,
   prev_score: id === 1 ? 70 : null,
   tier,
-  card: { reasons: [{ kind: "fit", criterion: "theme", text: `${name} funds education` }, { kind: "gap", criterion: "geo", text: `${name} skips Assam` }] },
+  held_back: false,
+  hidden: false,
+  hidden_by: null,
+  hidden_at: null,
+  card: { judged: null, checks: [], reasons: [{ kind: "fit", criterion: "theme", text: `${name} funds education` }, { kind: "gap", criterion: "geo", text: `${name} skips Assam` }] },
 });
 
 const list = (over: Partial<MatchList> = {}): MatchList => ({
@@ -49,10 +53,12 @@ const list = (over: Partial<MatchList> = {}): MatchList => ({
   ...over,
 });
 
+const bucketBtn = (name: RegExp) => within(screen.getByRole("group", { name: "Show" })).getByRole("button", { name });
 const nav = { open: vi.fn(), list: vi.fn() };
 const route = (matches: MatchList | Error) =>
   call.mockImplementation(async (path: string, method?: string) => {
     if (path.startsWith("/api/funder-matches/runs")) return { run_id: "n", run_at: "x", funders_checked: 9, tiers: { strong: 2, medium: 3 } };
+    if (path.includes("/hidden/")) return undefined;
     if (path.endsWith("/detail")) throw new Error("no detail");
     if (path.startsWith("/api/funder-matches") && !method) {
       if (matches instanceof Error) throw matches;
@@ -72,50 +78,116 @@ describe("FunderMatchView", () => {
     route(list());
     render(<FunderMatchView orgs={ORGS} nav={nav} me={staff} />);
     expect(call).toHaveBeenCalledWith("/api/funder-matches?org=kabil");
-    expect(await screen.findByRole("article", { name: "Axis" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Axis/ })).toBeInTheDocument();
     expect(getMe).not.toHaveBeenCalled();
   });
 
-  it("ranks the strong and medium funders and folds the rest", async () => {
-    route(list());
+  it("lists the shortlist by rank and counts the Low and Hidden buckets", async () => {
+    route(list({ matches: [...list().matches, { ...row(5, "Gone", 70, "medium"), hidden: true, hidden_by: "Asha", hidden_at: "2026-10-02T00:00:00Z" }] }));
     render(<FunderMatchView orgs={ORGS} nav={nav} />);
-    expect(await screen.findByRole("article", { name: "Axis" })).toBeInTheDocument();
-    expect(screen.getByRole("article", { name: "Tata" })).toBeInTheDocument();
-    expect(screen.queryByRole("article", { name: "Weakly" })).toBeNull();
-    expect(within(screen.getByRole("article", { name: "Axis" })).getByText("▲ 12 since the last run")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Axis/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Tata/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Gone/ })).toBeNull();
+    expect(bucketBtn(/Low/)).toHaveTextContent("2");
+    expect(bucketBtn(/Hidden/)).toHaveTextContent("1");
     expect(screen.getByText(/Latest run .* 4 funders checked · 2 earlier runs/)).toBeInTheDocument();
-    expect(screen.getByText("2 of 2 scored funders · ranked by fit score, highest first")).toBeInTheDocument();
-    expect(screen.getByText(/Weak or no fit · 2 scored below 55/)).toBeInTheDocument();
-    expect(screen.getByText("Not scored")).toBeInTheDocument();
     expect(call).toHaveBeenCalledWith("/api/funder-matches?org=kabil");
     expect(screen.getByRole("combobox", { name: /Organisation · all/ })).toHaveValue("kabil");
+    await userEvent.click(bucketBtn(/Hidden/));
+    expect(screen.getByText("Hidden by Asha, 2 Oct 2026")).toBeInTheDocument();
+  });
+
+  it("caps the shortlist at 15 and pages a long bucket", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => row(i + 1, `Funder${String(i + 1).padStart(2, "0")}`, 90 - i, "strong"));
+    route(list({ matches: many }));
+    render(<FunderMatchView orgs={ORGS} nav={nav} />);
+    await screen.findByRole("button", { name: /Funder01/ });
+    expect(screen.getAllByRole("button", { expanded: false })).toHaveLength(15);
+    await userEvent.click(bucketBtn(/Strong/));
+    expect(screen.getAllByRole("button", { expanded: false })).toHaveLength(15);
+    expect(screen.getByRole("button", { name: /Show 5 more/ })).toBeInTheDocument();
+  });
+
+  it("opens one row at a time", async () => {
+    route(list());
+    render(<FunderMatchView orgs={ORGS} nav={nav} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Axis/ }));
+    expect(screen.getByRole("article", { name: "Axis" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Tata/ }));
+    expect(screen.queryByRole("article", { name: "Axis" })).toBeNull();
+    expect(screen.getByRole("article", { name: "Tata" })).toBeInTheDocument();
   });
 
   it("narrows by bucket, funder type and search", async () => {
     route(list());
     render(<FunderMatchView orgs={ORGS} nav={nav} />);
-    await screen.findByRole("article", { name: "Axis" });
-    await userEvent.click(screen.getByRole("button", { name: /Strong/ }));
-    expect(screen.queryByRole("article", { name: "Tata" })).toBeNull();
-    expect(screen.queryByText(/Weak or no fit/)).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: /All fits/ }));
+    await screen.findByRole("button", { name: /Axis/ });
+    await userEvent.click(bucketBtn(/Strong/));
+    expect(screen.queryByRole("button", { name: /Tata/ })).toBeNull();
+    await userEvent.click(bucketBtn(/Shortlist/));
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Funder type" }), "Private or family foundation");
-    expect(screen.queryByRole("article", { name: "Axis" })).toBeNull();
-    expect(screen.getByRole("article", { name: "Tata" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Axis/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Tata/ })).toBeInTheDocument();
     await userEvent.type(screen.getByRole("searchbox"), "zzz");
     expect(screen.getByText("No funders match these filters for KABIL.")).toBeInTheDocument();
+  });
+
+  it("filters by check state", async () => {
+    const m = list().matches;
+    m[0].card.checks = [{ key: "12a", state: "held" }];
+    m[1].card.checks = [{ key: "12a", state: "short" }];
+    route(list({ matches: m }));
+    render(<FunderMatchView orgs={ORGS} nav={nav} />);
+    await screen.findByRole("button", { name: /Axis/ });
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Checks" }), "missing");
+    expect(screen.queryByRole("button", { name: /Axis/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Tata/ })).toBeInTheDocument();
+  });
+
+  it("does not count an unreadable check as missing", async () => {
+    const m = list().matches;
+    m[0].card.checks = [{ key: "12a", state: "unreadable" }];
+    m[1].card.checks = [{ key: "12a", state: "short" }];
+    route(list({ matches: m }));
+    render(<FunderMatchView orgs={ORGS} nav={nav} />);
+    await screen.findByRole("button", { name: /Axis/ });
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Checks" }), "missing");
+    expect(screen.queryByRole("button", { name: /Axis/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Tata/ })).toBeInTheDocument();
+  });
+
+  it("leaves a row with no checks out of both check filters", async () => {
+    const m = list().matches;
+    m[0].card.checks = [{ key: "12a", state: "held" }];
+    m[1].card.checks = [{ key: "12a", state: "short" }];
+    route(list({ matches: m }));
+    render(<FunderMatchView orgs={ORGS} nav={nav} />);
+    await screen.findByRole("button", { name: /Axis/ });
+    for (const option of ["held", "missing"]) {
+      await userEvent.selectOptions(screen.getByRole("combobox", { name: "Checks" }), option);
+      expect(screen.queryByRole("button", { name: /Weakly/ })).toBeNull();
+    }
+  });
+
+  it("closes the open row when the bucket changes", async () => {
+    route(list());
+    render(<FunderMatchView orgs={ORGS} nav={nav} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Axis/ }));
+    await userEvent.click(bucketBtn(/Strong/));
+    await userEvent.click(bucketBtn(/Shortlist/));
+    expect(screen.queryByRole("article", { name: "Axis" })).toBeNull();
   });
 
   it("filters by whether a proposal was started", async () => {
     proposals.rows = [{ id: 7, org: { slug: "kabil" }, funder: { id: 10 } }];
     route(list());
     render(<FunderMatchView orgs={ORGS} nav={nav} />);
-    await screen.findByRole("article", { name: "Axis" });
+    await screen.findByRole("button", { name: /Axis/ });
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Proposal" }), "none");
-    expect(screen.queryByRole("article", { name: "Axis" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Axis/ })).toBeNull();
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Proposal" }), "has");
-    expect(screen.getByRole("article", { name: "Axis" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Continue proposal →" }));
+    await userEvent.click(screen.getByRole("button", { name: /Axis/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Open proposal →" }));
     expect(nav.open).toHaveBeenCalledWith(7);
   });
 
@@ -131,7 +203,7 @@ describe("FunderMatchView", () => {
   it("shows a failed rerun", async () => {
     route(list());
     render(<FunderMatchView orgs={ORGS} nav={nav} />);
-    await screen.findByRole("article", { name: "Axis" });
+    await screen.findByRole("button", { name: /Axis/ });
     call.mockRejectedValueOnce(new Error("Only stewards may run"));
     await userEvent.click(screen.getByRole("button", { name: "Rerun match" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Only stewards may run");
@@ -140,7 +212,7 @@ describe("FunderMatchView", () => {
   it("picks another organisation through the address", async () => {
     route(list());
     render(<FunderMatchView orgs={ORGS} nav={nav} />);
-    await screen.findByRole("article", { name: "Axis" });
+    await screen.findByRole("button", { name: /Axis/ });
     await userEvent.selectOptions(screen.getByRole("combobox", { name: /Organisation/ }), "seva");
     expect(setUrlParams).toHaveBeenCalledWith({ org: "seva" }, "replace");
   });
@@ -149,7 +221,7 @@ describe("FunderMatchView", () => {
     navigation.search = new URLSearchParams("org=seva");
     route(list({ org: { id: 2, slug: "seva", name: "Seva" } }));
     render(<FunderMatchView orgs={ORGS} nav={nav} />);
-    await screen.findByRole("article", { name: "Axis" });
+    await screen.findByRole("button", { name: /Axis/ });
     expect(call).toHaveBeenCalledWith("/api/funder-matches?org=seva");
   });
 
@@ -169,7 +241,7 @@ describe("FunderMatchView", () => {
     getMe.mockResolvedValue({ ...staff, is_staff: false, memberships: [{ org_id: 1, org_slug: "kabil", org_name: "KABIL", role: "member" }] });
     route(list({ may_run: false }));
     render(<FunderMatchView orgs={ORGS} nav={nav} />);
-    await screen.findByRole("article", { name: "Axis" });
+    await screen.findByRole("button", { name: /Axis/ });
     expect(screen.getByText("Your organisation")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Rerun/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Start a proposal" })).toBeNull();
@@ -201,5 +273,19 @@ describe("FunderMatchView", () => {
     getMe.mockRejectedValue(new Error("Sign in again"));
     render(<FunderMatchView orgs={ORGS} nav={nav} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Sign in again");
+  });
+
+  it("moves a hidden row to Hidden and a restored one back", async () => {
+    route(list());
+    render(<FunderMatchView orgs={ORGS} nav={nav} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Axis/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Hide/ }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Axis/ })).toBeNull());
+    expect(call).toHaveBeenCalledWith("/api/funder-matches/hidden/10?org=kabil", "PUT");
+    await userEvent.click(bucketBtn(/Hidden/));
+    await userEvent.click(screen.getByRole("button", { name: /Axis/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Restore/ }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Axis/ })).toBeNull());
+    expect(call).toHaveBeenCalledWith("/api/funder-matches/hidden/10?org=kabil", "DELETE");
   });
 });

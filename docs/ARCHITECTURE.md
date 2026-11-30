@@ -226,8 +226,13 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
 - **Judged in code, not by a model.** Two model-judged versions came first and were removed for running ~35 open-ended
   queries per subagent. A rule change is `rules.py`; a point value or tier is `rubric.py`.
 - **Unknown is not zero.** An unknown criterion leaves both earned and possible points; a funder sharing no place and no
-  theme gets no score.
-- **Theme compares the taxonomy tree**, not Darpan's sector tags.
+  theme gets no score. A score shows "judged on N of 100". One exception, set in the v3 design: a funder with no
+  recorded place scores 0 on geography, and the card says so.
+- **match-v3 has six criteria, out of 100**: theme 35, geography 30, population 5, relationship 10, funding size 15,
+  capacity 5. Eligibility is a check that earns nothing and is never a verdict. Strong needs 75 and 65 judged points.
+  Design and numbers: [2026-11-30-funder-match-v3](features/2026-11-30-funder-match-v3.md).
+- **Theme compares the taxonomy tree**, not Darpan's sector tags; the grain shared and the funder's focus set the points.
+- **Hiding a match is team-wide** and keyed by org and funder, not by run, so it survives a re-run and can be restored.
 - **A saved run is written by the people responsible for the org** — staff, or the org's admins and stewards — and no
   role may update or delete one.
 
@@ -249,7 +254,7 @@ Plans: [2026-10-15-rfp-watch](features/2026-10-15-rfp-watch.md), [2026-10-19-rfp
   subagent or interrupt, so Scout's tool set is unchanged. Staff only (`staff_only`). The CLI stays for staging.
 - **A call reaches an org through a shared domain, in one SQL insert** (`repositories/rfps.py::flag_matches`):
   both sides' tags roll up through `tags.parent_id` to a `domain`, and only orgs with members get rows. No score and
-  no match-v2: a call says little about place, size or eligibility that a person can't read faster on the card.
+  no match rubric: a call says little about place, size or eligibility that a person can't read faster on the card.
 - **Rows exist before anyone acts**, because `rfp_matches` RLS allows UPDATE only; Save and "Not for us" are an
   update to `saved` / `dismissed`, open to the org's members and admins and staff.
 - **`rfp_matches.status` belongs to the NGO**; matching inserts with `ON CONFLICT DO NOTHING`, so a re-run never

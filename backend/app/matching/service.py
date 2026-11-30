@@ -22,13 +22,15 @@ def rows(matches: list[Match]) -> list[dict]:
         out.append({
             "funder_id": m.funder_id,
             "score": m.score["of_100"] if scored else None,
-            "card": {"reasons": [r.model_dump() for r in m.card]},
+            "card": {"reasons": [r.model_dump() for r in m.card], "judged": m.score["judged_max"] if scored else None,
+                     "checks": [{"key": c.key, "state": c.state} for c in m.checks]},
             "detail": {
                 "summary": m.summary,
                 "criteria": [c.model_dump() for c in m.criteria] if scored else [],
                 "score": m.score,
                 "not_judged": m.not_judged if scored else [],
                 "improve": m.improve,
+                "checks": [c.model_dump() for c in m.checks],
             },
         })
     return out

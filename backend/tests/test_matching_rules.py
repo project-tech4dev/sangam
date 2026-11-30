@@ -1,10 +1,11 @@
-"""Each match-v2 criterion from fixed profiles, and the pair's card and score."""
+"""Each match-v3 criterion from fixed profiles, and the pair's card and score."""
 
 from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
 
+from app.matching import rubric
 from app.matching.match import match
 from app.matching.rules import (
     FunderProfile,
@@ -16,9 +17,10 @@ from app.matching.rules import (
     Program,
     Themes,
     capacity,
-    eligibility,
+    checks,
     funding_size,
     geography,
+    judge,
     relationship,
     theme,
 )
@@ -38,13 +40,13 @@ def held(status="registered", evidence="evidenced", source="registry", valid_unt
     return Identifier(status, "X123", True, valid_until, evidence, source)
 
 
-def themes(themes=(), clauses=(), domains=()) -> Themes:
-    return Themes(frozenset(themes), frozenset(clauses), frozenset(domains))
+def themes(themes=(), clauses=(), domains=(), sub_themes=()) -> Themes:
+    return Themes(frozenset(themes), frozenset(clauses), frozenset(domains), frozenset(sub_themes))
 
 
 # A sub-theme as the repository expands it: its theme, its domain and its Schedule VII clauses.
-SHG = themes({"sub_theme-institution-building", "theme-shg-empowerment"},
-             {"csr-education-and-livelihoods", "csr-gender-equality-and-inequality"}, {"domain-livelihoods"})
+SHG = themes({"theme-shg-empowerment"}, {"csr-education-and-livelihoods", "csr-gender-equality-and-inequality"},
+             {"domain-livelihoods"}, {"sub_theme-institution-building"})
 LABELS = {"sub_theme-institution-building": "Institution building", "theme-shg-empowerment": "Economic empowerment of SHGs",
           "csr-education-and-livelihoods": "Education and livelihoods", "domain-livelihoods": "Livelihoods"}
 
@@ -66,86 +68,171 @@ def points(finding):
 
 
 class TestTheme:
-    def test_shared_tag_with_a_programme_in_it_is_full(self):
-        assert points(theme(org(), funder())) == (25, "met")
+    def test_shared_sub_theme_with_a_programme_in_it_is_full(self):
+        f = theme(org(), funder())
+        assert points(f) == (35, "met")
+        assert f.line == "Shared sub-theme: Institution building"
 
-    def test_shared_tag_without_a_programme_is_partial_and_says_what_to_do(self):
+    def test_shared_sub_theme_without_a_programme_is_capped_and_says_what_to_do(self):
         f = theme(org(programs=[]), funder())
-        assert points(f) == (15, "partial")
-        assert "up to 10 points" in f.improve[0]
+        assert points(f) == (21, "partial")
+        assert "up to 14 points" in f.improve[0]
 
     def test_both_tagged_nothing_shared_fails_and_one_side_untagged_is_unknown(self):
         health = themes({"theme-mch-nutrition"}, {"csr-hunger-poverty-health"}, {"domain-health"})
         assert points(theme(org(), funder(themes=health))) == (0, "fail")
         assert points(theme(org(themes=Themes()), funder())) == (None, "unknown")
 
-    def test_a_funder_theme_meets_the_org_sub_theme_under_it(self):
+    def test_theme_v3_shared_parent_theme_only(self):
         f = theme(org(), funder(themes=themes({"theme-shg-empowerment"}, (), {"domain-livelihoods"})))
-        assert points(f) == (25, "met")
-        assert "Economic empowerment of SHGs" in f.line
+        assert points(f) == (17, "partial")
+        assert f.line == "Shared theme: Economic empowerment of SHGs"
 
-    def test_a_shared_clause_alone_is_partial(self):
-        # The funder's only tag is the clause its CSR filing named; the org's sub-theme links to it.
+    def test_theme_v3_shared_clause_only(self):
         f = theme(org(), funder(themes=themes((), {"csr-education-and-livelihoods"})))
-        assert points(f) == (15, "partial")
+        assert points(f) == (11, "partial")
         assert f.line == "Same Schedule VII clause: Education and livelihoods"
 
-    def test_a_shared_domain_alone_is_weaker_still(self):
+    def test_theme_v3_shared_domain_only(self):
         f = theme(org(), funder(themes=themes((), (), {"domain-livelihoods"})))
-        assert points(f) == (10, "partial")
+        assert points(f) == (5, "partial")
         assert f.improve == []
 
     def test_others_is_never_a_shared_area_and_alone_is_not_recorded(self):
         others = themes((), (), {"domain-others"})
         assert points(theme(org(themes=SHG | others), funder(themes=others))) == (None, "unknown")
-        gbv = themes({"sub_theme-gender-based-violence", "theme-gender-rights"}, (), {"domain-others"})
+        gbv = themes({"theme-gender-rights"}, (), {"domain-others"}, {"sub_theme-gender-based-violence"})
         assert points(theme(org(themes=gbv), funder(themes=others | themes({"theme-mch-nutrition"})))) == (0, "fail")
 
-    def test_untagged_programmes_cap_a_shared_theme(self):
+    def test_untagged_programmes_cap_a_shared_sub_theme(self):
         f = theme(org(programs=[Program(12, "Women's collectives")]), funder())
-        assert points(f) == (15, "partial")
+        assert points(f) == (21, "partial")
         assert "not tagged with a theme" in f.criterion.note
+
+    def test_theme_v3_focus_by_share_of_spend(self):
+        def with_share(pct):
+            return funder(spend_lines=[(Decimal(pct), SHG)], tagged_spend=Decimal(100))
+        f = theme(org(), with_share(10))
+        assert points(f) == (21, "partial")
+        assert "10% of its recorded spend" in f.criterion.note
+        assert points(theme(org(), with_share(2))) == (10, "partial")
+
+    def test_theme_v3_clause_spend_counts_toward_the_share(self):
+        line = (Decimal(30), themes((), {"csr-education-and-livelihoods"}))
+        assert points(theme(org(), funder(spend_lines=[line], tagged_spend=Decimal(100)))) == (35, "met")
+
+    def test_theme_v3_spend_counts_at_the_shared_grain(self):
+        # Only the clause is shared, so a line tagged with another theme under that clause still counts.
+        org_side = themes({"theme-a"}, {"csr-x"}, (), {"sub_theme-a"})
+        line = (Decimal(30), themes({"theme-b"}, {"csr-x"}, (), {"sub_theme-b"}))
+        f = theme(org(themes=org_side, programs=[Program(1, "P", org_side)]),
+                  funder(themes=themes({"theme-b"}, {"csr-x"}, (), {"sub_theme-b"}), spend_lines=[line],
+                         tagged_spend=Decimal(100)))
+        assert "30% of its recorded spend" in f.criterion.note
+
+    def test_theme_v3_a_line_tagged_at_the_parent_theme_counts_for_a_shared_sub_theme(self):
+        # More detail on the funder must never lower its score: the parent-theme line is spend on the sub-theme's theme.
+        line = (Decimal(30), themes({"theme-shg-empowerment"}, {"csr-education-and-livelihoods"}, {"domain-livelihoods"}))
+        f = theme(org(), funder(spend_lines=[line], tagged_spend=Decimal(100)))
+        assert points(f) == (35, "met")
+        assert "30% of its recorded spend" in f.criterion.note
+
+    def test_theme_v3_breadth_when_nothing_is_tagged_with_spend(self):
+        f = theme(org(), funder(sub_theme_count=13))
+        assert points(f) == (21, "partial")
+        assert "13 sub-themes" in f.criterion.note
+
+    def test_theme_v3_spend_lines_without_tags_leave_breadth_to_decide(self):
+        assert points(theme(org(), funder(sub_theme_count=3, tagged_spend=Decimal(0)))) == (35, "met")
+
+    def test_theme_v3_no_programme_in_the_sub_theme_caps_at_21(self):
+        other = themes({"theme-other"}, (), (), {"sub_theme-other"})
+        f = theme(org(programs=[Program(12, "Other", other)]),
+                  funder(spend_lines=[(Decimal(30), SHG)], tagged_spend=Decimal(100)))
+        assert points(f) == (21, "partial")
+        assert f.improve == ["Record a programme in Institution building (up to 14 points)."]
 
 
 class TestGeography:
-    def test_district_state_and_india(self):
-        assert points(geography(org(), funder(), PLACES)) == (15, "met")
-        assert points(geography(org(), funder(location_ids={4}), PLACES)) == (12, "met")
-        assert points(geography(org(), funder(location_ids={1}), PLACES)) == (6, "partial")
+    def test_geography_v3_district_state_and_india(self):
+        assert points(geography(org(), funder(), PLACES)) == (30, "met")
+        assert points(geography(org(), funder(location_ids={4}), PLACES)) == (24, "met")
+        assert points(geography(org(), funder(location_ids={1}), PLACES)) == (5, "partial")
 
-    def test_no_shared_place_fails_and_none_recorded_is_unknown(self):
+    def test_geography_v3_state_credit_falls_with_the_orgs_spread(self):
+        many = Places([Location(1, "country", "India", None)]
+                      + [Location(10 + i, "state", f"S{i}", 1) for i in range(9)]
+                      + [Location(30 + i, "district", f"D{i}", 10 + i) for i in range(9)])
+        two = org(location_ids={10, 11})
+        five = org(location_ids={10, 11, 12, 13, 14})
+        nine_by_district = org(location_ids={30 + i for i in range(9)})
+        assert points(geography(two, funder(location_ids={10}), many)) == (24, "met")
+        assert points(geography(five, funder(location_ids={10}), many)) == (18, "partial")
+        assert points(geography(nine_by_district, funder(location_ids={10}), many)) == (12, "partial")
+
+    def test_geography_v3_region_containing_the_orgs_state(self):
+        regional = Places([Location(1, "country", "India", None), Location(2, "state", "Assam", 6),
+                           Location(3, "district", "Udalguri", 2), Location(6, "region", "North East", 1)])
+        assert points(geography(org(), funder(location_ids={6}), regional)) == (5, "partial")
+
+    def test_geography_v3_funder_with_no_place_scores_zero(self):
+        f = geography(org(), funder(location_ids=set()), PLACES)
+        assert points(f) == (0, "fail")
+        assert f.line == "Location not recorded"
+        assert f.criterion.note == "the funder has no recorded place"
+        assert f.criterion.cites == ["[org:9]", "[funder:7]"]
+
+    def test_geography_v3_no_shared_place_fails_and_an_org_with_no_place_is_unknown(self):
         assert points(geography(org(), funder(location_ids={5}), PLACES)) == (0, "fail")
         assert points(geography(org(location_ids=set()), funder(), PLACES)) == (None, "unknown")
 
 
-class TestEligibility:
-    def test_a_claimed_credential_counts_and_names_its_claimant(self):
+def states(o, f=None, **kw):
+    found, not_judged = checks(o, f or funder(**kw), today=TODAY)
+    return {c.key: c.state for c in found}, found, not_judged
+
+
+class TestChecks:
+    def test_a_claimed_credential_is_held_and_names_its_claimant(self):
         o = org(identifiers={"12a": [held(evidence="claimed", source="website")], "80g": [held()],
                              "csr1": [held()]}, financials=[("FY2024-25", True), ("FY2023-24", True), ("FY2022-23", True)])
-        f = eligibility(o, funder(), today=TODAY)
-        assert points(f) == (20, "met")
-        assert "claimed by website" in f.criterion.note
+        st, found, _ = states(o)
+        assert set(st.values()) == {"held"}
+        assert "claimed by website" in found[0].note and found[0].action is None
 
-    def test_a_lapsed_or_missing_item_earns_nothing(self):
-        o = org(identifiers={"12a": [held(valid_until=date(2025, 3, 31))], "80g": [held()]})
-        f = eligibility(o, funder(), today=TODAY)
-        assert points(f) == (5, "partial")  # 80G only, of 12A, 80G, audits, CSR-1
-        assert "lapsed" in f.criterion.note
+    def test_a_held_12a_with_nothing_else_recorded(self):
+        st, found, _ = states(org(identifiers={"12a": [held()]}))
+        assert st == {"12a": "held", "80g": "not_recorded", "audits": "not_recorded", "csr1": "not_recorded"}
+        assert found[1].action == "Record the 80G registration"
 
-    def test_an_unreadable_registry_is_left_out_of_the_count(self):
-        o = org(identifiers={"12a": [Identifier("check_blocked", None, True, None, None, None)], "80g": [held()]})
-        f = eligibility(o, funder(funder_type="private_foundation", section_135_bound=False), today=TODAY)
-        assert points(f) == (10, "partial")  # 80G of 80G and audits
-        assert any("could not be read" in n for n in f.not_judged)
+    def test_lapsed_applied_not_found_and_part_audited_are_short(self):
+        o = org(identifiers={"12a": [held(valid_until=date(2025, 3, 31))], "80g": [Identifier("applied", None, True, None, None, None)],
+                             "csr1": [Identifier("not_found", None, True, None, None, None)]},
+                financials=[("FY2024-25", True)])
+        st, found, _ = states(o)
+        assert set(st.values()) == {"short"}
+        assert "lapsed" in found[0].note
 
-    def test_an_untyped_funder_does_not_count_csr1_and_says_so(self):
-        o = org(identifiers={"12a": [held()], "80g": [held()]})
-        f = eligibility(o, funder(funder_type=None, section_135_bound=None), today=TODAY)
-        assert points(f) == (13, "partial")
-        assert any("CSR Form 1" in n for n in f.not_judged)
+    def test_an_unreadable_registry_is_unreadable(self):
+        o = org(identifiers={"12a": [Identifier("check_blocked", None, True, None, None, None)],
+                             "80g": [held(), held(status="cancelled")]})
+        st, _, _ = states(o, funder_type="private_foundation", section_135_bound=False)
+        assert st == {"12a": "unreadable", "80g": "unreadable", "audits": "not_recorded"}
 
-    def test_nothing_recorded_is_unknown(self):
-        assert points(eligibility(org(), funder(), today=TODAY)) == (None, "unknown")
+    def test_fcra_is_checked_only_for_foreign_or_mixed_money(self):
+        o = org(identifiers={"fcra": [held()]})
+        assert states(o, money_origin="foreign")[0]["fcra"] == "held"
+        assert states(o, money_origin="mixed")[0]["fcra"] == "held"
+        assert "fcra" not in states(o, money_origin="domestic")[0]
+
+    def test_an_untyped_funder_has_no_csr1_check_and_says_so(self):
+        st, _, not_judged = states(org(), funder_type=None, section_135_bound=None)
+        assert "csr1" not in st
+        assert any("CSR Form 1" in n for n in not_judged)
+
+    def test_the_funders_own_bars_are_not_judged(self):
+        _, _, not_judged = states(org(), funder(bars=[(5, "Must have 3 years")]))
+        assert any("document 5" in n for n in not_judged)
 
 
 class TestFunderSide:
@@ -157,8 +244,8 @@ class TestFunderSide:
 
     def test_funding_size_against_income(self):
         o = org(total_income=Decimal(5_000_000))
-        assert points(funding_size(o, funder(grant_size_min=Decimal(1_000_000)))) == (10, "met")
-        assert points(funding_size(o, funder(grant_size_min=Decimal(8_000_000)))) == (5, "partial")
+        assert points(funding_size(o, funder(grant_size_min=Decimal(1_000_000)))) == (15, "met")
+        assert points(funding_size(o, funder(grant_size_min=Decimal(8_000_000)))) == (8, "partial")
         assert points(funding_size(o, funder(grant_size_min=Decimal(20_000_000)))) == (0, "fail")
         assert points(funding_size(o, funder())) == (None, "unknown")
 
@@ -173,9 +260,44 @@ class TestMatch:
     def test_score_card_and_order(self):
         m = match(org(), funder(), PLACES, today=TODAY)
         assert m.criteria[0].code == "theme"
-        assert m.score == {"earned": 40, "judged_max": 50, "of_100": 80}  # theme 25, geography 15, relationship 0
+        assert m.score == {"earned": 65, "judged_max": 75, "of_100": 87}
         assert m.tier == "strong"
         assert [r.kind for r in m.card] == ["fit", "fit", "gap"]
+
+    def test_judge_returns_the_six_criteria_in_order(self):
+        assert [f.criterion.code for f in judge(org(), funder(), PLACES, today=TODAY)] == list(rubric.CRITERIA)
+
+    def test_the_summary_lists_checks_and_a_thin_strong_score_is_held_back(self):
+        m = match(org(identifiers={"12a": [held()]}, population={"p"}), funder(population={"p"}, location_ids={3}),
+                  PLACES, today=TODAY)
+        assert "Checks on record: 12A held; 80G not recorded" in m.summary
+        assert m.score["judged_max"] == 80 and m.tier == "strong"
+        m30 = match(org(partner_lines=[PartnerLine(41, 7, "concluded")], themes=themes(), programs=[]),
+                    funder(themes=themes(), location_ids={3}), PLACES, today=TODAY)
+        assert m30.score["judged_max"] == 40 and m30.score["of_100"] == 100
+        assert m30.tier == "medium" and "Judged on 40 of 100 points" in m30.summary
+
+    def test_each_unjudged_criterion_says_what_would_let_it_count_after_the_orgs_own_actions(self):
+        m = match(org(), funder(), PLACES, today=TODAY)
+        unknown = [c for c in m.criteria if c.points is None]
+        assert m.improve[0].startswith("Record any contact with")  # the brief quotes the first action
+        assert unknown and m.improve[-len(unknown):] == [
+            f"{c.note[0].upper()}{c.note[1:]}: once recorded, {c.label.lower()} ({c.max} points) can be judged."
+            for c in unknown]
+
+    def test_a_partly_shared_theme_reads_as_a_fit_not_a_gap(self):
+        parent = themes({"theme-shg-empowerment"}, {"csr-education-and-livelihoods"}, {"domain-livelihoods"})
+        m = match(org(), funder(themes=parent), PLACES, today=TODAY)
+        theme_line = next(r for r in m.card if r.criterion == "theme")
+        assert m.criteria[0].status == "partial" and theme_line.kind == "fit"
+
+    def test_a_shared_theme_with_no_programme_is_a_fit_line_and_a_separate_gap_line(self):
+        parent = themes({"theme-shg-empowerment"}, {"csr-education-and-livelihoods"}, {"domain-livelihoods"})
+        m = match(org(programs=[]), funder(themes=parent), PLACES, today=TODAY)
+        fits = [r.text for r in m.card if r.kind == "fit" and r.criterion == "theme"]
+        gaps = [r.text for r in m.card if r.kind == "gap" and r.criterion == "theme"]
+        assert fits and not fits[0].startswith("No programme recorded")
+        assert gaps and gaps[0].startswith("No programme recorded in")
 
     def test_nothing_in_common_is_not_scored_with_one_line(self):
         m = match(org(), funder(location_ids={5}, themes=themes({"theme-mch-nutrition"})), PLACES, today=TODAY)
@@ -201,11 +323,12 @@ class TestTaxonomyExpansion:
         return Taxonomy(list(self.TAGS), list(self.LINKS))
 
     def test_a_sub_theme_brings_its_theme_domain_and_own_clauses_only(self):
-        assert self.tax().themes([3]) == themes({"sub_theme-apprenticeships", "theme-skilling"},
-                                                {"csr-education-and-livelihoods"}, {"domain-livelihoods"})
+        assert self.tax().themes([3]) == Themes(frozenset({"theme-skilling"}), frozenset({"csr-education-and-livelihoods"}),
+                                                frozenset({"domain-livelihoods"}), frozenset({"sub_theme-apprenticeships"}))
+        assert self.tax().themes([2]).sub_themes == frozenset()
 
     def test_a_theme_reaches_every_clause_its_sub_themes_do(self):
         got = self.tax().themes([2])
         assert got.clauses == {"csr-education-and-livelihoods", "csr-rural-development"}
         clause_only = funder(themes=themes((), {"csr-education-and-livelihoods"}))
-        assert points(theme(org(themes=got, programs=[Program(12, "Skilling", got)]), clause_only)) == (15, "partial")
+        assert points(theme(org(themes=got, programs=[Program(12, "Skilling", got)]), clause_only)) == (11, "partial")

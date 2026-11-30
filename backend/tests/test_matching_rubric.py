@@ -1,4 +1,4 @@
-"""match-v2 arithmetic: unknown is left out, never zero; no shared place or theme is no score."""
+"""match-v3 arithmetic: unknown is left out, never zero; no shared place or theme is no score."""
 
 from __future__ import annotations
 
@@ -10,41 +10,48 @@ from pydantic import ValidationError
 from app.matching import rubric
 from app.matching.assessment import Criterion
 
-SPEC_EXAMPLE = {
-    "theme": 22, "geography": 12, "population": 13, "eligibility": 14,
-    "relationship": 0, "funding_size": None, "capacity": 5,
-}
+SPEC_EXAMPLE = {"theme": 22, "geography": 12, "population": 4, "relationship": 0, "funding_size": None, "capacity": 5}
 
 
-def test_the_specs_worked_example_scores_66_of_90_as_73():
-    assert rubric.score(SPEC_EXAMPLE) == {"earned": 66, "judged_max": 90, "of_100": 73}
+def test_maxima_and_score():
+    assert {c: m for c, (_, m) in rubric.CRITERIA.items()} == {
+        "theme": 35, "geography": 30, "population": 5, "relationship": 10, "funding_size": 15, "capacity": 5}
+    assert rubric.TOTAL == 100 and rubric.RUBRIC_VERSION == "match-v3"
+    # An unknown criterion is left out of the total, never scored zero.
+    assert rubric.score(SPEC_EXAMPLE) == {"earned": 43, "judged_max": 85, "of_100": 51}
+    only_theme = dict.fromkeys(rubric.CRITERIA, None) | {"theme": 35}
+    assert rubric.score(only_theme) == {"earned": 35, "judged_max": 35, "of_100": 100}
+    # No shared place or theme is no score.
+    assert rubric.score(SPEC_EXAMPLE | {"theme": None, "geography": None}) is None
+    assert rubric.score(SPEC_EXAMPLE | {"theme": 0, "geography": 0}) is None
 
 
-def test_an_unknown_criterion_is_left_out_not_scored_zero():
-    points = dict.fromkeys(rubric.CRITERIA, None) | {"theme": 25}
-    assert rubric.score(points) == {"earned": 25, "judged_max": 25, "of_100": 100}
-
-
-@pytest.mark.parametrize("overlap", [{"theme": None, "geography": None}, {"theme": 0, "geography": 0}])
-def test_no_shared_place_or_theme_is_no_score(overlap):
-    assert rubric.score(SPEC_EXAMPLE | overlap) is None
-
-
-@pytest.mark.parametrize(("of_100", "tier"), [
-    (75, "strong"), (74, "medium"), (55, "medium"), (54, "weak"), (0, "weak"), (None, "not_scored"),
+@pytest.mark.parametrize(("of_100", "judged", "tier", "held"), [
+    (75, None, "strong", False), (74, None, "medium", False), (55, None, "medium", False),
+    (54, None, "weak", False), (0, None, "weak", False), (None, None, "not_scored", False),
+    (88, 70, "strong", False), (88, 65, "strong", False), (88, 64, "medium", True),
+    (75, 64, "medium", True), (74, 10, "medium", False), (60, 30, "medium", False), (54, 70, "weak", False),
 ])
-def test_tier_thresholds(of_100, tier):
-    assert rubric.tier(of_100) == tier
+def test_tier_and_held_back(of_100, judged, tier, held):
+    assert rubric.tier(of_100, judged) == tier
+    assert rubric.held_back(of_100, judged) is held
 
 
-@pytest.mark.parametrize(("points", "status"), [(15, "met"), (12, "met"), (11, "partial"), (0, "fail"), (None, "unknown")])
-def test_status_comes_from_points(points, status):
-    assert rubric.status_for(points, 15) == status
+def test_status_and_state_points():
+    assert [rubric.status_for(p, 15) for p in (15, 12, 11, 0, None)] == ["met", "met", "partial", "fail", "unknown"]
+    assert [rubric.state_points(n) for n in (1, 3, 4, 8, 9)] == [24, 24, 18, 18, 12]
 
 
-def test_fiscal_years_parse_and_the_window_is_the_last_three_completed():
-    assert rubric.fy_start("FY2023-24") == 2023
-    assert rubric.fy_start(None) is None
+def test_focus():
+    cases = [(0.20, 99, 1.0), (0.19, 0, 0.6), (0.05, 0, 0.6), (0.049, 0, 0.3),
+             (None, 5, 1.0), (None, 6, 0.8), (None, 12, 0.8), (None, 13, 0.6), (None, 0, 1.0)]
+    assert [rubric.focus(share, n)[0] for share, n, _ in cases] == [m for _, _, m in cases]
+    assert rubric.focus(0.34, 0)[1] == "34% of its recorded spend"
+    assert rubric.focus(None, 9)[1] == "tagged with 9 sub-themes"
+
+
+def test_fiscal_years_and_capacity_window():
+    assert rubric.fy_start("FY2023-24") == 2023 and rubric.fy_start(None) is None
     assert list(rubric.capacity_window(date(2026, 10, 10))) == [2023, 2024, 2025]
     assert list(rubric.capacity_window(date(2026, 3, 31))) == [2022, 2023, 2024]
 

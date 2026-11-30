@@ -100,3 +100,30 @@ def test_not_scored_keeps_unknown_apart_from_nothing_shared(funders):
     assert "not scored, nothing in common recorded: Funder 2 [funder:2]" in reply
     assert "not scored, the funder has nothing recorded (unknown, not a poor fit): Funder 1 [funder:1]" in reply
     assert "scored 1: 1 medium · not scored 2" in reply
+
+
+def test_a_funder_reply_names_its_checks_as_earning_no_points(funders):
+    from app.matching.assessment import Check
+
+    def with_checks(m):
+        return m.model_copy(update={"checks": [Check(key="12a", label="12A", state="held", note="n"),
+                                               Check(key="80g", label="80G", state="not_recorded", note="n")]})
+
+    m = with_checks(_match(2, 0.5))
+    entry = matching_tools._entry(m)
+    assert entry["checks"] == f"12A held (n); 80G not recorded (n) [org:{m.org_id}]"
+    assert f"checks (no points): {entry['checks']}" in "\n".join(matching_tools._full(1, entry, summary=False))
+
+
+def test_a_held_back_medium_ranks_after_a_strong_with_a_lower_score(monkeypatch, funders):
+    def thin(funder_id):
+        m = _match(funder_id, 1.0)
+        keep = {"theme", "relationship"}
+        return m.model_copy(update={"criteria": [c if c.code in keep else c.model_copy(update={"points": None})
+                                                 for c in m.criteria]})
+
+    ids = funders({1: 0.76, 2: 1.0})
+    monkeypatch.setattr(matching_tools, "match", lambda org, f, places: _match(1, 0.76) if f.id == 1 else thin(2))
+    entries = matching_tools.compare(ORG, ids, None, shortlist=False)["matches"]
+    assert [(e["tier"], e["score"]) for e in entries] == [("strong", 77), ("medium", 100)]
+    assert entries[1]["judged"] == "45 of 100 points"
