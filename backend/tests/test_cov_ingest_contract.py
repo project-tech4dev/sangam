@@ -179,10 +179,17 @@ class TestAnOpenFieldBecomesANotReachedGap:
         twice = [programme(), programme(source_url="https://example.org/about")]
         assert len(unanswered(research(findings=twice, gaps=every_concept_gapped(skip={"program"})))) == 1
 
-    def test_a_programme_from_a_private_source_is_never_named_in_a_gap(self):
+    def test_a_programme_from_a_private_source_is_still_a_hole_but_never_named(self):
         staff = programme(name="Staff Only", source_url="https://staff-sources.sangam.invalid/workbook")
         r = research(findings=[staff], gaps=every_concept_gapped(skip={"program"}))
-        assert unanswered(r) == []
+        [hole] = unanswered(r)
+        assert "Staff Only" not in str(hole)
+        assert hole.gaps() == [{"concept": "program", "field": "themes", "fiscal_year": None,
+                                "reason": "not_reached", "detail": "Not recorded by the researcher."}]
+
+    def test_two_private_programmes_are_one_hole(self):
+        staff = [programme(name=n, source_url="https://staff-sources.sangam.invalid/workbook") for n in ("A1", "B2")]
+        assert len(unanswered(research(findings=staff, gaps=every_concept_gapped(skip={"program"})))) == 1
 
     def test_a_programme_from_a_private_and_a_public_source_is_one_hole(self):
         staff = programme(source_url="https://staff-sources.sangam.invalid/workbook")
