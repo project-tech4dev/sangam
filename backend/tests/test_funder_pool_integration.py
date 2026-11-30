@@ -139,3 +139,18 @@ async def test_answering_a_pool_close_name_requeues_its_row(same):
         assert back == {"ingest_status": "pending", "last_error": None, "attempts": 0}
 
     await _run(check)
+
+
+async def test_answering_a_close_name_from_elsewhere_leaves_the_pool_alone():
+    async def check(conn):
+        await conn.execute("UPDATE funder_pool SET ingest_status = 'needs_review', "
+                           "last_error = 'a close name in Sangam; a person decides' WHERE name = 'A'")
+        item = await (await conn.execute(
+            "INSERT INTO resolution_queue (raw_name, entity_kind, candidates, source) "
+            "VALUES ('A', 'funder', '[]'::jsonb, 'scout') RETURNING id")).fetchone()
+        await ingest_repo.answer_queue(_OnePool(conn), item["id"], same=False, candidate_id=None, user_id=None)
+        back = await (await conn.execute("SELECT ingest_status FROM funder_pool WHERE pool_funder_id = %s",
+                                         (f"a-{CAT}",))).fetchone()
+        assert back["ingest_status"] == "needs_review"
+
+    await _run(check)
