@@ -101,7 +101,9 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 - **A new organisation saves itself; anything a person must judge waits.** `AutoSave` (supervisor middleware) runs
   `catalog/autosave.py` as each researcher returns: a funder or NGO Sangam already holds, a close name, or a save that
   leaves the profile under `AUTO_SAVE_FLOOR` (30%, rolled back inside the save's transaction) is held for Review with
-  its reason in `entity_research.auto_save`. The floor binds only the automatic save; a person may save a thin profile.
+  its reason in `entity_research.auto_save`. A close name goes to `catalog/identity.py`: one call on `IDENTITY_MODEL`
+  (blank = `RESEARCH_MODEL`), no web, comparing CIN, website, address and parent. Only DIFFERENT saves, as a new
+  organisation; SAME (it is one Sangam holds) and UNSURE wait. Its verdict is the `identity_verdict` Langfuse score. The floor binds only the automatic save; a person may save a thin profile.
   `SCOUT_AUTO_SAVE=0` turns it off. A run with no user (the funder pool) does not auto-save yet.
 - **The supervisor never reads the web or writes catalog rows.** Researchers read; `catalog/writer*.py` writes, always with fixed
   SQL. The model never writes SQL here.

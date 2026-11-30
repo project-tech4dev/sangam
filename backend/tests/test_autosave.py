@@ -12,6 +12,7 @@ from langgraph.types import Command
 
 from app.ingest import middleware
 from app.ingest.catalog import autosave as auto
+from app.ingest.catalog import identity
 from app.ingest.catalog import save as catalog_save
 from app.ingest.catalog.matcher import Match
 from app.ingest.catalog.writer import UNWRITTEN
@@ -79,13 +80,16 @@ class TestFloor:
 def run(monkeypatch):
     """autosave with research, the dry run, the save and the record all faked."""
     state = SimpleNamespace(row=dict(FUNDER), plan={}, match=None, asked=[], saved=None, refused=None,
-                            recorded=[], on=True)
+                            recorded=[], on=True, verdict=None, decisions=None, compared=[])
     pool = ScriptPool()
+    pool.conn.on("FROM funders f", [{"name": "Indian Oil", "cin": "L23201MH1959GOI011388"}])
+    pool.conn.on("FROM orgs o", [{"name": "Arpan Trust", "identifiers": {"darpan": "MH/2019/1"}}])
 
     async def research_rows(p, slug, caller, *, vault=False):
         return [state.row] if state.row else []
 
     async def promote(conn, row, *, gate):
+        gate.items.extend({**i, "outcome": "asked"} for i in state.asked)
         return state.plan
 
     async def org_match(conn, row, asking):
@@ -93,12 +97,23 @@ def run(monkeypatch):
         return state.match
 
     async def save_to_catalog(slug, caller, decisions, *, floor):
+        state.decisions = decisions
         if state.refused:
             raise catalog_save.SaveRefused(state.refused)
         return [state.saved]
 
     async def record(row_id, outcome):
         state.recorded.append((row_id, outcome))
+
+    async def decide(research, stored):
+        state.compared.append((research["name"], stored["name"]))
+        return state.verdict
+
+    def record_of(row, findings):
+        return SimpleNamespace(model_dump=lambda: {"name": row["entity_name"], "cin": "L11101AS1959GOI001148"})
+    monkeypatch.setattr(auto.identity, "decide", decide)
+    monkeypatch.setattr(auto, "funder_from", record_of)
+    monkeypatch.setattr(auto, "org_from", record_of)
     monkeypatch.setattr(auto, "get_settings", lambda: SimpleNamespace(scout_auto_save=state.on, auto_save_floor=0.30))
     monkeypatch.setattr(auto, "get_pool", lambda: pool)
     monkeypatch.setattr(auto, "research_rows", research_rows)
@@ -122,10 +137,42 @@ class TestAutosave:
         out = await auto.autosave("hdfc", STAFF)
         assert out == auto.Outcome("held", "already in Sangam as HDFC Bank [funder:12].")
 
-    async def test_a_close_funder_name_waits_with_the_reason(self, run):
-        run.plan = {"entity": None, "reasons": ["'Oil India' resembles Indian Oil without matching."]}
+    async def test_a_funder_with_no_entity_and_no_question_waits_with_the_reasons(self, run):
+        run.plan = {"entity": None, "reasons": ["no identity finding to build a funder from"]}
+        out = await auto.autosave("ambuja", STAFF)
+        assert out == auto.Outcome("held", "no identity finding to build a funder from")
+
+    @pytest.fixture
+    def close(self, run):
+        run.row = {**FUNDER, "entity_name": "Oil India Ltd"}
+        run.plan = {"entity": None, "reasons": ["resembles Indian Oil"]}
+        run.asked = [{"id": "q1", "case": 4, "table": "funders", "row": "[funder:12]", "stored_name": "Indian Oil"}]
+        run.saved = {"entity": {"kind": "funder", "id": 41, "name": "Oil India Ltd"}}
+        return run
+
+    async def test_a_close_name_the_model_calls_different_is_saved_as_new(self, close):
+        close.verdict = identity.Verdict(decision="DIFFERENT", reason="CINs differ.")
         out = await auto.autosave("oil-india", STAFF)
-        assert out.outcome == "held" and "resembles Indian Oil" in out.reason
+        assert out == auto.Outcome("saved", "saved as Oil India Ltd.")
+        assert close.decisions == {"q1": "new"}
+        assert close.compared == [("Oil India Ltd", "Indian Oil")]
+
+    async def test_a_close_name_the_model_calls_same_waits(self, close):
+        close.verdict = identity.Verdict(decision="SAME", reason="same CIN.")
+        out = await auto.autosave("oil-india", STAFF)
+        assert out == auto.Outcome("held", "same as Indian Oil [funder:12], already in Sangam: same CIN.")
+        assert close.decisions is None
+
+    async def test_a_close_name_the_model_is_unsure_of_waits(self, close):
+        close.verdict = identity.Verdict(decision="UNSURE", reason="no CIN on either.")
+        out = await auto.autosave("oil-india", STAFF)
+        assert out == auto.Outcome("held", "might be Indian Oil [funder:12]; a person decides. no CIN on either.")
+
+    async def test_a_close_name_with_no_record_to_compare_waits(self, close, monkeypatch):
+        monkeypatch.setattr(auto, "funder_from", lambda row, findings: None)
+        out = await auto.autosave("oil-india", STAFF)
+        assert out == auto.Outcome("held", "might be Indian Oil [funder:12]; a person decides.")
+        assert close.compared == []
 
     async def test_a_thin_profile_waits(self, run):
         run.plan = {"entity": {"kind": "funder", "id": UNWRITTEN, "name": "Ambuja"}, "reasons": []}
@@ -143,8 +190,18 @@ class TestAutosave:
         run.match = Match("none")
         run.saved = {"entity": {"kind": "org", "id": 5, "name": "Arpan"}}
         assert (await auto.autosave("arpan", STAFF)).outcome == "saved"
-        run.match, run.asked = None, [{"stored_name": "Arpan Trust"}]
-        assert await auto.autosave("arpan", STAFF) == auto.Outcome("held", "might be Arpan Trust; a person decides.")
+        run.match = None
+        run.asked = [{"id": "q2", "case": 4, "table": "orgs", "row": "[org:7]", "stored_name": "Arpan Trust"}]
+        run.verdict = identity.Verdict(decision="DIFFERENT", reason="different Darpan ids.")
+        assert (await auto.autosave("arpan", STAFF)).outcome == "saved"
+        assert run.decisions == {"q2": "new"} and run.compared == [("Arpan", "Arpan Trust")]
+        run.verdict = identity.Verdict(decision="UNSURE", reason="no ids.")
+        assert await auto.autosave("arpan", STAFF) == auto.Outcome(
+            "held", "might be Arpan Trust [org:7]; a person decides. no ids.")
+
+    async def test_an_ngo_nobody_can_place_waits(self, run):
+        run.row = dict(NGO)
+        assert await auto.autosave("arpan", STAFF) == auto.Outcome("held", "Sangam could not place this NGO.")
 
     async def test_an_ngo_sangam_holds_waits(self, run):
         run.row = dict(NGO)
@@ -250,3 +307,45 @@ class TestWiring:
 
     def test_off_leaves_it_out(self, build_import):
         assert middleware.AutoSave not in [type(m) for m in build_import(scout_auto_save=False)["middleware"]]
+
+
+class TestIdentity:
+    @pytest.fixture
+    def model(self, monkeypatch):
+        seen = SimpleNamespace(messages=None, reply=None, scores=[], spec="anthropic:claude-sonnet-5-5")
+
+        class Model:
+            def with_structured_output(self, schema, method):
+                return self
+
+            async def ainvoke(self, messages):
+                seen.messages = messages
+                if isinstance(seen.reply, Exception):
+                    raise seen.reply
+                return seen.reply
+        monkeypatch.setattr(identity, "get_settings", lambda: SimpleNamespace(identity_model=seen.spec))
+        monkeypatch.setattr(identity, "resolve_model", lambda spec: Model())
+        monkeypatch.setattr(identity, "score_answer", lambda name, value, comment=None: seen.scores.append(
+            (name, value)))
+        return seen
+
+    async def test_the_verdict_and_a_score(self, model):
+        model.reply = identity.Verdict(decision="DIFFERENT", reason="CINs differ.")
+        out = await identity.decide({"name": "Oil India", "cin": "L1", "profile": "long text", "aliases": []},
+                                    {"name": "Indian Oil", "cin": "L2"})
+        assert out.decision == "DIFFERENT" and model.scores == [("identity_verdict", 0.0)]
+        user = model.messages[1][1]
+        assert '"cin": "L1"' in user and "profile" not in user and "aliases" not in user
+
+    async def test_off_and_a_failed_call_are_unsure(self, model):
+        model.spec = ""
+        assert (await identity.decide({"name": "a"}, {"name": "b"})).decision == "UNSURE"
+        model.spec, model.reply = "anthropic:claude-sonnet-5-5", RuntimeError("overloaded")
+        out = await identity.decide({"name": "a"}, {"name": "b"})
+        assert out == identity.Verdict(decision="UNSURE", reason="the identity check failed.")
+        assert model.scores == []
+
+    def test_the_setting_follows_the_research_tier_and_off_disables(self):
+        from app.core.config import Settings
+        assert Settings(identity_model="").identity_model == Settings().research_model
+        assert Settings(identity_model="off").identity_model == ""
