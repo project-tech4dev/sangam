@@ -14,13 +14,15 @@ BAR = "The funder's own bar"
 _BAR_HEAD = re.compile(r"^[^:]*:\s*")
 CLIP = 240
 
-# match item -> (requirement shown, what the funder asks); CSR Form 1 is law for Section 135 money, so a No stops.
+# match item -> (requirement shown, what the funder asks); CSR Form 1 and FCRA are law for their money, so a No stops.
 REQUIREMENTS: dict[str, tuple[str, str]] = {
     "12a": ("12A registration", "Registered under section 12A of the Income Tax Act"),
     "80g": ("80G registration", "Registered under section 80G, so donations are tax-exempt"),
     "csr1": ("CSR Form 1", "Registered with the MCA to receive CSR funds (CSR-1)"),
     "audits": ("Audited accounts", "Audited accounts for the last three years"),
+    "fcra": ("FCRA registration", "Registered under the FCRA to receive foreign contributions"),
 }
+HARD = {"csr1", "fcra"}
 
 
 def _clip(text: str) -> str:
@@ -39,15 +41,19 @@ def _on_record(key: str, parts: list[str], not_judged: list[str]) -> str:
 
 def build(detail: dict[str, Any], funder_type: str | None, section_135_bound: bool | None = None) -> dict[str, Any]:
     """{requirements, earlier_phase, cites} for a new proposal; each requirement is answered in step 1."""
+    # match-v3 keeps the registrations as checks; a v2 run kept them in the eligibility criterion.
     eligibility = _criterion(detail, "eligibility") or {}
     parts = [p for p in (eligibility.get("note") or "").split("; ") if p]
+    parts += [c["note"] for c in detail.get("checks") or [] if c.get("note")]
     not_judged = list(detail.get("not_judged") or [])
     csr = funder_type in SECTION_135_TYPES or bool(section_135_bound)
 
-    keys = ["12a", "80g", *(["csr1"] if csr else []), "audits"]
+    # The match checks FCRA only for foreign or mixed money, so its check is the signal.
+    fcra = any(c.get("key") == "fcra" for c in detail.get("checks") or [])
+    keys = ["12a", "80g", *(["csr1"] if csr else []), *(["fcra"] if fcra else []), "audits"]
     requirements = [
         {"key": k, "label": REQUIREMENTS[k][0], "rule": REQUIREMENTS[k][1],
-         "on_record": _on_record(k, parts, not_judged), "hard": k == "csr1"}
+         "on_record": _on_record(k, parts, not_judged), "hard": k in HARD}
         for k in keys
     ]
     bars = [_clip(_BAR_HEAD.sub("", line)) for line in not_judged if line.startswith(BAR)]

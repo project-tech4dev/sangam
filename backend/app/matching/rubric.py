@@ -1,4 +1,4 @@
-"""match-v2: the criteria, their points and the arithmetic. rules.py judges; this only counts.
+"""match-v3: the criteria, their points and the arithmetic. rules.py judges; this only counts.
 
 Pure: no pool, no async, no settings, no pydantic.
 """
@@ -10,40 +10,62 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Literal
 
-RUBRIC_VERSION = "match-v2"
+RUBRIC_VERSION = "match-v3"
 
 Status = Literal["met", "partial", "fail", "unknown"]
 Tier = Literal["strong", "medium", "weak", "not_scored"]
 
 # code -> (label, max points), in the order every match is read.
 CRITERIA: dict[str, tuple[str, int]] = {
-    "theme": ("Theme alignment", 25),
-    "geography": ("Geography", 15),
-    "population": ("Target population", 15),
-    "eligibility": ("Eligibility & compliance", 20),
+    "theme": ("Theme alignment", 35),
+    "geography": ("Geography", 30),
+    "population": ("Target population", 5),
     "relationship": ("Relationship", 10),
-    "funding_size": ("Funding size", 10),
+    "funding_size": ("Funding size", 15),
     "capacity": ("Funder capacity", 5),
 }
+TOTAL = sum(m for _, m in CRITERIA.values())
 # Without a shared place or theme there is nothing to score on.
 OVERLAP = ("theme", "geography")
 
 MET_SHARE = 0.8
 STRONG, MEDIUM = 75, 55
+# Below this many judged points a score is too thinly recorded to call strong.
+STRONG_MIN_JUDGED = 65
 
 # Theme points by the finest grain shared, finest first. A clause alone is coarse: ii is all of education and livelihoods.
-THEME = {"theme": 25, "clause": 15, "domain": 10}
-THEME_NO_PROGRAMME = 15
-GEOGRAPHY = {"district": 15, "state": 12, "india": 6, "region": 6}
+THEME = {"sub_theme": 35, "theme": 17, "clause": 11, "domain": 5}
+THEME_NO_PROGRAMME = 21
+# Focus scales theme points: (least share of tagged spend, multiplier), else FOCUS_LOW.
+FOCUS = ((0.20, 1.0), (0.05, 0.6))
+FOCUS_LOW = 0.3
+# With no tagged spend, breadth decides: (most sub-themes, multiplier), else BREADTH_WIDE.
+BREADTH = ((5, 1.0), (12, 0.8))
+BREADTH_WIDE = 0.6
+GEOGRAPHY = {"district": 30, "india": 5, "region": 5}
+# A shared state: (most states the org works in, points), else GEOGRAPHY_STATE_WIDE.
+GEOGRAPHY_STATE = ((3, 24), (8, 18))
+GEOGRAPHY_STATE_WIDE = 12
 RELATIONSHIP_UNCONFIRMED = 5
 FUNDING_STRETCH = 2  # a smallest grant up to this many times the org's income is partial
-FUNDING_PARTIAL = 5
+FUNDING_PARTIAL = 8
 CAPACITY_YEARS = 3
 CAPACITY_PARTIAL = 3
 
 
 def maximum(code: str) -> int:
     return CRITERIA[code][1]
+
+
+def focus(share: float | None, sub_themes: int) -> tuple[float, str]:
+    """The theme multiplier and its words: the shared share of tagged spend, or the funder's breadth without one."""
+    if share is None:
+        return next((m for most, m in BREADTH if sub_themes <= most), BREADTH_WIDE), f"tagged with {sub_themes} sub-themes"
+    return next((m for least, m in FOCUS if share >= least), FOCUS_LOW), f"{share:.0%} of its recorded spend"
+
+
+def state_points(n_states: int) -> int:
+    return next((p for most, p in GEOGRAPHY_STATE if n_states <= most), GEOGRAPHY_STATE_WIDE)
 
 
 def status_for(points: int | None, max_points: int) -> Status:
@@ -63,9 +85,16 @@ def score(points: Mapping[str, int | None]) -> dict[str, int] | None:
     return {"earned": earned, "judged_max": judged_max, "of_100": round(100 * earned / judged_max)}
 
 
-def tier(of_100: int | None) -> Tier:
+def held_back(of_100: int | None, judged_max: int | None) -> bool:
+    """A strong score on too few judged points; judged_max None (a v2 row) is never held back."""
+    return of_100 is not None and of_100 >= STRONG and judged_max is not None and judged_max < STRONG_MIN_JUDGED
+
+
+def tier(of_100: int | None, judged_max: int | None = None) -> Tier:
     if of_100 is None:
         return "not_scored"
+    if held_back(of_100, judged_max):
+        return "medium"
     return "strong" if of_100 >= STRONG else "medium" if of_100 >= MEDIUM else "weak"
 
 

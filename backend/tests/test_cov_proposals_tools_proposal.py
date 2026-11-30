@@ -245,6 +245,12 @@ class TestMatch:
         assert lines[2].startswith("- Size: not judged, unknown.")
         assert lines[3:] == ["Not judged:", "- capacity", "What would raise the score:", "- file FCRA"]
 
+    def test_match_text_lists_a_v3_runs_checks(self):
+        v3 = {**MATCH, "detail": {**MATCH["detail"], "checks": [
+            {"key": "12a", "label": "12A", "state": "held", "note": "12A registered"}]}}
+        lines = records.match_text(v3).splitlines()
+        assert lines[3:5] == ["Checks on record (they earn no points):", "- 12A: held. 12A registered [score:5]"]
+
     async def test_read_match_reads_the_saved_run(self, opened, monkeypatch):
         opened(proposal())
 

@@ -148,6 +148,7 @@ Which PR brought each remaining migration: `0011`–`0019` #58 · `0020` #61 · 
 - 2026-10-11 · #150, #152 · The Funder Match page with Rerun, then on the shared list pattern.
 - 2026-10-11 · #161 · match-v2: theme compares the taxonomy tree, not Darpan sectors; Others is never a shared area.
 - 2026-10-11 · #164 · Taxonomy page: a theme is the fallback when the source is no more specific.
+- 2026-11-30 · #514 · Funder Match match-v3: six criteria out of 100 (theme 35, geography 30, population 5, relationship 10, funding size 15, capacity 5); eligibility is a check that earns no points; theme counts the grain shared and the funder's focus; geography has state bands; strong needs 75 and 65 judged points. Saved runs keep `judged` and the checks in `card`; hiding a match is team-wide (`0067_funder_match_hidden`); the screen is a compact list with a top-15 shortlist. Sim over 68 orgs: 201 strong, 848 medium, 3,113 low, 13,858 not scored. Design: `docs/features/2026-11-30-funder-match-v3.md`.
 
 ## Auth, roles and RLS
 

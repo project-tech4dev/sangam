@@ -1,4 +1,4 @@
-"""The seven match-v2 criteria, judged in code from two profiles. Pure: no pool, no async, no settings.
+"""The six match-v3 criteria, judged in code from two profiles. Pure: no pool, no async, no settings.
 
 repositories/matching.py fills the profiles; rubric.py turns the points into a score.
 """
@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from app.matching import rubric
-from app.matching.assessment import Criterion
+from app.matching.assessment import Check, Criterion
 
 # Spellings seen in the data. A new one is a one-line change here, not a rule change.
 AUDIT_DOC_TYPES = frozenset({"audited_financials", "audit_report", "financial_statement", "financial_statements"})
@@ -23,12 +23,13 @@ SECTION_135_TYPES = frozenset({"csr_company", "csr_foundation"})
 UNTYPED = frozenset({None, "", "other"})
 # Relief, administration and unlabelled spend land here, so sharing it says nothing about fit.
 CATCH_ALL_DOMAIN = "domain-others"
-# eligibility item -> (label, what would earn it)
+# check key -> (label, what to do about it)
 ITEMS = {
     "12a": ("12A", "Record the 12A registration"),
     "80g": ("80G", "Record the 80G registration"),
     "csr1": ("CSR Form 1", "Register CSR Form 1 with the MCA and record it"),
     "audits": ("Audited accounts", "Upload three years of audited accounts"),
+    "fcra": ("FCRA", "Record the FCRA registration"),
 }
 
 
@@ -44,15 +45,17 @@ class Location:
 class Themes:
     """What a side works on, at three grains; a sub-theme brings its theme, domain and Schedule VII clauses."""
 
-    themes: frozenset[str] = frozenset()  # sub_theme and theme slugs
+    themes: frozenset[str] = frozenset()  # theme slugs
     clauses: frozenset[str] = frozenset()  # csr_sector slugs
     domains: frozenset[str] = frozenset()
+    sub_themes: frozenset[str] = frozenset()
 
     def __bool__(self) -> bool:
-        return bool(self.themes or self.clauses or self.grain("domain"))
+        return bool(self.sub_themes or self.themes or self.clauses or self.grain("domain"))
 
     def __or__(self, other: Themes) -> Themes:
-        return Themes(self.themes | other.themes, self.clauses | other.clauses, self.domains | other.domains)
+        return Themes(self.themes | other.themes, self.clauses | other.clauses, self.domains | other.domains,
+                      self.sub_themes | other.sub_themes)
 
     def grain(self, name: str) -> frozenset[str]:
         """'theme', 'clause' or 'domain': the rubric's names for the three grains."""
@@ -121,6 +124,11 @@ class FunderProfile:
     spend: list[tuple[int, str]] = field(default_factory=list)
     # (documents id, criterion) from the funder's 'funder_eligibility' document
     bars: list[tuple[int, str]] = field(default_factory=list)
+    money_origin: str | None = None
+    # (amount, where it sits in the theme tree) per spend line with a theme tag or, failing that, a clause
+    spend_lines: list[tuple[Decimal, Themes]] = field(default_factory=list)
+    tagged_spend: Decimal = Decimal(0)  # lines with a theme tag or a clause, each once
+    sub_theme_count: int = 0  # the funder's own sub-theme tags
 
 
 @dataclass
@@ -198,8 +206,17 @@ def _side(org_has: bool) -> str:
 # ---- theme, geography, population: what the two have in common ----------------------------------------
 
 
+def _spent_on_shared(line: Themes, grain: str, org: OrgProfile, funder: FunderProfile) -> bool:
+    """A spend line counts at the shared grain, or at its own finest grain when it is tagged more coarsely."""
+    grains = list(rubric.THEME)
+    for g in grains[grains.index(grain):]:
+        if tags := line.grain(g):
+            return bool(tags & org.themes.grain(g) & funder.themes.grain(g))
+    return False
+
+
 def theme(org: OrgProfile, funder: FunderProfile) -> Finding:
-    """The finest grain both sides share: a theme or sub-theme, else a Schedule VII clause, else a domain."""
+    """The finest grain both sides share, scaled by how much of the funder's recorded work is in it."""
     cites = [f"[org:{org.id}]", f"[funder:{funder.id}]"]
     labels = org.labels | funder.labels
     for grain in rubric.THEME:
@@ -211,21 +228,28 @@ def theme(org: OrgProfile, funder: FunderProfile) -> Finding:
                           "No shared theme recorded")
         return _found("theme", None, f"no themes recorded for the {_side(bool(org.themes))}", [])
     what, pts = _words(shared, labels), rubric.THEME[grain]
-    shared_as = {"theme": "shared", "clause": "shared Schedule VII clause", "domain": "shared domain only"}[grain]
-    line = {"theme": f"Shared theme: {what}", "clause": f"Same Schedule VII clause: {what}",
-            "domain": f"Same broad area: {what}"}[grain]
+    shared_as = {"sub_theme": "shared sub-theme", "theme": "shared theme", "clause": "shared Schedule VII clause",
+                 "domain": "shared domain only"}[grain]
+    line = {"sub_theme": f"Shared sub-theme: {what}", "theme": f"Shared theme: {what}",
+            "clause": f"Same Schedule VII clause: {what}", "domain": f"Same broad area: {what}"}[grain]
+    share = None
+    if funder.tagged_spend > 0:
+        spent = sum(amount for amount, t in funder.spend_lines if _spent_on_shared(t, grain, org, funder))
+        share = float(spent / funder.tagged_spend)
+    mult, focus_words = rubric.focus(share, funder.sub_theme_count)
     if hits := [p for p in org.programs if p.themes.grain(grain) & shared]:
-        return _found("theme", pts, f"{shared_as}: {what}; {hits[0].name} is in it", cites, line)
+        return _found("theme", round(pts * mult), f"{shared_as}: {what}; {hits[0].name} is in it; {focus_words}",
+                      cites, line)
     if org.programs and all(p.themes for p in org.programs):
         why, act = f"none of {len(org.programs)} programmes is in it", f"Record a programme in {what}"
     elif org.programs:
         why, act = "its programmes are not tagged with a theme", "Tag the organisation's programmes with themes"
     else:
         why, act = "no programmes recorded", f"Record the organisation's programmes in {what}"
-    capped = min(pts, rubric.THEME_NO_PROGRAMME)
-    improve = [f"{act} (up to {pts - capped} points)."] if pts > capped else []
-    return _found("theme", capped, f"{shared_as}: {what}; {why}", cites, f"No programme recorded in {what}",
-                  improve=improve)
+    points, full = round(min(pts, rubric.THEME_NO_PROGRAMME) * mult), round(pts * mult)
+    improve = [f"{act} (up to {full - points} points)."] if full > points else []
+    return _found("theme", points, f"{shared_as}: {what}; {why}; {focus_words}", cites,
+                  f"No programme recorded in {what}", improve=improve)
 
 
 def geography(org: OrgProfile, funder: FunderProfile, places: Places) -> Finding:
@@ -234,8 +258,9 @@ def geography(org: OrgProfile, funder: FunderProfile, places: Places) -> Finding
     if shared := places.districts(org.location_ids) & places.districts(funder.location_ids):
         return _found("geography", pts["district"], f"shared district: {_names(places, shared)}", cites,
                       f"Both work in {_names(places, shared)}")
-    if shared := places.states(org.location_ids) & places.states(funder.location_ids):
-        return _found("geography", pts["state"], f"shared state, no shared district: {_names(places, shared)}",
+    org_states = places.states(org.location_ids)
+    if shared := org_states & places.states(funder.location_ids):
+        return _found("geography", rubric.state_points(len(org_states)), f"shared state, no shared district: {_names(places, shared)}",
                       cites, f"{_names(places, shared)} is one of its states")
     if places.pan_india(funder.location_ids) and org.location_ids:
         return _found("geography", pts["india"], "the funder gives across India; no state or district named",
@@ -245,8 +270,10 @@ def geography(org: OrgProfile, funder: FunderProfile, places: Places) -> Finding
         if inside := places.members(r) & places.states(org.location_ids):
             return _found("geography", pts["region"], f"region {places.name(r)} includes {_names(places, inside)}",
                           cites, f"Gives in {places.name(r)}")
-    if not org.location_ids or not funder.location_ids:
-        return _found("geography", None, f"no places recorded for the {_side(bool(org.location_ids))}", [])
+    if not org.location_ids:
+        return _found("geography", None, "no places recorded for the organisation", [])
+    if not funder.location_ids:
+        return _found("geography", 0, "the funder has no recorded place", cites, "Location not recorded")
     if any(not places.members(r) for r in regions):
         # A region whose member states are not recorded can neither match nor rule out.
         return _found("geography", None,
@@ -268,11 +295,11 @@ def population(org: OrgProfile, funder: FunderProfile) -> Finding:
     return _found("population", None, f"no population recorded for the {_side(bool(org.population))}", [])
 
 
-# ---- eligibility: the organisation's papers against what this funder needs ------------------------------
+# ---- checks: the organisation's papers against what this funder needs; they earn no points -------------
 
 
 def _credential(key: str, org: OrgProfile, today: date) -> tuple[str, str]:
-    """(held | missing | unreadable, note) for one org_identifiers id_type."""
+    """(held | short | not_recorded | unreadable, note) for one org_identifiers id_type."""
     rows = [r for r in org.identifiers.get(key, []) if r.is_current is not False]
     lapsed = [r for r in rows if r.status in LAPSED or (r.status in HELD and r.valid_until and r.valid_until < today)]
     held = [r for r in rows if r.status in HELD and r.id_value and r not in lapsed]
@@ -281,7 +308,7 @@ def _credential(key: str, org: OrgProfile, today: date) -> tuple[str, str]:
         return "unreadable", f"{label}: conflicting rows ({', '.join(sorted({r.status for r in rows}))})"
     if lapsed:
         r = lapsed[0]
-        return "missing", (f"{label} lapsed on {r.valid_until}" if r.status in HELD else f"{label} {r.status}")
+        return "short", (f"{label} lapsed on {r.valid_until}" if r.status in HELD else f"{label} {r.status}")
     if held:
         r = held[0]
         if r.evidence == "claimed":
@@ -291,10 +318,10 @@ def _credential(key: str, org: OrgProfile, today: date) -> tuple[str, str]:
     if "check_blocked" in statuses:
         return "unreadable", f"{label}: the registry could not be read"
     if "applied" in statuses:
-        return "missing", f"{label} applied for, not yet granted"
+        return "short", f"{label} applied for, not yet granted"
     if "not_found" in statuses:
-        return "missing", f"{label} searched for and not found"
-    return "missing", f"{label} not on record"
+        return "short", f"{label} searched for and not found"
+    return "not_recorded", f"{label} not on record"
 
 
 def _audits(org: OrgProfile) -> tuple[str, str]:
@@ -304,34 +331,24 @@ def _audits(org: OrgProfile) -> tuple[str, str]:
         return "held", f"{len(audited)} audited years"
     if docs >= 3:
         return "held", f"{docs} audit documents on file"
-    return "missing", f"{max(len(audited), docs)} of 3 audited years on record"
+    years = max(len(audited), docs)
+    return ("short" if years else "not_recorded"), f"{years} of 3 audited years on record"
 
 
-def eligibility(org: OrgProfile, funder: FunderProfile, *, today: date) -> Finding:
-    cites = [f"[org:{org.id}]"]
+def checks(org: OrgProfile, funder: FunderProfile, *, today: date) -> tuple[list[Check], list[str]]:
+    """The checks this funder's type calls for, and the lines left unjudged."""
+    states = {"12a": _credential("12a", org, today), "80g": _credential("80g", org, today), "audits": _audits(org)}
     not_judged = [f"The funder's own bar (document {doc_id}) [funder:{funder.id}]: {text}"
                   for doc_id, text in funder.bars]
-    if not (org.identifiers or org.financials or org.doc_types):
-        return _found("eligibility", None, "no registrations, accounts or documents recorded", [],
-                      not_judged=not_judged)
-    items = {"12a": _credential("12a", org, today), "80g": _credential("80g", org, today), "audits": _audits(org)}
     if funder.funder_type in SECTION_135_TYPES or funder.section_135_bound:
-        items["csr1"] = _credential("csr1", org, today)
+        states["csr1"] = _credential("csr1", org, today)
     elif funder.funder_type in UNTYPED and funder.section_135_bound is None:
         not_judged.append("CSR Form 1: the funder's type is not recorded, so whether Section 135 applies is unknown.")
-    # An unreadable item is left out of the count, never scored as missing.
-    not_judged += [f"{note}." for state, note in items.values() if state == "unreadable"]
-    counted = {k: v for k, v in items.items() if v[0] != "unreadable"}
-    if not counted:
-        return _found("eligibility", None, "no credential could be read", [], not_judged=not_judged)
-    held = [note for state, note in counted.values() if state == "held"]
-    missing = {k: note for k, (state, note) in counted.items() if state == "missing"}
-    points = round(rubric.maximum("eligibility") * len(held) / len(counted))
-    share = round(rubric.maximum("eligibility") / len(counted))
-    note = "; ".join([*held, *missing.values()])
-    line = next(iter(missing.values()), "12A, 80G and audited accounts on record")
-    improve = [f"{ITEMS[k][1]} (up to {share} points)." for k in missing]
-    return _found("eligibility", points, note, cites, line, improve=improve, not_judged=not_judged)
+    if funder.money_origin in ("foreign", "mixed"):
+        states["fcra"] = _credential("fcra", org, today)
+    found = [Check(key=k, label=ITEMS[k][0], state=state, note=note, action=None if state == "held" else ITEMS[k][1])
+             for k, (state, note) in states.items()]
+    return found, not_judged
 
 
 # ---- relationship, funding size, capacity: about this funder -------------------------------------------
@@ -401,7 +418,6 @@ def judge(org: OrgProfile, funder: FunderProfile, places: Places, *, today: date
         theme(org, funder),
         geography(org, funder, places),
         population(org, funder),
-        eligibility(org, funder, today=today),
         relationship(org, funder),
         funding_size(org, funder),
         capacity(funder, today=today),
