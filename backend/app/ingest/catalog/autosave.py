@@ -25,15 +25,6 @@ class Outcome:
         return "Saved to Sangam automatically." if self.outcome == "saved" else f"Held for Review: {self.reason}"
 
 
-STORED = {
-    "funders": "SELECT f.name, f.cin, f.website, f.registered_address, f.aliases, p.name AS parent_name "
-               "FROM funders f LEFT JOIN funders p ON p.id = f.parent_id WHERE f.id = %s",
-    "orgs": "SELECT o.name, o.website, o.registered_address, o.aliases, p.name AS parent_name, "
-            "(SELECT jsonb_object_agg(i.id_type, i.id_value) FROM org_identifiers i WHERE i.org_id = o.id) AS identifiers "
-            "FROM orgs o LEFT JOIN orgs p ON p.id = o.parent_id WHERE o.id = %s",
-}
-
-
 def _close_name(asking: Gate, table: str) -> dict[str, Any] | None:
     """The unanswered "is this the same organisation?" item a save would stop on."""
     return next((i for i in asking.asked() if i["case"] == 4 and i["table"] == table and i.get("row")), None)
@@ -44,10 +35,10 @@ async def _same_or_not(conn: Any, row: dict[str, Any], table: str, item: dict[st
     findings = row["findings"] if isinstance(row.get("findings"), list) else []
     record = (funder_from if table == "funders" else org_from)(row, findings)
     stored_id = int(item["row"].rsplit(":", 1)[1].rstrip("]"))
-    stored = await (await conn.execute(STORED[table], (stored_id,))).fetchone()
+    stored = await identity.stored(conn, table, stored_id)
     if record is None or stored is None:
         return f"might be {item['stored_name']} {item['row']}; a person decides.", {}
-    verdict = await identity.decide(record.model_dump(), dict(stored))
+    verdict = await identity.decide(record.model_dump(), stored)
     if verdict.decision == "DIFFERENT":
         return None, {item["id"]: "new"}
     if verdict.decision == "SAME":

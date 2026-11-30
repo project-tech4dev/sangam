@@ -10,6 +10,7 @@ import signal
 import socket
 import time
 from typing import Any
+from uuid import UUID
 
 from langchain_core.messages import ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
@@ -26,6 +27,8 @@ from app.integrations.tracing import configure_langfuse, flush_traces
 
 log = logging.getLogger("funder_pool")
 
+# Its automatic saves are recorded as this user (0067_funder_pool_worker_user.sql).
+WORKER_USER_ID = UUID("00000000-0000-0000-0000-000000000002")
 TICK_SECONDS = 60
 # One funder is 10-20 min of reading; past this the attempt counts as failed and the row retries.
 RUN_TIMEOUT_SECONDS = 1800
@@ -38,7 +41,7 @@ SOURCES = {"web": True, "library": True, "vault_org": None, "vault_docs": [], "s
 
 
 def request(row: dict[str, Any]) -> str:
-    """What a staff member would type into Scout for one pooled funder: research only, no save."""
+    """What a staff member would type into Scout for one pooled funder; a new one saves itself (AutoSave)."""
     signals = row["signals"] or {}
     lines = [f"Research the funder {row['name']} ({row['category'].replace('_', ' ')}), as published by its source."]
     if aliases := signals.get("aliases"):
@@ -47,7 +50,7 @@ def request(row: dict[str, Any]) -> str:
         lines.append(f"Its parent is {parent}.")
     if row.get("cin"):
         lines.append(f"Its CIN is {row['cin']}.")
-    lines.append("Research this one organisation only and report back. Do not save anything to the catalog.")
+    lines.append("Research this one organisation only and report back.")
     return " ".join(lines)
 
 
@@ -73,7 +76,7 @@ class Scout:
         self.graph = build_ingest_agent(settings, self.saver)
 
     async def research(self, row: dict[str, Any]) -> list[dict[str, Any]]:
-        chat_scope.set(CallerScope(user_id=None, is_staff=True))
+        chat_scope.set(CallerScope(user_id=WORKER_USER_ID, is_staff=True))
         thread = f"funder-pool-{row['pool_funder_id']}-{row['attempts']}"
         config = {"configurable": {"thread_id": thread}, "metadata": {"langfuse_session_id": thread}}
         try:

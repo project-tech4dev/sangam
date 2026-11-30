@@ -39,6 +39,21 @@ UNSURE = Verdict(decision="UNSURE", reason="the identity check is off.")
 FIELDS = ("name", "cin", "website", "registered_address", "parent_name", "aliases", "identifiers")
 
 
+STORED = {
+    "funders": "SELECT f.name, f.cin, f.website, f.registered_address, f.aliases, p.name AS parent_name "
+               "FROM funders f LEFT JOIN funders p ON p.id = f.parent_id WHERE f.id = %s",
+    "orgs": "SELECT o.name, o.website, o.registered_address, o.aliases, p.name AS parent_name, "
+            "(SELECT jsonb_object_agg(i.id_type, i.id_value) FROM org_identifiers i WHERE i.org_id = o.id) AS identifiers "
+            "FROM orgs o LEFT JOIN orgs p ON p.id = o.parent_id WHERE o.id = %s",
+}
+
+
+async def stored(conn: Any, table: str, entity_id: int) -> dict[str, Any] | None:
+    """The fields decide() compares, for one funder or NGO Sangam holds."""
+    found = await (await conn.execute(STORED[table], (entity_id,))).fetchone()
+    return dict(found) if found else None
+
+
 def _card(record: dict[str, Any]) -> str:
     return json.dumps({k: v for k, v in record.items() if k in FIELDS and v not in (None, "", [], {})},
                       default=str, ensure_ascii=False)
