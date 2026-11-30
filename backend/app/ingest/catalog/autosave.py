@@ -8,6 +8,7 @@ from typing import Any, Literal
 from app.core.config import get_settings
 from app.core.security import CallerScope
 from app.db.pool import get_pool
+from app.ingest.caller import without_private
 from app.ingest.catalog import identity
 from app.ingest.catalog.promote import org_match, promote
 from app.ingest.catalog.promote_records import MERGEABLE, funder_from, org_from
@@ -32,8 +33,9 @@ def _close_name(asking: Gate, table: str) -> dict[str, Any] | None:
 
 async def _same_or_not(conn: Any, row: dict[str, Any], table: str, item: dict[str, Any]) -> tuple[str | None, dict]:
     """The model's answer to a close name: DIFFERENT saves as new; SAME or UNSURE waits for a person."""
-    findings = row["findings"] if isinstance(row.get("findings"), list) else []
-    record = (funder_from if table == "funders" else org_from)(row, findings)
+    public = without_private(row)  # the model's reason is stored and shown to any Scout user
+    findings = public["findings"] if isinstance(public.get("findings"), list) else []
+    record = (funder_from if table == "funders" else org_from)(public, findings)
     stored_id = int(item["row"].rsplit(":", 1)[1].rstrip("]"))
     stored = await identity.stored(conn, table, stored_id)
     if record is None or stored is None:

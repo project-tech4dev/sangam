@@ -16,6 +16,7 @@ from app.ingest.catalog import identity
 from app.ingest.catalog import save as catalog_save
 from app.ingest.catalog.matcher import Match
 from app.ingest.catalog.writer import UNWRITTEN
+from app.ingest.research.source_guards import PRIVATE_SOURCE_DOMAIN
 from tests.cov_ingest_fakes import ScriptPool, patch_catalog
 from tests.test_import_roles import MEMBER, STAFF
 
@@ -167,6 +168,16 @@ class TestAutosave:
         close.verdict = identity.Verdict(decision="UNSURE", reason="no CIN on either.")
         out = await auto.autosave("oil-india", STAFF)
         assert out == auto.Outcome("held", "might be Indian Oil [funder:12]; a person decides. no CIN on either.")
+
+    async def test_the_model_never_sees_a_private_finding(self, close, monkeypatch):
+        """Its reason is stored on the shared research row, so a vault CIN must not reach it."""
+        seen = []
+        monkeypatch.setattr(auto, "funder_from", lambda row, findings: seen.append(findings))
+        close.row = {**close.row, "findings": [
+            {"concept": "identity", "source_url": "https://oilindia.com/about"},
+            {"concept": "identity", "source_url": f"https://{PRIVATE_SOURCE_DOMAIN}/vault/7/cin.pdf"}]}
+        await auto.autosave("oil-india", STAFF)
+        assert seen == [[{"concept": "identity", "source_url": "https://oilindia.com/about"}]]
 
     async def test_a_close_name_with_no_record_to_compare_waits(self, close, monkeypatch):
         monkeypatch.setattr(auto, "funder_from", lambda row, findings: None)
