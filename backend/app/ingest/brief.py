@@ -11,6 +11,7 @@ import re
 from typing import Any
 
 from app.ingest.catalog.rows import LEGACY_FUNDER_TYPES, shape_period
+from app.ingest.research.contract import UNRECORDED, written_by_save
 from app.ingest.research.expectations import CONCEPT_TITLES
 from app.ingest.research.finding_types import TYPED_SINCE, to_inr
 from app.ingest.research.source_guards import is_private_source
@@ -354,8 +355,9 @@ _GAP_LABELS = {"not_stated": "Not stated", "blocked": "Could not read", "not_rea
 
 
 def _open_gaps(gaps: list[dict[str, Any]], concept: str, group: list[dict[str, Any]]) -> list[str]:
-    """The newest run's gaps for one section that no finding fills: a field gap always, a concept gap when empty."""
-    out = []
+    """The newest run's gaps for one section that no finding fills: a field gap always, a concept gap when empty.
+    What no researcher looked for is one line, since each would only say so again."""
+    out, unlooked = [], []
     for g in gaps:
         if g.get("concept") != concept:
             continue
@@ -363,8 +365,12 @@ def _open_gaps(gaps: list[dict[str, Any]], concept: str, group: list[dict[str, A
         if not g.get("field") and any(not year or f.get("fiscal_year") == year for f in group):
             continue
         what = _join(g.get("field"), year) or "anything"
+        if written_by_save(g):
+            program = g["detail"].removesuffix(UNRECORDED).removesuffix(": ")
+            unlooked.append(f"{what} of {program}" if program else what)
+            continue
         out.append(f"- {_GAP_LABELS.get(g.get('reason'), g.get('reason'))} · {what}: {' '.join(g['detail'].split())}")
-    return out
+    return out + ([f"- Not looked for: {'; '.join(unlooked)}"] if unlooked else [])
 
 
 _TAG_SUFFIX = re.compile(r" \((?:under|a theme in) [^)]*\)$")

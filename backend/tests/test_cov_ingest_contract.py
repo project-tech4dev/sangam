@@ -152,20 +152,29 @@ class TestADescribedProgrammeCarriesATheme:
 
 
 class TestAnOpenFieldBecomesANotReachedGap:
-    """A save fills each open field with the gap the hole describes, and that gap answers it."""
+    """A save fills each open field with the gaps the hole describes, and those gaps answer it."""
 
     def test_the_gaps_answer_every_hole(self):
         identity = {"concept": "identity", "name": "Example Foundation", "confidence": "high",
                     "source_url": URL, "evidence": "Example Foundation is a Section 8 company in Assam."}
-        r = research(findings=[identity, programme(), spend()], years=["FY2023-24", "FY2022-23"])
-        missing = unanswered(r)
-        assert {h.gap()["reason"] for h in missing} == {"not_reached"}
-        filled = research(findings=[identity, programme(), spend()], years=["FY2023-24", "FY2022-23"],
-                          gaps=[h.gap() for h in missing])
-        assert unanswered(filled) == []
+        years = ["FY2023-24", "FY2022-23"]
+        r = research(findings=[identity, programme(), spend()], years=years)
+        gaps = [g for h in unanswered(r) for g in h.gaps()]
+        assert {g["reason"] for g in gaps} == {"not_reached"}
+        assert unanswered(research(findings=[identity, programme(), spend()], years=years, gaps=gaps)) == []
+
+    def test_a_yearly_concept_with_nothing_gets_a_gap_per_year(self):
+        years = ["FY2023-24", "FY2022-23"]
+        r = research(gaps=every_concept_gapped(skip={"csr_spend"}), years=years)
+        [hole] = unanswered(r)
+        assert [(g["concept"], g["fiscal_year"]) for g in hole.gaps()] == [("csr_spend", y) for y in years]
 
     def test_a_programme_gap_names_the_programme(self):
         r = research(findings=[programme()], gaps=every_concept_gapped(skip={"program"}))
         [hole] = unanswered(r)
-        assert hole.gap() == {"concept": "program", "field": "themes", "fiscal_year": None, "reason": "not_reached",
-                              "detail": "'SBIF LEAP': Not recorded by the researcher."}
+        assert hole.gaps() == [{"concept": "program", "field": "themes", "fiscal_year": None,
+                                "reason": "not_reached", "detail": "'SBIF LEAP': Not recorded by the researcher."}]
+
+    def test_one_programme_from_two_sources_is_one_hole(self):
+        twice = [programme(), programme(source_url="https://example.org/about")]
+        assert len(unanswered(research(findings=twice, gaps=every_concept_gapped(skip={"program"})))) == 1

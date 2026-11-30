@@ -47,15 +47,17 @@ class Hole:
     field: str | None = None
     fiscal_year: str | None = None
     program: str | None = None
+    # A yearly concept with nothing at all: one gap per year, since a gap for every year is never closed by one.
+    years: tuple[str, ...] = ()
 
     def __str__(self) -> str:
         return self.line
 
-    def gap(self) -> dict[str, Any]:
+    def gaps(self) -> list[dict[str, Any]]:
         # A programme's themes gap names it, which is how unanswered() matches it to the programme.
         detail = f"{self.program!r}: {UNRECORDED}" if self.program else UNRECORDED
-        return {"concept": self.concept, "field": self.field, "fiscal_year": self.fiscal_year,
-                "reason": "not_reached", "detail": detail}
+        return [{"concept": self.concept, "field": self.field, "fiscal_year": year, "reason": "not_reached",
+                 "detail": detail} for year in (self.years or (self.fiscal_year,))]
 
 
 def written_by_save(gap: dict[str, Any]) -> bool:
@@ -70,7 +72,8 @@ def holes(entity_kind: str, years: list[str], findings: list[Any], gaps: list[An
         found = [f for f in findings if f.concept == concept]
         gapped = [g for g in gaps if g.concept == concept]
         if not found and not gapped:
-            missing.append(Hole(f"{concept}: no finding and no gap", concept))
+            missing.append(Hole(f"{concept}: no finding and no gap", concept,
+                                years=tuple(years) if concept in YEARLY else ()))
             continue
         if concept in YEARLY and not any(g.fiscal_year is None and g.field is None for g in gapped):
             for year in years:
@@ -93,9 +96,11 @@ def unanswered(research: EntityResearch, held: list[dict[str, Any]] | None = Non
     years = research.years or list(recent_fiscal_years())
     missing = holes(research.entity_kind, years, [*findings, *stored(held)], gaps)
     themes_gaps = [g.detail.lower() for g in gaps if g.concept == "program" and g.field == "themes"]
+    untagged: set[str] = set()  # the same programme from two sources is one hole
     for f in findings:
-        if f.concept == "program" and f.description and not f.themes \
+        if f.concept == "program" and f.description and not f.themes and f.name.lower() not in untagged \
                 and not any(f.name.lower() in d for d in themes_gaps):
+            untagged.add(f.name.lower())
             missing.append(Hole(f"program {f.name!r}: a description and no theme, and no themes gap naming it",
                                 "program", field="themes", program=f.name))
     return missing

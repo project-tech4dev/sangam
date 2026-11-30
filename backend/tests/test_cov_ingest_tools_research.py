@@ -442,6 +442,12 @@ class TestSaveResearch:
         assert {g["reason"] for g in gaps} == {"not_reached"} and self.run.refusals == 0
         assert scores == [("research_unrecorded_fields", len(gaps))]
 
+    async def test_a_complete_save_with_unrecorded_fields_is_partial(self, saving):
+        out = await self.save(research(gaps=[], status="complete", stopped_reason=None))
+        assert "status partial" in out
+        [(_sql, params)] = saving.conn.sql("INSERT INTO entity_research")
+        assert params[5] == "partial" and "not recorded by the researcher" in params[6]
+
     async def test_a_save_that_answers_every_field_scores_zero(self, saving, monkeypatch):
         scores = []
         monkeypatch.setattr(research_tools, "score_answer", lambda name, value, **kw: scores.append((name, value)))

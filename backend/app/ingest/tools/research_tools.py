@@ -33,7 +33,7 @@ from app.ingest.reading.access import check_url
 from app.ingest.reading.fetch import downloads_dir, fetch_document_file, read_page_text
 from app.ingest.reading.staff_sources import is_staff_source_url
 from app.ingest.research import draft
-from app.ingest.research.contract import quoted_only, spread, unanswered
+from app.ingest.research.contract import quoted_only, spread, unanswered, written_by_save
 from app.ingest.research.expectations import concepts_for
 from app.ingest.research.finding_types import SCHEMA_VERSION, STORED
 from app.ingest.research.findings import EntityResearch, Gap
@@ -426,7 +426,10 @@ async def save_research(
         # Refusing a field left open only bought a not_stated gap no one checked; not_reached is true, and a
         # top-up asks for it again.
         missing = unanswered(findings, held=merge_findings(earlier[::-1]))
-        findings.gaps.extend(Gap.model_validate(h.gap()) for h in missing)
+        findings.gaps.extend(Gap.model_validate(g) for h in missing for g in h.gaps())
+        if missing and findings.status == "complete":
+            findings.status = "partial"
+            findings.stopped_reason = f"{len(missing)} fields were not recorded by the researcher."
         prior_ids = (prior["snapshot_ids"] or []) if prior else []
         snapshot_ids = list(dict.fromkeys([*prior_ids, *collected])) if collected is not None else None
         stored = [f.model_dump(mode="json") for f in findings.findings] + carried
@@ -482,7 +485,9 @@ async def save_research(
         current.goals = findings.goals
         current.record = {"findings": stored, "gaps": [g.model_dump(mode="json") for g in findings.gaps]}
         if findings.status in ("complete", "partial") and findings.entity_kind != "unknown":
-            score_answer("research_unrecorded_fields", len(missing), metadata={"slug": slug})
+            # From the row, not this save: a second save finds the first one's gaps already there.
+            unrecorded_gaps = sum(written_by_save(g) for g in current.record["gaps"])
+            score_answer("research_unrecorded_fields", unrecorded_gaps, metadata={"slug": slug})
         unfetched = (await snapshots.log_unfetched(slug, snapshot_ids, [f["source_url"] for f in stored]) or []
                      if snapshot_ids is not None else [])
         # Publish the brief with the same call that saves it: waiting for a

@@ -115,6 +115,8 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   score. It used to refuse the save, and in 58 of 60 sampled refusals the researcher read nothing more and sent a
   `not_stated` gap no one had checked. Those gaps alone never send a researcher back (`Saved.worth_a_run`): a
   change check launches a top-up only for a gap a researcher recorded, and that top-up lists them too.
+  A `complete` save with any becomes `partial`, a yearly concept with nothing gets one per year (a gap for every
+  year is never closed by one), and the brief lists them on one "Not looked for" line per section.
   Constraints never live in skills, because loading a skill is the model's choice.
 - **A save is repaired only where nothing is lost, and refused once.** A URL split at its colon, the summary's
   counts and a year on a gap that is not by year are fixed in place (#171).
