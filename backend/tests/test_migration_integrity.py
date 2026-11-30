@@ -79,14 +79,14 @@ def test_funders_refuse_an_unknown_type_or_origin(conn, column, value):
         conn.execute(f"UPDATE funders SET {column} = %s WHERE slug = 'tata-trusts'", (value,))
 
 
-MIGRATION_0065 = Path(__file__).resolve().parents[2] / "db" / "migrations" / "0065_india_csr.sql"
+MIGRATION_0070 = Path(__file__).resolve().parents[2] / "db" / "migrations" / "0070_india_csr.sql"
 
 
 def test_india_csr_backfills_corporate_funders_and_their_undo_log(conn):
-    # Replays 0065 on rows written as Import wrote them before it, then rolls everything back.
+    # Replays 0070 on rows written as Import wrote them before it, then rolls everything back.
     with conn.transaction(force_rollback=True):
         conn.execute("ALTER TABLE funders RENAME COLUMN india_csr TO section_135_bound")
-        (promotion,) = conn.execute("INSERT INTO promotions (slug) VALUES ('zz-0065') RETURNING id").fetchone()
+        (promotion,) = conn.execute("INSERT INTO promotions (slug) VALUES ('zz-0070') RETURNING id").fetchone()
         conn.execute("SELECT set_config('sangam.promotion_id', %s, true)", (str(promotion),))
         cases = {"zz-company-unknown": ("csr_company", None, "unknown"),
                  "zz-foundation-false": ("csr_foundation", False, "unknown"),
@@ -99,7 +99,7 @@ def test_india_csr_backfills_corporate_funders_and_their_undo_log(conn):
         conn.execute("UPDATE funders SET website = 'https://zz.example' WHERE slug = 'zz-company-unknown'")
         conn.execute("SELECT set_config('sangam.promotion_id', '', true)")
 
-        conn.execute(MIGRATION_0065.read_text())
+        conn.execute(MIGRATION_0070.read_text())
 
         got = dict(conn.execute("SELECT slug, india_csr FROM funders WHERE slug LIKE 'zz-%'").fetchall())
         assert got == {"zz-company-unknown": True, "zz-foundation-false": None,

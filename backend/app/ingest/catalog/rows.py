@@ -218,10 +218,18 @@ def current_funder_type(v: Any) -> str | None:
 
 
 def legacy_india_csr(funder_type: Any, bound: bool | None) -> bool | None:
-    """An old brief's section_135_bound as india_csr, the way 0065 mapped stored rows."""
+    """An old brief's section_135_bound as india_csr, the way 0070 mapped stored rows."""
     if current_funder_type(funder_type) in ("csr_company", "csr_foundation"):
         return None if bound is False else True
     return bound
+
+
+def india_csr_for(funder_type: Any, india_csr: bool | None, money_origin: Any) -> bool | None:
+    """A new Indian corporate funder is Section 135 money unless a source says otherwise, as 0070 set stored rows."""
+    if india_csr is None and current_funder_type(funder_type) in ("csr_company", "csr_foundation") \
+            and money_origin != "foreign":
+        return True
+    return india_csr
 
 
 class Tags(BaseModel):

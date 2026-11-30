@@ -56,10 +56,24 @@ def test_a_real_type_from_a_weaker_source_beats_other_from_a_stronger_one():
     ("corporate_csr", True, True), ("corporate_foundation", False, None), ("csr_company", None, True),
     ("private_foundation", False, False), ("international_agency", None, None),
 ])
-def test_a_brief_saved_before_0065_maps_its_flag_as_0065_did(funder_type, bound, india_csr):
+def test_a_brief_saved_before_0070_maps_its_flag_as_0065_did(funder_type, bound, india_csr):
     row = {"slug": "tcs", "canonical_name": "TCS", "entity_name": "TCS", "website": None,
            "researched_at": datetime(2026, 10, 1, tzinfo=UTC)}
     old = {"concept": "identity", "name": "TCS", "funder_type": funder_type, "section_135_bound": bound,
            "source_url": "https://www.tcs.com", "source_name": "TCS", "confidence": "high",
            "evidence": "TCS spends its CSR obligation under Section 135 of the Companies Act."}
     assert funder_from(row, [old], {"reasons": [], "held": []}).india_csr is india_csr
+
+
+@pytest.mark.parametrize("funder_type, india_csr, money_origin, promoted", [
+    ("csr_company", None, None, True), ("csr_foundation", None, "foreign", None),
+    ("csr_foundation", False, None, False), ("private_foundation", None, None, None),
+])
+def test_a_new_corporate_funder_is_india_csr_unless_a_source_says_otherwise(funder_type, india_csr, money_origin,
+                                                                            promoted):
+    row = {"slug": "bharat-forge", "canonical_name": "Bharat Forge", "entity_name": "Bharat Forge", "website": None,
+           "researched_at": datetime(2026, 11, 30, tzinfo=UTC)}
+    new = {"concept": "identity", "name": "Bharat Forge", "funder_type": funder_type, "india_csr": india_csr,
+           "money_origin": money_origin, "source_url": "https://www.bharatforge.com", "source_name": "Bharat Forge",
+           "confidence": "high", "evidence": "Bharat Forge reports its CSR spend in its annual report each year."}
+    assert funder_from(row, [new], {"reasons": [], "held": []}).india_csr is promoted

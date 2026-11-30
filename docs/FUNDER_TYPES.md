@@ -25,9 +25,9 @@ the type: a US company foundation is `csr_foundation` and needs no CSR-1.
 
 `true` when it is, so the NGO needs CSR-1: a company bound by the law, or its foundation spending that company's CSR.
 `false` for a foreign funder or an Indian company giving outside its CSR. NULL is unknown, never false. It was
-`section_135_bound` until `0065`, which set a corporate funder's NULL to true and its false to NULL, to be re-checked.
+`section_135_bound` until `0070`, which set a corporate funder's NULL to true and its false to NULL, to be re-checked.
 
-Example: TCS is `csr_company` with `india_csr = true`; Reliance Foundation went from false to NULL in `0065`.
+Example: TCS is `csr_company` with `india_csr = true`; Reliance Foundation went from false to NULL in `0070`.
 
 ## `money_origin`: is the money foreign under FCRA
 

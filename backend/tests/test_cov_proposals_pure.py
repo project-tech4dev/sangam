@@ -94,16 +94,16 @@ def test_build_says_what_the_match_found_on_record():
 def test_build_reads_a_v3_runs_checks():
     detail = {"criteria": [], "not_judged": [], "checks": [
         {"key": "12a", "note": "12A registered"}, {"key": "audits", "note": "2 of 3 audited years on record"}]}
-    on_record = {r["key"]: r["on_record"] for r in gates.build(detail, "trust")["requirements"]}
+    on_record = {r["key"]: r["on_record"] for r in gates.build(detail, False)["requirements"]}
     assert on_record == {"12a": "12A registered", "80g": "Nothing on record.",
                          "audits": "2 of 3 audited years on record"}
 
 
 def test_build_asks_for_fcra_when_the_match_checked_it_and_a_no_stops():
     detail = {"criteria": [], "not_judged": [], "checks": [{"key": "fcra", "note": "FCRA not recorded"}]}
-    reqs = {r["key"]: r for r in gates.build(detail, "trust")["requirements"]}
+    reqs = {r["key"]: r for r in gates.build(detail, False)["requirements"]}
     assert reqs["fcra"]["hard"] and reqs["fcra"]["on_record"] == "FCRA not recorded"
-    assert "fcra" not in [r["key"] for r in gates.build({"criteria": [], "checks": []}, "trust")["requirements"]]
+    assert "fcra" not in [r["key"] for r in gates.build({"criteria": [], "checks": []}, False)["requirements"]]
 
 
 def test_build_turns_the_funders_own_bar_into_a_requirement_clipped_for_the_screen():
