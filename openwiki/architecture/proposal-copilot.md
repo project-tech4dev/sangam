@@ -94,10 +94,10 @@ sources:
     resource: repo://frontend/features/ask/views/proposals/FactList.tsx
   - id: openwiki-source-d953d84f5b5f8a6eb807001c
     resource: repo://frontend/features/ask/views/proposals/steps.ts
-generated: { by: "openwiki/0.7.2", at: "2026-11-10T13:16:49.280Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-11-30T16:33:31.550Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-11-10T13:16:49.280Z
+    at: 2026-11-30T16:33:31.550Z
 ---
 
 # Proposal Copilot (Sangam Pitch)
@@ -218,7 +218,7 @@ Writing tools also refuse early: `steps.too_early` allows `add_facts` and `read_
 
 ## Step 1: requirements from the match
 
-`gates.build` reads the saved Funder Match detail (pure; the caller loads it). It produces a requirement for 12A, 80G, audited accounts and, for Section 135 funders, CSR Form 1. CSR Form 1 is the only hard requirement because it is law for Section 135 money. It also adds one soft "funder's own requirement" per `not_judged` line starting "The funder's own bar". `earlier_phase` comes from the match's relationship points and adds section F4. The person answers on screen. The agent explains but never answers for them.
+`gates.build` reads the saved Funder Match detail (pure; the caller loads it). It produces a requirement for 12A, 80G and audited accounts, plus CSR Form 1 for Section 135 funders (a funder type in `SECTION_135_TYPES`, or one the caller flags as bound) and FCRA registration when the match carries an `fcra` check (the match checks it only for foreign or mixed money). CSR Form 1 and FCRA are the two hard requirements (`HARD`), because each is law for its money; a No on either stops step 1. The rest are soft. It also adds one soft "funder's own requirement" per `not_judged` line starting "The funder's own bar". `earlier_phase` comes from the match's relationship points and adds section F4. The person answers on screen. The agent explains but never answers for them.
 
 ## Facts
 

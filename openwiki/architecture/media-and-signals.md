@@ -58,6 +58,8 @@ sources:
     resource: repo://backend/tests/test_news_run_cli.py
   - id: openwiki-source-645f11e3ae237da02355299f
     resource: repo://backend/tests/test_news_runs_routes.py
+  - id: openwiki-source-cc425a5e38c9cc13e7708fd1
+    resource: repo://backend/tests/test_news_sources.py
   - id: openwiki-source-b9b33576e920a6ec443c1309
     resource: repo://backend/tests/test_sql_catalog.py
   - id: openwiki-source-3a57c4fb7f0662ab72e2805d
@@ -74,10 +76,10 @@ sources:
     resource: repo://frontend/features/registry/profile/OrgProfileTabs.tsx
   - id: openwiki-source-012f2c78e3b1446dfc35803f
     resource: repo://Makefile
-generated: { by: "openwiki/0.7.2", at: "2026-11-10T13:16:49.280Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-11-30T16:33:31.550Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-11-10T13:16:49.280Z
+    at: 2026-11-30T16:33:31.550Z
 ---
 
 # Media & Signals
@@ -144,11 +146,13 @@ A subject whose search fails is added to a `failed` set. `SearchFailed` after re
 | Stage | Model | Setting |
 |---|---|---|
 | Scout supervisor, which plans and starts a pull | Opus | `MODEL` (`claude-opus-5-5`) |
-| Per-link entity and topic classification, headline writing | Haiku | `UTILITY_MODEL` (`claude-haiku-4-5`) |
+| Per-link entity and topic classification, headline writing | Haiku | `UTILITY_MODEL` (`claude-haiku-5-5`) |
 | Story grouping | Sonnet, using `json_schema` structured output, since forced tool calls are unsupported on that tier | `RESEARCH_MODEL` (`claude-sonnet-5-5`) |
 | Verifier agent | Sonnet, falling back to `MODEL` when that differs | `RESEARCH_MODEL` |
 
 `_pending` drops duplicate URLs, profile pages (employer reviews, job boards, bare social accounts), items dated before the floor, and anything already scored for this subject at the current `PROMPT_VERSION` (`signals-v2`). Each remaining pair gets one structured call. An entity subject gets `EntityVerdict`: `on_target`, `match`, `confidence`, `content_kind`, `is_news`, `stance`, `signal_type`, region, sector tags and a summary. A feed subject gets `TopicVerdict`. Validators coerce stray enum values to a fallback so one odd word does not lose the item.
+
+The tier defaults live in `Settings` in `config.py`, and a blank variable means the default. A `compat:` spec on one tier is only accepted when every tier (including the SQL audit, unless it is `off`) is on `compat:` and `COMPAT_BASE_URL` and `COMPAT_API_KEY` are set, so a deployment cannot run the news stages half on Claude and half on a compat endpoint.
 
 Cost and time are capped. `news_max_classify` (2000 per run) refuses the overflow as `refused` items and holds those subjects' watermarks. Classifications run `news_parallel_classify` at a time. Each verdict is stored as soon as it lands, so a killed run keeps what it paid for. A topic item that names Registry records (`registry_named`) is also scored for those records.
 
@@ -252,6 +256,19 @@ Background and hidden stories reach no list, not even staff's. A malformed curso
 - `test_news_chat_pull.py` covers Scout's side. The goal and `started_by` reach `create_run` with `org_ids=None` for an everyone-pull, and another named source (such as `india_csr`) gets a `refused` item. It also pins that `runner.runnable_for` leaves `tavily_news` out unless it is named. The plan line names records, searches, cost and how many subjects go back 90 days.
 - `test_news_run_cli.py` covers the CLI refusals.
 - No test exercises `needs_check` or the verifier. The pipeline test's `_deps` leaves the verifier off by default.
+
+## Config knobs
+
+All of these are `Settings` fields in `backend/app/core/config.py` (environment variables are the upper-cased names). The bars and costs are never set on a screen.
+
+| Group | Settings (defaults) |
+|---|---|
+| Bars | `news_listed_match` 0.6, `news_listed_confidence` 0.8, `news_public_match` 0.7, `news_public_confidence` 0.9, `news_negative_match` 0.9, `news_negative_confidence` 0.95, `news_topic_match` 0.75 |
+| Search and classify | `news_links_per_search` 10, `news_parallel_searches` 4, `news_parallel_classify` 8, `news_max_classify` 2000 |
+| Verifier | `news_verify_max` 0 (off), `news_verify_low` 0.35, `news_parallel_verify` 2, `news_verify_seconds` 600, `news_verify_page_limit` 3, `news_verify_call_limit` 8 |
+| Plan cost estimate | `news_search_cost_usd` 0.016 per advanced search, `news_classify_cost_usd` 0.004 per classification, `news_verify_cost_usd` 0.08 per check |
+
+`TAVILY_API_KEY` (`tavily_api_key`) is the only credential the pull needs. `tests/test_news_sources.py` pins the bar defaults.
 
 ## Operating notes
 

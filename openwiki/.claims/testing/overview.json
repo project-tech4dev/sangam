@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fe3322c3b4b6d61a350adb7a5792c09f818b5f64414429ea5838d1fa8b1d730a",
+  "pageVersion": "sha256:6386b406197b72b8faa18a8e99cf6b02655a67ff50c00023483cd937579418be",
   "claims": [
     {
       "id": "claim_544ac8ca894544f68a8354ec2736f9ce",
-      "statement": "Unit tests never touch a database: conftest.make_app builds a router-only FastAPI app with no lifespan and overrides get_current_user, get_principal and get_pool, where get_pool returns a _SentinelPool that raises AssertionError on any attribute access, so tests must monkeypatch repository functions; an autouse fixture also removes STORAGE_BUCKET_SUFFIX from the environment so a developer's shell cannot rename the buckets tests expect.",
+      "statement": "Unit tests never touch a database: conftest.make_app builds a router-only FastAPI app with no lifespan and overrides get_current_user, get_principal and get_pool, where get_pool returns a _SentinelPool that raises AssertionError on any attribute access, so tests must monkeypatch repository functions; two autouse fixtures also isolate a developer's shell: _plain_buckets removes STORAGE_BUCKET_SUFFIX so buckets keep the names tests expect, and _no_langfuse removes the LANGFUSE keys, clears the settings cache and resets tracing's configured clients so traced tests never call Langfuse.",
       "evidence": [
         {
           "resource": "repo://CLAUDE.md#L97-L103",
-          "version": "repo-lines-v1:sha256:2e8cd58860c303ba9a4b4d42fc00c448054f25c1aaeb1982ae44aca718d824c2:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDVhYzBmNzliYzAzN2FiM2U4YzI3ODNiMWZhZjVkMTk2MjhiZmQzNTU0MmE4NGVhZmNkODQ1OGI5OTZmOWFhNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWQ0YTY2ZWVjNmY0MjJlYmYwOWVjOTRmYzU2YjQzN2MyNmNkMGU5MGFiODhkMmQ5NTg3ODIzYzk4NzRmMWRlOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzU1M2FkMzFhYTE4NWI1MjMyMTYwMWMxYjFjMDhmMzdjMWRmMjJmYTBkNjc5MTRlMjYxYzdjY2NkZjUyMDMwNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTZmZTM1NWU5Mzc4NjQ4MDMzZDMwZWNkNWQ0NDk0ZWM0ZmU5OGVkMmZmMDc3ZDFmNjUzMmRiMDVlZDgzZjExOSJ9"
+          "version": "repo-lines-v1:sha256:12b552b366d4304cb5078493606f65e294642523323d5207cf54ecba63e51f29:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDdjMDZjNTYxZDVjMzI3MzQzNjg1MjY4YTQ2YjMzOTFmMzk5OGVlZTg5MGQyYmU1MWYwZDIxY2M0YTUzYWU2ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMThkMTAzYmZlZGU1MzAyOWM1YzIzNjM0YTAwYzljM2QyMjQwYzkxMmZiMTNlODJhOTAzZTAyYjA1NmNkNjY4NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWM0ZDNkMmQ5YzY4MTAzZDlkYmY0Y2IyODJkNjFjNWNkNjc1OTM5NTA5ODE5Y2FkNDE0NDU0YTdiZDBkMTQxMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2EyODk0ZGUzNTQwZWZkN2IyOGM5MjE4OTcwYzI0MWVjNDhjMmFhZDgyNzlkMmFmYTgzNzZhZTQ3ZmU1MzY2MiJ9"
         },
         {
-          "resource": "repo://backend/tests/conftest.py#L21-L90",
-          "version": "repo-lines-v1:sha256:3359fa1d294a081cc96541e7bd9629131cb3613dbebc59f4dd07cd51142c77a0:eyJzZWxlY3RlZExpbmVDb3VudCI6NzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3OTMwM2ViYzcxMTAzYmJjNWJlMTM5NzQxZTgyOGVjMDExZTA4NWY4ZjEzZDUzODVjNTg0NTQ2M2QyYTA3ODIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiODgzMjhlYjRlNDMxNjUwNjliNGJiMWZkNGJiMjA1OTFiMDNkOTU3ZGRhY2YzMWMyNjU2ZTAwOTE3NTQ2NTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI5YzAwYWQ2ZTE4ODA2OWYxZjM3OWRhYjE3MDlmZTYxYmY1MGY4MmEyZjM1ODQ0ZTI0OTQ5NTVlMzIwNTdiZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNlNjgxNDk4N2M2NTM0MTc2YmMwZTBlNWEwZGIzOWM0ZTRmMDc1ZmYwZTJlZjczNGI0YWRlMWMyMjNkOTQ5MmQifQ"
+          "resource": "repo://backend/tests/conftest.py#L21-L57",
+          "version": "repo-lines-v1:sha256:dea73c9d0b405da7b1bf90a3d81f35cbc6cd8304c452c1a18cb1ed5f2579a429:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3OTMwM2ViYzcxMTAzYmJjNWJlMTM5NzQxZTgyOGVjMDExZTA4NWY4ZjEzZDUzODVjNTg0NTQ2M2QyYTA3ODIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJkNjdiNDY2Mzc4NzVjM2JiN2Y5MDNiMWRiODczNGI0YTI5NjY4NWRmNGRiZTY2YTRmNmNlZjdmZGM0MTE2M2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI5YzAwYWQ2ZTE4ODA2OWYxZjM3OWRhYjE3MDlmZTYxYmY1MGY4MmEyZjM1ODQ0ZTI0OTQ5NTVlMzIwNTdiZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc4ZGE1MDUwMzE2YWMxZTc5MzhhOTlmYjBiN2IwNTA4NDQ4MDkwZjYxODg0ZTI5NzRmY2JjMzMwMTNjMzA4YTAifQ"
         }
       ]
     },
@@ -21,11 +21,11 @@
       "statement": "Integration tests connect to TEST_DATABASE_URL (default compose Postgres on localhost:5433), skip rather than fail when the database is unreachable, and isolate by rolling back; the integration marker is registered in pyproject and applied per file or per test, and pytest -m \"not integration\" excludes them.",
       "evidence": [
         {
-          "resource": "repo://backend/pyproject.toml#L42-L47",
+          "resource": "repo://backend/pyproject.toml#L43-L48",
           "version": "repo-lines-v1:sha256:54d1ee390a40efc6f3918cdef8c6fc469ca4a299929154a08f298eb998a224ce:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODY3NmU2NDE0NjVhNjU1MWU5ZTljZmZkN2ZhYTFlNmE0MmY5YjcyNDgwOTgxM2M5MDNkN2VkY2I1MmYzMDA2ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjk0MTZlMDlmNzhiYTMxNmMwMzI1NjgyMTNiODU1ZWU3NTZlNDE1NjVkOTE4ZjA5NTE5YzgxZmQ2MjBmNDA2MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDdkNGZjZTFkMzU3ZjU3NjQwMTQzYmJjN2Q1ODI1ZDkzZmU5YzQ2OGYwZjMyNmY1NjliMjdjOWQzZTZkNjllMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjgzYmNiNGQzMTU4NGRjNmJhNjZiZjE2NjUzMzA3ZDhiYTI4YWI3N2VlNTcwMDMyYWVlNTU0OGExNjg1NTFlZSJ9"
         },
         {
-          "resource": "repo://backend/tests/conftest.py#L95-L113",
+          "resource": "repo://backend/tests/conftest.py#L109-L127",
           "version": "repo-lines-v1:sha256:134bfa082634455b3ae619d9cc95413ec1f80637d903f687bfddff5036176419:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwOTc3MGMxOWU4ZGVhMThkODRhNGQ0ZTExZDNmYjA3ZGI1NjYzMjc2ODMyYmIxNGFlYWFjNzg4OTVkN2MzZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhjMjU4NzdiMjhlNGM2NjBhNzU4MTQ3ODRkZGRkYjBhZGMyMDliMGIwMTk1M2ViZGMzMWUzZDNlNjQ1MTU4ODAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYyODdkYTIwMTBhY2Q4YmVmNDM4MmJhNzZlZDVlYTQwZmZlMjQ5ZjI0MGUzMjcyNTczOWYzNzQ3NTdjMmJhOGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgxYzE0MjZiZWE3ZmFiYTA1YTEyYzFlMWM4NjBkYTY3YzYxNzM4ZmZjY2NjYTRmNjc2ZTRiOTI2ZGVhNjZlMDIifQ"
         },
         {
@@ -43,7 +43,7 @@
       "statement": "Evals are gated by a --run-evals conftest flag, not an addopts -m filter: without the flag every test with the eval keyword is skipped, because a command-line -m would replace an addopts -m and could otherwise start billing model calls; evals also skip when the provider API key for the configured model is missing or Postgres is unreachable, and their database connections are read-only so they can safely target staging.",
       "evidence": [
         {
-          "resource": "repo://CLAUDE.md#L105-L112",
+          "resource": "repo://CLAUDE.md#L107-L114",
           "version": "repo-lines-v1:sha256:3d087af1acb7b03719576e697e10b634f302ad2400cf53095e111df78db4f70a:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODc5ZDFhYWNjYjQ3NGExMmJkMTQ4NzhkYzUyMzY2Y2ZhZTU2NzQ0MGJlYmVjN2FiMWM3NjBlOWQ5MGZhNWE2OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjk0YmUzMGVhMTg5M2RiY2FkMjAxZWE0Mjc1M2Y3OTg2Mzc1YzFjMzliODcyYTlmYzJkZGE5MjJlMjU0NTY0ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2EyODk0ZGUzNTQwZWZkN2IyOGM5MjE4OTcwYzI0MWVjNDhjMmFhZDgyNzlkMmFmYTgzNzZhZTQ3ZmU1MzY2MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWVkNDNkY2UxZWVjMTU5NDQwNzYyOTRjMDkzMzI1YTgwYWYzMTY4ZDNkN2JlZDBmZGM4ZmJkM2QzYmY4MDM2NyJ9"
         },
         {
@@ -61,26 +61,26 @@
       "statement": "make evals runs pytest tests/evals --run-evals on the host venv (not in the container, which lacks pytest) after sourcing .env quietly in an @-prefixed recipe, with TEST_DATABASE_URL pointing at localhost:5433 (or the managed database under ENV=staging); TAG maps to --eval-tag and K to -k; it sets Langfuse eval environment and release variables; it costs real money (about 10 cents per case, and about $0.90 for the cost case that a run with no TAG includes).",
       "evidence": [
         {
-          "resource": "repo://CLAUDE.md#L89-L95",
+          "resource": "repo://CLAUDE.md#L91-L97",
           "version": "repo-lines-v1:sha256:bb6b2c18f782d6b7c6c3f3d85e7dc9ba9c64ddc993366bd4e684d849d3b801d6:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWRlMmY1MzI4ZWU2ZTgwNTBlOGFhZmQ4ZGM4NjlhMDY5Y2Q5NTg0ZWRhYWY1NGZlNTg5ZDczYzNiN2RjZDc5OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDdjMDZjNTYxZDVjMzI3MzQzNjg1MjY4YTQ2YjMzOTFmMzk5OGVlZTg5MGQyYmU1MWYwZDIxY2M0YTUzYWU2ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjViYWVhZDE4NTY4N2E2ZTFiZDNkYTk2Mjg2NGMxNTNiMDE1MzY5YjYxMDgxODM4OWE5ZmFmYjQ4YWQwZTAwMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDc5ZmY4NGZiZGQ0NWY1MjQ4ZjI5NGExNmZiOGU5NDhmZDgwZjE5ZjMzNDc3MGI4YTJjYTA1ODFhOWZkYmJmYyJ9"
         },
         {
-          "resource": "repo://Makefile#L169-L189",
+          "resource": "repo://Makefile#L181-L201",
           "version": "repo-lines-v1:sha256:df0d5450d2d801f4de8956166d8e8b985316012d14466fa0b6824f1a590dc069:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4NDBlOTg0YTBhMmFlM2NhNjMxNjE3MzlhYWU0NWExZGYzMzk1YmEzYTg5MzYwNzhkNjAyNTQxY2Y3YTVlNDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiYjA2ODNhZDcxYTIwMGIyM2EzOGMyNGM1YWI0ZTAxZDFmYTIzZDJmMzgxMzM2YjhkYTZjYTJlNDFhMDZlNWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJjYTVkOGU0MTM0NWRiZjc3YmQ5NGRiNTBjZjIzZjU3ZWY2MjcyYmFhYzk2OTFlZDE2MTNjNTkwYTkwNTBkNWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU4NWMxMTM3NWJmZWM2NmZmOTE3MWE5OTRlYmZkYWYyMjE2ODcyZTYzZjBkY2ViNmY0M2E3ZmJkZjYyOTc4MDgifQ"
         }
       ]
     },
     {
       "id": "claim_45e67369b3ec48649f7fa9875d278ffb",
-      "statement": "Ask evals load cases from cases/*.jsonl and run the real agent as the staff dev user with an in-memory checkpointer, a recursion limit of 60 and a 180-second default timeout (a case may override it with timeout_seconds); they extract executed SQL (db_query 'executed:' lines) and [kind:id] citation markers from the final answer, skipping the audit caveat message, and score against gold SQL results, expected values, required/forbidden citations, mention rules, must_decline and per-tool call budgets; cases with expected_failure are strict xfail so a fixed data bug shows as XPASS failure.",
+      "statement": "Ask evals load cases from cases/*.jsonl and run the real agent as the staff dev user with an in-memory checkpointer, a recursion limit of 60 and a 180-second default timeout (a case may override it with timeout_seconds); they extract executed SQL (db_query 'executed:' lines) and [kind:id] citation markers from the final answer, skipping the audit caveat message, and score against gold SQL results, expected values, required/forbidden citations, mention rules, must_decline and per-tool call budgets; a timeout or any exception fails only that case; cases with expected_failure are strict xfail so a fixed data bug shows as XPASS failure.",
       "evidence": [
         {
           "resource": "repo://backend/tests/evals/conftest.py#L55-L62",
           "version": "repo-lines-v1:sha256:4d56142b2778d2258daa13500d6865dea8d61e6a126e803c8947477c0e1eb4a2:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzllOTBjZGE2NGUxY2I2ODZlMjEzNDYzZWUzY2IzMThmOTY2NTQ1OTBiM2MyODQzMWJkZTZiNjVmZWY2NWE5MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjNmODY2ODExMzJmNTEwZjgwZDJjYTU0OWE0MjllZGMzYzEzYTExODVkOGU4ZmI1MjI2N2E4YmFjMjAxNDRmMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTQzZWY1OTUwMjYzYmUyZGNiZmE2ZDdkZjYyOTU3MmRhYThjODdkMGFlZTJlNzBjNTlhMmU4YTg1ZTk3MjljMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzIzNzVmN2NkNWQxYzNhYjVjMWUyMTU3ZWI2MWE2NGEwNGU5NmJkMDVhODU1OGRiZjQxZGZlZTExMThiNzEwNyJ9"
         },
         {
-          "resource": "repo://backend/tests/evals/harness.py#L116-L216",
-          "version": "repo-lines-v1:sha256:75ee2003c441f00cd1c700a5e0f5bf0cecd9397e1b17f3c10b6c0e5df8b81991:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIyZTllMjMxMGYxYzYxZjRjMWQ5MjkwZGUwZmNjZmYwYjY1ZDI5Njk2OWI3YzE1ZjM1MTIyNDU5NThjNzRhOTkwIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmYTExYzA1NjdkMGE1ZjllOWIxMzVmNjVjZDI1MzcyZGZkNjI4Nzc1ZjdjMWVkMjUzZjhiYWQ0MmRkMmQ2NjY5IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIyZTRkNWE2NjE1ZjM3MzRkYzhiOTk5OTliNzRiNjgyMjJkMWVhODFlMDdhYTE1MTVlZTUzZDhiZTQxMTRiOGEyIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI1YTMyODZhN2IwZDllMjQ5MmQxNzFiMjQ3Mjk4MzJjNGFmNjg4NGQ2MmI5MjljMTBlZWE3ZmVlMDMwYTFlMGI3In0"
+          "resource": "repo://backend/tests/evals/harness.py#L116-L215",
+          "version": "repo-lines-v1:sha256:200b6e299ec6fd4ce158a07349b088231ed35fae2a33ccc0557bc3ed2b2fc071:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIyZTllMjMxMGYxYzYxZjRjMWQ5MjkwZGUwZmNjZmYwYjY1ZDI5Njk2OWI3YzE1ZjM1MTIyNDU5NThjNzRhOTkwIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmYTExYzA1NjdkMGE1ZjllOWIxMzVmNjVjZDI1MzcyZGZkNjI4Nzc1ZjdjMWVkMjUzZjhiYWQ0MmRkMmQ2NjY5IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIyZTRkNWE2NjE1ZjM3MzRkYzhiOTk5OTliNzRiNjgyMjJkMWVhODFlMDdhYTE1MTVlZTUzZDhiZTQxMTRiOGEyIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI1YTMyODZhN2IwZDllMjQ5MmQxNzFiMjQ3Mjk4MzJjNGFmNjg4NGQ2MmI5MjljMTBlZWE3ZmVlMDMwYTFlMGI3In0"
         },
         {
           "resource": "repo://backend/tests/evals/harness.py#L21-L31",
@@ -101,7 +101,7 @@
       "statement": "Import evals only run when --eval-tag matches a case, so a bare make evals stays the cheap Ask suite; the two canary cases (a funder and an NGO) carry both import and canary tags and need a Tavily key (TAVILY_API_KEY or settings.tavily_api_key). run_import runs the real Import agent as staff with a 900-second timeout, answers the choose_sources pause with web plus library and raises on any other pause, and the test judges the saved entity_research row (kind, findings, expected concepts, gap reasons, tag_note, summary fact_count) plus per-case max_calls tool-call budgets.",
       "evidence": [
         {
-          "resource": "repo://CLAUDE.md#L89-L95",
+          "resource": "repo://CLAUDE.md#L91-L97",
           "version": "repo-lines-v1:sha256:bb6b2c18f782d6b7c6c3f3d85e7dc9ba9c64ddc993366bd4e684d849d3b801d6:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWRlMmY1MzI4ZWU2ZTgwNTBlOGFhZmQ4ZGM4NjlhMDY5Y2Q5NTg0ZWRhYWY1NGZlNTg5ZDczYzNiN2RjZDc5OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDdjMDZjNTYxZDVjMzI3MzQzNjg1MjY4YTQ2YjMzOTFmMzk5OGVlZTg5MGQyYmU1MWYwZDIxY2M0YTUzYWU2ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjViYWVhZDE4NTY4N2E2ZTFiZDNkYTk2Mjg2NGMxNTNiMDE1MzY5YjYxMDgxODM4OWE5ZmFmYjQ4YWQwZTAwMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDc5ZmY4NGZiZGQ0NWY1MjQ4ZjI5NGExNmZiOGU5NDhmZDgwZjE5ZjMzNDc3MGI4YTJjYTA1ODFhOWZkYmJmYyJ9"
         },
         {
@@ -123,36 +123,36 @@
       "statement": "test_harness.py pins the agent tool surfaces: the deepagents general-purpose subagent is disabled and the profile does not decide tools; the replacement FilesystemMiddleware exposes only read_file (or read_file and ls); Ask Sangam has no task tool and exactly eight tools (db_list_tables, db_describe_table, db_profile_column, db_query, search_graph, compare_fit, read_file, ls) with no fetch_url; neither agent has write_file, edit_file, delete, execute, glob or grep; Import's task description lists entity-researcher and catalog-writer and not general-purpose (the test checks those entries, not an exact set; the exact four compiled subagents are asserted separately).",
       "evidence": [
         {
-          "resource": "repo://backend/tests/test_harness.py#L317-L318",
+          "resource": "repo://backend/tests/test_harness.py#L417-L418",
           "version": "repo-lines-v1:sha256:d4d0cb5bc56863438eba9d160fac23c0d3cef09b57c82219ebf05b9de076541c:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjg2ZjhjMmQxMzJkNWVkMmI4M2E1MzUwYWU0OTFiZTNjNTA2MjJmOWQ4OTc3NWE4MTM1NTExNmRhNTg3ODJhMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTY5MmI3YzI5YzJjMmY1NGExYTA3ZDU0ODEwZDU3ZmFkNGExMThmM2FkZDdhMDZjOTNmYWQzYWI1YjlkZmI2MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWU3Y2YzOGUzYjRlOTNmNTA5YjY3OTU2MDZiMGU1MDY0ZjgxMWZlMDA5ZjJjYmJiNjE0ZTJlMzlhNDNiOTU0OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTRkNDM2YTYwNzA1NjkwMmJkOWI1Mzk4NWZlZWJmODFjMmRiZDQyY2NjNzk4NTA1YzBkYmVmODk3ODAxMjIwOCJ9"
         },
         {
-          "resource": "repo://backend/tests/test_harness.py#L35-L141",
+          "resource": "repo://backend/tests/test_harness.py#L38-L144",
           "version": "repo-lines-v1:sha256:fa30a286758eae2f20986f19eab1b44b19f1360c681bc5a1f7b022fe8465b1b0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJmZjBiYmUzOTNiNDczZGE4ZDZjZjZlNTliNTllODE1Nzc5YzdhNGRhZmQ0OGU1ZGM5NzM0NmQxZjI1ZmY0ZTY4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI5ZjQ3NjlkNDAwMWQyOWNlYjIwNGYwMTdlYmVjN2E2ZGI2ZWJiOWY4ODA1ODg0YTNlNWJmMjYyNjdiYTVlNjA0IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxYmQ0ZDU0NWM2MGU2NjEwYzczNjk5YzM0YjdmODk3MjlmYjBkZmFkMjM0NDI4ZTliODYzNzhlYTBhM2M3NzM4IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI3NTYzNzUwM2ExOTljMjBkNzJhOTRiNWVhNmRiNWY2ZGNmOTRmMTZiYTcyNjFjYzM3ZDgxODY4MDEyMDM2MGY3In0"
         }
       ]
     },
     {
       "id": "claim_122cece7dbe54023bb574a0b3649e869",
-      "statement": "test_harness.py pins each compiled Import subagent's own tool list by inspecting the task tool's closure: entity-researcher, catalog-writer and vault-reader have fixed sets, none has ls, none can write files or execute, the vault reader has no web tools, and after read_source_rows is used the researcher's read_page is refused (STAFF_LOCK_REPLY).",
+      "statement": "test_harness.py pins each compiled Import subagent's own tool list by inspecting the task tool's closure (an upgrade that moves the graphs fails the test): entity-researcher (including record_findings and save_research), catalog-writer and vault-reader have fixed sets, the exact four subagents are asserted, none has ls, none can write files or execute, the vault reader has no web tools, and after read_source_rows is used the researcher's read_page is refused (STAFF_LOCK_REPLY, or REFUSED: no sources with none chosen).",
       "evidence": [
         {
-          "resource": "repo://backend/tests/test_harness.py#L284-L374",
-          "version": "repo-lines-v1:sha256:8daae834ee445557892daa3134c9b26d5a15ed116ceae3ed12042ca0a4fde0c4:eyJzZWxlY3RlZExpbmVDb3VudCI6OTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyZWIxMTlhMGM4MTEwNThhMWIwYjdkNjM5YmM1NTUxNGU4MjY1NjUyMTIzODBiNjY3ZjY4OGVlZWRmMWNhZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiNjAwY2M2NWJlYWVhNzI2ZGVkZmIxNTM2NzhlN2E2ODUyMzYwMGY1NzQ0ZWI4MWFiZDM3NzE3MzJkMTFhZmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBmOGNmNmU2MjBjMDg2ZDAzMTIyYzIxNThkMTY2ODZkMmIzYzBkZGE3YjY1ZDdkMjc4YjVkNWFlOGE2MDMxMmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://backend/tests/test_harness.py#L379-L474",
+          "version": "repo-lines-v1:sha256:a1390f4a2770ed02c19d553d29ecd077ffaf568b1692734751a01140b2eaff28:eyJzZWxlY3RlZExpbmVDb3VudCI6OTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2YmEzNDdiNTMzZGFhODc4Y2JmZjY3MjQ1MDA3NjcxNGJhOGE5NzgyMzFhMDBmMjEwNzhiZDcyYjdjYmUwZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiNjAwY2M2NWJlYWVhNzI2ZGVkZmIxNTM2NzhlN2E2ODUyMzYwMGY1NzQ0ZWI4MWFiZDM3NzE3MzJkMTFhZmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBmOGNmNmU2MjBjMDg2ZDAzMTIyYzIxNThkMTY2ODZkMmIzYzBkZGE3YjY1ZDdkMjc4YjVkNWFlOGE2MDMxMmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRmZWQ3N2EzZDUwYmJhOWM0MDI4Yjc1M2QyZTFlMDdlN2VkZDBlNDk4MzlmMGFlNGI0YmQ5OTE2ZjgzMWViNmMifQ"
         }
       ]
     },
     {
       "id": "claim_a269651fdec24fd1b0ff10bf745672be",
-      "statement": "Import model tiers and skills are pinned: subagents run on strong/mid/cheap tiers with fallback to the next tier, blank model variables take defaults and 'off' disables sql_audit_model, skills live in app/ingest/skills one directory deep with name matching directory and a 'use when' description, and the supervisor and researcher skill names are pinned as literal sets.",
+      "statement": "Import model tiers and skills are pinned: subagents run on strong/mid/cheap tiers with fallback to the next tier (skipped when it is the same model), blank model variables take defaults and 'off' disables sql_audit_model, the research judge follows the utility tier unless set or off, compat models refuse to build or boot without their endpoint or with non-compat judge/audit tiers, skills live in app/ingest/skills one directory deep with name matching directory and a 'use when' description, and the supervisor and researcher skill names are pinned as literal sets.",
       "evidence": [
         {
-          "resource": "repo://backend/tests/test_harness.py#L144-L281",
-          "version": "repo-lines-v1:sha256:d0fa4a25b1b72b0c2b23f9fa89c2eb356e5a9832179fdb302e623f75baad65cc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIyZTYzNjgzMWRhNGY5YWJjYmFiYWZmNjM1MzdjNGNiYTgxN2FkOTI2NDM1MmU5Y2NmMDBjODk3NDY3MTY2NTM0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJlNmIwNDQ5MTQ2OTcyMmU4MzYzYTk0ZTQwNDQ1MzhlMDEzYTJhMjE3ZTM2YjFlNTY4YmE2MGFjYjdiNGM4ZjJlIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJhYWRhODhlZjdkOGYwN2M0NWY0YmMxZGI0N2ZlOGJhMDYzNjY4ZTJjZWRmOTY0MjdjNDk5NGNkZjdmOWNjYTI1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJmODUzYTAyZDIyYjVmZjcwNTNhNDk1ZjU2MjNmZTI2MjgzZjk2OGVmZTQxZGJlOGJiYzliZjJkNjVjMWVmMDBlIn0"
+          "resource": "repo://backend/tests/test_harness.py#L147-L377",
+          "version": "repo-lines-v1:sha256:6ceb56d8f2edff652ef2b6c62b37f2fb09ff0de083d723dbeac8bc049c08b712:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIyZTYzNjgzMWRhNGY5YWJjYmFiYWZmNjM1MzdjNGNiYTgxN2FkOTI2NDM1MmU5Y2NmMDBjODk3NDY3MTY2NTM0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJhYWRhODhlZjdkOGYwN2M0NWY0YmMxZGI0N2ZlOGJhMDYzNjY4ZTJjZWRmOTY0MjdjNDk5NGNkZjdmOWNjYTI1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJjNzhmODE1NTc5MjZiOTY2ZWI0MGRkY2YxZmYyMzc2MTM3OGQzODc3NzhmY2I0Y2JhNDE3ZjEyMjEzMzI4ZGQwIn0"
         },
         {
-          "resource": "repo://backend/tests/test_ingest_middleware.py#L33-L61",
-          "version": "repo-lines-v1:sha256:e6b87b4948dfda36c5956ab623ac964a066066d127d4522a5f7ae9fd12fb4d16:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YWU1MTU4MGZiODljNGM4NTY2YzQzMWJlMTUzMTNjZTg1NzJmOTMwNjUwNGMwY2I2MzU3NzQ2OTQ3ZjdhMDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRhODRjZWNmYWNjMDQ4YzIwMGYzOTg5NmY1OGNmYmE5ZDFmMzkxODc2ZWNjOGQ1MjAxNGI3ZWIxMzFmZjlhNzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU3ZTA1YWZjZWMxODQ5OThmMjQxYmE2OGYyZWNiY2ExYmJlMTQ4Yjg0NmZjYThkOGJiZjBjMzlhNTljZWIzMzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE0MmRiNjhkN2NhZmVhZmIzODRkYjYxNzk5M2EzMDZkYTQyMWQwYTFlZjQ3NTQ5N2Q5ZjUyZDRjNjIyOTE1MGYifQ"
+          "resource": "repo://backend/tests/test_ingest_middleware.py#L33-L58",
+          "version": "repo-lines-v1:sha256:4a371a08a19496aa2b054c67ed9ccd197766c6f80f56f290b59ce2d7ac8e7529:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzZjM2NmI5YmQ5YThkMGYzNDBhMmJjMGJlMWUyMmVlYTIwNTY4ZGQ3OGE0NTI4MWI3MjFiMzBmMjJkMDg3ZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmNzQzZjVkMDIzMWI2NDUxOTZmNjhkNjI4ODk5ZTk1M2ZmMjI1ZTI2YzEzMGY5YzQzZjFiNWFkYWJiYjFkNTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJkYTRiMTJhOGI2Njc5OWQwNDQ4NTViZWIzZDIyOTIwZGQ5ZDRmMzY1ZjQ5MzhhYTQ2ZTA5ZjkzMGI0MzE0ZGIifQ"
         }
       ]
     },
@@ -290,15 +290,15 @@
     },
     {
       "id": "claim_20b5b7a7b4074c3ca1f1f13f640319f4",
-      "statement": "The remaining proposal tests are DB-free rule tests that pin code-enforced safeguards: trace check, fact origin and question rules, suggest_edit outcomes, polish refusing any changed figure/year/place/name/gap, reader tool sets (file reader, funder reader, and a public researcher that reads the web and no file and is not built without a search key), a PublicGuard that refuses searches naming the organisation, per-file isolation with a busy lock and stale limit, and correction propagation; they monkeypatch repository functions and context rather than touching a pool.",
+      "statement": "The remaining proposal tests are DB-free rule tests that pin code-enforced safeguards: trace check, fact origin and question rules, suggest_edit outcomes, polish refusing any changed figure/year/place/name/gap, reader tool sets (file reader, funder reader, and a public researcher whose supervisor holds only task and read_file and whose single subagent reads the web and no file; not built without a search key), a PublicGuard that refuses searches naming the organisation, per-file isolation with a busy lock and 30-minute stale limit, and correction propagation; they monkeypatch repository functions and context rather than touching a pool.",
       "evidence": [
         {
           "resource": "repo://backend/tests/test_proposal_finish.py#L22-L49",
           "version": "repo-lines-v1:sha256:7f050be3f2f7211f2804a2b06f1a8da5f84b0d8e04f0788c90a9ef6e3974a2b1:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwZGY0NDYxNGJjNDUzMmIyOGY1NzJhMGEwNzY1MWNhODE1ZTFhZDg0ZWM2Nzg5NTIzZDUzMWIwNDdmMDhkNTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYzMThhMWJmYzZkOTBjM2MyYjEyNWNlY2U5NjkwNjNmMjNlMWUwMGQ2MmI0YTBmMzFhMzllNzI5YTA0NTdjYTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiMmMwOWU0ZjdhZTRmNDRkNjU1OGNkYzUyNjFjNzMxOGFkMWNjYWUxNjk3ODhjNjRkY2I1MmFlMTQyNTNlMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://backend/tests/test_proposal_readers.py#L48-L256",
-          "version": "repo-lines-v1:sha256:84bdcafcd8f7c333b92577f202a44b83c8e67b3f58a9c2a8feae400f442782d9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjA5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI5MDZmNzE4YTAwYjQxNDE1MDllYjkyN2U1YjM2OTI2NDdhNjYwZjliMTg0NzIzNmVjNzFkOWM2M2UzZGI0MWY4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwZjI5ZDc1MzJlNWYzNzRhMDI4ZjM0YjI2NDBiM2Y5MmMwMWVmM2U1MjdkM2E4ZGYyMTk0Yjg0YzA2ZGU0NmFhIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJjMGYyZmY5ZDNkZTQ4NmRhZTgxMjU5MWRhZWI5NmZhMDFhMzVlZDhkNzkyYjZlMTlkNTZjMmMwMmZiMjczNmZiIn0"
+          "resource": "repo://backend/tests/test_proposal_readers.py#L48-L284",
+          "version": "repo-lines-v1:sha256:f039369676e6332d4110db3515be0b14e5c741b4d1f762d07bbe02ee5b649d85:eyJzZWxlY3RlZExpbmVDb3VudCI6MjM3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI5MDZmNzE4YTAwYjQxNDE1MDllYjkyN2U1YjM2OTI2NDdhNjYwZjliMTg0NzIzNmVjNzFkOWM2M2UzZGI0MWY4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjZGNkY2RlZGI0YWU3NjBiNzI5NTM5NjgxZWE4YThjOGFmZDlkNjA3Mzk5NmE1NmJmZjAwNDczN2IzZWU1YTU4IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwZjI5ZDc1MzJlNWYzNzRhMDI4ZjM0YjI2NDBiM2Y5MmMwMWVmM2U1MjdkM2E4ZGYyMTk0Yjg0YzA2ZGU0NmFhIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         },
         {
           "resource": "repo://backend/tests/test_proposal_suggest.py#L74-L145",
@@ -357,11 +357,11 @@
           "version": "repo-lines-v1:sha256:033c1ec1b550bf7d62839598348e72fc0ff51d6299be9c728fef24462d0ddf6f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3MDhhZDZmYjQyMmYyZmQzZmNkOTc0OTFkNTA3MjQ4OTBjZmVhZTBlZDk4ZDhjNWY3OWQ1ODM4MjY2MjBjMjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEyY2RjZDI4ZjliNzgzNTE2MzBiMmFiMWE4ODUzODEyOGUyYTUwMTEzYThlZjliZjM4ZjA1MDcxMzkyNDY3YTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY3YjI4Zjc5NDY0OWUxNTYzZjU0YjcwNmIzMmQ0NGM0ZmIyN2M2NDlkMjVmMzVhYWZhN2FmYWI0MGRhZGEyYzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMyYTkyODkyNjdiMTc4Y2ViZjZiOWNmNjc5M2Y3ZWY3YWI5NmY3YmEyYTNjOGZhMzk1Njg2ODhkODY1N2VjZjUifQ"
         },
         {
-          "resource": "repo://backend/pyproject.toml#L57-L60",
+          "resource": "repo://backend/pyproject.toml#L58-L61",
           "version": "repo-lines-v1:sha256:13c2c53c2d96b2a6b5ca15131eca97d7f798a4d3dbf0eea2b943a3adcadc0626:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGZmODc4ODc3M2UzMWM3YTkzOTM2YzllYWUxZWIxNTMxMTY3Yzg5NTc3ZmYzM2I3ZjY1Y2Q4ZWMwOGEyYzgwYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWQ4NTBmZWQxNjE5YTJkOWEwODQyM2I0MGYzYjhkYjczMTdhMDljODk1MTNhNmE3ZDg2M2FiOTRjMDU2OWEzYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmQ1Njc0MzE1MmMzZTYxZmJmYzQ0OWZiY2Y1ZWRjNTg5Y2MwYTFlZGM3NjVjZDFkODFmMzIzYmY3Yzk4MDYzZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjkwNWJkZWQwNjQ0MDE5ODI4NDkwYjFkNTZjOTA2YTQ4YTk4YzIwM2JlMTY5MDNiNGZmNTIwMmI5NTRmYjZhZSJ9"
         },
         {
-          "resource": "repo://codecov.yml#L1-L47",
+          "resource": "repo://codecov.yml#L5-L51",
           "version": "repo-lines-v1:sha256:2e13b22feb64216a0f4a9d1a7fa0b6f0c06117cfa517546379742a91210a5910:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlMGZiMjMwYzM1MDExMjgwOWU0YWM0ZTgxMjMxNGVlMzdiZDkxMzM2YWFhN2FjODE1OTE3YWE4YzIyZDE3N2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxMzllYWE3ZDVmNWJiZmE3Nzk4YzIxNDM1YTJlZmZhZmRjYWIzNzJmYzIwNGQ1ODZlNDU2NmY3YzVhZjQ1MDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
@@ -371,7 +371,7 @@
       "statement": "With Langfuse keys set, the selected Ask eval cases run once as a dataset experiment on ask-golden named branch-sha under the eval environment, with golden.jsonl as source of truth and the dataset a copy upserted by case id; cases run one at a time because the agent's tools share one module-level pool; run stats (tool calls, tokens, large-result reads) are counted from messages, call and large-read budgets fail a case, while seconds and token counts are only reported; without keys the cases run as an untraced loop.",
       "evidence": [
         {
-          "resource": "repo://CLAUDE.md#L114-L117",
+          "resource": "repo://CLAUDE.md#L116-L119",
           "version": "repo-lines-v1:sha256:8bca03f15e81763510520b96b85b84a4674808f59396c55af8c25c8ca7c66c4e:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjQ5YWRkM2Q5MTRlMGIzYzQ3MjBjNDQ4NmFmMWVhZDE2NWUxYTAwZjJiNjhlNjMwNWIzM2I1NzJlYTk2MjNjNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTNiMDQ5YjE5NDY5NGNhZWM3ZjlhNjRlMDM2MWM3NmY3NGY3NGQ2ZWViYWUxYjdkZmJlYTllOTk3YTdkOTEzZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzk0NzdiNzU4NmFjYzRlNDhkMjZmNWM0Zjg1NGJhZGJhZjE0NDQ0ODhjYTg4YzMzYWZkMWQ1OWE2YTE0YTEzNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGY5NGQzN2EzODUwMzM4ODU5NmI1MzhiODE0MDAyNzAzMDc2ODdmODFmNzkwOTliMWViYjFmOWFlMDEzZDFiYyJ9"
         },
         {
@@ -379,7 +379,7 @@
           "version": "repo-lines-v1:sha256:8a83b232d90673fb04d594ec6a7e065d8fa2b0d5e0b6e631d99ce325dc767d8a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJkNDc1MTY4NjFkYmNlY2IzMDk2NzJlNDM0OGIyN2VhNGUyODIxMjcyZGQ2NjY2YjkyMzhjYmU2ZTk5ZmY1MDI1IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIyYmM0MDM3ZGZiNzhjZTY3ODBiY2E4MWM0ZGY1YjY0ZTY5MDJlNWY5MjllNzYyZjc4MDJhMjYzN2MyZDIxZjhmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkMGI1ZWNlZjNmOWE0Y2Q1YmUyMTljOGI1ZTQzOTMyMDY5MjYwNzMwYWIxZjY5YTI3YjhhNTk5MTE3MjM3ZGZmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         },
         {
-          "resource": "repo://backend/tests/evals/harness.py#L202-L216",
+          "resource": "repo://backend/tests/evals/harness.py#L201-L215",
           "version": "repo-lines-v1:sha256:d8185d8df1b04443d1c76b0fb8ca6af7df70f5162ba8628997eaac87c1862aa3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiOGI3NDhiZTU1MmYxNDZkMzQ5Y2ExNDM4OWU5NGE1NjhmMGEyYWRiNjJhMWRiMzJmOTMyOGVmNDcyOWUxZjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMTFjMDU2N2QwYTVmOWU5YjEzNWY2NWNkMjUzNzJkZmQ2Mjg3NzVmN2MxZWQyNTNmOGJhZDQyZGQyZDY2NjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkwNjVjNjljNGFhMjVkMDFlM2UwMGQ4N2U5Yjg5YTg4ODZjY2U3M2U5ZjRlNzhiZmJhYTIwMWFlMjE5NDRkYzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVhMzI4NmE3YjBkOWUyNDkyZDE3MWIyNDcyOTgzMmM0YWY2ODg0ZDYyYjkyOWMxMGVlYTdmZWUwMzBhMWUwYjcifQ"
         },
         {
@@ -411,7 +411,7 @@
       "statement": "test_agent_middleware.py pins that clearing old tool results (clear_old_tool_results in app/agentkit/middleware.py) keeps the prompt prefix cache-stable: nothing is cleared below the trigger, the cleared set moves at most once per clear step, what is sent stays under the trigger however long the turn, the latest results and compare_fit results are kept, and failed db_profile_column calls count toward Ask's SQL retry budget like db_query ones.",
       "evidence": [
         {
-          "resource": "repo://backend/app/agentkit/middleware.py#L27-L27",
+          "resource": "repo://backend/app/agentkit/middleware.py#L28-L28",
           "version": "repo-lines-v1:sha256:52cda4de35fd09627af18b90078fac845fdec04b1fe301c292c1feefeb2d2a76:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTJjZGE0ZGUzNWZkMDk2MjdhZjE4YjkwMDc4ZmFjODQ1ZmRlYzA0YjFmZTMwMWMyOTJjMWZlZWZlYjJkMmE3NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTJjZGE0ZGUzNWZkMDk2MjdhZjE4YjkwMDc4ZmFjODQ1ZmRlYzA0YjFmZTMwMWMyOTJjMWZlZWZlYjJkMmE3NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTJhODlmODRhYWI0Y2YxZDU4ZjllYmZkN2M5YWFjODQyMWMyNWNkNjI1NjFkMzliMDBjNWMyYWNjMjhjOTM3NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGQzYzFhMGQ3MzFiNDc4MzQ1YjE2NWE2NzFlNzBhMTU1ZGY3YTE5MDNjZGFkMmY5ZTZlMjE1MTM1OGE1NTNkNCJ9"
         },
         {
@@ -422,11 +422,11 @@
     },
     {
       "id": "claim_4edabdad5d484c309900116b25af9a32",
-      "statement": "test_ask_budgets.py pins Ask's code-level limits: compare_fit refuses repeated arguments and a fourth call per question (a new question resets), model_call_cap ends the turn with a capped message, and the built Ask stack has a model fallback on the research tier (omitted when tiers are one model), summarisation on the utility tier, and a CompareFitBudget, with the cap's exit still reaching an after_agent hook or end.",
+      "statement": "test_ask_budgets.py pins Ask's code-level limits: compare_fit refuses repeated arguments and a fourth call per question (a new question resets), model_call_cap ends the turn with a capped message, and the built Ask stack has a model fallback on the research tier (omitted when tiers are one model), summarisation on the utility tier, a CompareFitBudget, a context-editing middleware that starts with ClearAnsweredTurnsEdit, and the cap's exit still reaching an after_agent hook or end.",
       "evidence": [
         {
-          "resource": "repo://backend/tests/test_ask_budgets.py#L15-L93",
-          "version": "repo-lines-v1:sha256:99b70dec5f78e1925366fc9653fc7c545cf708a5cccdc0a3ac12e297aca30aa7:eyJzZWxlY3RlZExpbmVDb3VudCI6NzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmMDM5ZGJkMDU5ZDU1NDYwZDk4MzhjN2NhNzI2ZTVjNTNiMjYyNWI2M2Y1NzY5ZDMyYzg4NDQwODg1YmNkZTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4NjZjZmIxYTczYzU4MGMwMjQwZGY3YTVlNzhmODJlY2RhNmQzYjljNjIxMWU5NjBlNjVjNWY4MGY5ZjI3MmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ5MTU5NzA2YTQxMmM2M2FiYWUyYWJlNDczMGFmYjAxYTkxODE4YzU0ODNjNmE2ODI5ZDA0MjgzZDg0NGRhY2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://backend/tests/test_ask_budgets.py#L16-L96",
+          "version": "repo-lines-v1:sha256:f6a50ec095b48464b2280feb95cde0462e40f0dcba510ee2388dad9e45602f1a:eyJzZWxlY3RlZExpbmVDb3VudCI6ODEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmMDM5ZGJkMDU5ZDU1NDYwZDk4MzhjN2NhNzI2ZTVjNTNiMjYyNWI2M2Y1NzY5ZDMyYzg4NDQwODg1YmNkZTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4NjZjZmIxYTczYzU4MGMwMjQwZGY3YTVlNzhmODJlY2RhNmQzYjljNjIxMWU5NjBlNjVjNWY4MGY5ZjI3MmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ5MTU5NzA2YTQxMmM2M2FiYWUyYWJlNDczMGFmYjAxYTkxODE4YzU0ODNjNmE2ODI5ZDA0MjgzZDg0NGRhY2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     },
@@ -435,7 +435,7 @@
       "statement": "test_tool_errors.py pins that a raising tool answers the model with an error ToolMessage carrying only the tool name and exception type (no message text, so secrets do not leak) while GraphInterrupt still pauses, and that exactly one ToolErrorMiddleware is present on Ask, on Import and each of its four subagents, and on the Pitch agent and its readers (three stacks when built without a search key).",
       "evidence": [
         {
-          "resource": "repo://backend/app/agentkit/middleware.py#L56-L56",
+          "resource": "repo://backend/app/agentkit/middleware.py#L87-L87",
           "version": "repo-lines-v1:sha256:589da5539df1150ac2fd4beaa75711d9fddb22da63d023c621a856d3241249a0:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTg5ZGE1NTM5ZGYxMTUwYWMyZmQ0YmVhYTc1NzExZDlmZGRiMjJkYTYzZDAyM2M2MjFhODU2ZDMyNDEyNDlhMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTg5ZGE1NTM5ZGYxMTUwYWMyZmQ0YmVhYTc1NzExZDlmZGRiMjJkYTYzZDAyM2M2MjFhODU2ZDMyNDEyNDlhMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGVlZTFjNzYyYjk1MDQ5OTk2Zjk0MjJkNTFiNDM2MzdlZGQ1NzU0ZDM2ZGE0ZWI1NTM0YmQxMDlhNmFkMmM5ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDUyOGIzNTEzODBjYTEwNmQ4ZTFiYzQ3YTllOGU0NWFiMWEwOTdlMGIyMDcyYzZlNjViNjY5NWE3NmM4N2E5MSJ9"
         },
         {
@@ -456,11 +456,11 @@
     },
     {
       "id": "claim_698c66be3a564c7bb7c1e73acf28cc60",
-      "statement": "test_audit.py pins the post-answer SQL audit: it audits only the current turn (a new human message resets it), reads SQL from the db_query artifact or the 'executed:' text line, makes no model call when disabled, when no SQL ran, or when no answer exists, accepts ok/warn verdicts (JSON wrapped in prose is read; warn without a caveat becomes ok), and fails open (returns None) on model errors, unresolvable models, unparseable replies or malformed JSON; an appended CAVEAT_PREFIX message is not mistaken for the answer.",
+      "statement": "test_audit.py pins the post-answer audit: evidence is every db_query result with its SQL plus compare_fit, db_profile_column, search_graph and paged-back large results (failures, refusals, empty graphs and schema reads are not data); earlier questions' results stay as marked evidence and the rows the answer cites survive the evidence cap; only the current turn's data decides whether the audit runs (no model call when disabled, when the turn had no data, all queries failed, compare_fit refused the caller, or no answer exists); verdicts are ok/warn with an optional check and reason (warn without a caveat stays a warning); it fails open (returns None) on model errors, unresolvable models, unparseable replies or verdicts outside the schema; an appended CAVEAT_PREFIX message is not mistaken for the answer.",
       "evidence": [
         {
-          "resource": "repo://backend/tests/test_audit.py#L45-L145",
-          "version": "repo-lines-v1:sha256:0b2bd78ba71f2c00478824b521191c37d206576494d4afd86bf2588c892b1784:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjZWQ3YTAyNzNiZGFmOGFlYjExYjJkZTYzZGIzMzgwMjU5NDcxZDdmODViOTk3YzRjOGJlNDhlMWQ5NjNiYzIxIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIzZjZjYjljYWY0NzNiMDhiMjBkZDAwM2E0ZGZlOTQ1Y2Y0NzkxYjQzYWFhMjQ5ZDI5NTk3MjU1MDBhMzkyZDk0IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkMjEyMTFjMWM0MDE0ZWFiZjg5YTUzOWU2NDY3MTlhZTRiZDQxNGMxNTY0YjhhMWE3Y2RlZTc0NDc0NmQ0MThjIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+          "resource": "repo://backend/tests/test_audit.py#L66-L411",
+          "version": "repo-lines-v1:sha256:80626487c77f7635dd44024cad2ebe6286d9240d492fd870ff10a7a5d52384fd:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQ2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjZWQ3YTAyNzNiZGFmOGFlYjExYjJkZTYzZGIzMzgwMjU5NDcxZDdmODViOTk3YzRjOGJlNDhlMWQ5NjNiYzIxIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIxZjc0NGQxNGZjOGE1NThiZjhmOWMzNzNlODliYTE3MmFjYmI4NzMyNzQ1NzkyZjkzZDQ3MTJjNjdjMzI2ZjcwIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkMjEyMTFjMWM0MDE0ZWFiZjg5YTUzOWU2NDY3MTlhZTRiZDQxNGMxNTY0YjhhMWE3Y2RlZTc0NDc0NmQ0MThjIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         }
       ]
     },
@@ -497,7 +497,7 @@
           "version": "repo-lines-v1:sha256:946c65dd414b6d3c395ae7f5c9a355f513f614e7f47e4bd08ae35786e6b5a8e7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYzZjE3ZjcwOGJmOTQxOGI4ZmMwOGMxNWEwZDUxYjAxN2MzZTY0ZTc5MTk2M2Q5NDgyOWJhZTRmNTNmYWM1ZDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmYzRlNTVlYmEwZTczODQxYzY5NDNkYTkwZGM2NjgyNjg0MTIyMjNhYTIwNWFmZDcwNDExMTFhOTAyZTc3MWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUxYTlkMjMxN2QwMGQzYWFlOWMzMTA3YjdlZGEwMDkyZmQ1MWJhMTdlZTIyMmRlOTQzODI4N2ExMzM3MjJjZDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://codecov.yml#L14-L44",
+          "resource": "repo://codecov.yml#L18-L48",
           "version": "repo-lines-v1:sha256:dc9b6b9ce1d551d0528dbdaafca7104c98b72c55b9929324c77c38f05e88c317:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyZjMyOTc5NTk1YzdjOTE3NjlmNjQ0NTUzNDdkZTNmNTZiYTA2MmFiNzFkNDQzMDQzNjZiODU1OTkwZjlmZjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU4MWQzZDQwZTdkNTVkODEzMWJhZWUxZmNiZGE3MDcxMDYzNjE4ZDc2MmUyMTY0ZmMyYTQ2YTU1MTU2ZTE4MGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM3MTQ2MzA1YWUwMzdmZDM3ZDhlNDZmOTExODgxZGEyNmIwOTllMDg4OTAzYzFjZWM5YTUxMmFmMzdhYjRhYWIifQ"
         },
         {
@@ -543,11 +543,11 @@
       "statement": "Storage tests pin the file-trust boundary against httpx.MockTransport: storage is enabled only when both supabase_url and supabase_service_key are set, a disabled client makes no request, failures are return values rather than exceptions, owned_split trusts a path only inside the row's own folder (org-vault/<exact org id>, staff-sources only for non-public rows with no org), and with storage_bucket_suffix every call names the suffixed bucket while rows keep the plain name, with the suffix dropped when the database is the storage project's own.",
       "evidence": [
         {
-          "resource": "repo://backend/tests/test_storage.py#L30-L104",
+          "resource": "repo://backend/tests/test_storage.py#L31-L105",
           "version": "repo-lines-v1:sha256:fd4dbcb6dfe281d7d099514558feed581ae2bea5436697f2bbfb6f3462b77f88:eyJzZWxlY3RlZExpbmVDb3VudCI6NzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxMWQ2ZWI0ZjJiZTFiNjViMGUyYTRjYzBmMGZkYzJiZWFiYTE0NGZhMzc5YmVjNWU2ODE0NmUzMmEzMDdlYWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyMTA4YWY1Njk2ZDg4MmE4YjFlZDZiZDUxYjY4OTMwNGJjZmNkODBmMzlmYzQxMmJkNGU1ZTJlZmEwNTY4MWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYwNDhjMjBkNTJjZDRlY2QzNjFlZWJhNGViODc3YjMzMzU0ZDQ1ODA1NDMwZWVmMzhkMDM0NGY5NDkzMDY5ZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI2MjcxMzc3MzYyNDIwZGJjOGRkYzg5MTAwNzA2MDhmYTMxYmY5ZWQ4NGVjY2EyODk3ODJlZjVlNmQzMmZlMTQifQ"
         },
         {
-          "resource": "repo://backend/tests/test_storage.py#L340-L390",
+          "resource": "repo://backend/tests/test_storage.py#L341-L391",
           "version": "repo-lines-v1:sha256:69045695a7fb6d81451d16e38a93612c381e537f1bcdfc0138e2af1bfdaa4899:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiZDlhMzMyNjU5NzEyNGQzYzBlNjY4MWI5MGU3NDY3ZDA5ODY5YmI3NzgzMTA4MTNhZmJhYjkyMzhmN2FlZTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJkMTkxZjU4YjhjYTBlZTliMmZjNjU5NzBmYWYzNWEyYTgxYzI5Njc2YWI5NTRjNzY5NDFjNjJkZWJjYWRhY2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQxOWI2Y2YwMzYzNmY1NDAwYzEzY2ExMjE2MzRlMGMxYTM0YzhhZTBkYjhjODk5ZmJmM2MxZjI1MDM3M2E3ZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQwYzMyNTk3NjczOGQyOWI5ZjJjNTc1ZDA2ZTM1NWRjOWE0ZDBlNDczMzM5ZjljMTU1ZTYxMDczNWEyNTExMDUifQ"
         }
       ]
@@ -557,7 +557,7 @@
       "statement": "The bucket migration 0020 is checked at file level (both buckets created and private, guarded by pg_namespace for plain Postgres, idempotent via ON CONFLICT) and the vault bucket's allowed MIME types in migration 0055 must equal storage.VAULT_TYPES.",
       "evidence": [
         {
-          "resource": "repo://backend/tests/test_storage.py#L26-L104",
+          "resource": "repo://backend/tests/test_storage.py#L27-L105",
           "version": "repo-lines-v1:sha256:07d1f636a598c7e53dd23b0a512b5b9a8716eb0f8f53f9d26ac588c45a34d060:eyJzZWxlY3RlZExpbmVDb3VudCI6NzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4N2IyMDVjZjU3ZjcyOTY2ZDM0NmM0ZTQwMmFhMTAxMDYxZWFmZTYxZDY2MWRlMjU2OWQ0ZThiMWQ2ODdlNzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyMTA4YWY1Njk2ZDg4MmE4YjFlZDZiZDUxYjY4OTMwNGJjZmNkODBmMzlmYzQxMmJkNGU1ZTJlZmEwNTY4MWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjliNjQ0ZTM1YzRjNjEyODIxZTYxY2Y1OGE3NjRmOTcyNWI4NjI4ZTE2ZjY0ODM2ZGE3ZDcwMmUxNzdhYjk0MDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI2MjcxMzc3MzYyNDIwZGJjOGRkYzg5MTAwNzA2MDhmYTMxYmY5ZWQ4NGVjY2EyODk3ODJlZjVlNmQzMmZlMTQifQ"
         }
       ]
@@ -581,7 +581,7 @@
       "statement": "Integration classes in test_vault.py prove the SQL the route tests monkeypatch: org_id_for_member lets a member read and write, a steward read but not write, an outsider nothing and staff write without membership; delete_vault_upload removes row and file together but refuses (before touching the file) documents with chunks or used by a proposal as draft, template or budget, and deletes only private vault_upload rows. They use _PoolOf from test_storage.py to run repositories inside the rolled-back fixture transaction.",
       "evidence": [
         {
-          "resource": "repo://backend/tests/test_storage.py#L760-L774",
+          "resource": "repo://backend/tests/test_storage.py#L764-L778",
           "version": "repo-lines-v1:sha256:6fcc7c3dcd2cf56a700b4e3083c4be839bf2e154ab460010ce060280dbdd0b6d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhNjgyNTkxNjg3MWY4OTU2YjBkMjRhNDFkZDRhNjc4ZmRkMWI5MmRiNmNjZjc4OWIzNGNlMTdiMmRiYzc1YWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwNmE1YTgwOGJkMTdjNzkxOWU2ZTRjMjllNTJlMWRkOTQ3Njg2ZDc2ZmRhZjY5NDc3MDgxMmMxOThmYjlkZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0MDk0NmRhMDlkZmY0M2QwYzU2MzRjOGJjODc4OGUyY2Q5OTdkODc2MjYyMGJmZTE3ODBlNWRlNGE1MzE1ZTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
@@ -636,19 +636,19 @@
     },
     {
       "id": "claim_62bb816395ac41cb9377716019bd3eda",
-      "statement": "lib/__tests__/copilotkit-route.test.ts calls the real CopilotKit route handlers with no cookie or Authorization and requires /info to return 200 while the runtime's thread-store routes (GET /threads, /threads/<id>/events, /threads/<id>/messages, POST /threads/clear) return 404, because allowRoute in lib/copilotkit-access.ts serves only info and the agent run/connect/stop/suggest methods and throws a 404 Response otherwise (chat history comes from the backend's /api/threads).",
+      "statement": "lib/__tests__/copilotkit-route.test.ts calls the real CopilotKit route handlers and requires /info to return 200 while the runtime's thread-store routes (GET /threads, /threads/<id>/events, /threads/<id>/messages, POST /threads/clear) return 404, because allowRoute in lib/copilotkit-access.ts serves only info and the agent run/connect/stop/suggest methods and throws a 404 Response otherwise (chat history comes from the backend's /api/threads).",
       "evidence": [
         {
-          "resource": "repo://frontend/app/api/copilotkit/%5B%5B...slug%5D%5D/route.ts#L27-L31",
-          "version": "repo-lines-v1:sha256:738856bdde8804e6ee39f657ca4d2e9a6ff8d94a989d8f7264712dfdf9127a05:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmQ5NTU1Y2Y2NDYwNjZhZWFmODAxMmFjZWU0ZDI5NmZlOGYxZDgzOTE0ZDRmNmQ4ZTUzNDE3MDRjMGQ2NmRhZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjZmNWI0MGIxNTg0NTdkMTc4NjRmMjE3OTA3ODZkZDVhMmVjZGI2NGI2NmE2NTFmNzg4ZDRlMjVjZDMzMDNkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDQ4MzhhMmJkYTEwNzZlMDY5ZTRhYzQyZThjMGIyZmZhODM4MTkzODc5MTVjMjExODBkZjk4NWJkYTdhNTI3NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWFlYzAyNjc4NWIwM2E0ZjdjMGQ5NzcxZWMxMTAwZTM3M2ZkYjZmNDlkNGY2YTE2M2Y5ZmUyNTY1OTc0MjJjNyJ9"
+          "resource": "repo://frontend/app/api/copilotkit/%5B%5B...slug%5D%5D/route.ts#L33-L41",
+          "version": "repo-lines-v1:sha256:ccb1a436203c4e0cac6e5c788cc4a3dc6450ff2032b4f321214b5d9dc774a3d1:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmQ5NTU1Y2Y2NDYwNjZhZWFmODAxMmFjZWU0ZDI5NmZlOGYxZDgzOTE0ZDRmNmQ4ZTUzNDE3MDRjMGQ2NmRhZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjZmNWI0MGIxNTg0NTdkMTc4NjRmMjE3OTA3ODZkZDVhMmVjZGI2NGI2NmE2NTFmNzg4ZDRlMjVjZDMzMDNkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDQ4MzhhMmJkYTEwNzZlMDY5ZTRhYzQyZThjMGIyZmZhODM4MTkzODc5MTVjMjExODBkZjk4NWJkYTdhNTI3NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWFlYzAyNjc4NWIwM2E0ZjdjMGQ5NzcxZWMxMTAwZTM3M2ZkYjZmNDlkNGY2YTE2M2Y5ZmUyNTY1OTc0MjJjNyJ9"
         },
         {
-          "resource": "repo://frontend/lib/__tests__/copilotkit-route.test.ts#L1-L22",
-          "version": "repo-lines-v1:sha256:af1519f738ce8caf8965c5864508efa8dee0e0f1960af11d40afbcbbd046b8be:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiOTUwNmIyMWY0ODNkYzk1ZGYyZjJiMzVmNzBjMGE0NDNiMDUzYTdiOTY0OWY3NzQ2N2U2ODhhMzMyMDA0MDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://frontend/lib/__tests__/copilotkit-route.test.ts#L1-L24",
+          "version": "repo-lines-v1:sha256:7388be6099b96124127a635971c51ab0fdd00e3ac0b436550a23969090ed79b8:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlOGJlNjQ0NjA2NWQ1NzJhYjA3YzAwNjEwNGIzNjNkODUxYjEzNjJkMzFmNTgzNWE4Njc2MWRhMGQzM2Q5ZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhM2U0NmY5NDI3NmI2ZjZmNGVkMWYwMmFmNzhiZWY2YTJlZTFjNDM5ZGQ1NTg0Yjk3Mzk0ODMxMzIxNGQyYjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3ZmYyMmFmMTI1MTEwOTZhYjk1ZjIwMDZmMWU4YTVjOWI5MTFhY2JiOTUyM2EyNzI3NjFhNTJmZmMxNTVkNTIifQ"
         },
         {
           "resource": "repo://frontend/lib/copilotkit-access.ts#L1-L10",
-          "version": "repo-lines-v1:sha256:9671e7734219c14750ca3b65e189a7b4d667964641db40e2259e3ba0c61c2852:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViNTZmMDMzNjUyOTEzYjFmMGVlMGE0MTgwNWJiZDg5OTZmMDQ1MjY0MmRiYzc0ZDFiYjZjNmE1ZGQyNWU3OTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "version": "repo-lines-v1:sha256:9671e7734219c14750ca3b65e189a7b4d667964641db40e2259e3ba0c61c2852:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViNTZmMDMzNjUyOTEzYjFmMGVlMGE0MTgwNWJiZDg5OTZmMDQ1MjY0MmRiYzc0ZDFiYjZjNmE1ZGQyNWU3OTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNlZjM0MmVlZGJiMWZkZWRkZjQ3NTZlYzBkYjkzNmVhNjllNjc1OTk3ZWE1OWEzOTJhODE3ZWVhYmM5OWY4ZjUifQ"
         }
       ]
     },
@@ -661,8 +661,8 @@
           "version": "repo-lines-v1:sha256:c973eaf40051c7ac4be1e72b3471ef0799ead839759c120883f87719dd98778f:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3N2IzYWU4MzQ2MjkyOWZlNWMzZmNmNjBiNzc2MjNmODEyYzA1MzFiNjMwYjQ5YWI0NDE5ZDM0NjdlMTUzYWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxZTRlYjFmZGMwMjgxNTdjMmUxNGEwZmNiYThkNTE4Mzk4ZmQyMDMzZjdmYjAzZmViZGE0ODY4ODNmZWZhOTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ3NjcxMGI4NDViZTQ3MDMxMWVhMTkzZjA1YWE5NGVlNDEzMTk5MTU3ZmI1Y2Q4NWI5MWUwYWRhNjQzYjdkYmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://backend/tests/conftest.py#L20-L80",
-          "version": "repo-lines-v1:sha256:a61054cbd5fee7994661c06e17460a95080899621c099a16a9b68ba16bf0c57d:eyJzZWxlY3RlZExpbmVDb3VudCI6NjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyMjFkNTQ4MDZjZGIzOGEzNWNkOTE5M2U0YzNhNGQwMjZjYWFmOWM4MDc1NzQ0NjY4N2JmOWY3YTM1M2JiNDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY1ODUyOGEyZWJjMmFhYzc2ZDFhYzdlNGNiMzBmZWQ1MTE5MzczZDVjYTNlZWRlZmY2MjcwZjNkNDc2MjJjMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgxYzE0MjZiZWE3ZmFiYTA1YTEyYzFlMWM4NjBkYTY3YzYxNzM4ZmZjY2NjYTRmNjc2ZTRiOTI2ZGVhNjZlMDIifQ"
+          "resource": "repo://backend/tests/conftest.py#L48-L94",
+          "version": "repo-lines-v1:sha256:31deb2d629557542878c34d5da81fb008d8cc48babbd6a6067430ddd5a5a6bf7:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkZTA5ZTYzZjBiOWViZGI0NDA5NzM4OTQ3NjIwNzU4MzY3ZDE1YmQyMWJhNmQ5MzgwMjY1YTU4NDBkMTk0ZjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyMjFkNTQ4MDZjZGIzOGEzNWNkOTE5M2U0YzNhNGQwMjZjYWFmOWM4MDc1NzQ0NjY4N2JmOWY3YTM1M2JiNDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFiYjg1YzdjZDY2M2FhNGJhY2JmZmYxNzcwMTFlMmM4YjVlMWNkMGZiY2FlNjAyOTI0Y2FjZWY0Y2Q3M2UxYjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgxYzE0MjZiZWE3ZmFiYTA1YTEyYzFlMWM4NjBkYTY3YzYxNzM4ZmZjY2NjYTRmNjc2ZTRiOTI2ZGVhNjZlMDIifQ"
         }
       ]
     },
@@ -689,8 +689,8 @@
           "version": "repo-lines-v1:sha256:0004a56b4f2463e48cbf75f914e269308abd97f55d12163857ea622e7a3dc36e:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGVkMGZiOGI4MGVlYzE4MjU3YjkzNDUyMmE0MTk1MzczM2FhNTc1ZjRmYmM2M2I4Y2E2ZDQyM2ViYjVkMmQwNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTQ2NWJjM2Y4MGE1Mjk1NjAzZjNjY2JmNDJjNTFiNDIxNzYzN2JlNGU3OWMzMjNmYTEzNjMyMGE1ZDMwMThkMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjI5OWNiNmY0ZGNmYmE0YjBhOGYxMzQ3YmY4ZDdkYjc4N2Y4N2I4MjczMWZhN2YyM2E1OWIyNjM5N2Q4MDlmYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         },
         {
-          "resource": "repo://backend/tests/test_scores.py#L48-L72",
-          "version": "repo-lines-v1:sha256:f71f238f487546b9a87b8e66e08a7e0ed83f339e71dcbceb5bdb9d5b32c42a6d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwY2RkNTQ0NDI4MmQ1ZDMwNGNkNGQxMDBmYzRlZjBhYjRiN2ZjMTljODRjNTU3NDViZTU0YzFiZDZhNGQxNDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0NjViYzNmODBhNTI5NTYwM2YzY2NiZjQyYzUxYjQyMTc2MzdiZTRlNzljMzIzZmExMzYzMjBhNWQzMDE4ZDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYyOTljYjZmNGRjZmJhNGIwYThmMTM0N2JmOGQ3ZGI3ODdmODdiODI3MzFmYTdmMjNhNTliMjYzOTdkODA5ZmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://backend/tests/test_scores.py#L48-L73",
+          "version": "repo-lines-v1:sha256:16a330fee0d46bbc8e675339be8fb0810bc7cd2fce6a44560e367ed9c290c310:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwY2RkNTQ0NDI4MmQ1ZDMwNGNkNGQxMDBmYzRlZjBhYjRiN2ZjMTljODRjNTU3NDViZTU0YzFiZDZhNGQxNDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0NjViYzNmODBhNTI5NTYwM2YzY2NiZjQyYzUxYjQyMTc2MzdiZTRlNzljMzIzZmExMzYzMjBhNWQzMDE4ZDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYyOTljYjZmNGRjZmJhNGIwYThmMTM0N2JmOGQ3ZGI3ODdmODdiODI3MzFmYTdmMjNhNTliMjYzOTdkODA5ZmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
           "resource": "repo://backend/tests/test_vault.py#L643-L666",
@@ -718,7 +718,7 @@
       "evidence": [
         {
           "resource": "repo://backend/tests/test_registry_sql.py#L1-L210",
-          "version": "repo-lines-v1:sha256:e82fda65f66ea3c747cdb25f2d5c2092b5650fecdc2ec99293f84daec4db7f5f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjYTVkY2Y2OTRkN2IxNGEwYzkzNWM5NGI5YThhZGY1NDcyNzhkMmY4ZDEyYWMxMzMxMDE0ZmViZDA5N2MzZjVjIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyMzY1MGU0ZGI1NDBlZTBmM2FmODYyYjYzNWFmODU4YmRmNjEzZDgzOTc4ZTc4MGJkNDUzYTgxZDAyNDhhMWE4In0"
+          "version": "repo-lines-v1:sha256:761b6a4d4958409dfee1d5234caf59150d5449bd2298ebe079838acc0478d034:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjYTVkY2Y2OTRkN2IxNGEwYzkzNWM5NGI5YThhZGY1NDcyNzhkMmY4ZDEyYWMxMzMxMDE0ZmViZDA5N2MzZjVjIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyMzY1MGU0ZGI1NDBlZTBmM2FmODYyYjYzNWFmODU4YmRmNjEzZDgzOTc4ZTc4MGJkNDUzYTgxZDAyNDhhMWE4In0"
         }
       ]
     },
@@ -734,17 +734,69 @@
     },
     {
       "id": "claim_4cbe882c62b8476292d7fdab4dfeeccb",
-      "statement": "RegistryClient.test.tsx mocks fetchRegistryPage and renders with a server-shaped first page: it makes no request on first render, asks the server once typing pauses or a dropdown is picked (with limit 25 and the current text), asks once when a search is cleared with the filters, requests offset 25 for the next batch while keeping the first page's counts and facet options, writes filter changes to the address as a replace dropping defaults, and shows only the active bucket's own filters.",
+      "statement": "RegistryClient.test.tsx mocks fetchRegistryPage and fetchTracked and renders with a server-shaped first page: it makes no request on first render, asks the server once typing pauses or a dropdown is picked (with limit 25 and the current text), asks once when a search is cleared with the filters, requests offset 25 for the next batch while keeping the first page's counts and facet options, writes filter changes to the address as a replace dropping defaults, and shows only the active bucket's own filters.",
       "evidence": [
         {
-          "resource": "repo://frontend/features/registry/__tests__/RegistryClient.test.tsx#L1-L216",
-          "version": "repo-lines-v1:sha256:e41a5ffddf8f8c9c7d7be14a74dfaaa3d47c3af9e58fac05c7ac40adf1a23b6d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjE2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhZGY5NmEyZDc1NDU5YWE0ZTY4MGI1NjIxZjM2NDk4MTBlY2MxYTgwYTA5Yzc1MjVhMzI2MzVhMDFiNDhhMjg2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmNmY1YjQwYjE1ODQ1N2QxNzg2NGYyMTc5MDc4NmRkNWEyZWNkYjY0YjY2YTY1MWY3ODhkNGUyNWNkMzMwM2QyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+          "resource": "repo://frontend/features/registry/__tests__/RegistryClient.test.tsx#L1-L246",
+          "version": "repo-lines-v1:sha256:87331065b28594b89fe8df884315311f896b5c388cfa144fbd964dd7a8cc95ce:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQ2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhZGY5NmEyZDc1NDU5YWE0ZTY4MGI1NjIxZjM2NDk4MTBlY2MxYTgwYTA5Yzc1MjVhMzI2MzVhMDFiNDhhMjg2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmNmY1YjQwYjE1ODQ1N2QxNzg2NGYyMTc5MDc4NmRkNWEyZWNkYjY0YjY2YTY1MWY3ODhkNGUyNWNkMzMwM2QyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_af4bd118b8d94e2789e491f5f6270c72",
+      "statement": "The Ask context-editing edits are pinned in test_agent_middleware.py: ClearAnsweredTurnsEdit replaces tool results from already-answered questions with a placeholder (never compare_fit), keeps their answers and the current question's results, fixes the boundary for a turn so its calls share a cache prefix and works on a copy so state keeps every row; only clear_old_tool_results(answered_turns=True) adds it ahead of the stepped clearing edit.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/agentkit/middleware.py#L50-L105",
+          "version": "repo-lines-v1:sha256:7bc3d55792236e30856cca5ab76e64c831958f81c0581752f2a59469621fb1bd:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhNGUzZDg1NWM5NzBkNzQzZmQyNWU4OWY4ZGRjZjM2MGM1NjZlODc4ZDYzNjllNmExZmQyMmY5OWIzNzYxMDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEyMDMyMTQxZjQwMTgxZGNmOWExMTkwNmMwYWI2NGRlZDVmNzI1NWY3NTY2Njg5YjRmMzI3ZGViYmQwOWIwZGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2ODcwY2M4ZjQyNmUyZGFhMzExMTRiNWVkOTkzNmY1YjYwMTU3YmM4MmQ2YjY1NjljMzZhYzA4YmM4ZjlkMTcifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_agent_middleware.py#L109-L157",
+          "version": "repo-lines-v1:sha256:ccae64ba64a83f2e76128fe96aae19198ae06b3fafe998dfe0a47a41d797b3de:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2NzNjMDdiMWI2MjVjYTQwODBlYTNmODliMTljYmNiNTQ5NDM4YjliM2YwM2YwYmUyOTVhYzA2OTM3NmQ2YWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiMDg2Y2YwOWE2YzEyZTNhNTVjOTdkODgxNTM2OTlmYzBmMDUzNDZlMDk5MjIzNmEwYjdkMGQzNzFiYzY0OWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI5YjlmZmI0NmM2ZTY3ZDcwNjhmNGM1YjY5NTc0ZjU4YjY1YTJhMWEyYmU5NjczMzdlMzcxNjY4YTMyODM4M2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_eb1bed1712da4de1be958ac8b8c53e12",
+      "statement": "test_harness.py pins how Import subagents are run: the researcher, workbook reader and vault reader are compiled without a checkpointer while the catalog writer keeps the parent's (its approval interrupt needs it to resume), all subagents share one step limit, every subagent graph has a DropFilesOnExit node so evicted files never reach the parent's state, and the ResearchJudge node only leads onward (a Langfuse score, never a gate).",
+      "evidence": [
+        {
+          "resource": "repo://backend/tests/test_harness.py#L477-L559",
+          "version": "repo-lines-v1:sha256:a6abedc4852c62b3de6ecd4283d0e62545c4049fbd9476f5835ed855acbebeae:eyJzZWxlY3RlZExpbmVDb3VudCI6ODMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiZWZjOTg5N2JlZDE4MDlmZjNiZTEyNGNmN2Y3OTA4MDkxZWM0ZjI0YTJjNzc1MjI4MTk5MjI1OWY0MGI3NmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJkY2M2MjBjYjY0Yzk0MjMzNmM4YzJmOWY1YTUzZTVhMTZhNGY0NWFiNWEzZGNlNmM4OTZiZmI1OGNkZGU2MzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg3OWJhYTI3NzhiZjliZDdlNTdmOGFjNmY1MTJhZmY5Yjc1Y2NlZGFmNWIyNDE5MGY0MWU2NmQzNGM0ZGE3ZjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_54a7c24a2a294bf08b21fcbc293ecbb8",
+      "statement": "copilotkit-route.test.ts also pins the owner rule for agent/connect and agent/stop: signed out they answer 401, and with credentials gateRoute asks the backend's GET /api/threads/<id>/owned (backendOwnerCheck), so a 404 from the backend gives 404 and a 204 lets the connect stream as an event stream; the credentials come from the request's Authorization header or the signed-in cookie.",
+      "evidence": [
+        {
+          "resource": "repo://frontend/app/api/copilotkit/%5B%5B...slug%5D%5D/route.ts#L18-L41",
+          "version": "repo-lines-v1:sha256:99f98053bfd65be537b2937c3bae341c50680323d69a71c0dbb4fd3cb1ada0be:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwYzY4OWQwZjcxOTQzZWU3ZTI5YWFkNTc4MTZhMjc0MmQ3N2U2YjE1N2ZkYTQyYmMzOGQzYTI3OGNiMjg0NTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI3M2ZiOGJjYjkyYTZhNmU0Zjc3OGJiZjRmZDVjYzVjNDhiODZhOTkwNjNkMjc5ODU0OGIxY2YyNmMzNTE2ZWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlhZWMwMjY3ODViMDNhNGY3YzBkOTc3MWVjMTEwMGUzNzNmZGI2ZjQ5ZDRmNmExNjNmOWZlMjU2NTk3NDIyYzcifQ"
+        },
+        {
+          "resource": "repo://frontend/lib/__tests__/copilotkit-route.test.ts#L26-L44",
+          "version": "repo-lines-v1:sha256:1ee65fab2766c4a656e7045b09e91f54cd0277416af7e5064761531bb7cf5b8d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzZWNkNDkyNWM3MmU3Yjg0ZDU2YzVhYjk5NWY0YTdjN2M2NmRiOTE1N2VlNGNkZWNhMTNmMjUzMmM1ZmFiMTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhM2U0NmY5NDI3NmI2ZjZmNGVkMWYwMmFmNzhiZWY2YTJlZTFjNDM5ZGQ1NTg0Yjk3Mzk0ODMxMzIxNGQyYjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFhNThiNTc3ZTI4OTI2MmFhNmJjY2Q1OTM3MGI2ZDQyMjQ5NTdhYThmZDAxYzk4MDY3ZGMwZjk0YmM0OTEyNTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIifQ"
+        },
+        {
+          "resource": "repo://frontend/lib/copilotkit-access.ts#L12-L60",
+          "version": "repo-lines-v1:sha256:abf9d081d42ebc1a6cce72617f96790418f9fcf9912f50c53900aa47e33829f7:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0ZGNkZDgxZTIwOTlhNmJjYzUzODBlMjZhM2QzMTY3NmMwMzliZGUwODQ4NDExMmM0NWQxNjcyZDM2MzhkYjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc0ODcxMzdiOWYzMjgzNDdjNmEyZTllYjk3ZGFiODZmMDlmYmZiNmM5ZDVhNzY4NGVmNTg0NzNiMTM3YzljYWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_95e8b2e6fba8422c81210736c450dd75",
+      "statement": "RegistryClient.test.tsx pins the staff change-check links: staff see a 'Check for changes' link beside each tracked row from fetchTracked, matched by the row's id rather than its slug (research and Registry slugs are made apart), and a visitor who is not staff never calls fetchTracked.",
+      "evidence": [
+        {
+          "resource": "repo://frontend/features/registry/__tests__/RegistryClient.test.tsx#L54-L81",
+          "version": "repo-lines-v1:sha256:e8cbf89dcf6d0691fab392c18663a733489aa9a43540321166584e3a405a0dcc:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNjYmQ0MTdjOTQzNWQwMDQ5YWQ1OGE1YmI5OTczZjU1OGU3MDljZDlhY2MxMWRiMmEyOWVlMzNhZDIyMmJlYjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhM2U0NmY5NDI3NmI2ZjZmNGVkMWYwMmFmNzhiZWY2YTJlZTFjNDM5ZGQ1NTg0Yjk3Mzk0ODMxMzIxNGQyYjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQwYmFjNTdlODcxYjhlMjBlYjBhZjRjY2RkNTE1NzcwM2U1NzgyNmM1OWY1ZTM3NWNjMTcxOGUxZmRjODQ5MjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ4NWFkYmI2ZGE4NTVhYWQ1MDgwYzRhNjcyYTFhYzUyOTA5OWM4NWQ1YjJhY2JhNjdmZjRkZTVmYjUwNjU0YWIifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.2",
-    "at": "2026-11-11T11:11:22.403Z"
+    "at": "2026-11-30T16:33:31.550Z"
   }
 }

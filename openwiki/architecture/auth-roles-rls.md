@@ -10,6 +10,8 @@ sources:
     resource: repo://backend/app/api/routes/funder_matches.py
   - id: openwiki-source-11c734346bddf773fd80ed0e
     resource: repo://backend/app/api/routes/ingest.py
+  - id: openwiki-source-fa9073e39260b6bacfbd7051
+    resource: repo://backend/app/api/routes/me.py
   - id: openwiki-source-e0103e1ba2cbec5a0f421c56
     resource: repo://backend/app/api/routes/proposals.py
   - id: openwiki-source-424eb6e9128a678a28e6d5ca
@@ -46,6 +48,8 @@ sources:
     resource: repo://backend/app/repositories/matching.py
   - id: openwiki-source-1157f5d2ae5aa2bccc1057d0
     resource: repo://backend/app/repositories/proposals.py
+  - id: openwiki-source-72e1eb609e10b8cb867999de
+    resource: repo://backend/app/repositories/threads.py
   - id: openwiki-source-f827a64a0b0a3fab7de981eb
     resource: repo://backend/app/repositories/users.py
   - id: openwiki-source-f6a714acb13b13de2a75257a
@@ -102,16 +106,18 @@ sources:
     resource: repo://frontend/lib/api/auth-headers.server.ts
   - id: openwiki-source-5aab7733935be9ebdc565c78
     resource: repo://frontend/lib/api/auth-headers.ts
+  - id: openwiki-source-4c6b88fce133b6d2e3039743
+    resource: repo://frontend/lib/copilotkit-access.ts
   - id: openwiki-source-7eb95d6c297eb5602d7d1c77
     resource: repo://frontend/lib/devAuth.ts
   - id: openwiki-source-f92593a15af29a6fd1dcc83a
     resource: repo://frontend/lib/supabase/middleware.ts
   - id: openwiki-source-06ab5e05c59e3ddb17628f5f
     resource: repo://frontend/proxy.ts
-generated: { by: "openwiki/0.7.2", at: "2026-11-10T13:16:49.280Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-11-30T16:33:31.550Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-11-10T13:16:49.280Z
+    at: 2026-11-30T16:33:31.550Z
 ---
 
 # Auth, Roles and RLS
@@ -176,10 +182,12 @@ Routes read the principal the middleware left, never re-checking the token.
 | `require_staff` | `require_principal`, then 403 `Staff only` when not staff |
 | `require_scout` | Built on `request_scope`: 403 unless the caller is staff or a steward of at least one org. It guards the whole `/ingest` REST router and the `/ingest` chat route. |
 | `chat_access` | Signed in, and the chat thread is new or yours. Someone else's thread is 404, staff included (see below). |
-| `ask_access` | `chat_access`, and additionally sets `agent_caller` so Ask Sangam's SQL runs as this caller, and starts a fresh `caveats_given` set for the turn (which SQL tools use to give table caveats once per turn) |
+| `ask_access` | `chat_access` with free-question metering (below), and additionally sets `agent_caller` so Ask Sangam's SQL runs as this caller, and starts a fresh `caveats_given` set for the turn (which SQL tools use to give table caveats once per turn) |
 | `proposal_chat_access` | Your own chat about a proposal you may edit; see [Who can write proposals](#who-can-write-proposals) |
 
 `chat_access` runs `_own_thread`, which claims the thread through `threads.claim_thread` on the owner pool. If the thread belongs to someone else the answer is 404, **staff included**: a turn checkpoints rows read as that caller, which the owner's next turn would replay. It then sets two context variables for the run: `chat_user_id` and `chat_scope`. The tracing hook reads the first. Agent tools read the second.
+
+**Free-question metering.** Only `ask_access` meters. `free_question_limit(scope)` returns `Settings.free_questions` (default 10; `0` lifts the limit) for a signed-in caller who is not staff and has no org membership, and `None` for everyone else. When a limit applies, `_own_thread` passes it to `threads.claim_thread`, which, in one transaction, locks the user's row (`FOR UPDATE`, so two tabs cannot both take the last question), sums `threads.questions` across all of the user's chats, and returns `None` at the limit. `_own_thread` then answers 429 `You've used your N free questions. You can't ask new questions.` before the agent runs. Each metered turn adds one to the thread's `questions` counter. Import and proposal chats are never metered, and `GET /me` reports `free_questions: {used, limit}` only to callers the limit applies to.
 
 The agent routes are wired in `app/core/lifespan.py` by the `AGENT_ACCESS` table: `/agent` gets `ask_access`, `/ingest` gets `require_scout` then `chat_access`, and `/proposal` gets `proposal_chat_access`. A path missing from the table fails at boot rather than falling back to another agent's check.
 
@@ -333,6 +341,8 @@ The browser then sends credentials to the backend, which is where real enforceme
 
 Both switch to the local test login when `DEV_LOGIN` is true. `DEV_LOGIN` (`lib/devAuth.ts`) requires `NEXT_PUBLIC_SUPABASE_URL` to be unset and `NEXT_PUBLIC_DEV_AUTH=1`. In that mode they send `Bearer dev:<email>` from the `sangam-dev-as` cookie (one of the `admin`, `steward`, `member`, `stranger` `@local.test` users), or nothing if the cookie is not set. That header is only honoured by a backend that also has `SUPABASE_URL` unset and `DEV_AUTH` on. See [Frontend](./frontend.md).
 
+The CopilotKit runtime route (`frontend/app/api/copilotkit`) is also gated at the edge by `gateRoute` in `lib/copilotkit-access.ts`. The runtime keeps every run in the instance's memory and would otherwise serve its thread, memory and inspector routes to any caller, so only `info`, `agent/run`, `agent/connect`, `agent/stop` and `agent/suggest` are served and the rest answer 404. For `agent/connect` and `agent/stop`, which replay or stop a run by thread id alone, it asks the backend's `GET /api/threads/{id}/owned` with the caller's bearer token. That route returns 204 when the thread is yours or unclaimed and 404 otherwise (staff included, since it is the post rule rather than the read rule). The edge answers 401 when signed out and 404 when the owner check fails or errors.
+
 ## Not yet built
 
 Treat these as unfinished, not as current behaviour:
@@ -345,7 +355,7 @@ Ask Sangam running as the caller (plan step 8) is now built via `ask_access`, `a
 ## Tests
 
 - `backend/tests/test_security.py` runs `AuthMiddleware` in a small app with a locally generated ES256 key and a patched JWKS. It covers a valid token resolving the user row and role `authenticated`, an expired or malformed token returning 401, no header giving `anon`, auth off giving the dev user, and open paths skipping verification.
-- `backend/tests/test_access.py` covers the route and chat gates with the principal and thread claims faked: signed-out saving is 401, Import routes need staff or steward (`require_scout`), a new thread is claimed and the run knows who asked, `chat_scope` carries the caller's org roles, `ask_access` sets `agent_caller` to `authenticated` while `chat_access` leaves it unset, someone else's thread is 404 even for staff, and `CallerScope` predicates for member, steward, staff and nobody.
+- `backend/tests/test_access.py` covers the route and chat gates with the principal and thread claims faked: signed-out saving is 401, Import routes need staff or steward (`require_scout`), a new thread is claimed and the run knows who asked, `chat_scope` carries the caller's org roles, `ask_access` sets `agent_caller` to `authenticated` while `chat_access` leaves it unset, someone else's thread is 404 even for staff, and `CallerScope` predicates for member, steward, staff and nobody. It also covers free-question metering: only a caller outside every org is metered, the question after the limit is 429 before the agent runs, Import chats are not metered, `FREE_QUESTIONS=0` lifts the limit, and `/me` reports usage only to metered callers.
 - `backend/tests/test_proposal_agent.py` covers `proposal_chat_access`: admin and steward may run their own chat (the run learns the proposal id), a member gets 403, a stranger 404, malformed or other-proposal thread ids 404, and two editors get separate chats that neither can open from the other. It also checks that proposal tools refuse a reader before touching the database.
 - `backend/tests/test_permission_table.py` builds the real app and fails when a route uses a gate (`get_current_user`, `require_user`, `require_principal`, `require_staff`, `require_scout`, `chat_access`, `ask_access`, `proposal_chat_access`, including those wired through `AGENT_ACCESS`) that the "Who may do what" table in `docs/ARCHITECTURE.md` does not name. It also fails when a route has no gate and is not in the explicit open list (`/health`, `/me`, and the org and funder news routes), and when the table's columns are not `anon`, `member`, `admin`, `steward`, `staff`, `gate`. A new route therefore cannot ship ungated by accident.
 - `backend/tests/test_agent_rls.py` is an integration suite for Ask Sangam's executor against the compose Postgres. With `agent_caller` set to a member of org A, `PsycopgExecutor` returns org A's private document and not org B's, nor a staff-only funder line. A user with no org, or no caller at all (anon), reads no private row. The connection returns to the pool as the owner with no claims. And every column in the SQL `CATALOG` is `SELECT`-able by `authenticated`, because the chat runs as the caller and a blocked column would break `SELECT *`.

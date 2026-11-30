@@ -20,6 +20,8 @@ sources:
     resource: repo://backend/app/core/security.py
   - id: openwiki-source-62958d5b14b0717233a7ec0b
     resource: repo://backend/app/ingest/agent.py
+  - id: openwiki-source-743bfe424fe58517ff750c74
+    resource: repo://backend/app/ingest/pool/worker.py
   - id: openwiki-source-77f44179d2b1ede3192f7afe
     resource: repo://backend/app/integrations/tracing.py
   - id: openwiki-source-55002f5b1d39cf35fd6d60e2
@@ -34,10 +36,10 @@ sources:
     resource: repo://Makefile
   - id: openwiki-source-41397cbbfbde65db108b394c
     resource: repo://scripts/db-url.sh
-generated: { by: "openwiki/0.7.2", at: "2026-11-10T13:16:49.280Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-11-30T16:33:31.550Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-11-10T13:16:49.280Z
+    at: 2026-11-30T16:33:31.550Z
 ---
 
 # Environments and Env Vars
@@ -71,7 +73,7 @@ flowchart TD
 
 `docker-compose.yml` defines the backend's `DATABASE_URL` from the `LOCAL_DB_*` parts (host `postgres`, port `5432`, user/password/db `sangam`, `sslmode=prefer` by default) or, if set, a full `LOCAL_DATABASE_URL`. It uses libpq keyword/value form rather than a URL, so a password containing `@ : / ? #` needs no percent-encoding. The legacy `POSTGRES_PASSWORD` is still honoured as a fallback.
 
-`docker-compose.staging.yml` is an overlay that redefines only `services.backend.environment.DATABASE_URL`, from `STAGING_DATABASE_URL` or the `STAGING_DB_*` parts. `STAGING_DB_HOST`, `STAGING_DB_USER` and `STAGING_DB_PASSWORD` use compose's `:?` guard, so an empty staging block fails fast with a readable message instead of silently connecting to localhost. Port defaults to `5432`, name to `postgres`, and `sslmode` to `require`. If you use a URL, percent-encode `@ : / ? #` in the password.
+`docker-compose.staging.yml` is an overlay that redefines only `DATABASE_URL`, from `STAGING_DATABASE_URL` or the `STAGING_DB_*` parts. It sets it on two services, `backend` and `pool-worker`, through a shared YAML anchor, because `extends` is resolved per file and the worker would otherwise keep the local URL. `STAGING_DB_HOST`, `STAGING_DB_USER` and `STAGING_DB_PASSWORD` use compose's `:?` guard, so an empty staging block fails fast with a readable message instead of silently connecting to localhost. Port defaults to `5432`, name to `postgres`, and `sslmode` to `require`. If you use a URL, percent-encode `@ : / ? #` in the password.
 
 Compose is the single source of truth for the connection string. `scripts/db-url.sh` runs `<compose> config --format json`, extracts the backend's `DATABASE_URL`, and prints compose's own error if a guard failed. The Makefile's `DB_URL` variable (lazy, so only evaluated by targets that use it) calls it. `make db-url` prints the resolved string, **password included**.
 
@@ -85,9 +87,35 @@ Compose is the single source of truth for the connection string. `scripts/db-url
 
 ### Which targets honour `ENV`
 
-`make help` states it: `ENV` is honoured by `up`, `down`, `logs`, `seed`, `migrate`, `migrate-status`, `psql`, `client-docs`, the data-seeding targets that run through `$(COMPOSE)`, and the remote targets. It is **not** honoured by the `db-clean`, `db-reset`, `db-backup` and `db-upgrade` group, which call `require_local` and refuse to run for any other `ENV` because they shell into the bundled Postgres container. `db-init-remote` and `db-push-remote` do the opposite and refuse `ENV=local`; both also refuse to run if the target already has an `orgs` table.
+`make help` states it: `ENV` is honoured by `up`, `down`, `logs`, `seed`, `migrate`, `psql`, `client-docs` and the remote targets, and in practice by every target that runs through `$(COMPOSE)` (the data, pool and source-check targets below). It is **not** honoured by the `db-clean`, `db-reset`, `db-backup` and `db-upgrade` group, which call `require_local` and refuse to run for any other `ENV` because they shell into the bundled Postgres container. `db-init-remote` and `db-push-remote` do the opposite and refuse `ENV=local`; both also refuse to run if the target already has an `orgs` table.
 
-`make staff-source` runs only with `ENV=staging`, because Storage is global (below). `make client-docs` and `make evals` run on the host venv; `client-docs` uses the published port `5433` for local rather than `$(DB_URL)`, whose host `postgres` exists only on the compose network.
+`make staff-source` runs only with `ENV=staging`, because Storage is global (below). `make audit-review` is the reverse: `ENV=local` only, because it reads the local checkpoints. `make client-docs` and `make evals` run on the host venv; both use the published port `5433` for local rather than `$(DB_URL)`, whose host `postgres` exists only on the compose network.
+
+### Make targets by group
+
+`make` with no target prints `make help` (the `##` comments are its source).
+
+| Group | Targets |
+|---|---|
+| Run the stack | `up`, `down`, `logs`, `frontend-reinstall` (removes the frontend's deps stamp and restarts it) |
+| Data (all `$(COMPOSE) run --rm --no-deps backend ...`) | `seed`, `locations-seed`, `taxonomy-seed`, `graph-seed` (needs `OPENAI_API_KEY`), `match` (`ORG=<slug>` optional), `news-pull`, `news-visibility`, `news-seed`, `calls-pull`, `calls-match` |
+| Funder pool | `pool-load FILE=<csv>`, `pool-worker` |
+| Source check | `source-check SLUG=<slug>` |
+| Schema | `migrate`, `migrate-status` |
+| Check it works | `smoke`, `evals` |
+| Managed database | `db-url`, `db-init-remote`, `db-push-remote`, `psql`, `audit-review`, `checkpoint-sizes`, `prune-checkpoints` |
+| Local-only maintenance | `db-clean`, `db-reset`, `db-backup`, `db-upgrade` |
+| Generated docs and the wiki | `client-docs`, `staff-source`, `wiki`, `wiki-update`, `wiki-fix`, `wiki-deploy` |
+| Outside Docker | `dev-backend`, `dev-frontend` |
+
+Operational details that matter:
+
+- `pool-load` fails unless `FILE` is set. It mounts the CSV's directory read-only at `/pool` and runs `app.ingest.pool.load`; it is safe to rerun and never resets a row's progress. See [Funder Pool](../architecture/funder-pool.md).
+- `pool-worker` runs `$(COMPOSE) --profile pool up -d pool-worker`, so under `ENV=staging` the worker drains the shared database's queue. The service extends `backend` (same image and settings), publishes no port, has no healthcheck, restarts `unless-stopped`, has a 150 s stop grace (the worker's own is 120 s) and a `mem_limit` of `POOL_WORKER_MEM_LIMIT` (default `2g`, about 1 GiB per `POOL_MAX_JOBS`). It claims nothing until a category is enabled.
+- `source-check` requires `SLUG`; `UNTIL=<stage>` stops early, `WRITE=1` saves, and `REFRESH=1` also saves a delta. It runs `app.ingest.refresh.change_check`.
+- `calls-pull` and `news-pull` take `FUNDER=`/`ORG=` and print their plan first; everyone-at-once needs `CONFIRM=1` (passed as `--yes`).
+- `prune-checkpoints` is a dry run unless `APPLY=1`; it targets subagent namespaces of threads idle six hours. `checkpoint-sizes` accepts `THREAD=<id>`.
+- `db-backup` and `db-push-remote` write under `db/backups/<timestamp>/`; `BACKUP_DIR` is evaluated once per make invocation (`:=`) so one backup does not split across directories.
 
 ## Pinned to local: `make up` and `make seed`
 
@@ -127,11 +155,15 @@ The Postgres container publishes `5433` on the host (container `5432`), and the 
 
 ### Models
 
-The tier fields are declared (with their defaults) in `Settings` in `backend/app/core/config.py`; the spec string is turned into a chat model by `resolve_model` in `backend/app/agentkit/models.py`, which rejects a spec without a `:` or with a provider outside `anthropic`, `openai` and `google_genai`.
+The tier fields are declared (with their defaults) in `Settings` in `backend/app/core/config.py`; the spec string is turned into a chat model by `resolve_model` in `backend/app/agentkit/models.py`, which rejects a spec without a `:` or with a provider outside `anthropic`, `openai`, `google_genai` and `compat`.
 
-`MODEL` (default `anthropic:claude-opus-5-5`) reasons for Ask Sangam and the Import supervisor. `RESEARCH_MODEL` (`anthropic:claude-sonnet-5-5`) runs the entity-researchers (and the vault reader), which consume most of an import's tokens. `UTILITY_MODEL` (`anthropic:claude-haiku-4-5`) handles fixed-shape work: the catalog-writer, the workbook-reader, the research rubric grader and the cheap context summaries on both agents. `SQL_AUDIT_MODEL` (Haiku by default) runs a post-answer audit of each SQL answer and costs one extra model call per SQL turn; setting it to `off` (case-insensitive) disables it. Format is `provider:model_name`.
+`MODEL` (default `anthropic:claude-opus-5-5`) reasons for Ask Sangam and the Import supervisor. `RESEARCH_MODEL` (`anthropic:claude-sonnet-5-5`) runs the entity-researchers (and the vault reader), which consume most of an import's tokens. `UTILITY_MODEL` (`anthropic:claude-haiku-5-5`) handles fixed-shape work: the catalog-writer, the workbook-reader and the cheap context summaries on both agents. `resolve_model` sets a `low` effort for `claude-haiku-5-5` (matched by name prefix). Format is `provider:model_name`.
 
-Tiers also act as a fallback chain through `fallback()` in `backend/app/agentkit/middleware.py`, which picks the first candidate that differs from the primary and retries a failed call on it. Ask's supervisor falls back from `MODEL` to `RESEARCH_MODEL`; on Import the researcher falls back to `MODEL`, the writer and reader fall back to `RESEARCH_MODEL` then `MODEL`. If `RESEARCH_MODEL` differs from `MODEL`, a researcher whose save is refused as malformed escalates to the strong model. Setting all three tiers to the same spec therefore also removes the fallback.
+Three further model settings are blank-able and **follow `UTILITY_MODEL` when blank**: `SOURCE_CHECK_JUDGE_MODEL` (one call per changed page in `make source-check`, reading only the diff), `SOURCE_CHECK_GAP_MODEL` (picks off-site results that could fill an open gap) and `RESEARCH_JUDGE_MODEL` (scores each saved research to Langfuse; `off` disables it). `SQL_AUDIT_MODEL` (Haiku by default) runs a post-answer audit of each SQL answer and costs one extra model call per SQL turn; `off` (case-insensitive) disables it.
+
+**`compat:<model>`** calls any OpenAI-compatible endpoint at `COMPAT_BASE_URL` with `COMPAT_API_KEY`, so `OPENAI_API_KEY` stays the graph's. It runs alone: a `_compat_runs_alone` validator makes boot fail if only some tiers are `compat:` (the audit tier may be `off`), or if every tier is `compat:` but the URL or key is missing.
+
+Tiers also act as a fallback chain through `fallback(primary, *candidates)` in `backend/app/agentkit/middleware.py`, which picks the first non-blank candidate that differs from the primary and retries a failed call on it. Ask's supervisor falls back from `MODEL` to `RESEARCH_MODEL`; on Import the supervisor falls back from `MODEL` to `RESEARCH_MODEL`, the researcher and vault reader from `RESEARCH_MODEL` to `MODEL`, and the writer and workbook-reader from `UTILITY_MODEL` to `RESEARCH_MODEL` then `MODEL`. If `RESEARCH_MODEL` differs from `MODEL`, a researcher whose save is refused as malformed escalates to the strong model. Setting all three tiers to the same spec therefore also removes the fallback.
 
 Provider keys: `ANTHROPIC_API_KEY` is the one required key and must match `MODEL`'s provider; `OPENAI_API_KEY` and `GOOGLE_API_KEY` are optional. `OPENAI_API_KEY` is needed separately for the graph because Anthropic has no embedding models.
 
@@ -139,7 +171,9 @@ Provider keys: `ANTHROPIC_API_KEY` is the one required key and must match `MODEL
 
 - `MAX_PARALLEL_RESEARCH` (default 8): organisations researched at once. It bounds a wave, not the list size; larger lists run in waves.
 - `DB_POOL_MAX_SIZE` (default 10): connections this process may open. Raise it together with `MAX_PARALLEL_RESEARCH`, because each researcher holds a pooled connection while its tools run. The ceiling is the database's (Supabase allows 60 connections, 3 reserved, shared by every deployed instance).
+- `POOL_MAX_JOBS` (code default 2; `.env.example` ships 5) and `POOL_WORKER_MEM_LIMIT` (compose default `2g`; example `6g`): the funder pool worker's concurrent jobs and its container memory. One job peaked near 940 MiB, so budget about 1g per job, and raise `DB_POOL_MAX_SIZE` (about 15 for five jobs) because each job holds pooled connections. `POOL_MAX_JOBS` is read by the worker straight from the environment (`int(os.environ.get(...) or 2)`), not through `Settings`; compose forwards it as `${POOL_MAX_JOBS:-}`. Each category's own `max_parallel` and `daily_cap` live in `funder_ingest_settings`, not in env.
 - `RESEARCH_PAGE_LIMIT`, `RESEARCH_MODEL_CALL_LIMIT`: optional per-researcher hard stops. Blank means no limit.
+- `FREE_QUESTIONS` (default 10): how many Ask questions a signed-in person outside every organisation may ask in all; `0` lifts the limit, blank means 10.
 - `ASK_MODEL_CALL_LIMIT` (default 25): model calls one Ask question may make before it stops and says so. It is a cap on a runaway turn, applied through `model_call_cap` in `build_agent()` (`backend/app/ask/agent.py`). Compose forwards it, and blank means 25.
 - `DB_POOL_TIMEOUT_S` (10), `DB_CONNECT_TIMEOUT_S` (5) and `DB_STATEMENT_TIMEOUT_MS` (15000): how long a request waits for a pooled connection, how long a new connection may take to open, and the per-statement timeout for REST queries run as the caller. Compose forwards all three and blank means the default.
 
@@ -177,18 +211,19 @@ Neo4j in the compose file is **pinned**: the backend service sets `NEO4J_URI=bol
 
 ### Settings with no `.env.example` entry
 
-`Settings` also carries tunables that compose does not forward: the `NEWS_*` bars, parallelism, verifier and cost figures for Media and Signals, `SQL_TIMEOUT_MS` (5000), `SQL_MAX_ROWS` (50), `RECURSION_LIMIT` (200, applied to both agents as the graph recursion limit) and `DOWNLOADS_DIR`. The older GitHub/Playwright MCP settings are no longer fields of `Settings`. Pydantic matches env names case-insensitively, so each is the upper-cased field name. Inside Docker they stay at their code defaults unless you add them to the compose `environment:` block; on Vercel set them in the dashboard.
+`Settings` also carries tunables that compose does not forward: the `NEWS_*` bars, parallelism, verifier and cost figures for Media and Signals, `SQL_TIMEOUT_MS` (5000), `SQL_MAX_ROWS` (50), `RECURSION_LIMIT` (200, applied to both agents as the graph recursion limit) and `DOWNLOADS_DIR`. The older GitHub/Playwright MCP settings are no longer fields of `Settings`. `POOL_SHUTDOWN_GRACE_SECONDS` (default 120) is read by the pool worker from the process environment and is not forwarded either. Pydantic matches env names case-insensitively, so each is the upper-cased field name. Inside Docker they stay at their code defaults unless you add them to the compose `environment:` block; on Vercel set them in the dashboard.
 
 ## How blank values and defaults work
 
 The rule: **`config.py` is the only place defaults are written, and a blank value means "use the default".**
 
 - Compose forwards optional variables as `${NAME:-}`, so an unset variable reaches the container as an empty string, not as a missing variable. A hand-edited `.env` line with nothing after `=` does the same.
-- `Settings._blank_means_default` is a `mode="before"` validator on `model`, `research_model`, `utility_model`, `sql_audit_model`, `max_parallel_research`, `research_page_limit`, `research_model_call_limit`, `ask_model_call_limit`, `db_pool_max_size`, `db_pool_timeout_s`, `db_connect_timeout_s` and `db_statement_timeout_ms`. If the value is a blank string it returns the field's declared default. Without it, an empty integer made the container refuse to boot.
+- `Settings._blank_means_default` is a `mode="before"` validator on `model`, `research_model`, `utility_model`, `sql_audit_model`, `source_check_judge_model`, `source_check_gap_model`, `research_judge_model`, `max_parallel_research`, `research_page_limit`, `research_model_call_limit`, `ask_model_call_limit`, `free_questions`, `db_pool_max_size`, `db_pool_timeout_s`, `db_connect_timeout_s` and `db_statement_timeout_ms`. If the value is a blank string it returns the field's declared default. Without it, an empty integer made the container refuse to boot.
 - For `research_page_limit` and `research_model_call_limit` the declared default is `None`, so blank means no limit.
+- The three judge settings default to `""`, which a model validator then replaces with `utility_model` (and `research_judge_model=off` becomes `""`), so a deployment that moves its tiers to `compat:` needs no new variable.
 - `dev_auth` has its own validator: an empty string means `False`.
 - Other string settings (for example `SUPABASE_URL`, `NEO4J_URI`) default to `""`, which is itself the "disabled" state, so blank and unset are equivalent there too.
-- `SQL_AUDIT_MODEL=off` is converted to the empty string after validation, and `build_agent()` in `backend/app/ask/agent.py` only appends the `answer_audit` middleware when `settings.sql_audit_model` is truthy, so the audit is disabled. Note the order: a *blank* value gets the Haiku default (audit on); only the literal `off` turns it off.
+- `SQL_AUDIT_MODEL=off` is converted to the empty string after validation, and `build_agent()` in `backend/app/ask/agent.py` only appends the `answer_audit` middleware when `settings.sql_audit_model` is truthy **and** `settings.langfuse_enabled`, because the verdict is only a Langfuse score. So the audit is disabled by `off` or by running without Langfuse keys. Note the order: a *blank* value gets the Haiku default; only the literal `off` turns it off. The Import `ResearchJudge` follows the same rule (`research_judge_model` set and Langfuse on).
 - `Settings` reads `.env` (`env_file=".env"`, `extra="ignore"`, so unknown keys are harmless) and `get_settings()` is `lru_cache`d, so values are fixed per process.
 
 Feature switches are derived properties, not separate flags: `auth_enabled` (`SUPABASE_URL`), `graph_enabled` (`NEO4J_URI` and `OPENAI_API_KEY`), `langfuse_enabled` (both Langfuse keys), `storage_enabled` (`SUPABASE_URL` and `SUPABASE_SERVICE_KEY`).
@@ -203,6 +238,7 @@ A variable absent from the compose `backend.environment` block never reaches the
 |---|---|
 | Frontend | `3000` |
 | Backend (container `8000`) | `8010` |
+| Funder pool worker (`pool` profile) | none published |
 | Postgres (container `5432`) | `5433` |
 | Neo4j | `7474` (browser), `7687` (bolt) |
 

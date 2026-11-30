@@ -28,12 +28,18 @@ sources:
     resource: repo://backend/app/ingest/instructions.md
   - id: openwiki-source-7d480e75db10aae51a0f227b
     resource: repo://backend/app/ingest/middleware.py
+  - id: openwiki-source-3ff01b6e5aef20180dad167e
+    resource: repo://backend/app/ingest/reading/fetch.py
   - id: openwiki-source-275d63cdc3d02cb975946728
     resource: repo://backend/app/ingest/reading/run_sources.py
   - id: openwiki-source-1de5a3e7ed2a11b942a4a84a
     resource: repo://backend/app/ingest/reading/vault.py
   - id: openwiki-source-ae8240491438531c1c77eff2
     resource: repo://backend/app/ingest/research/contract.py
+  - id: openwiki-source-789a5b7415ab1639df080158
+    resource: repo://backend/app/ingest/research/draft.py
+  - id: openwiki-source-8d058a807561f7beb9335f26
+    resource: repo://backend/app/ingest/research/judge.py
   - id: openwiki-source-5ca431fb0f110b9a36d2d445
     resource: repo://backend/app/ingest/tools/catalog_tools.py
   - id: openwiki-source-2df755596e53353deddeb8d3
@@ -48,6 +54,8 @@ sources:
     resource: repo://backend/tests/test_storage.py
   - id: openwiki-source-88fdf568b0f25b1d21f041da
     resource: repo://docs/CHANGELOG.md
+  - id: openwiki-source-0dfdf56fde3506372cfb1133
+    resource: repo://docs/features/2026-11-26-researcher-saves-as-it-goes.md
   - id: openwiki-source-d6037beaa11ae38e613a17e5
     resource: repo://frontend/features/ingest/components/ImportApproval.tsx
   - id: openwiki-source-bf630aa6c5a52f454e55b12d
@@ -64,17 +72,17 @@ sources:
     resource: repo://frontend/features/ingest/lib/staffActions.ts
   - id: openwiki-source-9e86dbac2cec46334e85282e
     resource: repo://frontend/features/ingest/ScoutChat.tsx
-generated: { by: "openwiki/0.7.2", at: "2026-11-10T13:16:49.280Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-11-30T16:33:31.550Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-11-11T11:11:22.403Z
+    at: 2026-11-30T16:33:31.550Z
 ---
 
 # One Import Turn: choose_sources to Undo
 
 Sangam Import (on screen: Scout) researches one funder or NGO per subagent, stores cited findings, merges them into a per-organisation **brief**, and only later moves the brief into catalog tables. This page follows one organisation through that path in order. It marks every place where the turn is refused or pauses for a person. For the agent roster, roles and RLS, see [Sangam Import / Scout](../architecture/sangam-import-scout.md), [Auth, roles and RLS](../architecture/auth-roles-rls.md) and [Frontend](../architecture/frontend.md). For the catalog tables that `promote()` writes, see [Data and migrations](../architecture/data-and-migrations.md).
 
-The central idea is that **research and catalog are two separate steps**, and the **brief is the record that sits between them**. `save_research` writes findings (`entity_research` row plus the brief). Only `save_to_catalog` writes catalog rows, and it reads the brief, not one research run (`brief.promotable`). The news and open-calls pulls are a separate branch of `run_import_now` that skips this path; see [Side branch: the open-calls pull](#side-branch-the-open-calls-pull-funder_calls).
+The central idea is that **research and catalog are two separate steps**, and the **brief is the record that sits between them**. The researcher collects findings as it goes (`record_findings`) and `save_research` writes them once (`entity_research` row plus the brief). Only `save_to_catalog` writes catalog rows, and it reads the brief, not one research run (`brief.promotable`). That is why the published brief matters beyond display: it is the record promotion reads, so a fact that never reaches it is not what a save sees. The news and open-calls pulls are a separate branch of `run_import_now` that skips this path; see [Side branch: the open-calls pull](#side-branch-the-open-calls-pull-funder_calls).
 
 ## The turn at a glance
 
@@ -94,9 +102,10 @@ sequenceDiagram
     P-->>S: answer is the run's sources
     S->>R: task per organisation
     R->>R: pulls only chosen sources
-    R->>SR: save_research findings
-    SR-->>R: REFUSED, fix and save again
-    SR->>DB: upsert entity_research on slug and day
+    R->>R: record_findings, a few at a time into the Draft
+    R->>SR: save_research, no findings argument
+    SR-->>R: REFUSED, record the missing items and save again
+    SR->>DB: merge into today's row, upsert entity_research on slug and day
     SR->>B: merge and publish brief
     P->>RV: Review, answer questions, save
     RV->>SC: slug and decisions
@@ -131,7 +140,7 @@ Before any turn, `ImportView` loads its panels with a single `GET /api/ingest/ov
   
   Each returns `REFUSED:` with no artifact, so the choice stays unanswered. Staff paths are validated and registered as `documents` rows.
 - **Reject means web only.** `chosen()` in `reading/run_sources.py` reads the latest `choose_sources` ToolMessage. An artifact gives that `Sources`. An error status (the person rejected the card) gives `WEB_ONLY`. No answer yet gives `None`. The answer exists only in the checkpoint's messages.
-- **Enforcement is two-sided.** `ChosenSources` (`ingest/middleware.py`) on the supervisor refuses every `task` call until the choice is answered, failing closed on unreadable state. It also sets the `CURRENT` context variable around each subagent. `RunSources` is in the middleware stack of the entity-researcher, workbook-reader and vault-reader (`build_ingest_agent`); the catalog-writer has none, because it holds no pulling tool. Each refuses any pulling tool outside the choice:
+- **Enforcement is two-sided.** `ChosenSources` (`ingest/middleware.py`) on the supervisor refuses every `task` call until the choice is answered, failing closed on unreadable state. It also refuses `check_changes`, the one supervisor tool that fetches the web, until the choice is answered and includes public websites. It sets the `CURRENT` context variable around each subagent, and opens that subagent's snapshot list and findings Draft (see [Research](#2-research)). `RunSources` is in the middleware stack of the entity-researcher, workbook-reader and vault-reader (`build_ingest_agent`); the catalog-writer has none, because it holds no pulling tool. Each refuses any pulling tool outside the choice:
   - web tools when web is off;
   - library tools when library is off;
   - `read_source_rows` and `read_workbook` unless `documents=` is a subset of the picked spreadsheets;
@@ -143,10 +152,30 @@ Before any turn, `ImportView` loads its panels with a single `GET /api/ingest/ov
 
 The supervisor plans (`write_todos`), reads `funder_dossier` to see what the catalog already holds, and launches one isolated `entity-researcher` per organisation, in waves bounded by `MAX_PARALLEL_RESEARCH`. If vault files were chosen, a `vault-reader` runs first. If workbooks were picked, a `workbook-reader` returns the names so that one researcher per name can follow. See [Sangam Import / Scout](../architecture/sangam-import-scout.md) for the roster. The research-specific mechanics are:
 
-- The researcher's tools are `research_goals`, `funder_dossier`, library, workbook-row, web and PDF readers, and `save_research` (`RESEARCHER_TOOLS`). It has no catalog-write tool.
-- Every web read passes `check_url` (source registry plus robots) before the fetch and again on every redirect (`_client` hook). A `REFUSED:` there is final. `search_public_sources` marks hits `READABLE` or `HELD`, and a held hit is a dead end.
-- `read_page` and `fetch_document` archive what they read to the `source-archive` bucket. Later, `promote()` turns each cited source into a `documents` row from that archive.
-- The researcher's middleware stack (`build_ingest_agent`, classes in `ingest/middleware.py`) adds `SaveRefusal` (a refused save comes back as a short list of fixes, and a payload sent as a JSON string is parsed), `RunSources`, the staff-last lock (`StaffLastLock`: once `read_source_rows` has run, only an allowlist of non-outbound tools stays open, so an injected instruction cannot carry a staff row out in a URL), an optional `ReadingLimit` (researcher only) and model-call limit, model fallback, an escalation to the strong model after a malformed save, and a rubric grader that allows one revision. `research_page_limit` and `research_model_call_limit` are unset by default.
+- **Change check first (staff).** For an organisation Sangam researched before, the supervisor calls `check_changes(name)` before launching anything (`instructions.md`, step 2b). It is free, staff-only, and needs the web tick (see above). It ends in a `NEXT:` line: no researcher when nothing changed and nothing is open, one researcher told it is a **top-up** (`top_up=<slug>`, passed to `research_goals`) when fields or gaps remain, or a full research when the site was rebuilt or the match was the wrong organisation. A top-up builds on the saved research, and pages it already read answer `ALREADY READ`. The pipeline is in [Change Check](../architecture/change-check.md).
+- The researcher's tools are `research_goals`, `funder_dossier`, library, workbook-row, web and PDF readers, `record_findings` and `save_research` (`RESEARCHER_TOOLS`). It has no catalog-write tool.
+- **Every web read is gated.** `read_page` and `fetch_document` run through `reading/fetch.py`, where `check_url` (source registry plus robots) runs before the fetch and an httpx request hook (`_client`) runs it again on every redirect hop. A `REFUSED:` there is final. `search_public_sources` marks hits `READABLE` or `HELD` (a check per hit), and a held hit is a dead end.
+- **Archiving.** `read_page` and `fetch_document` archive what they read to the `source-archive` bucket and record a snapshot. Later, `promote()` turns each cited source into a `documents` row from that archive.
+
+### Saving as it goes: record_findings and the Draft
+
+The researcher does not send one large payload at the end. It calls `record_findings(findings, gaps, unplaced)` a few items at a time, as it reads (design: `docs/features/2026-11-26-researcher-saves-as-it-goes.md`).
+
+- **The Draft.** Accepted items go to a per-researcher `Draft` held in the `draft.CURRENT` context variable, not in the message history. A summary or a cleared tool result therefore cannot lose them. `ChosenSources` opens the Draft (beside the snapshot list) around each launched subagent. The Draft lives in memory for the run, so a crash loses what was recorded.
+- **Each item is checked alone.** A valid item is kept, an unknown key is dropped and named (never refused), and the reply lists only the refused items, so only those are sent again. A fact sent again from the same source and key replaces its earlier copy, and the reply names a replacement that changed its values. A JSON string is parsed where it only has surplus closers or a split URL.
+- **Gaps** are `not_stated`, `blocked` or `not_reached`, each with a reason. A gap the save's kind is not researched for is dropped.
+- **The summary's counts come from code.** On the way out `ChosenSources` rewrites `fact_count`, `concepts_found`, `saved` and `entity_kind` in the researcher's `ResearchSummary` from what `save_research` actually stored. If findings were recorded but no save succeeded, the summary says `saved: false` and that the draft died with the run, so the supervisor never claims a row that does not exist.
+
+### Researcher middleware
+
+The researcher's middleware stack (`build_ingest_agent`, classes in `ingest/middleware.py`) holds:
+
+- `RunSources` and the staff-last lock (`StaffLastLock`: once `read_source_rows` has run, only an allowlist, `OPEN_AFTER_STAFF`, of non-outbound tools stays open, so an injected instruction cannot carry a staff row out in a URL), failing closed on unreadable state.
+- `SaveRefusal`, which now applies only to `save_vault_findings` (the `SAVE_SCHEMAS` table). It shortens a refused vault save to a list of fixes and parses a payload sent as a JSON string. `save_research` takes no findings, so it needs neither.
+- An optional `ReadingLimit` (researcher only) and model-call limit, both unset by default (`research_page_limit`, `research_model_call_limit`), and model fallback.
+- `EscalateAfterFailedSave`, which moves the rest of the run to the strong model after two **content** refusals counted in the Draft (`ESCALATE_AFTER = 2`). A format slip never escalates, and neither does the expected "record the missing fields" refusal.
+- `ResearchJudge`, built only when `research_judge_model` is set and Langfuse is enabled. It scores the saved findings' quality (correctness, completeness, relevance, consistency, source quality) to Langfuse after the researcher ends and never sends it back. The old rubric grader that forced a revision is gone: code checks shape, and quality is a score, not a gate.
+- `clear_old_tool_results` (keeping `research_goals`) and a cheap summariser. The findings live in the Draft, so clearing recorded pages is safe.
 
 ### Doc Vault files and Word/Excel text
 
@@ -161,21 +190,24 @@ An organisation's private files can enter a run only if the person picked them i
 
 ## 3. save_research: where saves are refused
 
-`save_research` is the only tool on this path that writes, and it writes findings, not catalog rows. It should be called once, last. It returns `REFUSED:` text, rather than raising, in these cases, in this order:
+`save_research` is the only tool on this path that writes, and it writes findings, not catalog rows. It takes **no findings argument**: only the header (`entity_name`, `entity_kind`, `status`, `summary`, optional `canonical_name`, `website`, `stopped_reason`, `goals`, `years`, `sources_read`). The findings come from the Draft. It should be called once, last. With no run open it replies that no research run is open. Otherwise it returns `REFUSED:` text, rather than raising, in these cases:
 
 1. **NGO by a non-steward.** `entity_kind == "org"` and the caller is neither staff nor a steward of any org. For a non-staff caller who does steward something, a second check inside the save (`_may_research`) requires that the NGO already be held, by slug or a mergeable name match, and that the caller can research every such org. Either way the researcher is told to report in its summary instead.
-2. **Unanswered fields.** `unanswered()` in `research/contract.py` finds a field of the kind's contract with neither a finding nor a gap. Yearly concepts need one answer per asked fiscal year (default: the recent years), and identity concepts also need `themes`. Statuses other than `complete` and `partial`, and kind `unknown`, are exempt. A gap must be `not_stated`, `blocked` or `not_reached`, with a reason.
-3. **Another person's row.** A non-staff caller would overwrite a same-day row saved by someone else. The reply tells the researcher to report `saved=true` with the existing slug.
-4. **A shorter save.** The stored row for that slug and day has more findings than the offer, and `replace=true` was not passed.
+2. **Another person's row.** A non-staff caller would add to a same-day row saved by someone else. The reply tells the researcher to report `saved=true` with the existing slug.
+3. **Erasing today's research.** A `wrong_entity` save when today's row already holds findings on the right organisation, or a save of the other kind that recorded nothing while today's row holds findings. If this run did record findings under the other kind, the save goes ahead and the reply says it replaced the earlier ones.
+4. **A schema refusal.** The merged payload fails `EntityResearch` validation. The reply lists each problem by the finding it names. The save also counts toward escalation, and `drop_refused` takes the offending findings out of the Draft so recording them again, fixed, is not a second copy.
+5. **Unanswered fields.** `unanswered()` in `research/contract.py` finds a field of the kind's contract with neither a finding nor a gap. Yearly concepts need one answer per asked fiscal year (default: the recent years), identity concepts also need `themes`, and a programme with a description but no theme needs a `themes` gap naming it. Statuses other than `complete` and `partial`, and kind `unknown`, are exempt. Findings from earlier days' research of the same kind count as answers (`held`). A gap must be `not_stated`, `blocked` or `not_reached`, with a reason. This is the expected way to finish the contract: the reply names only what is missing and nothing already recorded is sent again. It is not counted as a content refusal.
 
-On success, one transaction upserts `entity_research` keyed on `(slug, researched_on)`, recording `researched_by`. The reply tells the researcher to report `slug` and `saved=true`. It also flags numbers that appear only inside quotes (`quoted_only`) so the researcher can add them as findings. Failures from a save that cited staff sources return the exception type only, so no confidential cell text reaches logs or the model.
+**It merges, it does not shrink.** If today's row for the slug already exists, `_merged` lays the Draft over it with `brief.merge_findings`, unions `snapshot_ids` and carries gaps forward, so a second save adds to the first. The old "fewer findings than the stored row" refusal and its `replace` flag are gone. On the first save of a day, a top-up starts from the open gaps of the last day, and private findings of the newest earlier row are carried with a `carried` mark so promotion still sees them.
+
+On success, one transaction upserts `entity_research` keyed on `(slug, researched_on)`, recording `researched_by`, and reads back every row for the slug. The reply tells the researcher to report `slug` and `saved=true`. It also flags numbers that appear only inside quotes (`quoted_only`) so the researcher can add them as findings, and names cited public pages that no tool read in this run, as a warning rather than a refusal. Failures from a save that cited staff sources return the exception type only, so no confidential cell text reaches logs or the model.
 
 ## 4. Brief publish
 
 Right after the upsert, `save_research` calls `brief.publish()`. It does not wait for `make client-docs`.
 
-- **The brief is the record.** It is a markdown file at `source-archive/entities/<slug>.md`. There is no brief table. Each fact line carries its typed finding in a hidden `<!-- fact {json} -->` block, and facts no column can hold go in `<!-- unplaced {json} -->` blocks (`save_research` passes the research's own `unplaced` list, empty for a `wrong_entity` save). Both are read back by `brief.record()`.
-- **Merge rule.** `build()` reads the published brief and merges every `entity_research` row for the slug into it (`rows_for`). Findings are keyed by `fact_key`, which uses per-concept identity fields from `_SAME_FACT`. A later run replaces an earlier one unless the earlier source is stronger, compared by evidence tier and then confidence. `wrong_entity` rows add nothing. A fact the latest run did not find is not dropped. Private (staff and vault) findings never enter the public brief, and a summary written from them is replaced by `PRIVATE_NOTE`.
+- **The brief is the record.** It is a markdown file at `source-archive/entities/<slug>.md`. There is no brief table. Each fact line carries its typed finding in a hidden `<!-- fact {json} -->` block, and facts no column can hold go in `<!-- unplaced {json} -->` blocks (`save_research` passes the research's own `unplaced` list, empty for a `wrong_entity` save). Both are read back by `brief.record()`. Promotion reads the brief, so what the brief holds is what a save can write.
+- **Merge rule.** `build()` reads the published brief and `merge_findings` lays its own facts down first, then every `entity_research` row for the slug (`rows_for`), oldest first. Findings are keyed by `fact_key`, which uses per-concept identity fields from `_SAME_FACT`. A later run replaces an earlier one unless the earlier source is stronger, compared by evidence tier and then confidence. `wrong_entity` rows add nothing. A fact the latest run did not find is not dropped. A row's `supersedes` list is the exception: it names facts a refresh removed, by key and source, and neither an older row nor the brief brings them back. Private (staff and vault) findings never enter the public brief, and a summary written from them is replaced by `PRIVATE_NOTE`. `promotable()` is what promotion reads: the brief's facts merged with the rows, plus the newest row's own private findings.
 - **Fail-safe.** If Storage cannot be read, `build()` raises, `save_research` logs a warning, and the brief is left as it was. The findings are saved either way. With Storage unconfigured, the upload is a no-op and the reply says the brief appears in `docs/entities/<slug>.md` after `make client-docs`. The text `brief is published` appears only when it actually was, and the Import UI's milestone strip matches that phrase (`test_storage.py` pins it).
 - **Re-publish.** `publish_brief` (staff only, on the supervisor) re-renders one slug or all of them, for research saved before publishing existed or after a renderer change.
 - Research older than the typed finding shape (`TYPED_SINCE`) renders in the brief but carries a note that it cannot be promoted. It has to be re-run.
@@ -284,4 +316,4 @@ Rejecting any `run_import_now` card writes nothing. The per-funder pipeline, the
 - The sources contract lives in `reading/run_sources.py`. A new pulling tool must be added to one of its `*_TOOLS` sets (feeding `PULLING`), or it is never refused.
 - A new fact concept needs entries in the finding model (`research/finding_types.py`), `brief.headline`, `_SAME_FACT` and `ORDER`, and a writer branch under `catalog/` (`promote_facts.py` and the record maps in `promote_records.py`). Without a writer branch it is reported as `no column`.
 - A new catalog table that `promote()` writes must be logged by a trigger and added to `LOGGED` in `catalog/undo.py`, or undo refuses it as "not a catalog table".
-- Tests to read: `test_import_sources.py` (pauses and source enforcement), `test_import_undo.py` (start, finish and undo, including no-op saves and the screen path), `test_import_roles.py` (role gates on save), `test_import_vault.py` (Doc Vault reading and saving), `test_cov_pipeline_vault_office_docs.py` (docx extraction and vault paging), and `test_storage.py` (the published-brief message).
+- Tests to read: `test_import_sources.py` (pauses and source enforcement), `test_import_undo.py` (start, finish and undo, including no-op saves and the screen path), `test_import_roles.py` (role gates on save), `test_import_vault.py` (Doc Vault reading and saving), `test_cov_pipeline_vault_office_docs.py` (docx extraction and vault paging), `test_storage.py` and `test_cov_ingest_tools_research.py` (the published-brief message), and `test_save_research_payloads.py` (recording, merging and refusals of `save_research`).

@@ -1,8 +1,8 @@
 ---
 type: quickstart
 title: Quickstart
-description: First run of the Sangam stack, the make targets that matter (including calls-pull for RFP Watch and the Wiki group that regenerates openwiki/), a repo map, the ground rules, and a task-to-page routing table that covers all three agents (Ask, Import/Scout, Proposal Copilot), RFP Watch, and the architecture, workflow, operations and testing pages.
-tags: [quickstart, onboarding, make, repo-map, routing, agents, proposals]
+description: First run of the Sangam stack, the make targets that matter (including calls-pull for RFP Watch, source-check for the Scout change check, pool-load and pool-worker for the funder pool, and the Wiki group that regenerates openwiki/), a repo map, the ground rules, and a task-to-page routing table that covers all three agents (Ask, Import/Scout, Proposal Copilot), Change Check, the Funder Pool, RFP Watch, and the architecture, workflow, operations and testing pages.
+tags: [quickstart, onboarding, make, repo-map, routing, agents, proposals, change-check, funder-pool]
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
@@ -22,6 +22,8 @@ sources:
     resource: repo://backend/app/core/lifespan.py
   - id: openwiki-source-b52886aad1fc413e4e030f22
     resource: repo://backend/app/core/security.py
+  - id: openwiki-source-8f34ddc736c8447b4a9f10e6
+    resource: repo://backend/app/ingest/refresh/change_check.py
   - id: openwiki-source-0c2810df96342c5efec98a57
     resource: repo://backend/app/proposals/agent.py
   - id: openwiki-source-f3d6f52af409427e4d0e8a39
@@ -50,14 +52,22 @@ sources:
     resource: repo://db/migrations/0055_org_vault_pptx.sql
   - id: openwiki-source-f7343e7810aa811970783067
     resource: repo://db/migrations/0056_documents_path_in_org.sql
+  - id: openwiki-source-db97f9ee6663bdce6218c828
+    resource: repo://db/migrations/0058_source_snapshots.sql
+  - id: openwiki-source-e76e6517b35f9f6f33646a49
+    resource: repo://db/migrations/0065_funder_pool.sql
+  - id: openwiki-source-c461fc4a94e90bccec10fe02
+    resource: repo://db/migrations/0067_funder_pool_max_parallel.sql
+  - id: openwiki-source-4e0831b8f1a85a416b108341
+    resource: repo://db/migrations/0068_funder_pool_requeue_answered.sql
   - id: openwiki-source-b79fbbd921df689b4bbdc82f
     resource: repo://docker-compose.yml
   - id: openwiki-source-012f2c78e3b1446dfc35803f
     resource: repo://Makefile
-generated: { by: "openwiki/0.7.2", at: "2026-11-10T13:16:49.280Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-11-30T16:33:31.550Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-11-10T13:16:49.280Z
+    at: 2026-11-30T16:33:31.550Z
 ---
 
 # Quickstart
@@ -81,7 +91,7 @@ These four hold across the repo. Break one and something fails in a non-obvious 
 1. **Migrations are not automatic.** `db/init/` is only the baseline for a new database. Every later change is a plain SQL file in `db/migrations/`, applied by `make migrate`. Locally, `make up` and `make seed` run it for you. Against a managed database you run `make migrate ENV=staging` yourself, after a backup. The backend refuses to boot against an unmigrated database (see ground rule 4).
 2. **Nothing deploys automatically.** Deploying is a manual run of the Deploy workflow (Actions, Deploy, Run workflow, `workflow_dispatch` only). A merge or push builds nothing, and Vercel's Git integration is disabled. The separate CI workflow runs on every PR and push to `master`, but it only checks (lint, tests, frontend build) and deploys nothing. `ENV=staging` does not deploy anything either. It points your local tooling, and with `make up ENV=staging` your local containers, at the shared managed database. See [Deploying by Hand](workflows/deploying-by-hand.md).
 3. **Postgres is the system of record.** The Neo4j graph is derived from Postgres (`make graph-seed`) and can be wiped and rebuilt. Nothing should live only in the graph. If the two disagree, Postgres wins.
-4. **`catalog.py` is a security allowlist.** `backend/app/ask/tools/sql/catalog.py` lists the tables and columns Ask's model-written SQL may read. It allowlists 37 tables, and `KNOWN_EXCLUDED` names 23 more that are deliberately kept out (for example `proposals`, `users`, the four checkpoint tables and `deleted_documents`, the log migration 0053 added). Re-count both when you edit the file: `catalog.py` is the source, and older notes that say 22 excluded predate `deleted_documents`. A table missing from the catalog is invisible to Ask. At boot, `_verify_sql_catalog` in `core/lifespan.py` raises `RuntimeError` if the catalog and the database disagree: a catalogued table or column the database lacks (for example because migrations were not applied), or a catalogued column that the `authenticated` role cannot `SELECT`. A table that is merely undeclared is only logged at info level, so it stays invisible until someone catalogues it or marks it excluded.
+4. **`catalog.py` is a security allowlist.** `backend/app/ask/tools/sql/catalog.py` lists the tables and columns Ask's model-written SQL may read. It allowlists 37 tables, and `KNOWN_EXCLUDED` names 30 more that are deliberately kept out (for example `proposals`, `users`, the four checkpoint tables, `deleted_documents`, the funder pool's `funder_pool`, `funder_ingest_settings` and `funder_pool_status`, and the change-check tables `source_snapshots`, `source_checks` and `source_check_runs`). Re-count both when you edit the file: `catalog.py` is the source, and older notes (including `openwiki/INSTRUCTIONS.md`) that say 22 or 23 excluded predate the funder-pool, change-check and Funder Match tables. A table missing from the catalog is invisible to Ask. At boot, `_verify_sql_catalog` in `core/lifespan.py` raises `RuntimeError` if the catalog and the database disagree: a catalogued table or column the database lacks (for example because migrations were not applied), or a catalogued column that the `authenticated` role cannot `SELECT`. A table that is merely undeclared is only logged at info level, so it stays invisible until someone catalogues it or marks it excluded.
 
 ## First run
 
@@ -109,7 +119,7 @@ Once the stack is up:
 | http://localhost:8010/docs | FastAPI OpenAPI |
 | http://localhost:7474 | Neo4j browser |
 
-Ports are fixed in `docker-compose.yml`: frontend 3000, backend 8010 (published from container port 8000), Postgres 5433 (from 5432), and Neo4j 7474/7687. The backend waits for Neo4j's healthcheck and, only when the bundled Postgres is enabled, for Postgres (`required: false`); the frontend waits for the backend's `/health` healthcheck. Outside Docker, `make dev-backend` serves uvicorn on 8000 directly, which is why `dev-frontend` points at 8000.
+Ports are fixed in `docker-compose.yml`: frontend 3000, backend 8010 (published from container port 8000), Postgres 5433 (from 5432), and Neo4j 7474/7687. A fifth service, `pool-worker`, publishes no port and is off unless you ask for it (`make pool-worker`). The backend waits for Neo4j's healthcheck and, only when the bundled Postgres is enabled, for Postgres (`required: false`); the frontend waits for the backend's `/health` healthcheck. Outside Docker, `make dev-backend` serves uvicorn on 8000 directly, which is why `dev-frontend` points at 8000.
 
 Compose also sets `STORAGE_BUCKET_SUFFIX` to `-local` by default, so a local backend's Supabase Storage files go to separate `*-local` buckets instead of the deployed ones. A backend with no suffix, on a database outside the Storage project, logs a warning at boot.
 
@@ -125,6 +135,9 @@ Compose also sets `STORAGE_BUCKET_SUFFIX` to `-local` by default, so a local bac
 | `make smoke` | End-to-end check of backend, frontend and chat wire | Runs `scripts/smoke.sh` |
 | `make match [ORG=slug]` | Saves a Funder Match run for every org, or one | In code, no model, no cost. A proposal can only start from a saved run |
 | `make evals [TAG=… K=…]` | Golden questions through the real agent | **Costs money**: about 10 cents a case, except the `cost` cases (about $0.90 a run), which a run with no `TAG` includes. `TAG=canary` is the cheap subset, `TAG=import` the Import canaries (needs `TAVILY_API_KEY`), `K=<name>` one case. Runs on the host venv `backend/.venv`, so create it first |
+| `make source-check SLUG=<slug>` | Change check for one researched org: re-fetches its saved sources and compares them with the versions Scout read | `UNTIL=<stage>` stops early, `WRITE=1` saves the run (not with `UNTIL`), `REFRESH=1` also saves a partial update (needs `WRITE=1`). Without `WRITE` nothing is saved. See [Change Check](architecture/change-check.md) |
+| `make pool-load FILE=<funder_pool_load.csv>` | Upserts the export CSV into `funder_pool` | Safe to rerun: never resets a row's progress. `FILE` is required |
+| `make pool-worker` | Starts the funder pool worker (compose profile `pool`) | Claims nothing until staff enable a category in `funder_ingest_settings`. See [Funder Pool](architecture/funder-pool.md) |
 | `make calls-pull FUNDER=<slug>` | Reads a funder's calls page (every funder with `CONFIRM=1`) and writes the open calls to RFP Watch | A fixed pull, no agent; the model only picks a page and extracts calls |
 | `make calls-match` | Matches every open call to the orgs whose members share its domain | In code, no model, no cost |
 | `make news-pull ORG=… / FUNDER=…` | Pulls news through Tavily | Prints the plan first; `CONFIRM=1` runs for everyone |
@@ -137,7 +150,7 @@ Compose also sets `STORAGE_BUCKET_SUFFIX` to `-local` by default, so a local bac
 | `make wiki-fix MSG="…"` | Asks OpenWiki to correct pages, given what is wrong and where | **Costs money.** Real model calls; fails with a usage message if `MSG` is empty |
 | `make wiki-deploy` | Publishes `openwiki/` as a static site to the Vercel project `sangam-wiki` | By hand, needs a one-time `npx vercel login` |
 
-Related targets: `down`, `logs`, `frontend-reinstall` (forces an `npm ci`), `locations-seed`, `taxonomy-seed`, `news-seed`, `news-visibility` (rewrites who sees each story after a bar or rule changes), `db-url`, `client-docs`, and `staff-source` (staging only). `db-clean`, `db-reset`, `db-backup` and `db-upgrade` are local-only. `db-reset` drops every volume, including Neo4j and any imported documents.
+Related targets: `down`, `logs`, `frontend-reinstall` (forces an `npm ci`), `locations-seed`, `taxonomy-seed`, `news-seed`, `news-visibility` (rewrites who sees each story after a bar or rule changes), `db-url`, `client-docs`, `staff-source` (staging only), `checkpoint-sizes` (checkpoint bytes by table, thread and channel), `prune-checkpoints` (dry run unless `APPLY=1`) and `audit-review` (local only, checks the answer audit against labels in Langfuse). `db-clean`, `db-reset`, `db-backup` and `db-upgrade` are local-only. `db-reset` drops every volume, including Neo4j and any imported documents.
 
 ### The `Wiki` group
 
@@ -174,7 +187,8 @@ backend/app/
   schemas/        Pydantic, one module per resource
   agentkit/       what every deep agent shares: models (tiers), harness, middleware
   ask/            Ask Sangam: agent.py, prompt.py, instructions.md, skills/, audit, tools/ (incl. tools/sql/catalog.py)
-  ingest/         Sangam Import: agent, tools/, research/, reading/, catalog/ (save, promote, writer, undo),
+  ingest/         Sangam Import: agent, tools/, research/, reading/ (incl. source snapshots), catalog/ (save, promote,
+                  writer, undo), refresh/ (the change check), pool/ (the funder pool: load, queue, job, worker),
                   plus runner, brief, news/, calls/, adapters/
   proposals/      Sangam Pitch: agent, steps, gates, work, facts, trace, readers, tools/
   matching/       Funder Match: rubric, rules, match, service, run
@@ -185,7 +199,7 @@ frontend/
   features/       one folder per screen (the Ask workspace holds the Funder Match and Proposals views)
   components/ lib/  UI primitives, API client, auth headers, chat wiring
 db/init/          baseline schema (runs once on a new database)
-db/migrations/    every change after the baseline (0048 added proposals.work, 0049 let an org save an RFP Watch call, 0050 shifted proposal stages up one, 0051 and 0052 added the delete policies, 0053 the deleted_documents log, 0054 and 0055 the org-vault file types, 0056 the vault-path check on documents inserts; 0056 is the latest)
+db/migrations/    every change after the baseline (0048 added proposals.work, 0049 let an org save an RFP Watch call, 0050 shifted proposal stages up one, 0051 and 0052 added the delete policies, 0053 the deleted_documents log, 0054 and 0055 the org-vault file types, 0056 the vault-path check on documents inserts; 0058 to 0063 the change-check tables and `thread_questions`, 0064 the funder types, 0065 to 0068 the funder pool and its repairs, with two files numbered `0067` and no `0066`; `0068_funder_pool_requeue_answered.sql` is the latest)
 seed/             idempotent loaders and their vendored data
 scripts/          smoke.sh and the db-url resolver
 docs/             longer human-written design docs
@@ -193,7 +207,7 @@ docs/             longer human-written design docs
 
 Two structural rules: nothing that is not a route goes under `frontend/app/`, and no new module goes flat at the top of `backend/app/`. A REST resource is always a route, a repository and a schema file, plus one line in `api/router.py`.
 
-Agents are built lazily, on first use. At boot `lifespan.py` opens the pool, runs `_verify_sql_catalog`, warns if storage is shared with the deployed buckets, opens the optional graph, opens the checkpointer, leaves `app.state.agents` empty and registers `/agent`, `/ingest` and `/proposal` as routes of our own (plus a `/health` per path). No model, deepagents or tracing import happens yet, so a REST cold start stays cheap. All three agents are built together by `load_agents`, once and under `agents_lock`, on the first post to any of those routes, or on the first REST route that calls `get_graph`. Each route declares who may post to it in `AGENT_ACCESS`, and a path with no entry fails at boot. `backend/app/ask/agent.py` builds Ask with exactly six tools (`db_list_tables`, `db_describe_table`, `db_profile_column`, `db_query`, `search_graph` and `compare_fit`) plus the read-only `read_file` and `ls` that loading a skill needs, and `compare_fit` is the only one whose SQL is fixed rather than model-written. All three builders call `agentkit/harness.py`, which switches off deepagents' `general-purpose` subagent for every agent and, per agent, replaces the preset's eight filesystem tools with just the ones that agent keeps (nothing that writes), so a new agent starts from `agentkit/` and not from another agent. Proposal Copilot has nine tools of its own plus `read_file` and no SQL tool: code in `backend/app/proposals/` owns the steps and checks, the agent only proposes, and `proposals.work` (migration 0048) is only changed through one write path, whether the change comes from REST or the agent: `work.apply` inside `repositories.proposals.save`, which locks the row with `SELECT ... FOR UPDATE`. See [Proposal Copilot](architecture/proposal-copilot.md) and [One proposal, end to end](workflows/proposal-lifecycle.md).
+Agents are built lazily, on first use. At boot `lifespan.py` opens the pool, runs `_verify_sql_catalog`, warns if storage is shared with the deployed buckets, opens the optional graph, opens the checkpointer, leaves `app.state.agents` empty and registers `/agent`, `/ingest` and `/proposal` as routes of our own (plus a `/health` per path). No model, deepagents or tracing import happens yet, so a REST cold start stays cheap. All three agents are built together by `load_agents`, once and under `agents_lock`, on the first post to any of those routes, or on the first REST route that calls `get_graph`. Each route declares who may post to it in `AGENT_ACCESS`, and a path with no entry fails at boot. `backend/app/ask/agent.py` builds Ask with exactly six tools (`db_list_tables`, `db_describe_table`, `db_profile_column`, `db_query`, `search_graph` and `compare_fit`) plus the read-only `read_file` and `ls` that loading a skill needs, and `compare_fit` is the only one whose SQL is fixed rather than model-written. (Older notes that say seven tools predate the removal of `fetch_url`; `TOOLS` in `ask/agent.py` and `CLAUDE.md` both say six.) All three builders call `agentkit/harness.py`, which switches off deepagents' `general-purpose` subagent for every agent and, per agent, replaces the preset's eight filesystem tools with just the ones that agent keeps (nothing that writes), so a new agent starts from `agentkit/` and not from another agent. Proposal Copilot has nine tools of its own plus `read_file` and no SQL tool: code in `backend/app/proposals/` owns the steps and checks, the agent only proposes, and `proposals.work` (migration 0048) is only changed through one write path, whether the change comes from REST or the agent: `work.apply` inside `repositories.proposals.save`, which locks the row with `SELECT ... FOR UPDATE`. See [Proposal Copilot](architecture/proposal-copilot.md) and [One proposal, end to end](workflows/proposal-lifecycle.md).
 
 ## Task routing
 
@@ -202,6 +216,8 @@ Agents are built lazily, on first use. At boot `lifespan.py` opens the pool, run
 | Understand the backend app factory, settings, model tiers, lazy agent loading, tracing, deploy topology | [Platform](architecture/platform.md) |
 | Change Ask's tools, prompt, SQL validation, citations or answer audit | [Ask Sangam](architecture/ask-sangam.md) |
 | Change Import (Scout): subagents, research, brief, promote, undo | [Sangam Import / Scout](architecture/sangam-import-scout.md) |
+| Work out whether saved research is still current: source snapshots, the baseline, the free and full check, the partial update, `make source-check`, the `/import/check/<slug>` screen | [Change Check and Source Snapshots](architecture/change-check.md) |
+| Grow the funder catalog in bulk: the candidate queue, claim and locks, daily caps, `max_parallel`, the requeue after a Review answer, `make pool-load` and `make pool-worker` | [Funder Pool](architecture/funder-pool.md) |
 | Change the proposal agent, its steps and gates, the fact list, the trace check, polish or the Word file | [Proposal Copilot (Sangam Pitch)](architecture/proposal-copilot.md) |
 | Follow one proposal from a Funder Match card to a Word download | [One proposal, end to end](workflows/proposal-lifecycle.md) |
 | Add a table to the SQL catalog, or understand the schema, storage buckets, the Doc Vault file types or document soft delete | [Data and Migrations](architecture/data-and-migrations.md) |
@@ -212,7 +228,7 @@ Agents are built lazily, on first use. At boot `lifespan.py` opens the pool, run
 | Change a screen, the chat proxy or the API client | [Frontend](architecture/frontend.md) |
 | Trace a question through the whole system | [One Ask Turn, End to End](workflows/ask-turn.md) |
 | Trace an import from source choice to undo | [One Import Turn](workflows/import-turn.md) |
-| Add a schema change (the latest is `0056_documents_path_in_org.sql`; 0053-0056 are worked examples) | [Writing and Applying a Migration](workflows/writing-a-migration.md) |
+| Add a schema change (the latest is `0068_funder_pool_requeue_answered.sql`, so the next is `0069`; 0053-0056 and 0058-0068 are worked examples) | [Writing and Applying a Migration](workflows/writing-a-migration.md) |
 | Ship to Vercel | [Deploying by Hand](workflows/deploying-by-hand.md) |
 | Find an env var, or understand `ENV=local\|staging` | [Environments and Env Vars](operations/environments.md) |
 | Work on Vercel, Supabase pooler, Tavily, Langfuse or Aura specifics | [Vercel and Supabase Specifics](operations/deploy-and-vendors.md) |

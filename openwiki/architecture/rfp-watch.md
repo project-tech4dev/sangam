@@ -91,7 +91,7 @@ sources:
 generated: { by: "openwiki/0.7.2", at: "2026-11-11T11:11:22.403Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-11-11T11:11:22.403Z
+    at: 2026-11-30T16:33:31.550Z
 ---
 
 # RFP Watch (open calls)

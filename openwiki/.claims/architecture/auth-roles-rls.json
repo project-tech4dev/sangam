@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:a4651e951644f98358a957aa94d299880ab3287f8973a468c1d4a48f1623e375",
+  "pageVersion": "sha256:7bc682ad16ec9fe4ba7d89ac9e0415e95a32f436ff18180b141175d668b5dee8",
   "claims": [
     {
       "id": "claim_ad1457a859a34d0d88ee82f2b89ad7fe",
@@ -21,7 +21,7 @@
       "statement": "resolve_principal depends on SUPABASE_URL and DEV_AUTH: with SUPABASE_URL unset every request is the seeded staff DEV_USER (except the local @local.test sign-in); with it set, no Authorization header is ANONYMOUS, 'Bearer dev' is DEV_USER only when DEV_AUTH is on (local only), and any other bearer token is verified as a Supabase access token; malformed or invalid headers are 401.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/config.py#L29-L30",
+          "resource": "repo://backend/app/core/config.py#L32-L33",
           "version": "repo-lines-v1:sha256:c87958cf54e6a00fb0521648a3699aa9da55a44eb8d5a7ad588d6004c5c629da:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjZlODEyMjM5MzhmMTI1MjUwMDhlZTQxZDdiNmJmZWJlNDQzODdiYmZkMzgxNGFlYWFhYTU4ZWQ3Y2VmMjRkOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTUyODEwYWQ1NWZmMGZlYTFmYjk0ZjAwZDE1NDI1ZTUyZWVhZDUzNmY4NjNhOGYxYjViZGIzMzk2NjY2MzdhNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2FjZDY5Y2QwOWFkN2IwMzVmNzBiNzVmZDAzOThjZGFjY2QxZmVlZjQwMTkwNDA5Zjg3ZWEyMDJlNWI1Y2ZlMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGM4Y2RkOWU5MzM2MWY1ZmI3MzM1MjNhMGM3OWIzMzFiMWMyNDRlODdmMjg4Y2Y1YjMzN2U3NGJjZThjMjZiOCJ9"
         },
         {
@@ -101,12 +101,12 @@
           "version": "repo-lines-v1:sha256:429504b30235fc11f1dc309d1c84dbc255611af690df328a7c56caabb2cff0fd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkZDBiNDI0ZjliNWU5ZWU2NGY2OWI5YmFmNTljZjk5MjAyOTVhYzkyMzliMWI0MjQxMTc0M2U5ZGJhNGQ5OWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmY2M0NTc4NGY2ZWY5MWVmZmFmNzg2MDYwZWJlNzk2M2IzZDY1ZjU3N2RlZjUzZGM0NTM2OGEyNTM2MDljNDYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk3YjE4ZjA4MzhhODNhNzY2OWJiNTE4YTdkZjBiOTUyMTUwMjA4NjMwZWExNjI0NGU5OTI2N2UzNTE4OGFhOGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0ODFhNTJkZDBhMzVjMzE3NjU5ZTNiNTdmNDI2YmQ4OTg0NzNkMDZlMmMwMGEzZjViNzA3YjA3ZTIwYTA1ZTIifQ"
         },
         {
-          "resource": "repo://backend/app/core/security.py#L285-L328",
-          "version": "repo-lines-v1:sha256:da2944dd2a8a97cbf34ce03c99c0f613daaf354308c8e4d6ee9df480d3557a28:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzZGQ5ODNiYjE5YTlhYWUzNDNlZWZmYTQ2YzNlMjA1MjM0Y2I5MGViMzI4MWNjY2M3ZjlkOTY4MmY5YWU5MzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3MDE0OWUwNjlhZDY3ZWNjZjQ3MzY0NmZmMWM3NTAwNTBkMzI5ZDExMDAxOGRjNTc2Njg3OGVhZmExZDYwN2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUzOTFlYTE4YjI3MjEwYzA2YzhjOTNlODRhNzYxZDU5ZWU5ZTBhODNmYmVmNzYwMjg3ZjU3YzI1MzczOWI2YjYifQ"
+          "resource": "repo://backend/app/core/security.py#L295-L332",
+          "version": "repo-lines-v1:sha256:4368af9cf61973c620acdc0758c52e5baacffdc2156af8d6359321d7a7939fb1:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmYjJkYzQyYWNhMDIzMmEzY2U4YzcwZTc0NGQxNWY0Mzg0Yjg4MzBhOWExYTFhZjQ0YzU3Mzg0ZDVhZDcyODUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRmMjYwYjZlYzY0YmQxZmFlYTVlMWEyYjRhNjFjNzU1M2Y4OTliM2NiYWM1YmYwNmE4NTE5NjZiYmMyYzBhZWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFhN2E4NDFlZTRkOGQ5YjY2ODRmMDM4ZmZiODM4ZjZjZjllNGZiYTlmZDFkYjE1NzdjODY0NWZlZjdmZTRkZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNhZTE2ZTE5ZmNjYjJlZGIyNjMxN2ZkMzRhYTdmNmIwYzNlMjJjNjFiMmJmN2EzMmVjYTI1MjM1NmExNjU3M2EifQ"
         },
         {
-          "resource": "repo://backend/tests/test_access.py#L185-L198",
-          "version": "repo-lines-v1:sha256:38bfffe9c0804aa6b14132d2b0a23e5eb9490186510e5efbd26e529ff20fd9bf:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlMjc3OGM4MDIwY2FlNTBhZjViMmJiOTJiZjEwZTRiMmI2ZDZhMjM2N2ZlMzJhN2JjMjQzNmVjMDgyMDdhM2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiZGU0MTQwYTYyYWY3ZDRhODM1ZGI5ZTZlMDUyYmVjODE3MzYxNzcwNGE4NWRlMjZhNTZiNjc2YzA5NDNlOGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQzMzZlOTEzZGU3MjVmYTcwZDRhYzI4ZDUzZTJlMGI2Nzk0MTQ2MTY5MzlmZDA4M2YyYjc1ZWRkMWE2ZTRjMmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIifQ"
+          "resource": "repo://backend/tests/test_access.py#L186-L198",
+          "version": "repo-lines-v1:sha256:d7c7316b7ea865066074a8cb47245d0ca2a1be243b8f564666205b18e948e8df:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlMjc3OGM4MDIwY2FlNTBhZjViMmJiOTJiZjEwZTRiMmI2ZDZhMjM2N2ZlMzJhN2JjMjQzNmVjMDgyMDdhM2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjYzg3ZWM5OGI5OWNiZTU3MTc3YTdmZTYzZTBiZDE3YTJjYmMwMzdiYmI4Y2NjYmNhNzFmZjBlMTBiYjk0NDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQzMzZlOTEzZGU3MjVmYTcwZDRhYzI4ZDUzZTJlMGI2Nzk0MTQ2MTY5MzlmZDA4M2YyYjc1ZWRkMWE2ZTRjMmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiZDEyNDdjZWZlZTFiNmRmZDM1NDg2ZTliZTZmNmZiYTg4MjQ2OTlhNmMxMjM3YTZhZmVkZWYxYjRlNGE3MzkifQ"
         }
       ]
     },
@@ -143,19 +143,19 @@
       "statement": "The owner pool (OwnerPoolDep and get_pool()) bypasses grants and RLS and is used by identity code (resolve_principal, thread claiming, can_open_thread checks, request_scope), matching tools, all Import tools, the proposal agent's tools and context, Import's owner-side REST handlers, the matching run and the make match CLI, so those paths must check scope themselves.",
       "evidence": [
         {
-          "resource": "repo://backend/app/api/routes/funder_matches.py#L46-L58",
+          "resource": "repo://backend/app/api/routes/funder_matches.py#L53-L65",
           "version": "repo-lines-v1:sha256:da1148851b360ca033d9c939aa4604fff2f3ed62d19260817ae0eed2217dfc48:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5NWNkOTA2YjM1OTAzNWNlZGU2NThiM2FhMjAxMmYzZGExZTVmMjViNjJlY2U5ZjQ0NDkzZGNkMzIyMTE4ZmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ2YWU4NmFiNDgwYTFkYjczOTBhYmZiNjRhNTQ2M2E0OGM3YjUwZTQ2Y2M0OWVkOGJmMTM5MzQ5ODk1ZGMyODciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZlYTg4ZTQyMDQ3ZTc4MTg2NzU1ZWFlOTFjYTgzODlhYjVkOTA5MDkzNDc2MGI4MmQxY2M0MDlhYjRmZDg1MTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://backend/app/api/routes/ingest.py#L181-L231",
+          "resource": "repo://backend/app/api/routes/ingest.py#L182-L232",
           "version": "repo-lines-v1:sha256:d372fc36c0bf8401aa601468d07af22d77d899e47ff0d054ca8efe3b3020ea50:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmNDYyMDg2ODBkMTYwNmM1OTAzODJjMWVhYjM0NWVkOGRkMWIzYzdkNmVkNDc2Njc4YTFhZDA0YmEzNTI1NzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0NThjYWFlY2VmN2IyZmMzYzdlNjViMzFhY2VlYjUxNmUzMTc2YjkxMTUxNDU4MzJhMzcyOGQ3YWM0OTFlOWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlhODJlYmU5ZWQ0MDdjM2E2YmE0YjAwMzQyOTJiYWE1MmMxMWNlNWFlMjg2MTA3NDAyZGU0NzkyZWVlY2FjZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVhOGUzNzU0NWI2MTBiNzA5NjU1NWE1Nzc5ZjE3OGZjNTE4OTQ5YTdhODEzY2U5NzUyM2U4OGQ5ZjNjYzdhOWMifQ"
         },
         {
-          "resource": "repo://backend/app/api/routes/threads.py#L27-L40",
+          "resource": "repo://backend/app/api/routes/threads.py#L36-L49",
           "version": "repo-lines-v1:sha256:84707d503613c279843c63c25f7b66474e479633e5cc9571818ddd5e2d3bef9f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjYzYwZjA4ZTk3Y2ViZmExZjQwZWE5Zjg1MTEzZTI4YjQ1OGVhYTBkNzVhMjg4OGMzZWE3ODExYWY3NDI4ZWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg0ZmNiNWM2MWY5YjEwYzAxZDVmMzEwZGVkYTU2NTYyODhiYzk5NGUwNmZmNGUwMTY2NmQzYTI2YTJiNjdjNDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMzNTRiMzBkYmMyMmQ0NTNkOWIzYTkzNTVmMWU1NDNkNTdjZDY2NTk3NzYzMjVlNDE5MTcyYWU1MWEzNThlMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBhMjViNmE1OTY2NjljMGIyZDJlMTI5MDQ3ZjAwZDBmMTYxZGFiMjc5MGU4MTdiY2I1MGJkMThhZjJmN2MyZmQifQ"
         },
         {
-          "resource": "repo://backend/app/ask/tools/matching_tools.py#L146-L155",
+          "resource": "repo://backend/app/ask/tools/matching_tools.py#L152-L161",
           "version": "repo-lines-v1:sha256:f59f1e13d9c165e86b753542606d94fc3bbc1d1e57c91cf6942401b63611c64b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc4MWQ2NzVlMDE5NTcwOTA3ZTI3MjkxYTY0OWRhYmRhM2JkZWU0NzhmN2ZkZTY4OTFhNTYwYjAzMjk5MjRlNjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJiNGI5ZGM0MzY5MmM2MDliNjIxOWExNzZkMGEyOWY0ZDJlZDEyZmMwZjI2NTFjMmM1MjA2OTEzZWRhZDI5MjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA2MGRlNThjN2JlZWZmMTY2ZGM5MzFmNTEwYWRmNWZjNjI1YmFhM2Y4MGE4NzQ2ODg4MzAyYzFmYWQ1N2MyY2YifQ"
         },
         {
@@ -189,7 +189,7 @@
           "version": "repo-lines-v1:sha256:5fe140dfa11b4099e7c9ec570376bd83a2473bbc728c31c7686dfd993f61cc95:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2OWExMzk3NWMyNTZlYzgzMjBlMjAxNjA4M2M5NmRmNjM3Y2EzZDM1YmViZGUyMzE0YmVlM2E0NzExYjU2Y2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzZjg1YzU1Mzg1MzM4YzY4NDIwMWUwYmM3YjM3NDM4OThkNGFkY2NkMmZiOGRjY2U0ZjM0YmY4ZDIxMWZjZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQyMjQxN2RiNzdlYWZhMjE5NjMxYmM1MmQ4OWNmYjIwNDViNGIxNDJjMDc5YzFkOWE3NmI3MTc1ODIzNzc5MDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkyZDdlMmQ4NjczY2JlZGQ2MTNkMTE1OThmNThmNzM0MWZhNmY0YWVkOGZjYzcwNTA3Zjc1ZjE2MjJiYTJiZjEifQ"
         },
         {
-          "resource": "repo://backend/tests/test_access.py#L165-L182",
+          "resource": "repo://backend/tests/test_access.py#L166-L183",
           "version": "repo-lines-v1:sha256:240e5663a43343730f47318df17593ba35ee0c9b1d8d00bca23053afb106d98a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1ZDVhODI2YzAzMzQ5YjJiN2I4MzJhOWUwOTczZGE5NjU1NDc0Mzc5N2E1YWU2ZjIwZDRjOWQ2NzliNmYxMmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyZTJlOTljMWEyMzc5M2FlNjJkNmEyOTQzZTNlNDZiMGQ2YWM3NDZjNjk3NWNkYWNlMzg4YWI3NmZjZDE0ZmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU1YzZjN2JmZWNmODQ1OTUwMWM5NzU2MTIwZmNjY2RkZGFmNzhhZDBjMjIzY2Y5Yjk5MGFlYjM1M2RlMGU1NjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM4MjhlYTA5Y2I2ZmUzZjcyNmMyNThmMDFjZTNjN2JiY2IxZDZiZjdkYTMyZTQ1MTE0NzhlNDJkMDAwZjBkNTIifQ"
         }
       ]
@@ -203,11 +203,11 @@
           "version": "repo-lines-v1:sha256:9bb34a4423895913f7932b318a50ffc8c4e9449d99122b8cb0e546cfe51581fc:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTBkOTA3ZWFmY2M1YjI0ZjRlYjgxYzkxOTgyMWY0OTQwNThjNjNiZjk4NGU2MWY0Mjc3YzFhNTM3YzEwNWU3OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzNkYWY3MTU0M2FkMTFlODk2ZmE1MzY1M2Q3NzljOGYyZDc2OGY0YzU0Y2EzZTE5ZDE5NTU2ZmUwMTM4NjAxOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTRhN2I1MTk5NzAyZGUyZTU4Mjg2ODI4ZTQyY2MxMzVhY2M1NDdiMWM5YjRmMWJjZDdjMmFjN2JkY2Y4NTU3YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDBmNjZkY2MwZGQ2NWU0MmJkNmJkMTJjZmFkMGRhNDViMzUwOTQ4NDc3YTAwNWI2YjY0ZDAyZmUyMjg1MzcyZiJ9"
         },
         {
-          "resource": "repo://backend/app/core/security.py#L285-L297",
-          "version": "repo-lines-v1:sha256:6ddcf6f22a261817733ee250de55508baa02f7b22aaff326ffad3fb29a9dcbbd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzZGQ5ODNiYjE5YTlhYWUzNDNlZWZmYTQ2YzNlMjA1MjM0Y2I5MGViMzI4MWNjY2M3ZjlkOTY4MmY5YWU5MzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMzNTBhMmRiZGM2YTEwNGI5OWNiNTdmZmQ0NjhlMjVmNjc2M2ZiN2ZiYjRiOTM2MmMyZmRmZWMzMDIwMGQ1MDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3MDE0OWUwNjlhZDY3ZWNjZjQ3MzY0NmZmMWM3NTAwNTBkMzI5ZDExMDAxOGRjNTc2Njg3OGVhZmExZDYwN2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYzZTk0MDgwMmQyZWU4YTk5ZDI0ZWFmMTkwNmY4NDQ0OGE3MjY1MDMxNTgxZTIyMTJkYTUyNjA3MTQ4MGNiNTMifQ"
+          "resource": "repo://backend/app/core/security.py#L295-L311",
+          "version": "repo-lines-v1:sha256:35154f37a82ed1a83422369ac6d6dada3bbaaa63a7a9956d0eaae9fe11b72a88:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmYjJkYzQyYWNhMDIzMmEzY2U4YzcwZTc0NGQxNWY0Mzg0Yjg4MzBhOWExYTFhZjQ0YzU3Mzg0ZDVhZDcyODUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlMzIzMGEzYzQzNmE3MmM2OWM3NWUxMTJhM2MyYzBkYzM0ZjUwY2E2OWNiZTUyMDJhNDRlNDE5NjQwOGExYjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFhN2E4NDFlZTRkOGQ5YjY2ODRmMDM4ZmZiODM4ZjZjZjllNGZiYTlmZDFkYjE1NzdjODY0NWZlZjdmZTRkZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYzZTk0MDgwMmQyZWU4YTk5ZDI0ZWFmMTkwNmY4NDQ0OGE3MjY1MDMxNTgxZTIyMTJkYTUyNjA3MTQ4MGNiNTMifQ"
         },
         {
-          "resource": "repo://backend/app/core/security.py#L330-L355",
+          "resource": "repo://backend/app/core/security.py#L344-L369",
           "version": "repo-lines-v1:sha256:dcf0d3f6b69813da165aebea4ac366f653107c1ba0094a67ae0869b615a67320:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAyYzAwNjM5ZTdjYmQ1MDVkZWRiYTYzZDE3ZWMzOGU1YWFmYzAzYzVjYzU1YTEwYmM4Y2Q4M2RlYzE0M2ExYTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgzMmE1YWFjYjlhY2Y3YTliYTZkNDAxNmQyYTZlMmFjMDExMTVmYmI1ODc3YzYxM2QzZDBlY2Q2YzlmZWQxYmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkyZTY0MTJjZjZhYjNhNzExN2E2NGViMDE1OTEwZWRjOTJmYWU3YzllNmQxZGM5NDQ0ZjJlM2MzOTM2YzFmMDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
@@ -229,11 +229,11 @@
       "statement": "REST routes that read data Import keeps off RLS take the request_scope dependency, which builds a CallerScope on the owner pool for the signed-in caller, and filter in Python (for example list_research shows staff everything but others only what they saved plus NGOs they steward).",
       "evidence": [
         {
-          "resource": "repo://backend/app/api/routes/ingest.py#L181-L204",
+          "resource": "repo://backend/app/api/routes/ingest.py#L182-L205",
           "version": "repo-lines-v1:sha256:db9715beccbd87226250806c1f653f0cfc4b566c0275e0ae5fd68ad3c7605760:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmNDYyMDg2ODBkMTYwNmM1OTAzODJjMWVhYjM0NWVkOGRkMWIzYzdkNmVkNDc2Njc4YTFhZDA0YmEzNTI1NzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiZGQwY2NiMDU2NGU4NTc0NTlhOWQzYmYwNDE1MzljYmFiNzc2NTcxZjExMTM3ZGJjNTg3NGFhNGZkZmNhMzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlhODJlYmU5ZWQ0MDdjM2E2YmE0YjAwMzQyOTJiYWE1MmMxMWNlNWFlMjg2MTA3NDAyZGU0NzkyZWVlY2FjZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM0YjY1NmIyNWZmNzBjOTZkYjQyNzM1Mzg1ZTAxOGM3YTlkNjE4Mjk5YTkwYTFhNDllMDExYjQzYmE2ZWY5NGYifQ"
         },
         {
-          "resource": "repo://backend/app/core/security.py#L300-L304",
+          "resource": "repo://backend/app/core/security.py#L314-L318",
           "version": "repo-lines-v1:sha256:890210a51ac1cbd3e9f78462b4ad2d276bb5b876ad0ea257e892542ffe109b6c:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmQ5MDI3YmM1NjkwMWFlZmU0NjM4YTJkNzlkNDljOGJhZjE4NmU5OTcwNmU0OTc1ZTdjOTgwOTg1ZjJkZTkwMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDBjNzQ4ODVhNTkwMzgwZWIxYjc2NzNjYjA2NTExZjYxMWY1YjQ1NDU4MDAzYmNkZDQ0Y2NmZDUwZTZkMmU5NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWFlYTI3YWY2Yzk3ZTFhZjA4YmQ5MGY5OWI5NGJmZWE5MzBjNzBiMWZkZmQ5NmJmZjllYjhkMzgxMzg1NDkyNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTNjNWIyMGM4OTI5MjEyMDgwNmI1MTc4MWYxOGIxZjE0YTEzNzEwZjJkNTUwNGYyYmI1YTNlNzViYzRhMzYxOSJ9"
         }
       ]
@@ -323,7 +323,7 @@
       "statement": "Funder Match runs are saved under RLS in migration 0042: app.my_match_org_ids covers admin and steward, funder_matches inserts require run_by to equal app.user_id and staff or a match org, and there is no update grant; matching.may_run mirrors the rule on the owner pool.",
       "evidence": [
         {
-          "resource": "repo://backend/app/repositories/matching.py#L219-L230",
+          "resource": "repo://backend/app/repositories/matching.py#L241-L252",
           "version": "repo-lines-v1:sha256:db082ee09a8315118938b8873b97bb0c26f8dd67116db2226ee49c2e1e7ded7a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIwY2I3NmM0OGNhZjMxYWRkZjRiOWQ3NGIzM2ZlYzg2OTdmN2E5ODE3OTUxY2FhYmQxMGEzNjRkNTQzNjhiZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4YjIwMjIxZmZhMTA3MGVmMjFlZDVlZDA4ZTk5YmZjZTU4ZTcyZDA3MWY4OWNiOGYyOWJkODZhNmM5NjJjMTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNhOWYzNzEwYTM0YjRmZGYxMzU4OWI3ZDllNjg1NWMwYTQxNmM0NjE2MzllNDlkMjliNDFhZTQwNDkxMjU2MDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
@@ -395,15 +395,15 @@
           "version": "repo-lines-v1:sha256:ef53075cd843958ff511d24962ff5845b15beee895ea05e7d4e6f967fd711f89:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRjNmNkOTM4NTIyZmVmOWM0ZDg5OTc3MDgzMmM2NzNiNjYxZmY1OGNmNDA5ZWUxYTdiOTFjZmM4MTdiYjc1ZjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0NDI5ZTM5OTU3OTQ5MDUzOTJiYmU2NWRkMDQwZThlNjYyZTE5NTgyNWRmNDIzMDNjNWY4ZTBlMzI4MzQ4NDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUxMTllMDYwYmY5ZmM4OTU0Yzg2MGFkYjhkN2FkODRhYjlkNmZiZTExNjdjZGVkMTM2MzhiN2Q0YTc2YWNjNDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIifQ"
         },
         {
-          "resource": "repo://backend/app/core/security.py#L321-L327",
-          "version": "repo-lines-v1:sha256:10e0275f3a74b5e78fdd4f3ab1f601f089c2e6981239f2c7353d7b1c4a22bea2:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGJmYmZlYmZmZDUwMTY2NDdlYWMwMjRkOGUxNzk2ZTRjMDA0MGRhYmZjOWJiM2ViZDZkNWQ4YjAwMzA0YmIwZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2EzMjFhYTFjODU3NWFhOWZmZmM4OTg4MGY5NWNlNjAxOWEyYWY4OTJjNjZiNTIyNTZhODVhMjBjM2JjYWI1ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjhhODYzY2YzMzhlNjliNzcwMzZlZGM3MDAwZDlmNjRhMGY5ZThiNTNkNDc4YjhmNDEyNTk0YzJjMWM5OTY3NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2VjY2M4ZGM5MzkwNTdhMTZmYWFlNGJkZWY3ZDc4YzU4N2FmYmM1ODU1NWFhZDAwODA3NDgwZDZmYzc0ODUxZSJ9"
+          "resource": "repo://backend/app/core/security.py#L335-L341",
+          "version": "repo-lines-v1:sha256:8f7086e3beb54811d2174f939919c5cdce43506c2a3107ec728d98dd5ca7f660:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGJmYmZlYmZmZDUwMTY2NDdlYWMwMjRkOGUxNzk2ZTRjMDA0MGRhYmZjOWJiM2ViZDZkNWQ4YjAwMzA0YmIwZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2EzMjFhYTFjODU3NWFhOWZmZmM4OTg4MGY5NWNlNjAxOWEyYWY4OTJjNjZiNTIyNTZhODVhMjBjM2JjYWI1ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjhhODYzY2YzMzhlNjliNzcwMzZlZGM3MDAwZDlmNjRhMGY5ZThiNTNkNDc4YjhmNDEyNTk0YzJjMWM5OTY3NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2VjY2M4ZGM5MzkwNTdhMTZmYWFlNGJkZWY3ZDc4YzU4N2FmYmM1ODU1NWFhZDAwODA3NDgwZDZmYzc0ODUxZSJ9"
         },
         {
           "resource": "repo://backend/app/db/pool.py#L39-L47",
           "version": "repo-lines-v1:sha256:eb42b92d8b885cdfb12f3c6f3056e2b4712a88a617dbd03cff94755cb0b513f2:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGUxYjk2MGQzNWJiNDA4M2RhNTEyZGMyYzYwMjgxMGQwMjE4YTJjMzAxYzFmODc3MzczOWUzMmVhNmU3Zjg3MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTA4YmI5YjYzZjk2ZmMwYjFmMGI4M2YxZmQ5MGUzOWRkMTcxNDMzMDllZDM3NTVjM2UyYTc5Zjk0N2QwODRhYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGE4ZWFiN2E5ZjA3ZGI1ZTA2N2M0OTRhZmRhYjg2ZDFjNDVjOTM1NGY4YWY0MjExNzdjZjlkYWEwMmY2MTMyMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzJjMjZhZDg4ZmY2NjcwMTgxZDcyMWI1M2U3NTMyYjU0ODU4ZTc0Y2QyYzVkYTVlZTE4MzA5OTQwNDBiODhlOSJ9"
         },
         {
-          "resource": "repo://backend/tests/test_access.py#L149-L162",
+          "resource": "repo://backend/tests/test_access.py#L150-L163",
           "version": "repo-lines-v1:sha256:2cdf1338c41d1015c67ef8223aea7009688b5142671e53326c877ac2524ddea3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwNjZjZGEwMjUzMGMyYTA2ZjBmYzEzZGE3ZTlhNDc4OTg4NGU4NDE0ZjU4ZWIwZGYwOTQ1ZTk3N2QzNDAzMGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1ZWQ2N2UyM2VmOGY4YTQzNDk1NmY1NTRkZDhiNmI5ZTBmMTQ0NzlmN2U1MjUwZjdkNWJhMGRiNGZhMDIwYTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhlYzE1YTBmMGFmM2M1MzYxM2EyYTVlMDRlNzY2OTNjZjhkZmI5OWUxYThjZWRhYWQyNjQxYzVmYjRmM2JmNTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI2NzAxMGQ0ZmE4Y2E5NTIzNWJkNzAzYjUyYjFjNzBiN2EzNWVjNzBmY2M5YmViMzJkZTc2ZWVjNjc0Y2UyZTgifQ"
         },
         {
@@ -431,7 +431,7 @@
       "statement": "proposal_chat_access gates the /proposal chat: the thread id must be proposal-<id>-<caller's user id> (otherwise 404), the proposal's org must be readable to the caller (else 404, so strangers learn nothing), a reader who cannot edit (a member) gets 403, and only then is the thread claimed with use_case 'proposal' and chat_user_id, chat_scope and chat_proposal set. Each person therefore has a private chat per proposal.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/security.py#L330-L355",
+          "resource": "repo://backend/app/core/security.py#L344-L369",
           "version": "repo-lines-v1:sha256:dcf0d3f6b69813da165aebea4ac366f653107c1ba0094a67ae0869b615a67320:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAyYzAwNjM5ZTdjYmQ1MDVkZWRiYTYzZDE3ZWMzOGU1YWFmYzAzYzVjYzU1YTEwYmM4Y2Q4M2RlYzE0M2ExYTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgzMmE1YWFjYjlhY2Y3YTliYTZkNDAxNmQyYTZlMmFjMDExMTVmYmI1ODc3YzYxM2QzZDBlY2Q2YzlmZWQxYmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkyZTY0MTJjZjZhYjNhNzExN2E2NGViMDE1OTEwZWRjOTJmYWU3YzllNmQxZGM5NDQ0ZjJlM2MzOTM2YzFmMDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
@@ -497,11 +497,11 @@
           "version": "repo-lines-v1:sha256:1b02502d26a3b82eb9de677c6a6dac45d9a0dccd2e25715e934df9f8933b89f8:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDNhNGVhMzUzZmNhYTk5YjRiYTVhZmI5MzM2MmIyMDQ2MDg0NTUwYmVhMTA2YWMyYmU1ZTVjYzFjOGE2ZjU2NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTRlZWExMDg0ZTIxZGIwOGE1MTY5YzljZjMwNmUzYWJlZWE2Nzg3MzQxMDAwMDZmYzIxOWM0NjhmZDJkNWUyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjJlYzUxYmM0ZmZiM2Y3OTE3OTQ3YmQ4MDI2OGU5M2QwYmNlMTZmN2NiNTc5MTZmODE5NGYzOTE2YjE5NGYxZiJ9"
         },
         {
-          "resource": "repo://backend/app/core/security.py#L300-L311",
+          "resource": "repo://backend/app/core/security.py#L314-L325",
           "version": "repo-lines-v1:sha256:1fd603a65c2b4a5741074c68cb45ca8e8cece6dee7425e59f2b6bc92c63dbdef:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkOTAyN2JjNTY5MDFhZWZlNDYzOGEyZDc5ZDQ5YzhiYWYxODZlOTk3MDZlNDk3NWU3Yzk4MDk4NWYyZGU5MDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlZjcyMjYxN2M5NTY0YmIzN2FhMmI4ZTQwOGI1MGJjYzFjNzE5NDc4ZGU5MmVhOTNlMjM0N2YwNTg3YjljYzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlhZWEyN2FmNmM5N2UxYWYwOGJkOTBmOTliOTRiZmVhOTMwYzcwYjFmZGZkOTZiZmY5ZWI4ZDM4MTM4NTQ5MjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJmMTJmNTBiNjUzOTgyN2M1OTE3MzliOTc2YWY3Njg5NDkzZTVjODE2NzEyNmEyNzA5ZTA0NTQ1YjkxOGVhOTIifQ"
         },
         {
-          "resource": "repo://backend/tests/test_access.py#L65-L84",
+          "resource": "repo://backend/tests/test_access.py#L66-L85",
           "version": "repo-lines-v1:sha256:dee77913e484a75307c52237c95738e7a1c0801dad4234ab8615aa4e5c775384:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0Y2FiMTAwYTRiOGIyNTJkYjc4MmFmYTA4MzIwNTJiNTJkMWZiM2M2ZjdmYzExMGE1Zjg2ZmFiNTZhZjM3ZTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNkOGE5ZTY2MTI2MDFjYzUwZTljNjhjOTkzNGU0OTU1MGJiNWY4Zjc3NmUyZDE2YzlmYzI2NjIxOTkzZWM2MmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg5ODA3NjNlYmEzZWU3MjM2NTJmMzA1OGMwNzVlNzMzMDYwMTBhOWU5NmQ1MWNmMTdhZGRjMjdmZjUzMWY2MGIifQ"
         }
       ]
@@ -543,7 +543,7 @@
       "statement": "RLS-backed deletes arrive only in later migrations: 0051 grants DELETE on documents with a policy limited to staff deleting a private org-owned vault_upload, and 0052 grants DELETE on proposals to the org's admins, stewards and staff (app.my_match_org_ids or staff) plus a documents_delete_draft policy for private proposal_draft documents of those orgs. The routes run on PoolDep behind require_staff or _editable, and RLS refuses by removing zero rows.",
       "evidence": [
         {
-          "resource": "repo://backend/app/api/routes/documents.py#L223-L237",
+          "resource": "repo://backend/app/api/routes/documents.py#L222-L236",
           "version": "repo-lines-v1:sha256:5aa03093ef95362a0f7971eaaf3068753c0d1aef2e3e205880a8c72627ae8e55:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhMDllNDE1NmQwYjNiN2Q5ZGZkNWM0YTNlZDdmNjk2NDg1MTZjOTViNjE2NDZhYTdhODJiMzY3OWEwOTNjZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwNTYwOWJjNzY0ZTljMDU5MjZmOTllNzAyOTk3MDQwZDAyMmQ3YjVhM2FiYWRmYjgwMTI2ZWM1ZmM0OTJjNzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNiZWY1MzJkNGIxMWE0YmQwZTkwMzJiYjc5YTAzZTZiNjY4OGNjMDQ3ZjFjZDJjZTBhZDFjYzRkNGFmZjk4ODQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
@@ -573,7 +573,7 @@
       "statement": "The REST statement timeout (Settings.db_statement_timeout_ms, default 15000 ms) is set by CallerPool in the same round trip as role and claims, but not inside set_caller, because Ask's executor calls set_caller after setting its own lower timeout and a shared setting would raise it.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/config.py#L125-L125",
+          "resource": "repo://backend/app/core/config.py#L138-L138",
           "version": "repo-lines-v1:sha256:d4dffda7bbaad217f3b68e6821217089c534ddac147d0bc70e3bd5f312d1c211:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDRkZmZkYTdiYmFhZDIxN2YzYjY4ZTY4MjEyMTcwODljNTM0ZGRhYzE0N2QwYmM3MGUzYmQ1ZjMxMmQxYzIxMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDRkZmZkYTdiYmFhZDIxN2YzYjY4ZTY4MjEyMTcwODljNTM0ZGRhYzE0N2QwYmM3MGUzYmQ1ZjMxMmQxYzIxMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTczZmIwMzA4MDM2ZDE0N2NmMTVjZTVlMGM0ZWNiZTJiY2UwMmM0YjA3NDk1MmIyYzc5MDM0YmUwYTFkNTFhZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWY4OTk1M2FkNmRiNDRjYTFiMDAwNDJiMzlhMWI1YjhiYmViNzYxNTAzMTVhMzQzZmJmYjg1NmUyYTMzMjQ3ZSJ9"
         },
         {
@@ -595,8 +595,8 @@
           "version": "repo-lines-v1:sha256:9e6cfb6ade3b2f9df9e534db3e4aa26e74be16d8c32db66117c5c151e1bb50dc:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0MTVmZTMyY2Q0ZDIzMTIxMmVmYWU2ZjFlMjA1YjU3ZTI1OWZkM2IwNThmZTJjNzM4Y2RjMjAzN2U1Njg4NmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkZDI0NDU4MmI2ZmIwM2QyM2I4NDE1YWJlY2QzNDZiMGM5ZjQ2NmI2Zjc1MmIwNjgxODljZTdlOWEyZGMzNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://docs/ARCHITECTURE.md#L213-L244",
-          "version": "repo-lines-v1:sha256:cfe617b690f9621a91b3875c98b5114f09e0a662237a1dd1295d2b4d2c778208:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1MjBhNGQwY2MwYjJlNzkwNThmMzA5NjUwMDNmMjdhYmM2ZWNiNWQzZGRhNjUwODJkOTVmNzkyZTcxMjU4YWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiNGJmMDNiYmQ0Y2RlMDU3OWExZGYyNTRhNTgyNjBiNzZjMDU2NWI1ODViYTA3ODc4MjlhZTM2NjU4MjY2MjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0OTZhZmMxN2UzZGRhOGI3YzM2ZGFkMTI3MzAxMDgwOWM5NzQ3NWUyZDE5NTIzMGFhOTkzYjFhNTUzMDA4MTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg3ZGVkNDJkOGI3YzZhN2FiNTRjMTBjNGJmNjJlMGY3ZDlmZWY2ZWMwZjc1NDVkOWVlYWQ1NjdjNGQ4OGM1Y2QifQ"
+          "resource": "repo://docs/ARCHITECTURE.md#L334-L363",
+          "version": "repo-lines-v1:sha256:2684f256cd4664bb98dbc69b103eba569f354cbf8219f3d8f8caf2b7f4754117:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1MjBhNGQwY2MwYjJlNzkwNThmMzA5NjUwMDNmMjdhYmM2ZWNiNWQzZGRhNjUwODJkOTVmNzkyZTcxMjU4YWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc4MTE4NmRiNjMyOWUwOTgyYjNjZTRiYmIyOGY0ZWIwODQ0YWZiM2I2OWQ0NGE4MDlhYTAxNmM4YTcxYTc5MmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0OTZhZmMxN2UzZGRhOGI3YzM2ZGFkMTI3MzAxMDgwOWM5NzQ3NWUyZDE5NTIzMGFhOTkzYjFhNTUzMDA4MTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMyZDhiZGVlNTA0ZTZjODQ2YmFkNmZkMGM0ZDk4NTJlNTc3ZWY1ODBlYTMwMjg4MjlkNjIyZjA1YWY2Y2Q3MzUifQ"
         }
       ]
     },
@@ -629,7 +629,7 @@
       "statement": "Ask Sangam's SQL catalog deliberately excludes deleted_documents (KNOWN_EXCLUDED) because it holds every deleted document row, private uploads included.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1005-L1016",
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1007-L1018",
           "version": "repo-lines-v1:sha256:1b21d14e249f9a2af31a9aaf4fe8d8e7740c1b95f7e8ed857bac028c27ee1660:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNjRkZmVkZjFlNTExMGY0NTkzZTIzZDczMmNmMGZlZmZjZDlhZjliZmQ5MDNiOWM5OGMyMjc5MmJmZjZjYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY5ZDBlNzgxYzAzNjVjNmMyNGJiZjg1NzNlNzExNjI4NGZlNTZhNTZiOTA1NGVhNzM4MmRhYmMyNTkxZGRkMzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllOGVjMGI1NDVlM2E1ZDUwZWY5MDNkNGMwN2NiNjc4Nzk3YjNhYjg1MGI0ZjUzOTdhZWQzM2RkOGZiZDI0ZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBhZTA4OGY5ZDEzN2Q1ZDIxODRhNjg3NWE5NWMxMDU0NWZhNjI1M2ZlMGE1YWFiOTQ2NjNkZmNiYTVkYzk4ZjIifQ"
         }
       ]
@@ -639,11 +639,11 @@
       "statement": "delete_vault_upload runs on the caller pool in one transaction: it only matches a private, org-owned vault_upload, refuses with DocumentInUse when chunks, extraction_log, document_links or a proposal draft reference it, deletes the row first, then moves the file to trash via storage; a failed file removal rolls the row back (FileNotRemoved) and a failed commit after the file is gone raises RowNotRemoved so re-deleting finishes it.",
       "evidence": [
         {
-          "resource": "repo://backend/app/api/routes/documents.py#L212-L237",
+          "resource": "repo://backend/app/api/routes/documents.py#L211-L236",
           "version": "repo-lines-v1:sha256:14acc41c82137dbd18f8be299365c9dba10f0d19207d94e7aac41962d1ad8a95:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE4NzRlNzc4OGRhMjYwZDk1YmUyOGE4MTIyZGRkZDBjMjk2ZmEyYjU5MTJlYWQwM2Q0NmJlODQwNTM1YmQ3MzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwNTYwOWJjNzY0ZTljMDU5MjZmOTllNzAyOTk3MDQwZDAyMmQ3YjVhM2FiYWRmYjgwMTI2ZWM1ZmM0OTJjNzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIxN2M0ZjNiOTkxODRiYTVjNjYyOGQ4MWJlNDM3YmIyN2VlNWZlZmJjYTFkMzhhODdkYjhmZTdiYzdlZjM1MzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://backend/app/repositories/documents.py#L180-L236",
+          "resource": "repo://backend/app/repositories/documents.py#L178-L234",
           "version": "repo-lines-v1:sha256:a450f2203ae3da88d11815a515c026fee43746fc97d78143fef70e0ab19def73:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhYzIzMzAyYWEwNmY0NjQ1MTNiMmExMjc0MGEwNzYwNTk2N2EyYmEzN2I3YzkyMzQxMjI2NWFkMjI5NzM0YzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwZTJhNDY1MDA5NWZhOTVkMGUyYmI0MWIyZGIyOTA5NGQzNDA0ZDI4Y2UxMjMzOWVjODhiYjRiNWM1YmU4ZjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYyYTg4MTBmMjlmMTI2OGI3ODBjNzA1ZDU0ZmMyODE3NDAzODJmNjliMzJiOTNhYjQ1MzE2MDdiMjQwMTkxNjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
@@ -653,7 +653,7 @@
       "statement": "Migration 0056 alters documents_insert so a caller-inserted row's non-null storage_path must start with org-vault/<org_id>/ in addition to the org-membership-or-staff check; rows written on the owner pool bypass RLS, so file signers and readers re-check the path with storage.owned_split.",
       "evidence": [
         {
-          "resource": "repo://backend/app/api/routes/documents.py#L190-L209",
+          "resource": "repo://backend/app/api/routes/documents.py#L189-L208",
           "version": "repo-lines-v1:sha256:f800989436289739182be0e1c93b795d5b0c15c7b5d6f03578af959173882ca3:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3NjM2OWZlN2UzNmMwNWU2MWY3OTE5N2VkZTFiMjQ4MjQzODg5YTYzNmQwYzlhNTU3NDkxYjhlMDg3N2U4MDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE5NjdlNzU5Yzg3ZTg0YWUzMDMzN2ZlOGQ1ZDIyOGViNTA1YmJhNjlkMTFlOTk1MjQ0NTAwNTMxZWQ0MDljNmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQxMTIwMmYyYjdiMzMxM2ZjZTYxZTgzOWMwNmIwZmQ5Yzg3NDI1MjQzNjFmZjMxMDUwOThjYTZlNzE3YjI0YTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUwZmQ4NDRiYmRmZGY5MjE5MzM3MTQ1ODUyNzliMzkxOWExZTBhZTdkN2Q0ZDczZDlmYWMyZDdiNzJhMzc1OTEifQ"
         },
         {
@@ -685,14 +685,58 @@
       "statement": "test_import_roles.py checks on CallerScope that the staff-only Import tools return REFUSED for a member, a steward and a run with no caller before touching the database, and that a member cannot save NGO research or overwrite another user's research.",
       "evidence": [
         {
-          "resource": "repo://backend/tests/test_import_roles.py#L69-L120",
-          "version": "repo-lines-v1:sha256:4d12306e8ce1dcbd56caacc077f527aee3c2865c953feb2f0e7a506b7247ea72:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA2OGQ3ZTZlMTBiN2MyZmJmN2JjNWE1YzY2NjA0ZmY5ODYzYWYwZDU3ZmU0OWNkMDljMmQ4ZDRkYTcxZDhmZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxNTIyZDYwYmRmYWRkN2Y0NjRhNGVmMTAwZmQyZTM0NjU4MzMwMjVlMzJjNDQyYzFiZGNmYjY1YzJjMDNhNmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI4MzU0YWMwZjMxNmJiN2FhNWRhMGE0MWZlOGRiNzFjN2E1YTE3ODljYzZhZmNhMjcxZTFkYzAzZDIxMTAxOWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2ZTVlMmFiYzg5OTcwMTU0NGJjNjQ0ODIxYWNiMzgyZjg0YWRjNjg0OGM4NmY3YWNlYWRiMjI0MzE5OGQ0NjgifQ"
+          "resource": "repo://backend/tests/test_import_roles.py#L69-L115",
+          "version": "repo-lines-v1:sha256:c7d6e725a1549637f34170e33d5d927d69b9460c50293e534d311077512764c8:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA2OGQ3ZTZlMTBiN2MyZmJmN2JjNWE1YzY2NjA0ZmY5ODYzYWYwZDU3ZmU0OWNkMDljMmQ4ZDRkYTcxZDhmZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxNTIyZDYwYmRmYWRkN2Y0NjRhNGVmMTAwZmQyZTM0NjU4MzMwMjVlMzJjNDQyYzFiZGNmYjY1YzJjMDNhNmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI4MzU0YWMwZjMxNmJiN2FhNWRhMGE0MWZlOGRiNzFjN2E1YTE3ODljYzZhZmNhMjcxZTFkYzAzZDIxMTAxOWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2ZTVlMmFiYzg5OTcwMTU0NGJjNjQ0ODIxYWNiMzgyZjg0YWRjNjg0OGM4NmY3YWNlYWRiMjI0MzE5OGQ0NjgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_65a4bbfe84aa4c3f8629307ba575873a",
+      "statement": "Only ask_access meters questions: free_question_limit returns Settings.free_questions (default 10, 0 disables) for a non-staff caller with no org membership. claim_thread then locks the user row, sums threads.questions across the user's chats and returns None at the limit, so _own_thread answers 429 before the agent runs. Import and proposal chats are not metered, and GET /me reports free_questions usage only to metered callers.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/api/routes/me.py#L16-L31",
+          "version": "repo-lines-v1:sha256:8abc06ef672def27d8f54bd7de83c80d0fa3893ae7fc0051788a3697842f96af:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ2ZjNmOTIyYjZkZTkyNjljYWU2NWY0ZDczMTNkMGIxNjZiNzY3NzY1MzBjMzkwNjJmZGYxNDVmZmNhODQ5ZWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlM2NiOTNjOGI3N2I3ZjFiNmRmYTQwMTBlMzU2ZTVjZTk1ZDI5MGFkM2ViYzI2NDBjMmM2YjVhMjQ2ZTViNjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/app/core/config.py#L117-L118",
+          "version": "repo-lines-v1:sha256:d1cbaa02ee895d871c2d276fffbabea8dad43b46fce14d7cdbd5944671e7fcb5:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjY3MWFhNmM2NjBhOThlMjYxMGRlNjMzMzUzZjQyZTE0MjM4NjBlNDEzNjIyNGRjZTdhMDYzNzI5MTVhY2RiZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmUwN2RiMjU5NzlhZmVkNjhiODFjNTdlNjYwOTAwZGFiYTdlNjQ2MWNjMDMzYWQ5ZGI1OGJiM2M2MGYzNDI2YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODJlNGE0ZWI3MzkzNjhlZGNiZTlmOTNkOTBmMDBiZjE2MzU1MjdmYTNlYWY4YTI2ZTBjMWFmMTNlMzFkODE2ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmUxY2EwNWIwMGM0ODQzN2QwOGExMDY2NGI5ZTk3NTVjOGI1NTQ3ZjVhNDQ2YTkyMzk0ZThhZWNmZmU1MzVkYSJ9"
+        },
+        {
+          "resource": "repo://backend/app/core/security.py#L285-L306",
+          "version": "repo-lines-v1:sha256:6114af0fcf709353b81e6220d23a6e0d9dc6cb5078fe1bc48efc90dd06296d33:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkNjA2OWNmNTExMDk5MDdiMGMzYzBjNDhiYTA0MTBkYjc3NmFmMWJlNWZmZDA3MTdmMDYxMWZkMzI4MjM2YzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2NmQ2ZDZkNTY4YjU2YjUwNTg4MDRmOGM5YWFlZTg4NDQ1ZGExYWRmNTE3NDJlNjI4YWU4NjBiYjRhY2U2OWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3MDE0OWUwNjlhZDY3ZWNjZjQ3MzY0NmZmMWM3NTAwNTBkMzI5ZDExMDAxOGRjNTc2Njg3OGVhZmExZDYwN2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEwOTA0MDE0Y2FkNWY3NzkyMmY3ZTA1MjMyMjAzMDhiZjU0MTNkYmZkMzc0MmI0YmMyODdjZjBiMjc2ZWI4ODkifQ"
+        },
+        {
+          "resource": "repo://backend/app/core/security.py#L335-L341",
+          "version": "repo-lines-v1:sha256:8f7086e3beb54811d2174f939919c5cdce43506c2a3107ec728d98dd5ca7f660:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGJmYmZlYmZmZDUwMTY2NDdlYWMwMjRkOGUxNzk2ZTRjMDA0MGRhYmZjOWJiM2ViZDZkNWQ4YjAwMzA0YmIwZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2EzMjFhYTFjODU3NWFhOWZmZmM4OTg4MGY5NWNlNjAxOWEyYWY4OTJjNjZiNTIyNTZhODVhMjBjM2JjYWI1ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjhhODYzY2YzMzhlNjliNzcwMzZlZGM3MDAwZDlmNjRhMGY5ZThiNTNkNDc4YjhmNDEyNTk0YzJjMWM5OTY3NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2VjY2M4ZGM5MzkwNTdhMTZmYWFlNGJkZWY3ZDc4YzU4N2FmYmM1ODU1NWFhZDAwODA3NDgwZDZmYzc0ODUxZSJ9"
+        },
+        {
+          "resource": "repo://backend/app/repositories/threads.py#L10-L50",
+          "version": "repo-lines-v1:sha256:66919a69b6715f139ba939c3bf5bb769ed57f053519a0d1ea056a857ad9856f4:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5YTM5YmU2ZGQ3NDg0NTIyZmNhNTJhY2E4YWJlMDBiMzlkNTIyZWExYTYxYjBjZjcxMTZkZmE4NDMxZmM2YzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExM2YyOGQ5ZTkzODlmZTU2NTYzNjIyNjFmOTQwNTZmZGU0NTFiYTk1YjUwY2UzYmEwOWFhMzZlNzQwZjlhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNhODVlYjgwMjE4YWQ1NTE4NTdhN2FiZDllYmI0MjUxNDBkOTcyODk5ZTI1MTQ5OTg3NmJjZGMxOTE0Yjk4MTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYxMmE2YWI5NzdhZDc1YTIxNmVlZjYxMmEyMjI4NTFlNDFmMzA2ZDhlYTFhMjliMzYzNDc2OGVjOGRhOTEyZjkifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_access.py#L203-L262",
+          "version": "repo-lines-v1:sha256:b463c017e282a8e6651bea8b4dcd0c12e9931121ee500616477a7048e940d035:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzZjM2NmI5YmQ5YThkMGYzNDBhMmJjMGJlMWUyMmVlYTIwNTY4ZGQ3OGE0NTI4MWI3MjFiMzBmMjJkMDg3ZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1ODY1ZDg1N2E5YjVhY2UxZDY3NDY2MjI1NDYxYjIyODMxZmMxYzBlMWUxZWYxZmI3ZmM4MmE2Mjg3Yzc4MjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZhM2NmNTE5MjM1NGY3MTYxNWFjNTEwMzRiM2U5N2MyMGVkYTk5NjQzZmNhZjViYmU2ZDQxYWQ1OWJkMTIxNjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9b05d98d06b240dfa18fc370559b4c0a",
+      "statement": "The frontend CopilotKit runtime route is gated by gateRoute: only info, agent/run, agent/connect, agent/stop and agent/suggest are served (others 404), and agent/connect and agent/stop ask the backend's GET /api/threads/{id}/owned, which returns 204 for an own or unclaimed thread and 404 otherwise (staff included), with 401 when signed out.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/api/routes/threads.py#L27-L33",
+          "version": "repo-lines-v1:sha256:2afc9c713589e70fa35907a8fbf82995f67521c4b2e851a4f2f491722a90203e:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWZlMjY4MWIxMDE5ZThmOTg0MDRkYmYwZjk0ZGI3ZjM4YTdjMmI1YmYwNDljZjIyNjg4NmQyMDg1MGUzN2JkYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODRmY2I1YzYxZjliMTBjMDFkNWYzMTBkZWRhNTY1NjI4OGJjOTk0ZTA2ZmY0ZTAxNjY2ZDNhMjZhMmI2N2M0OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzM1NGIzMGRiYzIyZDQ1M2Q5YjNhOTM1NWYxZTU0M2Q1N2NkNjY1OTc3NjMyNWU0MTkxNzJhZTUxYTM1OGUyNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGRjNWM1ODZhOGNhMDg0NDRiNDI4MWVjYjA0ODljMmZiN2FjODY2NjE2MDdkZTI2NTAwNzM1MmFiMzJkNDBmZCJ9"
+        },
+        {
+          "resource": "repo://frontend/lib/copilotkit-access.ts#L1-L60",
+          "version": "repo-lines-v1:sha256:76ae096798c8875f40a56687935ba4c22b85bdc56a547ba7dfd03a065d4c972c:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViNTZmMDMzNjUyOTEzYjFmMGVlMGE0MTgwNWJiZDg5OTZmMDQ1MjY0MmRiYzc0ZDFiYjZjNmE1ZGQyNWU3OTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.2",
-    "at": "2026-11-10T13:16:49.280Z"
+    "at": "2026-11-30T16:33:31.550Z"
   }
 }
