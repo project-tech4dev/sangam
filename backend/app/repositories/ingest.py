@@ -119,6 +119,14 @@ async def list_research(
 # A queued name joins the entity as an alias, which is how the matcher resolves it next run.
 _ALIAS_TABLE = {"funder": "funders", "org": "orgs", "location": "locations"}
 
+# An answered close name goes back to the pool worker: accepted is skipped, rejected is researched. By name, since
+# every pool row of that name shares the one queue item; the close-name claim's attempt is given back.
+REQUEUE_POOL_ROWS = """
+UPDATE funder_pool SET ingest_status = 'pending', last_error = NULL, attempts = greatest(attempts - 1, 0),
+       updated_at = now()
+ WHERE name = %s AND ingest_status = 'needs_review' AND last_error LIKE 'a close name in Sangam%%'
+"""
+
 
 async def answer_queue(
     pool: AsyncConnectionPool, item_id: int, *, same: bool, candidate_id: int | None, user_id: object
@@ -127,7 +135,7 @@ async def answer_queue(
     async with pool.connection() as conn, conn.transaction():
         item = await (
             await conn.execute(
-                "SELECT id, raw_name, entity_kind, candidates FROM resolution_queue "
+                "SELECT id, raw_name, entity_kind, candidates, source FROM resolution_queue "
                 "WHERE id = %s AND status = 'pending' FOR UPDATE",
                 (item_id,),
             )
@@ -156,4 +164,6 @@ async def answer_queue(
                  resolved["location"], user_id, item_id),
             )
         ).fetchone()
+        if item["source"] == "funder_pool":
+            await conn.execute(REQUEUE_POOL_ROWS, (item["raw_name"],))
     return dict(row)

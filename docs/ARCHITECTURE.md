@@ -212,6 +212,8 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   is `skipped`; a close name, a CIN already on another funder, or research that did not find the funder is `needs_review`.
   Only a researcher that saved counts, and research for other entities with none named for the row never gives it a CIN.
   A close name a reviewer rejected is researched as its own funder; one they accepted is `skipped` with that funder.
+  Answering it puts every pool row of that name still parked as a close name back to `pending` (`answer_queue`),
+  since the worker claims nothing else, and gives back the attempt that claim spent.
 - **The loader never resets progress.** A rerun of `make pool-load` updates name, rank, score, spend, signals and
   export version only; status, `funder_id`, `cin`, attempts and locks are the worker's.
 - **The pool is not Ask's.** `funder_pool`, `funder_ingest_settings` and `funder_pool_status` are in `KNOWN_EXCLUDED`;
