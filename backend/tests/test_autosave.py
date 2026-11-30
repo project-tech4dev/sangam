@@ -81,7 +81,8 @@ class TestFloor:
 def run(monkeypatch):
     """autosave with research, the dry run, the save and the record all faked."""
     state = SimpleNamespace(row=dict(FUNDER), plan={}, match=None, asked=[], saved=None, refused=None,
-                            recorded=[], on=True, verdict=None, decisions=None, compared=[])
+                            recorded=[], on=True, verdict=None, decisions=None, compared=[], parent=None,
+                            parent_match=Match("exact", 2))
     pool = ScriptPool()
     pool.conn.on("FROM funders f", [{"name": "Indian Oil", "cin": "L23201MH1959GOI011388"}])
     pool.conn.on("FROM orgs o", [{"name": "Arpan Trust", "identifiers": {"darpan": "MH/2019/1"}}])
@@ -111,12 +112,18 @@ def run(monkeypatch):
         return state.verdict
 
     def record_of(row, findings):
-        return SimpleNamespace(model_dump=lambda: {"name": row["entity_name"], "cin": "L11101AS1959GOI001148"})
+        return SimpleNamespace(model_dump=lambda: {"name": row["entity_name"], "cin": "L11101AS1959GOI001148"},
+                               parent_name=state.parent)
     monkeypatch.setattr(auto.identity, "decide", decide)
     monkeypatch.setattr(auto, "funder_from", record_of)
     monkeypatch.setattr(auto, "org_from", record_of)
     monkeypatch.setattr(auto, "get_settings", lambda: SimpleNamespace(scout_auto_save=state.on, auto_save_floor=0.30))
     monkeypatch.setattr(auto, "get_pool", lambda: pool)
+    monkeypatch.setattr(identity, "get_pool", lambda: pool)
+
+    async def resolve_org(conn, name):
+        return state.parent_match
+    monkeypatch.setattr(auto, "resolve_org", resolve_org)
     monkeypatch.setattr(auto, "research_rows", research_rows)
     monkeypatch.setattr(auto, "promote", promote)
     monkeypatch.setattr(auto, "org_match", org_match)
@@ -178,6 +185,31 @@ class TestAutosave:
             {"concept": "identity", "source_url": f"https://{PRIVATE_SOURCE_DOMAIN}/vault/7/cin.pdf"}]}
         await auto.autosave("oil-india", STAFF)
         assert seen == [[{"concept": "identity", "source_url": "https://oilindia.com/about"}]]
+
+    async def test_a_close_name_saves_as_new_only_when_it_differs_from_every_candidate(self, close, monkeypatch):
+        close.asked = [{**close.asked[0], "candidates": [12, 13]}]
+        verdicts = iter([identity.Verdict(decision="DIFFERENT", reason="CINs differ."),
+                         identity.Verdict(decision="SAME", reason="same CIN.")])
+
+        async def decide(research, stored):
+            return next(verdicts)
+        monkeypatch.setattr(identity, "decide", decide)
+        out = await auto.autosave("oil-india", STAFF)
+        assert out == auto.Outcome("held", "same as Indian Oil [funder:13], already in Sangam: same CIN.")
+        assert close.decisions is None
+
+    async def test_a_funder_whose_parent_is_not_saved_waits(self, run):
+        run.plan = {"entity": {"kind": "funder", "id": UNWRITTEN, "name": "Axis Bank Foundation"}, "reasons": [],
+                    "held": [("parent 'Axis Bank' of 'Axis Bank Foundation' is not in the catalog, so the link "
+                              "is not stored. Research the parent and promote it first.")]}
+        out = await auto.autosave("axis-bank-foundation", STAFF)
+        assert out.outcome == "held" and out.reason.startswith("its parent is not in Sangam yet")
+        assert run.decisions is None
+
+    async def test_an_ngo_whose_parent_is_not_saved_waits(self, run):
+        run.row, run.match, run.parent, run.parent_match = dict(NGO), Match("none"), "Arpan Network", Match("none")
+        assert await auto.autosave("arpan", STAFF) == auto.Outcome(
+            "held", "its parent Arpan Network is not in Sangam yet; save the parent first.")
 
     async def test_a_close_name_with_no_record_to_compare_waits(self, close, monkeypatch):
         monkeypatch.setattr(auto, "funder_from", lambda row, findings: None)

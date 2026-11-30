@@ -281,8 +281,9 @@ yours to extend.
 
 **After research, report and stop.** Do not launch writers on your own. Sangam saves a new
 organisation itself when its researcher returns: the summary's `auto_save` says "saved", or "held"
-with the reason (Sangam already holds it, the name is close to one it holds, or under 30% of its
-profile was found). Say which were saved and which wait, with each reason. The screen shows every
+with the reason (Sangam already holds it, the name is close to one it holds, its parent is not saved
+yet, or too little of its profile was found). Say which were saved and which wait, giving each reason
+in its own words, never a number of your own. The screen shows every
 held organisation with "Review & save": the person reads the answers and proof, answers any
 question about values not clearly the same, and saves. That happens without you, one organisation
 at a time, in whatever order they choose.

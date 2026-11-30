@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from app.agentkit.models import resolve_model
 from app.core.config import get_settings
+from app.db.pool import get_pool
 from app.integrations.tracing import score_answer
 
 logger = logging.getLogger(__name__)
@@ -35,6 +36,7 @@ class Verdict(BaseModel):
 
 
 UNSURE = Verdict(decision="UNSURE", reason="the identity check is off.")
+GONE = Verdict(decision="UNSURE", reason="the close record is no longer in Sangam.")
 # Fields the model compares; anything else in a record is noise to it.
 FIELDS = ("name", "cin", "website", "registered_address", "parent_name", "aliases", "identifiers")
 
@@ -52,6 +54,23 @@ async def stored(conn: Any, table: str, entity_id: int) -> dict[str, Any] | None
     """The fields decide() compares, for one funder or NGO Sangam holds."""
     found = await (await conn.execute(STORED[table], (entity_id,))).fetchone()
     return dict(found) if found else None
+
+
+async def against_all(research: dict[str, Any], table: str, ids: list[int],
+                     pool: Any = None) -> tuple[Verdict, dict[str, Any] | None]:
+    """SAME as the first candidate it matches, DIFFERENT only from every one, else UNSURE; no connection is held
+    while the model answers."""
+    async with (pool or get_pool()).connection() as conn:
+        held = [(i, await stored(conn, table, i)) for i in ids]
+    verdicts = []
+    for entity_id, record in held:
+        verdict = await decide(research, record) if record else GONE
+        if verdict.decision == "SAME":
+            return verdict, {"id": entity_id, "name": record["name"]}
+        verdicts.append(verdict)
+    if verdicts and all(v.decision == "DIFFERENT" for v in verdicts):
+        return Verdict(decision="DIFFERENT", reason=" ".join(v.reason for v in verdicts)), None
+    return next((v for v in verdicts if v.decision == "UNSURE"), GONE), None
 
 
 def _card(record: dict[str, Any]) -> str:

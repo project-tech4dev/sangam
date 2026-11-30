@@ -99,12 +99,14 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   outside it; `run_import_now` and every catalog-writer `promote_research` pause too. The exception is saving a new
   organisation, below.
 - **A new organisation saves itself; anything a person must judge waits.** `AutoSave` (supervisor middleware) runs
-  `catalog/autosave.py` as each researcher returns: a funder or NGO Sangam already holds, a close name, or a save that
+  `catalog/autosave.py` as each researcher returns: a funder or NGO Sangam already holds, a close name, one whose parent
+  Sangam cannot link yet (saving first would drop the link for good), or a save that
   leaves the profile under `AUTO_SAVE_FLOOR` (30%, rolled back inside the save's transaction) is held for Review with
   its reason in `entity_research.auto_save`. A close name goes to `catalog/identity.py`: one call on `IDENTITY_MODEL`
   (blank = `RESEARCH_MODEL`), no web, comparing CIN, website, address and parent from public findings only: its reason
   is stored on the shared research row. Only DIFFERENT saves, as a new
-  organisation; SAME (it is one Sangam holds) and UNSURE wait. Its verdict is the `identity_verdict` Langfuse score. The floor binds only the automatic save; a person may save a thin profile.
+  organisation, and only when it differs from every close candidate, not just the nearest; SAME and UNSURE wait. The
+  stored records are read first and the model is asked with no connection held. Its verdict is the `identity_verdict` Langfuse score. The floor binds only the automatic save; a person may save a thin profile.
   `SCOUT_AUTO_SAVE=0` turns it off. A run with no user does not auto-save; the funder pool saves as its own user (`0067`).
 - **The supervisor never reads the web or writes catalog rows.** Researchers read; `catalog/writer*.py` writes, always with fixed
   SQL. The model never writes SQL here.
@@ -221,8 +223,8 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   already in Sangam is `skipped`; a CIN already on another funder, or research that did not find the funder, is
   `needs_review`. Only a researcher that saved counts, and research for other entities with none named for the row
   never gives it a CIN or a funder.
-- **A close name is asked of the model before research**, on the pool's name, CIN, website and parent against each
-  candidate (`job.same_or_not`): SAME is `skipped` with that funder, DIFFERENT from every candidate is researched,
+- **A close name is asked of the model before research** when the pool row has a CIN or website to compare, on its
+  name, CIN, website and parent against each candidate (`job.same_or_not`, `identity.against_all`): SAME is `skipped` with that funder, DIFFERENT from every candidate is researched,
   anything else is `needs_review`. The answer is written to `resolution_queue` as accepted or rejected with the reason,
   as a reviewer's would be; a reviewer's own answer is never asked again.
 - **The loader never resets progress.** A rerun of `make pool-load` updates name, rank, score, spend, signals and

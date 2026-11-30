@@ -10,6 +10,7 @@ from app.core.security import CallerScope
 from app.db.pool import get_pool
 from app.ingest.caller import without_private
 from app.ingest.catalog import identity
+from app.ingest.catalog.matcher import resolve_org
 from app.ingest.catalog.promote import org_match, promote
 from app.ingest.catalog.promote_records import MERGEABLE, funder_from, org_from
 from app.ingest.catalog.save import SaveRefused, research_rows, save_to_catalog, saved_since_research
@@ -31,45 +32,67 @@ def _close_name(asking: Gate, table: str) -> dict[str, Any] | None:
     return next((i for i in asking.asked() if i["case"] == 4 and i["table"] == table and i.get("row")), None)
 
 
-async def _same_or_not(conn: Any, row: dict[str, Any], table: str, item: dict[str, Any]) -> tuple[str | None, dict]:
-    """The model's answer to a close name: DIFFERENT saves as new; SAME or UNSURE waits for a person."""
-    public = without_private(row)  # the model's reason is stored and shown to any Scout user
+def _record_of(row: dict[str, Any], table: str) -> Any:
+    """The research as the catalog would store it, from public findings only: the model's reason is shown to anyone."""
+    public = without_private(row)
     findings = public["findings"] if isinstance(public.get("findings"), list) else []
-    record = (funder_from if table == "funders" else org_from)(public, findings)
-    stored_id = int(item["row"].rsplit(":", 1)[1].rstrip("]"))
-    stored = await identity.stored(conn, table, stored_id)
-    if record is None or stored is None:
+    return (funder_from if table == "funders" else org_from)(public, findings)
+
+
+async def _same_or_not(row: dict[str, Any], table: str, item: dict[str, Any]) -> tuple[str | None, dict]:
+    """The model's answer to a close name: DIFFERENT from every candidate saves as new; SAME or UNSURE waits."""
+    record = _record_of(row, table)
+    if record is None:
         return f"might be {item['stored_name']} {item['row']}; a person decides.", {}
-    verdict = await identity.decide(record.model_dump(), stored)
+    ids = item.get("candidates") or [int(item["row"].rsplit(":", 1)[1].rstrip("]"))]
+    verdict, same = await identity.against_all(record.model_dump(), table, ids)
     if verdict.decision == "DIFFERENT":
         return None, {item["id"]: "new"}
-    if verdict.decision == "SAME":
-        return f"same as {item['stored_name']} {item['row']}, already in Sangam: {verdict.reason}", {}
+    marker = "funder" if table == "funders" else "org"
+    if same is not None:
+        return f"same as {same['name']} [{marker}:{same['id']}], already in Sangam: {verdict.reason}", {}
     return f"might be {item['stored_name']} {item['row']}; a person decides. {verdict.reason}", {}
 
 
-async def _plan(row: dict[str, Any]) -> tuple[str | None, dict[str, str]]:
-    """Why a person must look at this research first, or None and the answers its save needs."""
+def _unlinked_parent(held: list[str]) -> str | None:
+    """A parent Sangam cannot link yet: saving now would drop the link for good, so a person saves it in order."""
+    line = next((h for h in held if h.startswith("parent ") and ("Research the parent" in h or "decides which" in h)),
+                None)
+    return f"its parent is not in Sangam yet; save the parent first. ({line})" if line else None
+
+
+async def _plan(row: dict[str, Any]) -> tuple[str | None, dict[str, str], dict[str, Any] | None]:
+    """Why a person must look first, else the answers its save needs, else the close-name item the model checks."""
     kind = row.get("entity_kind")
     if kind not in ("funder", "org"):
-        return "not recorded as a funder or an NGO.", {}
+        return "not recorded as a funder or an NGO.", {}, None
     asking = Gate(plan=True)
     async with get_pool().connection() as conn:
         if kind == "funder":
             plan = await promote(conn, row, gate=asking)
             entity = plan.get("entity")
+            if entity is not None and entity.get("id") != UNWRITTEN:
+                return f"already in Sangam as {entity['name']} [funder:{entity['id']}].", {}, None
+            if parent := _unlinked_parent(plan.get("held") or []):
+                return parent, {}, None
             if entity is not None:
-                held = entity.get("id") != UNWRITTEN
-                return (f"already in Sangam as {entity['name']} [funder:{entity['id']}]." if held else None), {}
+                return None, {}, None
             if item := _close_name(asking, "funders"):
-                return await _same_or_not(conn, row, "funders", item)
-            return " ".join(plan.get("reasons") or ["Sangam could not place this funder."]), {}
+                return None, {}, item
+            return " ".join(plan.get("reasons") or ["Sangam could not place this funder."]), {}, None
         match = await org_match(conn, row, asking)
+        if match is not None and match.method in MERGEABLE:
+            return f"already in Sangam [org:{match.entity_id}].", {}, None
+        record = _record_of(row, "orgs")
+        if record is not None and record.parent_name:
+            parent = await resolve_org(conn, record.parent_name)
+            if parent.method not in MERGEABLE:
+                return f"its parent {record.parent_name} is not in Sangam yet; save the parent first.", {}, None
         if match is not None:
-            return (f"already in Sangam [org:{match.entity_id}]." if match.method in MERGEABLE else None), {}
+            return None, {}, None
         if item := _close_name(asking, "orgs"):
-            return await _same_or_not(conn, row, "orgs", item)
-    return "Sangam could not place this NGO.", {}
+            return None, {}, item
+    return "Sangam could not place this NGO.", {}, None
 
 
 async def _record(row_id: int, outcome: Outcome) -> None:
@@ -90,7 +113,9 @@ async def autosave(slug: str, caller: CallerScope) -> Outcome | None:
     if not rows or (rows[0].get("saved_at") and saved_since_research(rows[0])):
         return None  # this research is already saved, by a person or an earlier pass
     row = rows[0]
-    reason, decisions = await _plan(row)
+    reason, decisions, close = await _plan(row)
+    if close is not None:  # asked with no connection held: the model takes seconds
+        reason, decisions = await _same_or_not(row, close["table"], close)
     if reason:
         outcome = Outcome("held", reason)
     else:

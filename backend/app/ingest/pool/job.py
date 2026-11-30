@@ -37,21 +37,15 @@ def method(match_method: str) -> str:
     return "identifier" if match_method == "website" else match_method
 
 
-async def same_or_not(conn: Any, row: dict[str, Any], match: Match) -> tuple[identity.Verdict, int | None]:
-    """The model's answer for a close name, and the funder it is the same as; DIFFERENT only from every candidate."""
+async def same_or_not(pool: Any, row: dict[str, Any], match: Match) -> tuple[identity.Verdict, int | None]:
+    """The model's answer for a close name; a row with no CIN or website has nothing to tell them apart by."""
     signals = row["signals"] or {}
+    if not (row["cin"] or signals.get("website")):
+        return identity.Verdict(decision="UNSURE", reason="no CIN or website to compare."), None
     pooled = {"name": row["name"], "cin": row["cin"], "website": signals.get("website"),
               "parent_name": signals.get("parent_name"), "aliases": signals.get("aliases")}
-    verdicts = []
-    for candidate in match.candidates:
-        stored = await identity.stored(conn, "funders", candidate["id"])
-        answer = await identity.decide(pooled, stored) if stored else identity.UNSURE
-        if answer.decision == "SAME":
-            return answer, candidate["id"]
-        verdicts.append(answer)
-    if verdicts and all(v.decision == "DIFFERENT" for v in verdicts):
-        return identity.Verdict(decision="DIFFERENT", reason=" ".join(v.reason for v in verdicts)), None
-    return next((v for v in verdicts if v.decision == "UNSURE"), identity.UNSURE), None
+    verdict, same = await identity.against_all(pooled, "funders", [c["id"] for c in match.candidates], pool)
+    return verdict, same["id"] if same else None
 
 
 async def decided_by_model(conn: Any, row: dict[str, Any], status: str, funder_id: int | None, notes: str) -> None:
@@ -86,7 +80,7 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
             await queue.finish(conn, row, "skipped", funder_id=prior["resolved_funder_id"])
             return "skipped", None
         if match.method == "trigram" and decided == "pending" and match.candidates:
-            answer, same_id = await same_or_not(conn, row, match)
+            answer, same_id = await same_or_not(pool, row, match)
             if same_id:
                 await decided_by_model(conn, row, "accepted", same_id, f"identity check: {answer.reason}")
                 await record_item(conn, run_id, SOURCE, "funder", "matched", subject=row["name"],
@@ -129,13 +123,14 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
         found = pick(saved, row["name"])
         status, error = verdict(found)
         auto = (found.get("auto_save") or {}) if status == "done" else {}
-        funder_id = found.get("resolved_funder_id") if auto.get("outcome") == "saved" else None
+        # A re-run of a funder an earlier attempt saved is held as "already in Sangam" and still names it.
+        funder_id = found.get("resolved_funder_id") if status == "done" else None
         holder = await cin_holder(conn, found["cin"]) if found["cin"] and not funder_id else None
         if holder:
             status, error = "needs_review", f"CIN {found['cin']} is already on {holder['name']} [funder:{holder['id']}]"
         elif auto.get("outcome") == "held":
             error = f"held for Review: {auto.get('reason')}"
-        if funder_id:
+        if auto.get("outcome") == "saved" and funder_id:
             await record_item(conn, run_id, SOURCE, "funder", "added", subject=row["name"], target_table="funders",
                               target_id=str(funder_id), match_method="none")
         else:

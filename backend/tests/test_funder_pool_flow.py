@@ -303,7 +303,7 @@ class TestProcess:
 
     async def test_a_close_name_the_model_calls_the_same_is_skipped_with_that_funder(self, conn, close):
         close.update({3: "DIFFERENT", 4: "SAME"})
-        assert await job.process(FakePool(conn), _row(), self._no_research) == ("skipped", None)
+        assert await job.process(FakePool(conn), _row(cin="L1"), self._no_research) == ("skipped", None)
         assert conn.ran("UPDATE funder_pool SET ingest_status")[0][1] == 4
         assert conn.ran("INSERT INTO resolution_queue")[0][2:4] == ("accepted", 4)
 
@@ -315,13 +315,30 @@ class TestProcess:
         async def research(row):
             return [{"slug": "acme-ltd", "saved": True}]
 
-        assert await job.process(FakePool(conn), _row(), research) == ("done", None)
+        assert await job.process(FakePool(conn), _row(cin="L1"), research) == ("done", None)
         assert conn.ran("INSERT INTO resolution_queue")[0][2:4] == ("rejected", None)
 
     async def test_a_close_name_the_model_is_unsure_of_waits_for_a_person(self, conn, close):
         close.update({3: "DIFFERENT", 4: "UNSURE"})
-        status, error = await job.process(FakePool(conn), _row(), self._no_research)
+        status, error = await job.process(FakePool(conn), _row(cin="L1"), self._no_research)
         assert status == "needs_review" and "close name" in error
+
+    async def test_a_close_name_with_nothing_to_compare_is_not_asked(self, conn, close):
+        close.update({3: "DIFFERENT", 4: "DIFFERENT"})
+        status, _ = await job.process(FakePool(conn), _row(), self._no_research)
+        assert status == "needs_review" and not conn.ran("resolved_funder_id, notes")
+
+    async def test_a_re_run_of_a_funder_saved_earlier_still_links_it(self, conn, unmatched):
+        conn.replies["FROM entity_research r"] = [
+            {"slug": "acme-ltd", "entity_name": "Acme Ltd", "status": "complete", "cin": None,
+             "auto_save": {"outcome": "held", "reason": "already in Sangam as Acme Ltd [funder:9]."},
+             "resolved_funder_id": 9}]
+
+        async def research(row):
+            return [{"slug": "acme-ltd", "saved": True}]
+
+        await job.process(FakePool(conn), _row(), research)
+        assert conn.ran("UPDATE funder_pool SET ingest_status")[0][1] == 9
 
     async def test_research_saved_automatically_links_the_new_funder(self, conn, monkeypatch, unmatched):
         async def holder(c, cin):
