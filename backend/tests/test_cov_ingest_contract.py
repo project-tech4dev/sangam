@@ -69,6 +69,8 @@ class TestUnanswered:
         assert "identity.website: no value and no gap" in missing
         assert "identity.themes: no value and no gap" in missing
         assert not any(m.startswith("identity.name") or "as_of" in m or "tag_note" in m for m in missing)
+        assert "identity.money_origin: no value and no gap" in missing
+        assert "identity.funder_group: no value and no gap" not in missing
 
     def test_a_field_gap_answers_that_field(self):
         identity = {"concept": "identity", "name": "Example Foundation", "website": "https://example.org",

@@ -36,7 +36,7 @@ from app.ingest.catalog.writer import (
 # Columns a re-import may overwrite on an existing funder. Everything else on the
 # row was either hand-vetted or set by a different source, so an importer leaves it.
 FUNDER_UPDATABLE = (
-    "funder_type", "website", "india_csr", "parent_id", "cin",
+    "funder_type", "website", "india_csr", "money_origin", "parent_id", "cin",
     "intake_mode", "funds_external", "typical_duration_months", "grant_size_min", "grant_size_max",
     "legal_form", "founded_year", "registered_address",
     "source_url", "source_name", "fetched_at", "as_of", "content_hash", "extractor_version",
@@ -64,7 +64,7 @@ async def write_funder(
     """
     proposed = {
         "funder_type": rec.funder_type, "website": rec.website,
-        "india_csr": rec.india_csr, "parent_id": parent_id, "cin": rec.cin,
+        "india_csr": rec.india_csr, "money_origin": rec.money_origin, "parent_id": parent_id, "cin": rec.cin,
         "intake_mode": rec.intake_mode, "funds_external": rec.funds_external,
         "typical_duration_months": rec.typical_duration_months,
         "grant_size_min": rec.grant_size_min, "grant_size_max": rec.grant_size_max,
@@ -99,6 +99,9 @@ async def write_funder(
             return "updated", match.entity_id, changes
         sets = [f"{c} = %s" for c in changes]
         values = [proposed[c] for c in changes]
+        if "money_origin" in changes and rec.money_origin_source:
+            sets.append("profile = coalesce(profile, '{}'::jsonb) || jsonb_build_object('money_origin_source', %s::text)")
+            values.append(rec.money_origin_source)
         if added:
             sets.append("aliases = aliases || %s::text[]")
             values.append(added)
@@ -116,13 +119,15 @@ async def write_funder(
     slug = await free_slug(conn, slugify(rec.name))
     row = await (
         await conn.execute(
-            "INSERT INTO funders (slug, name, funder_type, website, india_csr, parent_id, cin, "
+            "INSERT INTO funders (slug, name, funder_type, website, india_csr, money_origin, profile, parent_id, cin, "
             "aliases, intake_mode, funds_external, typical_duration_months, grant_size_min, "
             "grant_size_max, legal_form, founded_year, registered_address, registry_status, source_url, "
             "source_name, fetched_at, as_of, content_hash, extractor_version) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'placeholder', "
-            "%s, %s, %s, %s, %s, %s) RETURNING id",
-            (slug, rec.name, rec.funder_type, rec.website, rec.india_csr, parent_id, rec.cin,
+            "VALUES (%s, %s, %s, %s, %s, coalesce(%s, 'unknown'), %s::jsonb, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
+            "%s, %s, 'placeholder', %s, %s, %s, %s, %s, %s) RETURNING id",
+            (slug, rec.name, rec.funder_type, rec.website, rec.india_csr, rec.money_origin,
+             json.dumps({"money_origin_source": rec.money_origin_source} if rec.money_origin_source else {}),
+             parent_id, rec.cin,
              new_aliases([], rec.aliases, rec.name), rec.intake_mode, rec.funds_external,
              rec.typical_duration_months, rec.grant_size_min, rec.grant_size_max,
              rec.legal_form, rec.founded_year, rec.registered_address, rec.source_url, rec.source_name, rec.fetched_at, rec.as_of,

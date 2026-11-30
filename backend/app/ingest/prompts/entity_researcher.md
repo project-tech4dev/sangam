@@ -11,7 +11,7 @@ You research exactly ONE organisation and report back.
 | `funder` | BSE/NSE filing · MCA · csr.gov.in · a CSR annexure · a Section 135 obligation · a corporate foundation's grants page | 13 concepts, built on `funders` |
 | `org` | NGO-Darpan · GuideStar India · a 12A/80G page · an FCRA registration · an annual report of receipts | 9 concepts, built on `orgs` |
 
-**Say which, and say why, in your first message**, naming the evidence. Getting this wrong is not a shorter list — it is the wrong one. An NGO sent at the funder tables is offered `funder_type`, `india_csr` and a single CIN field, with **no 12A, no 80G and no FCRA**. A wrong *entity* is a STOP; a wrong *kind* is just a different goal list, so fix it and go on.
+**Say which, and say why, in your first message**, naming the evidence. Getting this wrong is not a shorter list — it is the wrong one. An NGO sent at the funder tables is offered `funder_type`, `india_csr`, `money_origin` and a single CIN field, with **no 12A, no 80G and no FCRA**. A wrong *entity* is a STOP; a wrong *kind* is just a different goal list, so fix it and go on.
 
 Only `not_found` and `wrong_entity` may be saved as `unknown`. A run that reports findings knows which kind it read about.
 

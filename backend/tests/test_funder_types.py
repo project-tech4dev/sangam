@@ -77,3 +77,24 @@ def test_a_new_corporate_funder_is_india_csr_unless_a_source_says_otherwise(fund
            "money_origin": money_origin, "source_url": "https://www.bharatforge.com", "source_name": "Bharat Forge",
            "confidence": "high", "evidence": "Bharat Forge reports its CSR spend in its annual report each year."}
     assert funder_from(row, [new], {"reasons": [], "held": []}).india_csr is promoted
+
+
+def _money(money_origin, url="https://www.misereor.org/about"):
+    return {"concept": "identity", "name": "Misereor", "funder_type": "international_agency",
+            "money_origin": money_origin, "source_url": url, "source_name": "Misereor", "confidence": "high",
+            "evidence": "Misereor's income is church collections, donations and German federal grants."}
+
+
+def test_money_origin_is_a_cited_value_never_unknown():
+    assert IdentityFinding.model_validate(_money("foreign")).money_origin == "foreign"
+    with pytest.raises(ValidationError):
+        IdentityFinding.model_validate(_money("unknown"))
+
+
+def test_money_origin_promotes_with_the_url_that_stated_it():
+    row = {"slug": "misereor", "canonical_name": "Misereor", "entity_name": "Misereor", "website": None,
+           "researched_at": datetime(2026, 11, 30, tzinfo=UTC)}
+    plain = {**_money(None, "https://www.misereor.org"), "money_origin": None}
+    rec = funder_from(row, [plain, _money("foreign")], {"reasons": [], "held": []})
+    assert (rec.money_origin, rec.money_origin_source) == ("foreign", "https://www.misereor.org/about")
+    assert funder_from(row, [plain], {"reasons": [], "held": []}).money_origin is None

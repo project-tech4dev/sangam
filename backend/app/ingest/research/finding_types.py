@@ -271,6 +271,12 @@ class IdentityFinding(FindingBase, Tagged):
     funder_type: FunderType | None = None
     india_csr: bool | None = Field(
         default=None, description="true when the money counts as Section 135 CSR spend; null means unknown, not false")
+    money_origin: Literal["domestic", "foreign", "mixed"] | None = Field(
+        default=None,
+        description="foreign only when this source says the money comes from outside India, domestic only when it "
+                    "says the money is Indian, mixed when it says both. Never inferred from the funder's country or "
+                    "its parent's; when no source says, record a gap, not a value",
+    )
     website: str | None = None
     parent_name: str | None = Field(
         default=None,

@@ -47,6 +47,7 @@ Marks in the tables:
 | parent, and the parent's CIN | `identity.parent_name`; the CIN in the evidence | The Section 135 filer is often the parent. Never merge them; never put the parent's CIN on the foundation. |
 | CIN | `identity.cin` | A company only; a trust has none. Never guessed. |
 | India CSR money | `identity.india_csr` | `true` when the money counts as Section 135 CSR spend: a company bound by the law, or its foundation spending that company's CSR. `false` for a foreign funder, or an Indian company giving outside its CSR. Null when no source says. |
+| foreign money | `identity.money_origin` | Whether the money an NGO would receive counts as foreign under FCRA. `foreign` only when the source says the money comes from outside India (Misereor's annual report: church collections, donations and German federal grants); `domestic` only when it says the money is Indian; `mixed` when it says both. **Never inferred** from where the funder or its parent is based: J.P. Morgan India's CSR page says nothing about where its money comes from, so record a gap. Look at the "about" page, the annual report's income section, or the registration (a US 990-PF, a UK charity record). The rule is provisional: `docs/FCRA.md`. |
 | website | `identity.website` | |
 | founded | `identity.founded_year` | The year, as printed. |
 | legal form | `identity.legal_form` | As printed: "Public Charitable Trust", "Section 8 Company". |

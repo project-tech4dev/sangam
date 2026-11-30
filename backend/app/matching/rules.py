@@ -345,6 +345,8 @@ def checks(org: OrgProfile, funder: FunderProfile, *, today: date) -> tuple[list
         not_judged.append("CSR Form 1: whether this funder's money counts as Indian CSR isn't recorded.")
     if funder.money_origin in ("foreign", "mixed"):
         states["fcra"] = _credential("fcra", org, today)
+    elif funder.money_origin in (None, "unknown"):
+        not_judged.append("FCRA: whether this funder's money is foreign isn't recorded.")
     found = [Check(key=k, label=ITEMS[k][0], state=state, note=note, action=None if state == "held" else ITEMS[k][1])
              for k, (state, note) in states.items()]
     return found, not_judged

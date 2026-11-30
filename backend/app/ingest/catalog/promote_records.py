@@ -319,6 +319,8 @@ def merged_identity(
                 fields[k].extend(x for x in v if x not in fields[k])
             elif k not in fields:
                 fields[k] = v
+                if k == "money_origin":
+                    fields["money_origin_source"] = f.get("source_url")
                 if f not in used:
                     used.append(f)
             elif str(v).strip().lower() != str(fields[k]).strip().lower():
@@ -356,6 +358,8 @@ def funder_from(row: dict[str, Any], findings: list[dict[str, Any]],
             india_csr=legacy_india_csr(ident.get("funder_type"), ident["section_135_bound"])
             if "section_135_bound" in ident
             else india_csr_for(ident.get("funder_type"), ident.get("india_csr"), ident.get("money_origin")),
+            money_origin=ident.get("money_origin"),
+            money_origin_source=ident.get("money_origin_source"),
             parent_name=ident.get("parent_name"),
             cin=ident.get("cin") or (cins[0] if cins else None),
             aliases=[*(ident.get("aliases") or []), *old.get("name", [])],

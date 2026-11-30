@@ -225,6 +225,12 @@ class TestChecks:
         assert states(o, money_origin="mixed")[0]["fcra"] == "held"
         assert "fcra" not in states(o, money_origin="domestic")[0]
 
+    def test_unknown_money_origin_says_fcra_is_not_judged(self):
+        line = "FCRA: whether this funder's money is foreign isn't recorded."
+        assert line in states(org(), money_origin="unknown")[2]
+        assert line not in states(org(), money_origin="domestic")[2]
+        assert line not in states(org(), money_origin="foreign")[2]
+
     def test_unknown_indian_csr_has_no_csr1_check_and_says_so(self):
         st, _, not_judged = states(org(), funder_type="csr_foundation", india_csr=None)
         assert "csr1" not in st
