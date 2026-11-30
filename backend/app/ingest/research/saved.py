@@ -93,7 +93,7 @@ async def by_slug(conn: Any, slug: str, entity_kind: str | None, wanted: list[st
     found = merge_findings(rows)
     gaps = spread(row["gaps"] or [], row["years"] or [])
     return Saved(row["slug"], row["name"], row["entity_kind"], row["researched_on"], len(found), gaps,
-                 holes(row["entity_kind"], wanted, stored(found), stored(gaps)))
+                 [str(h) for h in holes(row["entity_kind"], wanted, stored(found), stored(gaps))])
 
 
 def gap_line(g: dict[str, Any]) -> str:
@@ -108,7 +108,7 @@ def goal_lines(saved: Saved | None) -> list[str]:
     out = [(f"\nSaved research for {saved.name} ({saved.slug}), last on {saved.researched_on:%d %b %Y}, holds "
             f"{saved.findings} findings. They are kept: do not look for them again, and a page that research read "
             "answers ALREADY READ. Research ONLY these:")]
-    out += [f"    not answered: {m} (record a finding or a gap, or the save is refused)" for m in saved.unanswered]
+    out += [f"    not answered: {m} (record a finding or a gap; the save fills one left open as not reached)" for m in saved.unanswered]
     out += [f"    not reached: {gap_line(g)}" for g in saved.gaps if g.get("reason") in RETRY]
     if not saved.to_try:
         out.append("    Nothing. Look only for what is newer than that date: a new report, year or call.")

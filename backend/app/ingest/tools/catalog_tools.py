@@ -438,7 +438,7 @@ async def research_goals(name: str, entity_kind: str, years: str = "", top_up: s
             "\nFields nothing can fill are as useful as fields you fill: say which you looked "
             "for and did not get, and record each with record_findings as a gap: blocked if the source "
             "could not be read, not_stated if it was read and does not say, not_reached if the run "
-            "stopped first. Every field gets a finding or a gap, or the save is refused."
+            "stopped first. A field left with neither is saved as not_reached: you never looked."
         )
         return "\n".join(out)
     except Exception as exc:

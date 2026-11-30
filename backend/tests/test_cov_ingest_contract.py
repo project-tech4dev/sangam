@@ -34,34 +34,38 @@ def every_concept_gapped(kind="funder", skip=()) -> list[dict]:
     return [gap(c) for c in concepts_for(kind) if c not in skip]
 
 
+def lines(r: EntityResearch, **kw) -> list[str]:
+    return [str(h) for h in unanswered(r, **kw)]
+
+
 class TestUnanswered:
     def test_not_found_and_wrong_entity_answer_nothing(self):
         r = EntityResearch(entity_name="Acme", entity_kind="funder", status="not_found", summary=SUMMARY)
-        assert unanswered(r) == []
+        assert lines(r) == []
 
     def test_an_empty_partial_save_names_every_concept(self):
-        missing = unanswered(research())
+        missing = lines(research())
         assert {m.split(":")[0] for m in missing} == set(concepts_for("funder"))
 
     def test_a_concept_wide_gap_answers_every_year(self):
-        assert unanswered(research(gaps=every_concept_gapped())) == []
+        assert lines(research(gaps=every_concept_gapped())) == []
 
     def test_a_yearly_finding_must_cover_each_year_asked(self):
         years = ["FY2023-24", "FY2022-23"]
         r = research(findings=[spend()], gaps=every_concept_gapped(skip={"csr_spend"}), years=years)
-        assert unanswered(r) == ["csr_spend FY2022-23: no finding and no gap"]
+        assert lines(r) == ["csr_spend FY2022-23: no finding and no gap"]
 
     def test_a_year_gap_answers_that_year(self):
         years = ["FY2023-24", "FY2022-23"]
         r = research(findings=[spend()], years=years,
                      gaps=[*every_concept_gapped(skip={"csr_spend"}), gap("csr_spend", fiscal_year="FY2022-23")])
-        assert unanswered(r) == []
+        assert lines(r) == []
 
     def test_an_identity_finding_lists_each_field_without_a_value_or_gap(self):
         identity = {"concept": "identity", "name": "Example Foundation", "confidence": "high",
                     "source_url": URL, "evidence": "Example Foundation is a Section 8 company in Assam."}
         r = research(findings=[identity], gaps=every_concept_gapped(skip={"identity"}))
-        missing = unanswered(r)
+        missing = lines(r)
         assert "identity.website: no value and no gap" in missing
         assert "identity.themes: no value and no gap" in missing
         assert not any(m.startswith("identity.name") or "as_of" in m or "tag_note" in m for m in missing)
@@ -71,12 +75,12 @@ class TestUnanswered:
                     "confidence": "high", "source_url": URL,
                     "evidence": "Example Foundation is a Section 8 company in Assam."}
         r = research(findings=[identity], gaps=every_concept_gapped(skip={"identity"}))
-        before = unanswered(r)
+        before = lines(r)
         assert "identity.website: no value and no gap" not in before
         r2 = research(findings=[identity], gaps=[*every_concept_gapped(skip={"identity"}),
                                                  gap("identity", field="cin")])
         assert "identity.cin: no value and no gap" in before
-        assert "identity.cin: no value and no gap" not in unanswered(r2)
+        assert "identity.cin: no value and no gap" not in lines(r2)
 
     def test_yearly_set_is_what_the_check_walks(self):
         assert "csr_spend" in YEARLY and "identity" not in YEARLY
@@ -133,15 +137,35 @@ class TestADescribedProgrammeCarriesATheme:
 
     def test_a_described_programme_with_no_theme_and_no_gap_is_named(self):
         r = research(findings=[programme()], gaps=every_concept_gapped(skip={"program"}))
-        assert unanswered(r) == ["program 'SBIF LEAP': a description and no theme, and no themes gap naming it"]
+        assert lines(r) == ["program 'SBIF LEAP': a description and no theme, and no themes gap naming it"]
 
     def test_a_themes_gap_naming_the_programme_answers_it(self):
         named = gap("program", field="themes", detail="SBIF LEAP: the programme page names no area of work")
         r = research(findings=[programme()], gaps=[*every_concept_gapped(skip={"program"}), named])
-        assert unanswered(r) == []
+        assert lines(r) == []
 
     def test_a_tagged_programme_or_one_with_no_description_needs_nothing(self):
         tagged = programme(themes=["livelihoods"], tag_note="'livelihoods flagship'")
         bare = programme(name="Gram Seva", description=None)
         r = research(findings=[tagged, bare], gaps=every_concept_gapped(skip={"program"}))
-        assert unanswered(r) == []
+        assert lines(r) == []
+
+
+class TestAnOpenFieldBecomesANotReachedGap:
+    """A save fills each open field with the gap the hole describes, and that gap answers it."""
+
+    def test_the_gaps_answer_every_hole(self):
+        identity = {"concept": "identity", "name": "Example Foundation", "confidence": "high",
+                    "source_url": URL, "evidence": "Example Foundation is a Section 8 company in Assam."}
+        r = research(findings=[identity, programme(), spend()], years=["FY2023-24", "FY2022-23"])
+        missing = unanswered(r)
+        assert {h.gap()["reason"] for h in missing} == {"not_reached"}
+        filled = research(findings=[identity, programme(), spend()], years=["FY2023-24", "FY2022-23"],
+                          gaps=[h.gap() for h in missing])
+        assert unanswered(filled) == []
+
+    def test_a_programme_gap_names_the_programme(self):
+        r = research(findings=[programme()], gaps=every_concept_gapped(skip={"program"}))
+        [hole] = unanswered(r)
+        assert hole.gap() == {"concept": "program", "field": "themes", "fiscal_year": None, "reason": "not_reached",
+                              "detail": "'SBIF LEAP': Not recorded by the researcher."}

@@ -109,9 +109,11 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   tier of the weakest source it carries, so a claimed value never rides in on an evidenced one.
 - **A programme's tags are its owner's too.** Promotion writes each programme's themes, populations and lenses onto
   `funder_tags`/`org_tags` as `role = 'secondary'` (the Registry reads only those), never over a primary one. A programme
-  with a description and no theme is refused at save unless a `themes` gap names it.
-- **The pull skills are the researcher's contract.** `save_research` refuses a save that leaves a field with neither a
-  finding nor a gap. Constraints never live in skills, because loading a skill is the model's choice.
+  with a description and no theme is saved with a `not_reached` `themes` gap naming it, unless one names it already.
+- **The pull skills are the researcher's contract.** Every field ends as a finding or a gap: `save_research` saves one
+  left with neither as a `not_reached` gap and names it, and writes their count as the `research_unrecorded_fields`
+  score. It used to refuse the save, and in 58 of 60 sampled refusals the researcher read nothing more and sent a
+  `not_stated` gap no one had checked. Constraints never live in skills, because loading a skill is the model's choice.
 - **A save is repaired only where nothing is lost, and refused once.** A URL split at its colon, the summary's
   counts and a year on a gap that is not by year are fixed in place; a refusal for the schema also lists what the
   contract would refuse next (#171).
@@ -122,8 +124,7 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   today's row (`brief.merge_findings`, `snapshot_ids` unioned), so a short re-run no longer needs a shrink refusal or a
   `replace` flag. A fact sent again from its page replaces the earlier copy (a contact is keyed by its quote too, since
   one page lists a mailbox and a helpline); the reply names a replacement whose values changed, so two facts under one key are not lost in silence. A save refused for a finding takes that finding out of the draft, guard refusals included, so its fix is not a second copy. A refresh's `updated` notes stay while the row still holds their facts. A save of the other kind replaces today's row only when it holds findings of its own.
-  Only a refusal for what a save contains counts towards `MODEL`; "these fields have neither a finding nor a gap" is
-  the expected way to finish. The Haiku rubric that gated each save was removed: it sent correct saves back ($0.27 on `c2b6973d`).
+  Only a refusal for what a save contains counts towards `MODEL`. The Haiku rubric that gated each save was removed: it sent correct saves back ($0.27 on `c2b6973d`).
   `ResearchJudge` scores correctness, completeness, relevance, consistency and source quality to Langfuse, from public
   findings only, and never retries. It reads the row as saved, merged with today's earlier one, and runs in the
   background, so the researcher's return never waits on it; the hook's Langfuse run is taken before, since it has ended by then.

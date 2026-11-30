@@ -36,10 +36,11 @@ from app.ingest.research import draft
 from app.ingest.research.contract import quoted_only, spread, unanswered
 from app.ingest.research.expectations import concepts_for
 from app.ingest.research.finding_types import SCHEMA_VERSION, STORED
-from app.ingest.research.findings import EntityResearch
+from app.ingest.research.findings import EntityResearch, Gap
 from app.ingest.research.saved import earlier_rows
 from app.ingest.research.source_guards import is_private_source
 from app.integrations.storage import safe_name
+from app.integrations.tracing import score_answer
 
 logger = logging.getLogger(__name__)
 
@@ -338,8 +339,8 @@ async def save_research(
     """Save everything record_findings recorded in this run. Call it LAST, before you report back.
 
     It takes no findings: those are already recorded. It merges them into anything saved for this
-    organisation earlier today, checks every field has a finding or a gap, and names only what is missing;
-    record those, then call this again.
+    organisation earlier today. A field you left with neither a finding nor a gap is saved as a
+    not_reached gap and named in the reply.
 
     Args:
         entity_name: the name as it was asked for.
@@ -422,15 +423,10 @@ async def save_research(
                      "or leave it out." if gone else "")
             return ("REFUSED, nothing saved:\n" + "\n".join(f"- {p}" for p in draft.problems(exc, refused))
                     + taken + "\nFix this call's own arguments if a problem names them, then call save_research again.")
-        # The expected way to finish the contract, so it is not a refusal that moves the run to the strong model.
-        if missing := unanswered(findings, held=merge_findings(earlier[::-1])):
-            return (
-                f"REFUSED, nothing saved: every field gets a finding or a gap, and {len(missing)} have neither: "
-                f"{'; '.join(missing[:40])}. Record each with record_findings, as a finding or a gap "
-                f"{{concept, field, fiscal_year, reason, detail}}: not_stated or blocked naming the source, or "
-                f"not_reached naming what was left unread. Nothing already recorded needs sending again. "
-                f"Then call save_research again."
-            )
+        # Refusing a field left open only bought a not_stated gap no one checked; not_reached is true, and a
+        # top-up asks for it again.
+        missing = unanswered(findings, held=merge_findings(earlier[::-1]))
+        findings.gaps.extend(Gap.model_validate(h.gap()) for h in missing)
         prior_ids = (prior["snapshot_ids"] or []) if prior else []
         snapshot_ids = list(dict.fromkeys([*prior_ids, *collected])) if collected is not None else None
         stored = [f.model_dump(mode="json") for f in findings.findings] + carried
@@ -485,6 +481,8 @@ async def save_research(
         }
         current.goals = findings.goals
         current.record = {"findings": stored, "gaps": [g.model_dump(mode="json") for g in findings.gaps]}
+        if findings.status in ("complete", "partial") and findings.entity_kind != "unknown":
+            score_answer("research_unrecorded_fields", len(missing), metadata={"slug": slug})
         unfetched = (await snapshots.log_unfetched(slug, snapshot_ids, [f["source_url"] for f in stored]) or []
                      if snapshot_ids is not None else [])
         # Publish the brief with the same call that saves it: waiting for a
@@ -515,13 +513,17 @@ async def save_research(
             f"count of places or an amount, record it as a finding and save again."
             if quoted else ""
         )
+        unrecorded = (f" {len(missing)} fields had neither a finding nor a gap and were saved as not reached, so a "
+                      f"later research asks for them again: {'; '.join(str(h) for h in missing[:40])}."
+                      if missing else "")
         unread = (f" No tool read these cited pages in this run; check the findings citing them: "
                   f"{', '.join(unfetched[:10])}." if unfetched else "")
         return (
             f"Saved as entity_research #{row['id']} ({slug}): {len(stored)} findings "
             f"across {found}; status {findings.status}. Report back with slug={slug!r} and "
             f"saved=true. {where}"
-            f"promote_research moves what has a writer into the catalog.{merged}{replaced}{unextracted}{unread}"
+            f"promote_research moves what has a writer into the catalog.{merged}{replaced}{unrecorded}{unextracted}"
+            f"{unread}"
         )
     except Exception as exc:
         if staff_save:
