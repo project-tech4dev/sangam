@@ -62,7 +62,7 @@ make prune-checkpoints   # delete old subagent checkpoints; dry run unless APPLY
 make wiki-update         # refresh openwiki/ pages whose source changed (no model call when none did)
 make wiki-fix MSG="..."  # have OpenWiki correct a wrong page; never hand-edit openwiki/
 make wiki                # regenerate openwiki/ from scratch (~20 min, COSTS MONEY)
-make wiki-deploy         # publish openwiki/ to https://sangam-wiki.vercel.app (by hand, like the app)
+make wiki-preview        # view the wiki site locally; a merge publishes it to https://wiki.asksangam.org
 ```
 
 Running a piece outside Docker:
