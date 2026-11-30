@@ -95,8 +95,14 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 
 > `docs/INGEST.md` predates #192–#197 and is wrong in places (its header lists where).
 
-- **The person makes every choice.** `choose_sources` comes before any read, and `RunSources` refuses a read outside it;
-  `run_import_now` and every catalog-writer `promote_research` pause too.
+- **The person makes every choice but one.** `choose_sources` comes before any read, and `RunSources` refuses a read
+  outside it; `run_import_now` and every catalog-writer `promote_research` pause too. The exception is saving a new
+  organisation, below.
+- **A new organisation saves itself; anything a person must judge waits.** `AutoSave` (supervisor middleware) runs
+  `catalog/autosave.py` as each researcher returns: a funder or NGO Sangam already holds, a close name, or a save that
+  leaves the profile under `AUTO_SAVE_FLOOR` (30%, rolled back inside the save's transaction) is held for Review with
+  its reason in `entity_research.auto_save`. The floor binds only the automatic save; a person may save a thin profile.
+  `SCOUT_AUTO_SAVE=0` turns it off. A run with no user (the funder pool) does not auto-save yet.
 - **The supervisor never reads the web or writes catalog rows.** Researchers read; `catalog/writer*.py` writes, always with fixed
   SQL. The model never writes SQL here.
 - **The brief is the record** (`source-archive/entities/<slug>.md`, no table). Every run merges into it by `fact_key`; the

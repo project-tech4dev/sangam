@@ -126,6 +126,10 @@ class Settings(BaseSettings):
     # pages and it saves what it has, and the model-call cap ends a run that loops.
     research_page_limit: int | None = None
     research_model_call_limit: int | None = None
+    # Scout saves a new organisation itself once its researcher returns; one Sangam holds waits for Review.
+    scout_auto_save: bool = True
+    # Below this share of topics with anything in Sangam, an automatic save rolls back and waits for Review.
+    auto_save_floor: float = 0.30
     # Connections this process may open. The ceiling is the database's, not ours: the Supabase project
     # allows 60 with 3 reserved, and a deployed backend runs several instances, so 10 leaves room for
     # roughly four of them plus the dashboard. The checkpointer writes on every graph step and shares
@@ -150,7 +154,7 @@ class Settings(BaseSettings):
         "source_check_gap_model",
         "research_judge_model",
         "max_parallel_research", "research_page_limit", "research_model_call_limit", "ask_model_call_limit",
-        "free_questions",
+        "free_questions", "scout_auto_save", "auto_save_floor",
         "db_pool_max_size", "db_pool_timeout_s", "db_connect_timeout_s", "db_statement_timeout_ms",
         mode="before",
     )

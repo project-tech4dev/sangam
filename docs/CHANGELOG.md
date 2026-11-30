@@ -137,6 +137,7 @@ Which PR brought each remaining migration: `0011`–`0019` #58 · `0020` #61 · 
 - 2026-11-24 · #440 · `read_document_pages(find="CSR obligation|Annexure II")` lists the pages of a long PDF or Word file that name any word, one line each, so a researcher reads those pages instead of guessing ranges; a find spends none of the reading limit, and a scanned PDF is a `blocked` gap.
 - 2026-11-27 · (unmerged) · #508: answering a close name under "Waiting for you" saves again: `POST /api/ingest/queue/{id}` writes as the owner, like Import's other writes, since callers hold only SELECT on `resolution_queue`; every answer had been a 403.
 - 2026-11-28 · (unmerged) · #480: `read_page` returns a page's same-site links (up to 30, CSR, annual-report, investor and PDF links first) above its text, and a 404 or 410 returns the home page's links, so the researcher follows real URLs instead of guessing paths; in the 27 Nov pool batch 91% of failed reads were guessed URLs.
+- 2026-11-30 · (unmerged) · Scout saves a new organisation itself as its researcher returns (`AutoSave`, `catalog/autosave.py`); one Sangam holds, a close name or a profile under 30% is held for Review with its reason in `entity_research.auto_save` (`0066`). `SCOUT_AUTO_SAVE`, `AUTO_SAVE_FLOOR`.
 
 ## Funder Match and the taxonomy
 
