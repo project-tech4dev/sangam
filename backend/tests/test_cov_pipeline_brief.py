@@ -270,3 +270,13 @@ class TestSupersedes:
 
     def test_a_row_without_the_column_supersedes_nothing(self):
         assert brief.merge_findings([{"findings": [self.OLD]}, {"findings": []}]) == [self.OLD]
+
+
+def test_what_no_researcher_looked_for_is_one_line():
+    unrecorded = "Not recorded by the researcher."
+    gaps = [{"concept": "program", "field": "themes", "reason": "not_reached", "detail": f"'SBIF LEAP': {unrecorded}"},
+            {"concept": "program", "field": "populations", "reason": "not_reached", "detail": unrecorded},
+            {"concept": "program", "field": "lenses", "reason": "not_stated", "detail": "the report does not say"}]
+    assert brief._open_gaps(gaps, "program", [{"name": "SBIF LEAP"}]) == [
+        "- Not stated · lenses: the report does not say",
+        "- Not looked for: themes of 'SBIF LEAP'; populations"]
