@@ -184,7 +184,8 @@ export type ProfileDocument = {
 };
 export type SpendLine = {
   id: number; program_id: number | null; program_name: string | null; fiscal_year: string;
-  amount: number | null; notes: string | null; source_name: string | null; source_url: string | null;
+  amount: number | null; amount_original?: number | null; currency?: string | null;
+  notes: string | null; source_name: string | null; source_url: string | null;
 };
 export type CsrYear = {
   fiscal_year: string; prescribed_csr: number | null; total_spent: number | null;

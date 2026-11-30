@@ -195,6 +195,8 @@ class SpendLine(ReadModel):
     program_name: str | None = None
     fiscal_year: str
     amount: float | None = None       # INR; null means not public
+    amount_original: float | None = None
+    currency: str | None = None
     notes: str | None = None
     source_name: str | None = None
     source_url: str | None = None

@@ -125,7 +125,7 @@ ORDER BY fiscal_year DESC
 
 _SPEND = f"""
 SELECT a.id, a.program_id, COALESCE(p.name, a.name_as_printed, a.project_name) AS program_name,
-       a.fiscal_year, a.amount, {public_text('a.notes')} AS notes, {source('a')}
+       a.fiscal_year, a.amount, a.amount_original, a.currency, {public_text('a.notes')} AS notes, {source('a')}
 FROM funder_activity a LEFT JOIN programs p ON p.id = a.program_id
 WHERE a.funder_id = %(id)s AND a.kind = 'programme' AND a.is_public
 ORDER BY 3 NULLS LAST, a.fiscal_year, a.id

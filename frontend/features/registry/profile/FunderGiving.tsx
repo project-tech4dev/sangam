@@ -27,6 +27,9 @@ export function spendRows(spend: SpendLine[]): SpendRow[] {
   return rows;
 }
 
+const cell = (line?: SpendLine) =>
+  line?.amount != null ? formatMoney(Number(line.amount), line.amount_original, line.currency) : inr(null);
+
 /* Spend by programme component and year; the programme's own total, when its components are listed, is the last row. */
 function SpendTable({ spend, programs }: { spend: SpendLine[]; programs: ProgramNode[] }) {
   const years = [...new Set(spend.map((s) => s.fiscal_year))].sort();
@@ -46,7 +49,7 @@ function SpendTable({ spend, programs }: { spend: SpendLine[]; programs: Program
             {ordered.map((row) => (
               <tr key={`${row.key}-${row.label}`} className={row === total ? "profile-total" : undefined}>
                 <td>{row === total ? "Total" : row.label}</td>
-                {years.map((y) => <td key={y} className="profile-num">{inr(row.cells.get(y)?.amount ?? null)}</td>)}
+                {years.map((y) => <td key={y} className="profile-num">{cell(row.cells.get(y))}</td>)}
               </tr>
             ))}
           </tbody>

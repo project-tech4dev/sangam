@@ -143,6 +143,16 @@ describe("FunderGiving", () => {
     expect(screen.getByText("No partners recorded yet.")).toBeInTheDocument();
   });
 
+  it("shows a foreign programme spend as printed beside its rupees", () => {
+    render(
+      <FunderGiving
+        slug="oak" programs={[]} csrYears={[]} parent={null} partners={page([])}
+        spend={[spend({ id: 1, program_name: "India Programme", amount: 659689680, amount_original: 7.8e6, currency: "USD" })]}
+      />,
+    );
+    expect(screen.getByText("$7,800,000 (about ₹66 crore)")).toBeInTheDocument();
+  });
+
   it("shows CSR years under the statutory filer and partners with a registry link", () => {
     render(
       <FunderGiving
