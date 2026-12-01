@@ -138,9 +138,11 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   counts and a year on a gap that is not by year are fixed in place (#171).
 - **A name is a name, never a note.** An identity finding's `name` and `save_research`'s `canonical_name` become the
   funder's or org's name and its slug, so a note in one ("X (CSR arm; separate trust)", "X (formerly Y)") is refused
-  (`rows.note_in_name`): a former or trading name goes in `aliases`, the note in the summary. Brackets are read
-  case-sensitively, so a branch, a unit or an acronym ("(Delhi Branch)", "(CSR)") stays a name. A stored finding is
-  never refused, so research saved before the rule still promotes; aliases are not checked.
+  (`rows.note_in_name`): a former or trading name goes in `aliases`, the note in the summary. Bracket keywords match
+  lowercase; a few may open the brackets with a capital ("(Now Y Limited)", "(CSR Arm of Y)"), never in all caps, so a
+  branch, a unit, an acronym or a title-case name ("(Delhi Branch)", "(NOW)", "(Parent Teacher Association)") stays a
+  name. A `canonical_name` refused this way counts toward moving the run to `MODEL`, like a save refused for its content. A
+  stored finding is never refused, so research saved before the rule still promotes; aliases are not checked.
 - **Code checks the shape; a model judges the quality, as a score.** `record_findings` validates each finding, gap and
   unplaced fact on its own, drops (and names) unknown keys, and refuses only the bad items, so only those are sent
   again. The draft lives in a ContextVar beside `snapshots.COLLECTED`, outside the messages, so summarisation and
