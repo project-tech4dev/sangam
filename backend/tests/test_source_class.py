@@ -2,7 +2,6 @@ import dataclasses
 
 import pytest
 
-from app.core.untrusted import news, untrusted
 from app.ingest.reading import registry
 from app.ingest.research.source_class import SourceClass, classify, domain
 
@@ -57,23 +56,6 @@ def test_the_weakest_registry_class_on_a_host_wins(monkeypatch):
     agg = dataclasses.replace(registry.SOURCES["mca21"], key="agg", source_class=3)
     monkeypatch.setattr("app.ingest.research.source_class.sources_on_host", lambda host: [gov, agg])
     assert classify("https://mca.gov.in/x") == SourceClass.THIRD_PARTY
-
-
-@pytest.mark.parametrize("url, expected", [
-    ("https://en.wikipedia.org/wiki/A", True),
-    ("https://wikipedia.org/", True),
-    ("https://m.facebook.com/x", True),
-    ("https://notwikipedia.org/", False),
-    ("https://wikipedia.org.evil.example/", False),
-    ("https://coalindia.in/", False),
-])
-def test_untrusted(url, expected):
-    assert untrusted(url) is expected
-
-
-def test_news_matches_subdomains_only():
-    assert news("https://economictimes.indiatimes.com/x")
-    assert not news("https://notindiatimes.com/x")
 
 
 def test_every_registry_entry_with_a_host_has_a_class():

@@ -198,6 +198,13 @@ class TestPublicResearchQuotesThePage:
     def test_a_host_that_only_contains_wikipedia_is_not_wikipedia(self, url):
         assert "Wikipedia" not in (fact_rules.off_page(public_fact(source_url=url), PAGE) or "")
 
+    @pytest.mark.parametrize("url", ["https://in.linkedin.com/company/x", "https://www.zaubacorp.com/company/x"])
+    def test_any_untrusted_host_is_refused(self, url):
+        assert "not a source" in fact_rules.off_page(public_fact(source_url=url), PAGE)
+
+    def test_news_is_not_refused_by_the_deny_list(self):
+        assert fact_rules.off_page(public_fact(source_url="https://www.thehindu.com/udalguri"), PAGE) is None
+
     def test_a_number_the_quote_does_not_hold_is_refused(self):
         assert "every number" in fact_rules.off_page(public_fact(value="21.8%"), PAGE)
 

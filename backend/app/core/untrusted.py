@@ -35,3 +35,7 @@ def untrusted(url: str) -> bool:
 def news(url: str) -> bool:
     host = _host(url)
     return any(_on(host, h) for h in NEWS_HOSTS)
+
+
+def is_wikipedia(url: str) -> bool:
+    return _on(_host(url), "wikipedia.org")
