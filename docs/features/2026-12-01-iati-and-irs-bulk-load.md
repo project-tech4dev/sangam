@@ -24,6 +24,9 @@ rupees; and any US foundation can be looked up by EIN.
 `funders.external_ids`, `funder_activity.amount_original` and `currency` (any ISO code), and `core/fx.py`'s rates,
 RBI's for USD/GBP/EUR/JPY and ECB cross rates through the euro for 28 more.
 
+Also unbuilt: the FCRA "not judged" line for `money_origin = unknown` (M4 of `2026-11-25-funder-types-and-fcra.md`).
+Until it ships, matches with IATI funders carry no FCRA caution.
+
 ## Decision: existing tables for IATI, one new table for the IRS list
 
 | Data | Goes to | Why |
@@ -100,8 +103,10 @@ A Sangam funder whose `external_ids.ein` matches gets "US private foundation · 
 2. **A multi-country project is multiplied by India's share.** Gender at Work's "Power Up Programme" (2020, $1.35M,
    nine countries, India 6%) is stored as $81,180, about ₹60 lakh, with "6% of $1,352,996" in notes. With no
    share given, the full amount is stored.
-3. **`money_origin` stays `unknown`**, per `docs/FCRA.md`. BMZ's match shows "FCRA: whether this funder's money is
-   foreign isn't recorded." until Scout confirms it with a source.
+3. **`money_origin` stays `unknown`**: a guessed origin would put a wrong FCRA line on a real NGO's match, so Scout
+   sets it with a source. Today `matching/rules.py` adds the FCRA item only for `foreign` or `mixed`, so an `unknown`
+   IATI funder such as BMZ shows no FCRA caution. The "not judged" line for `unknown` is unbuilt M4 work in
+   `docs/features/2026-11-25-funder-types-and-fcra.md`, which waits on `docs/FCRA.md`.
 4. **Funder Match counts IATI rows** like any other spend line. Gates's 1,147 India projects become evidence for a
    health NGO's match.
 
