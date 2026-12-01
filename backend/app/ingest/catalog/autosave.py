@@ -54,11 +54,10 @@ async def _same_or_not(row: dict[str, Any], table: str, item: dict[str, Any]) ->
     return f"might be {item['stored_name']} {item['row']}; a person decides. {verdict.reason}", {}
 
 
-def _unlinked_parent(held: list[str]) -> str | None:
-    """A parent Sangam cannot link yet: saving now would drop the link for good, so a person saves it in order."""
-    line = next((h for h in held if h.startswith("parent ") and ("Research the parent" in h or "decides which" in h)),
-                None)
-    return f"its parent is not in Sangam yet; save the parent first. ({line})" if line else None
+def _unsure_parent(held: list[str]) -> str | None:
+    """A parent close to a stored name waits for a person; one Sangam lacks is saved without the link (most never arrive)."""
+    line = next((h for h in held if h.startswith("parent ") and "decides which" in h), None)
+    return f"its parent might be in Sangam under another name; a person decides. ({line})" if line else None
 
 
 async def _plan(row: dict[str, Any]) -> tuple[str | None, dict[str, str], dict[str, Any] | None]:
@@ -73,7 +72,7 @@ async def _plan(row: dict[str, Any]) -> tuple[str | None, dict[str, str], dict[s
             entity = plan.get("entity")
             if entity is not None and entity.get("id") != UNWRITTEN:
                 return f"already in Sangam as {entity['name']} [funder:{entity['id']}].", {}, None
-            if parent := _unlinked_parent(plan.get("held") or []):
+            if parent := _unsure_parent(plan.get("held") or []):
                 return parent, {}, None
             if entity is not None:
                 return None, {}, None
