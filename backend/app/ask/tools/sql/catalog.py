@@ -300,6 +300,7 @@ _TABLES: tuple[Table, ...] = (
             "Only partner lines carry source_type and evidence, and only those written since 0046; older lines an organisation's research added say their tier in notes ('From the organisation's research: <source_type>, <tier>.'). The tier is the strongest source that has written the line, not of every column on it; a 'claimed' partner line is never presented as a confirmed grant.",
             "A partner line whose notes say 'fiscal_year is the year the source was read' (or 'the year the row was recorded') had no stated date: it is NOT dated to that fiscal year, so never count it as that year's grant.",
             "Row security filters this table to the caller: lines with is_public = false are internal and are returned to staff only, so a non-staff total silently excludes them. When an internal line appears in an answer, say it is internal and must not be shown publicly; do not filter it out.",
+            "Lines with source_key 'iati_d_portal' are whole IATI projects, one line each: the amount is the project's lifetime total disbursed (or spent), times India's share when the record gives one, filed under the fiscal year the project started (its end year when it started before FY2015-16). Never read it as that year's spend or sum it into a yearly series; say it is a project total. Notes say 'Finance: grant', 'Finance: loan' (money lent, mostly to the Government of India) or 'Finance type not given'; only 'Finance: grant' is a grant. Never count a loan, or a line whose type is not given (every World Bank line), as a grant an NGO could get.",
         ),
     ),
     Table(
@@ -937,6 +938,25 @@ _TABLES: tuple[Table, ...] = (
             Column("status", "text", note="'deprecated' rows are kept so old links resolve - exclude them from vocabularies", values=('draft', 'active', 'deprecated')),
             Column("replaced_by", "bigint"),
             Column("sort_order", "integer"),
+        ),
+    ),
+    Table(
+        name="us_foundations",
+        description="Every US organisation that e-filed a Form 990-PF (a private foundation's return) in the IRS e-file index, 2022-2026: a lookup by EIN, not funders.",
+        primary_key=('ein',),
+        columns=(
+            Column("ein", "text", note="'NN-NNNNNNN', as funders.external_ids->>'ein' spells it: join on that to say a Sangam funder is a US private foundation"),
+            Column("name", "text", note="as the latest filing gives it, mostly upper case and sometimes with 'C/O' or 'FKA' in it; trigram-indexed, use similarity() for fuzzy matching"),
+            Column("latest_tax_period", "text", note="YYYYMM, the month the latest filed tax year ended"),
+            Column("tax_periods", "text[]", note="every period it filed in the index years"),
+            Column("latest_object_id", "text", note="the IRS ID of the latest filing's XML"),
+            Column("latest_xml_batch_id", "text", note="NULL in the 2022 and 2023 indexes"),
+            Column("source_url", "text", note="the IRS index file the latest filing is listed in"),
+            Column("fetched_at", "timestamp with time zone"),
+        ),
+        defects=(
+            "Says only that an organisation files a 990-PF: no grants, amounts, assets or countries. Never answer whether a foundation funds India, or how much, from this table.",
+            "Only e-filed returns in the 2022-2026 indexes: a foundation that filed on paper, or not since 2022, is missing. Absence is not evidence that an organisation is not a private foundation.",
         ),
     ),
 
