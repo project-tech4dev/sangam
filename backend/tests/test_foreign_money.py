@@ -102,3 +102,24 @@ class TestAnIndiaArmIsNotMergedIntoItsParent:
         assert fields["name"] == "Michael & Susan Dell Foundation" and "parent_name" not in fields
         assert fields["external_ids"] == {"ein": "36-4336415"} and "cin" not in fields
         assert any("India LLP" in r and "not merged" in r for r in report["reasons"])
+
+    def test_researching_the_arm_keeps_the_arm_and_leaves_the_parent_out(self):
+        parent = {"concept": "identity", "name": "Michael & Susan Dell Foundation", "external_ids": {"ein": "36-4336415"},
+                  "source_url": "https://dell.org/990-pf.pdf"}
+        child = {"concept": "identity", "name": "Michael & Susan Dell Foundation India LLP",
+                 "parent_name": "Michael & Susan Dell Foundation", "cin": "AAI-0398",
+                 "source_url": "https://www.zaubacorp.com/x"}
+        report = {"reasons": []}
+        fields, _ = merged_identity([child, parent], "identity", report, ("Michael & Susan Dell Foundation India LLP",))
+        assert fields["name"] == "Michael & Susan Dell Foundation India LLP" and fields["cin"] == "AAI-0398"
+        assert "external_ids" not in fields
+        assert any("parent of the one researched" in r for r in report["reasons"])
+
+    def test_a_parent_spelled_with_and_or_by_an_alias_is_still_the_parent(self):
+        parent = {"concept": "identity", "name": "Michael & Susan Dell Foundation", "aliases": ["MSDF"],
+                  "source_url": "https://dell.org/990-pf.pdf"}
+        for spelling in ("Michael and Susan Dell Foundation", "MSDF"):
+            child = {"concept": "identity", "name": "Dell Foundation India LLP", "parent_name": spelling,
+                     "source_url": "https://www.zaubacorp.com/x"}
+            fields, _ = merged_identity([child, parent], "identity", {"reasons": []})
+            assert fields["name"] == "Michael & Susan Dell Foundation" and "parent_name" not in fields

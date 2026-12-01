@@ -22,6 +22,8 @@ def test_a_filed_record_or_a_funders_own_data_is_readable(url):
 
 @pytest.mark.parametrize(("url", "rule"), [
     ("https://candid.org/research-and-verify-nonprofits/", AccessRule.LICENCE_NEEDED),
+    ("https://www.guidestar.org/profile/13-1684331", AccessRule.LICENCE_NEEDED),
+    ("https://fconline.foundationcenter.org/fdo-search", AccessRule.LICENCE_NEEDED),
     ("https://www.kindora.co/en/funders/ford-foundation", AccessRule.NO_SCRAPING),
 ])
 def test_a_directory_whose_terms_forbid_scraping_is_a_lead_only(url, rule):

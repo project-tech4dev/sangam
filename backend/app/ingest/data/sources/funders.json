@@ -516,6 +516,34 @@
       "robots_checked_at": "2026-12-01"
     },
     {
+      "key": "guidestar",
+      "name": "GuideStar US (Candid)",
+      "host": "guidestar.org",
+      "access_rule": "licence_or_paid_access_needed",
+      "categories": [
+        "funder"
+      ],
+      "yields": [
+        "funder"
+      ],
+      "basis": "A Candid product: the Candid terms of service entry above forbid scraping it, expressly for AI use. A lead only (#492 class 3).",
+      "robots_checked_at": "2026-12-01"
+    },
+    {
+      "key": "foundation_directory",
+      "name": "Foundation Directory Online (Candid)",
+      "host": "fconline.foundationcenter.org",
+      "access_rule": "licence_or_paid_access_needed",
+      "categories": [
+        "funder"
+      ],
+      "yields": [
+        "funder"
+      ],
+      "basis": "A Candid product: the Candid terms of service entry above forbid scraping it, expressly for AI use. A lead only (#492 class 3).",
+      "robots_checked_at": "2026-12-01"
+    },
+    {
       "key": "kindora",
       "name": "Kindora: foundation and grant database",
       "host": "kindora.co",

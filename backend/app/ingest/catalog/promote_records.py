@@ -296,19 +296,32 @@ def _source_rank(f: dict[str, Any]) -> tuple[int, bool]:
     return SOURCE_PRECEDENCE.get(f.get("source_type"), 0), f.get("evidence_tier") == "evidenced"
 
 
+def _keys(f: dict[str, Any]) -> set[str]:
+    """Every spelling a finding goes by: its name and aliases, with '&' read as 'and'."""
+    return {name_key(str(n).replace("&", " and ")) for n in [f.get("name"), *(f.get("aliases") or [])] if n}
+
+
 def merged_identity(
-    findings: list[dict[str, Any]], concept: str, report: dict[str, Any] | None = None
+    findings: list[dict[str, Any]], concept: str, report: dict[str, Any] | None = None,
+    subject: tuple[str | None, ...] = (),
 ) -> tuple[dict[str, Any], dict[str, Any]] | None:
     """Every identity finding as one (fields, anchor): lists unioned, each other field from the strongest source
-    stating it. The anchor is the weakest source a field came from, so the record never outranks a value it holds."""
+    stating it. The anchor is the weakest source a field came from, so the record never outranks a value it holds.
+    `subject` is the names of the organisation being researched: it is never dropped for being a child."""
     ranked = sorted((f for f in findings if f.get("concept") == concept), key=_source_rank, reverse=True)
     reasons = report["reasons"] if report is not None else []
     # An identity whose parent is another identity here is a child (an India office), not this organisation.
-    names = {name_key(n) for f in ranked if (n := f.get("name"))}
-    children = [f for f in ranked if (p := f.get("parent_name")) and name_key(p) in names
-                and name_key(p) != name_key(f.get("name") or "")]
-    reasons.extend(f"{concept}: {f.get('name')!r} is a part of {f['parent_name']!r}, not merged into it "
-                   f"({f.get('source_url')})" for f in children)
+    subject_keys = {name_key(n.replace("&", " and ")) for n in subject if n}
+    parent_of = {id(f): name_key(str(f["parent_name"]).replace("&", " and ")) for f in ranked if f.get("parent_name")}
+    child_ids = {id(f) for f in ranked if id(f) in parent_of and parent_of[id(f)] not in _keys(f)
+                 and any(parent_of[id(f)] in _keys(g) for g in ranked if g is not f)}
+    # When the subject is the child, its parent is the one to leave out.
+    arm = [f for f in ranked if id(f) in child_ids and _keys(f) & subject_keys]
+    parents = {parent_of[id(f)] for f in arm}
+    children = [f for f in ranked if (id(f) in child_ids and f not in arm) or (arm and _keys(f) & parents)]
+    for f in children:
+        why = f"a part of {f['parent_name']!r}" if id(f) in child_ids else "the parent of the one researched"
+        reasons.append(f"{concept}: {f.get('name')!r} is {why}, not merged into it ({f.get('source_url')})")
     ranked = [f for f in ranked if f not in children]
     if not ranked:
         return None
@@ -350,7 +363,7 @@ def merged_identity(
 def funder_from(row: dict[str, Any], findings: list[dict[str, Any]],
                 report: dict[str, Any] | None = None) -> FunderRecord | None:
     """One funder record, from every identity finding and any identifiers saved before 0031."""
-    merged = merged_identity(findings, "identity", report)
+    merged = merged_identity(findings, "identity", report, (row.get("canonical_name"), row.get("entity_name")))
     identity, first = merged if merged else (None, None)
     legacy = [f for f in findings if f["concept"] == "identifier"]
     anchor = first or (legacy[0] if legacy else None)
@@ -421,7 +434,8 @@ def _http_only(url: str | None) -> str | None:
 def org_from(row: dict[str, Any], findings: list[dict[str, Any]],
              report: dict[str, Any] | None = None) -> OrgRecord | None:
     """One org record, the same shape as funder_from; the anchor finding's tier ranks the write."""
-    merged = merged_identity(findings, "org_identity", report)
+    merged = merged_identity(findings, "org_identity", report,
+                             (row.get("canonical_name"), row.get("entity_name")))
     identity, first = merged if merged else (None, None)
     identifiers = [f for f in findings if f["concept"] == "org_identifier"]
     anchor = first or (identifiers[0] if identifiers else None)
