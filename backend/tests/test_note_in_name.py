@@ -19,6 +19,10 @@ NOTES = [
     "Example Trust (IRS name: Larson Example Trust)",
     "Example Foundation (philanthropic arm of the Example Group)",
     "Example Foundation (India, Nepal and Sri Lanka office, New Delhi)",
+    "Example Foundation (CSR Arm of Example Ltd)",
+    "Example Rings Limited (Now Sample Auto Limited)",
+    "Example Global Foundation (Separate from the Indian company)",
+    "Example Foundation (Unit Of Example Ltd)",
 ]
 
 
@@ -41,6 +45,12 @@ NAMES = [
     "National Example for Women (NOW)",
     "Example: Every Child in School",
     "Example Trusts — Sir Example Trust",
+    "Example (Giving Tree)",
+    "Example School (Parent Teacher Association)",
+    "Example (Effective Altruism India)",
+    "Example Club (Related Charities)",
+    "Example Ltd (Global Operations)",
+    "Example Media (NOW Network)",
 ]
 
 

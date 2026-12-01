@@ -149,6 +149,8 @@ _NOTE = re.compile(r";|\b(trading as|formerly|now known|erstwhile|merger with|me
 _NOTE_IN_BRACKETS = re.compile(
     r"\([^()]*(:|\boffice,|\b(renamed|separate|operations|merger|effective|registered as|now|parent|giving|entity|filer"
     r"|related|distinct|(arm|wing|unit|division) of|CSR (arm|wing|division|unit))\b)[^()]*\)"
+    # A note may open with a capital: "(Now Y Limited)", "(CSR Arm of Y)". Only as the first word, never all caps.
+    r"|\(\s*(CSR )?(Now|Renamed|Separate|Merger|Registered [Aa]s|(Arm|Wing|Unit|Division) [Oo]f)\b"
 )
 NOTE_IN_NAME = ("is a name with a note in it. Give the name alone, as the source prints it; a former or trading "
                 "name goes in aliases on its own, and the note goes in the summary.")

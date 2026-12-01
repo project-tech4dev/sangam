@@ -665,6 +665,7 @@ class TestSaveResearch:
     async def test_a_note_in_the_canonical_name_is_refused_before_it_becomes_a_slug(self, saving):
         out = await self.save(research(canonical_name="Example Foundation (CSR arm; separate trust)"))
         assert out.startswith("REFUSED, nothing saved: canonical_name") and "aliases" in out, out
+        assert self.run.refusals == 1 and self.run.saved is None
         assert saving.conn.sql("INSERT INTO entity_research") == []
 
     async def test_outside_a_run_it_says_so(self):

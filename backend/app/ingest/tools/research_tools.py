@@ -361,6 +361,7 @@ async def save_research(
     if current is None:
         return _NO_RUN.format("save_research")
     if note_in_name(canonical_name):
+        current.refusals += 1  # a refusal for what the name holds, so it counts toward moving to the strong model
         return f"REFUSED, nothing saved: canonical_name {canonical_name!r} {NOTE_IN_NAME}"
     head = {"entity_name": entity_name, "canonical_name": canonical_name, "entity_kind": entity_kind,
             "website": website, "status": status, "stopped_reason": stopped_reason, "summary": summary,
