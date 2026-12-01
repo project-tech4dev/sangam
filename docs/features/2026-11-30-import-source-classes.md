@@ -46,7 +46,8 @@ record_findings        shape checked only                   + code stamps source
                                                               a class the model sends is overwritten
 
 save_research          any finding answers its field         claimed findings do not answer their field:
-                       (Wikipedia's too)                      save refused until class 1/2 or a gap
+                       (Wikipedia's too); an open field       the save gives it a not_reached gap naming the
+                       becomes a not_reached gap (#531)       third-party source; a later run looks again
                        a finding deletes its gap             a claimed finding never deletes its gap
                        aggregator → claimed, NGOs only       + Wikipedia money refused, funders too
 
@@ -62,15 +63,19 @@ promote to tables      holds Give.do / GuideStar only        holds every class 3
 
 ### How a URL gets its class (first match wins)
 
-1. staff sheet (`staff-sources.sangam.invalid`) → 2
-2. host on the shared deny list → 3
-3. host has a registry entry with `source_class` → that value
+1. a private Sangam URL (staff sheet, Doc Vault) → 2
+2. host on the shared deny list, or on its news list (national news sites) → 3
+3. host has registry entries with `source_class` → the weakest of them (a trusted entry never vouches for an
+   aggregator sharing its host)
 4. host ends `.gov.in` or `.nic.in` → 1 (so a PSU's own `.gov.in` site stays 1)
-5. host is the organisation's own domain or a subdomain → 2
-6. anything else → 2
+5. host is the funder's own domain or its parent company's, or a subdomain → 2
+6. anything else → 3; but a `partner` finding from an unknown host is 2 (the recipient's own report)
 
-The own domain comes from the catalog's saved website, or from the identity finding's `website` during the run.
-Findings recorded before it was known are re-stamped.
+Trust is earned. The registry lists no national news site, so a looser default would let a news article or a blog
+answer a field. The parent's domain is there because a foundation's CSR spend is often only in its parent
+company's annual report. The own domains come from the catalog (`funders.website`, and the parent's through
+`parent_id`), or from the identity finding's `website` during the run; findings recorded before it was known are
+re-stamped.
 
 ### One deny list
 
@@ -90,22 +95,24 @@ Each agent reads the list in its own way:
 ### Example
 
 ```
-indiacsr.in: "Coal India CSR spend FY24 ₹500 cr"   → class 3, saved as claimed, field still open
-save_research                                       → refused: csr_spend FY2023-24 has no finding and no gap
-Coal India annual report, CSR annexure: "₹517 cr"   → class 2, replaces the claimed copy → save accepted
-  (or) nothing official found                       → gap "annual report and csr.gov.in read; not stated",
-                                                      claimed ₹500 cr kept beside it, shown as Claimed
+Run 1   indiacsr.in: "Coal India CSR spend FY24 ₹500 cr"  → class 3, saved as claimed
+        save_research                                     → field still open, so the save writes a not_reached
+                                                            gap: "only a third-party source states it (indiacsr.in)"
+        (or) Scout read the annual report and csr.gov.in  → its own gap "read; not stated"; claimed ₹500 cr kept
+Run 2   top-up reads the annual report, CSR annexure: "₹517 cr"
+                                                          → class 2, replaces the claimed copy, field answered
 ```
 
 ## 4. Decisions
 
 | Question | Decision | Why |
 |---|---|---|
-| A value found only in class 3 | claimed, field stays open (follows #492, not the skill's "never cite") | keeps the lead for staff and pushes the researcher to the filing; refusing loses the lead, labelling only changes nothing |
-| An unknown host | class 2 | class 3 needs a positive match; otherwise every grantee's partner page would be claimed |
+| A value found only in class 3 | claimed, field stays open (follows #492, not the skill's "never cite") | keeps the lead for staff and sends a later run to the filing; refusing loses the lead, labelling only changes nothing |
+| How a claimed-only field is followed up | the save writes it a `not_reached` gap (PR #531 removed save refusals: 58 of 60 sampled refusals only bought an unchecked gap) | the push to the filing comes from the next run, not a refusal in this one |
+| An unknown host | class 3, except for a `partner` finding (2) | news and blogs cannot be listed in advance; a grantee's own report naming its funder is evidence of the grant |
 | Claimed values in the funder profile and Funder Match | held at promotion | the funder tables have no claimed marker; adding one is a migration (later) |
 | Old Wikipedia findings | class computed when shown | retags them with no data write |
-| The NGO path that tags from `evidence_tier` | unchanged | already ranks NGO sources |
+| The NGO path that tags from `evidence_tier` | unchanged; the class 3 rules apply to funder findings only (M1) | for an NGO, a sentence on its own web page is tier `claimed`, so reusing that tier as "not found" would empty nearly every NGO field |
 | The source order itself | stays data: the skill and registry | other funder types arrive as #492's registry entries (M2) |
 
 **Open, for review:**
@@ -113,6 +120,10 @@ Coal India annual report, CSR annexure: "₹517 cr"   → class 2, replaces the 
    sources (the issue's proposal).
 2. The pilot baseline: the 27 Nov batch (free, but it predates PR #510's link fix) or a fresh run of the same 50
    on `master` (~$60).
+3. Does a claimed-only field start a top-up by itself? Since #531, a gap the save wrote (`not_reached`,
+   "Not recorded by the researcher.") waits for a run started for something else (`saved.worth_a_run`).
+   Recommended: yes for claimed-only fields. Their gap names the third-party source, so `worth_a_run` counts it:
+   a claimed CSR spend is worth a run, an untouched `lenses` field is not. The cost is more top-ups.
 
 ## 5. What changes, by area
 
@@ -143,6 +154,8 @@ costs money):
 | Money fields backed only by class 3 | not measured | 0 |
 | Wikipedia money facts | not measured | 0 |
 | Gaps per funder | measure | no large rise (giving up instead of searching) |
+| CSR spend left claimed although an official copy was readable | measure | low; else add the host to the registry |
+| Funders not created because their identity is claimed-only | measure | low |
 | Cost per funder / minutes per researcher | ~$1.19 / 7.5 | about the same |
 
 Once #448's answer sheet exists, the same runs are scored right / wrong / missed / made up, so that more facts found
