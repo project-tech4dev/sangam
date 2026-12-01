@@ -1,4 +1,4 @@
-.PHONY: help up down logs wiki wiki-update wiki-fix wiki-preview seed locations-seed taxonomy-seed graph-seed match pool-load pool-worker source-check calls-pull calls-match news-pull news-visibility news-seed smoke client-docs staff-source db-clean db-reset db-backup db-upgrade \
+.PHONY: help up down logs wiki wiki-update wiki-fix wiki-preview seed locations-seed taxonomy-seed graph-seed match funder-data pool-load pool-worker source-check calls-pull calls-match news-pull news-visibility news-seed smoke client-docs staff-source db-clean db-reset db-backup db-upgrade \
         db-init-remote db-push-remote migrate migrate-status psql db-url checkpoint-sizes prune-checkpoints audit-review \
         dev-backend dev-frontend frontend-reinstall evals
 
@@ -133,6 +133,11 @@ graph-seed:  ## Build the Neo4j graph from Postgres (needs OPENAI_API_KEY)
 
 match:  ## Save a Funder Match run for every org, or ORG=<slug>
 	$(COMPOSE) run --rm --no-deps backend python -m app.matching.run $(if $(ORG),--org $(ORG))
+
+funder-data:  ## MCA CSR figures, activity themes, then Funder Match; STEPS=mca,themes,match FUNDER= ORG= OUT=<dir>; dry run unless APPLY=1
+	$(COMPOSE) run --rm --no-deps $(if $(OUT),-v "$(abspath $(OUT)):/out") backend python -m app.ingest.funder_data.run \
+		$(if $(STEPS),--steps $(STEPS)) $(if $(FUNDER),--funder $(FUNDER)) $(if $(ORG),--org $(ORG)) \
+		$(if $(OUT),--out /out) $(if $(APPLY),--apply)
 
 pool-load:  ## Load FILE=<funder_pool_load.csv> into funder_pool; safe to rerun, never resets a row's progress
 	$(if $(FILE),,$(error FILE is required: make pool-load FILE=/path/to/funder_pool_load.csv))

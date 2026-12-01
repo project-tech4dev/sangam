@@ -224,6 +224,18 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   an `unknown` value answers no topic gap, and a yearly gap never reopens a year the record holds. A fact whose
   sentence is still on its own page is never removed, whatever a gap page says.
 
+### Funder data refresh (`make funder-data`)
+
+- **Three steps, in order, each runnable alone** (`app/ingest/funder_data/run.py`, `STEPS=`): MCA figures, activity
+  themes, then Funder Match, since match reads both. Run by hand for now; a schedule belongs to #513.
+- **MCA figures win unless they conflict badly** (`mca.decide`): a gap is filled, a figure within 2x or off by a unit
+  is replaced, anything else is held back for a person (`OUT=` writes them). A company two funders claim, or a
+  foundation matched only to its parent, is skipped. An existing row keeps its own source columns; `notes` say what MCA filled or replaced.
+- **Themes come from the database's own tree**, so a code the model invents never resolves; a theme outside the line's
+  domain is refused. A line it cannot place is noted and not asked again. Confirmed lines are never touched, and
+  funder tags it adds are `secondary`, inferred, `tagged_by = 'activity-classifier'`.
+- **A dry run never pays the model for the whole catalog**: it counts the lines, and asks only with `FUNDER=`.
+
 ### Funder pool worker
 
 - **One process researches the pool, and the settings rows are its only switch.** `app/ingest/pool/worker.py` rereads
