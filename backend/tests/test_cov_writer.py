@@ -360,3 +360,38 @@ async def test_a_reviewed_type_survives_a_reimport(db):
                           source_name="r", fetched_at=NOW, content_hash="h", extractor_version="v")
     await writer_funder.write_funder(db, record, Match("exact", fid))
     assert (await one(db, "SELECT funder_type FROM funders WHERE id = %s", fid))["funder_type"] == "government"
+
+
+async def test_a_money_origin_update_stores_the_url_that_stated_it(db):
+    name = f"Zz Misereor Origin {tag()}"
+    fid = await funder(db, name)
+    record = FunderRecord(name=name, money_origin="foreign", money_origin_source="https://www.misereor.org/about",
+                          source_url="https://x.example.org", source_name="r", fetched_at=NOW, content_hash="h",
+                          extractor_version="v")
+    status, _, changes = await writer_funder.write_funder(db, record, Match("exact", fid))
+    row = await one(db, "SELECT money_origin, profile FROM funders WHERE id = %s", fid)
+    assert status == "updated" and "money_origin" in changes and row["money_origin"] == "foreign"
+    assert row["profile"]["money_origin_source"] == "https://www.misereor.org/about"
+
+
+async def test_a_money_origin_with_no_url_updates_the_value_and_leaves_the_profile(db):
+    name = f"Zz Origin No Url {tag()}"
+    fid = await funder(db, name)
+    record = FunderRecord(name=name, money_origin="domestic", source_url="https://x.example.org", source_name="r",
+                          fetched_at=NOW, content_hash="h", extractor_version="v")
+    await writer_funder.write_funder(db, record, Match("exact", fid))
+    row = await one(db, "SELECT money_origin, profile FROM funders WHERE id = %s", fid)
+    assert row["money_origin"] == "domestic" and "money_origin_source" not in row["profile"]
+
+
+async def test_a_reviewed_money_origin_survives_a_reimport_but_an_unknown_one_is_filled(db):
+    name = f"Zz Reviewed Origin {tag()}"
+    fid = await funder(db, name, money_origin="foreign")
+    await db.execute("""UPDATE funders SET profile = profile || '{"funder_type_reviewed": true}' WHERE id = %s""", (fid,))
+    record = FunderRecord(name=name, money_origin="domestic", source_url="https://x.example.org", source_name="r",
+                          fetched_at=NOW, content_hash="h", extractor_version="v")
+    await writer_funder.write_funder(db, record, Match("exact", fid))
+    assert (await one(db, "SELECT money_origin FROM funders WHERE id = %s", fid))["money_origin"] == "foreign"
+    await db.execute("UPDATE funders SET money_origin = 'unknown' WHERE id = %s", (fid,))
+    await writer_funder.write_funder(db, record, Match("exact", fid))
+    assert (await one(db, "SELECT money_origin FROM funders WHERE id = %s", fid))["money_origin"] == "domestic"

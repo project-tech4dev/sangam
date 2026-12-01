@@ -197,6 +197,16 @@ OURS: dict[str, frozenset[str]] = {
     "identity": frozenset({"funder_group"}),
 }
 
+# A column whose own value list would offer a researcher something the save refuses.
+RESEARCH_VALUES: dict[tuple[str, str], tuple[tuple[str, ...], str]] = {
+    ("identity", "money_origin"): (
+        ("domestic", "foreign", "mixed"),
+        ("only when a source says so, never inferred from where the funder or its parent is based; "
+         "otherwise record a gap, not a value. An Indian office of a foreign foundation, or a foreign-controlled "
+         "Indian company, is a gap too (docs/FCRA.md)"),
+    ),
+}
+
 
 @dataclass(frozen=True, slots=True)
 class Expected:
@@ -434,12 +444,13 @@ def expected_fields(concept: str) -> tuple[Expected, ...]:
             if name not in NAMED_AS:
                 continue
             name = NAMED_AS[name]
+        values, note = RESEARCH_VALUES.get((concept, name), (column.values, column.note))
         out.append(
             Expected(
                 name=name,
                 type="text" if name in NAMED_AS.values() else column.type,
-                note=column.note,
-                values=column.values,
+                note=note,
+                values=values,
                 required=name in required,
             )
         )

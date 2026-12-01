@@ -86,6 +86,8 @@ async def write_funder(
         if existing["funder_type"] and (existing["type_reviewed"] or proposed["funder_type"] == "other"):
             # A type reviewed by hand is kept, and 'other' (nothing fitted) never replaces a real one.
             proposed["funder_type"] = None
+        if existing["type_reviewed"] and existing["money_origin"] != "unknown":
+            proposed["money_origin"] = None  # a hand-reviewed FCRA value is kept, like the type
         changes = diff_row({c: existing[c] for c in FUNDER_UPDATABLE}, proposed)
         if changes and gate and gate.on_change(
             "funders", {"name": existing["name"]}, dict(existing), changes, proposed

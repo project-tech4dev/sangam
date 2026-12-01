@@ -275,7 +275,8 @@ class IdentityFinding(FindingBase, Tagged):
         default=None,
         description="foreign only when this source says the money comes from outside India, domestic only when it "
                     "says the money is Indian, mixed when it says both. Never inferred from the funder's country or "
-                    "its parent's; when no source says, record a gap, not a value",
+                    "its parent's; when no source says, record a gap, not a value. An Indian office of a foreign "
+                    "foundation, or a foreign-controlled Indian company, is a gap too",
     )
     website: str | None = None
     parent_name: str | None = Field(

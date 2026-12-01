@@ -98,6 +98,8 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 - **The person makes every choice but one.** `choose_sources` comes before any read, and `RunSources` refuses a read
   outside it; `run_import_now` and every catalog-writer `promote_research` pause too. The exception is saving a new
   organisation, below.
+- **`money_origin` is researched only from a cited source.** Never inferred from the funder's or its parent's country; no
+  source means a gap, and a gap never turns a known value back to `unknown` ([FCRA](FCRA.md)).
 - **A new organisation saves itself; anything a person must judge waits.** `AutoSave` (supervisor middleware) runs
   `catalog/autosave.py` as each researcher returns: a funder or NGO Sangam already holds, a close name, one whose parent
   Sangam cannot link yet (saving first would drop the link for good), or a save that
@@ -256,6 +258,9 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
 - **CSR-1 follows the money, not the funder's type.** It is a check only when `funders.india_csr` is true; NULL is a
   "Not judged" line, and Pitch step 1 still asks it but a No stops the proposal only when `india_csr` is true. A US
   company foundation is `csr_foundation` with `india_csr = false`, so it is never asked.
+- **FCRA follows `funders.money_origin`, which is provisional.** `foreign` or `mixed` adds the FCRA check; `unknown` is a
+  "Not judged" line, never a pass; Scout sets it only from a cited source, never from where the funder is based
+  ([FCRA](FCRA.md)).
 - **A saved run is written by the people responsible for the org** — staff, or the org's admins and stewards — and no
   role may update or delete one.
 

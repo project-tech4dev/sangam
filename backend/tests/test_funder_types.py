@@ -98,3 +98,11 @@ def test_money_origin_promotes_with_the_url_that_stated_it():
     rec = funder_from(row, [plain, _money("foreign")], {"reasons": [], "held": []})
     assert (rec.money_origin, rec.money_origin_source) == ("foreign", "https://www.misereor.org/about")
     assert funder_from(row, [plain], {"reasons": [], "held": []}).money_origin is None
+
+
+def test_the_goal_list_offers_only_the_money_origins_a_finding_may_save():
+    from app.ingest.research.expectations import expected_fields
+
+    goal = next(f for f in expected_fields("identity") if f.name == "money_origin")
+    assert goal.values == ("domestic", "foreign", "mixed")
+    assert "never inferred" in goal.note and "gap" in goal.note
