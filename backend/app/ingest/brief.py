@@ -53,7 +53,8 @@ def _place(f: dict[str, Any]) -> str | None:
     return ", ".join(bits) or None
 
 
-_EVIDENCE = frozenset({"concept", "evidence", "source_url", "source_name", "confidence", "basis", "page"})
+_EVIDENCE = frozenset({"concept", "evidence", "source_url", "source_name", "confidence", "basis", "page",
+                       "source_class"})
 
 
 def _join(*bits: Any) -> str:

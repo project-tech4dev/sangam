@@ -287,7 +287,7 @@ _IDENTITY_LISTS = ("aliases", *TAG_KINDS)
 
 
 _IDENTITY_META = frozenset({"concept", "evidence", "source_url", "source_name", "confidence", "basis", "page",
-                            "source_type", "evidence_tier", "tag_note"})
+                            "source_type", "evidence_tier", "tag_note", "source_class"})
 
 
 def _source_rank(f: dict[str, Any]) -> tuple[int, bool]:

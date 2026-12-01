@@ -148,7 +148,8 @@ def quoted_only(research: EntityResearch) -> list[str]:
     """Numbers a finding's quote states that no field of the save carries, e.g. '23,686 villages'."""
     carried: set[float] = set()
     for f in research.findings:
-        _numbers({k: v for k, v in f.model_dump().items() if k not in ("evidence", "source_url", "page")}, carried)
+        _numbers({k: v for k, v in f.model_dump().items()
+                  if k not in ("evidence", "source_url", "page", "source_class")}, carried)
     for u in research.unplaced:
         _numbers(u.value, carried)
     out: list[str] = []

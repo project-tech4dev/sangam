@@ -17,7 +17,7 @@ from app.ingest.research.finding_types import to_inr
 # A finding's bookkeeping, as opposed to what it says.
 _META = {"concept", "evidence", "source_url", "source_name", "confidence", "basis", "source_type",
          "evidence_tier", "as_of", "aliases", "check_method", "notes", "domain", "theme", "classified_by",
-         "classification_note", "designation", "is_ongoing", "fiscal_year"}
+         "classification_note", "designation", "is_ongoing", "fiscal_year", "source_class"}
 _ACRONYMS = {"csr": "CSR", "cin": "CIN", "pan": "PAN", "fcra": "FCRA", "url": "URL", "fy": "FY",
              "rfp": "RFP", "ngo": "NGO", "cso": "CSO", "12a": "12A", "80g": "80G", "inr": "", "id": "ID"}
 _NOT_MONEY = ("pct", "percent", "share", "ratio", "lat", "lon", "count", "months", "year")

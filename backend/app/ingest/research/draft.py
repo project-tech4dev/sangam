@@ -16,6 +16,7 @@ from app.ingest.brief import fact_key
 from app.ingest.research import source_guards
 from app.ingest.research.finding_types import FINDING_MODELS, YEARLY
 from app.ingest.research.findings import Gap, Unplaced
+from app.ingest.research.source_class import domain, stamp
 
 # Problems named per refused item, so one bad finding never buries the rest.
 LINES_PER_ITEM = 4
@@ -36,6 +37,8 @@ class Draft:
     record: dict[str, Any] | None = None
     # The saved research this run tops up, from research_goals: only its pages answer ALREADY READ.
     slug: str | None = None
+    # The organisation's site and its parent's: a page there is its own word (class 2).
+    own_domains: list[str] = field(default_factory=list)
 
 
 # One per launched researcher; ChosenSources opens it beside snapshots.collecting().
@@ -110,7 +113,7 @@ def _put(items: list[dict[str, Any]], item: dict[str, Any], key: Any) -> None:
 # One page can hold two of these under one key (a mailbox and a helpline), so the quote tells them apart.
 _BY_QUOTE = frozenset({"contact"})
 # What a finding says beyond its key; two that differ here under one key may be two facts, not a correction.
-_META = frozenset({"evidence", "source_url", "confidence", "page", "basis", "notes"})
+_META = frozenset({"evidence", "source_url", "confidence", "page", "basis", "notes", "source_class"})
 
 
 def _finding_key(f: dict[str, Any]) -> tuple:
@@ -172,6 +175,13 @@ def _one(kind: str, i: int, item: Any) -> tuple[dict[str, Any] | None, list[str]
     return stored, [f"{kind}[{i}] `{k}`" for k in dropped], None
 
 
+def _learn_own_domains(draft: Draft) -> None:
+    for f in draft.findings:
+        site = domain(f.get("website")) if f.get("concept") in ("identity", "org_identity") else ""
+        if site and site not in draft.own_domains:
+            draft.own_domains.append(site)
+
+
 def record(draft: Draft, findings: Any, gaps: Any, unplaced: Any) -> str:
     """Adds each valid item to the draft and names only the refused ones, so only those are sent again."""
     accepted = {"findings": 0, "gaps": 0, "unplaced": 0}
@@ -196,6 +206,8 @@ def record(draft: Draft, findings: Any, gaps: Any, unplaced: Any) -> str:
                 replaced.append(label(stored))
             _put(target, stored, key)
             accepted[kind] += 1
+    _learn_own_domains(draft)
+    stamp(draft.findings, draft.own_domains)
     out = [(f"Recorded {accepted['findings']} findings, {accepted['gaps']} gaps, {accepted['unplaced']} unplaced. "
             f"This run holds {len(draft.findings)} findings, {len(draft.gaps)} gaps, {len(draft.unplaced)} unplaced; "
             "nothing recorded needs sending again.")]
