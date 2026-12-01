@@ -27,6 +27,7 @@ from app.ingest.brief import CARRIED, fact_key, merge_findings, publish, rows_fo
 from app.ingest.caller import scope, staff_only
 from app.ingest.catalog.promote import org_match
 from app.ingest.catalog.promote_records import MERGEABLE
+from app.ingest.catalog.rows import NOTE_IN_NAME, note_in_name
 from app.ingest.catalog.writer import slugify
 from app.ingest.reading import snapshots
 from app.ingest.reading.access import check_url
@@ -349,7 +350,7 @@ async def save_research(
         status: 'complete' if you answered the questions; 'partial' with stopped_reason if the run ran out;
             'not_found' if the sources have nothing; 'wrong_entity' if what you found is another organisation.
         summary: a few sentences, factual, no judgement.
-        canonical_name: as the strongest source writes it.
+        canonical_name: the name alone, as the strongest source writes it; a note goes in the summary.
         website: the organisation's own site.
         stopped_reason: REQUIRED for 'partial' and 'wrong_entity': why research ended where it did.
         goals: what you set out to find, from research_goals, one line each.
@@ -359,6 +360,8 @@ async def save_research(
     current = draft.CURRENT.get()
     if current is None:
         return _NO_RUN.format("save_research")
+    if note_in_name(canonical_name):
+        return f"REFUSED, nothing saved: canonical_name {canonical_name!r} {NOTE_IN_NAME}"
     head = {"entity_name": entity_name, "canonical_name": canonical_name, "entity_kind": entity_kind,
             "website": website, "status": status, "stopped_reason": stopped_reason, "summary": summary,
             "goals": goals or [], "years": years or [], "sources_read": sources_read or []}
