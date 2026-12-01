@@ -306,8 +306,7 @@ def merged_identity(
     subject: tuple[str | None, ...] = (),
 ) -> tuple[dict[str, Any], dict[str, Any]] | None:
     """Every identity finding as one (fields, anchor): lists unioned, each other field from the strongest source
-    stating it. The anchor is the weakest source a field came from, so the record never outranks a value it holds.
-    `subject` is the names of the organisation being researched: it is never dropped for being a child."""
+    stating it; `subject` names the organisation researched, which is never dropped as a child."""
     ranked = sorted((f for f in findings if f.get("concept") == concept), key=_source_rank, reverse=True)
     reasons = report["reasons"] if report is not None else []
     # An identity whose parent is another identity here is a child (an India office), not this organisation.
