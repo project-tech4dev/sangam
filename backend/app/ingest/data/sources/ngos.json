@@ -13,7 +13,8 @@
         "org"
       ],
       "basis": "robots.txt allows all paths. Node is a project partner, so confirm reuse with them as a courtesy even though the rules permit it.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 3
     },
     {
       "key": "guidestar_india",
@@ -34,7 +35,8 @@
       "allowed_query": {
         "keyword": null,
         "page_no": null
-      }
+      },
+      "source_class": 3
     },
     {
       "key": "guidestar_india_site",
@@ -48,7 +50,8 @@
         "org"
       ],
       "basis": "robots.txt allows all paths (re-read 2026-10-08), but Sangam reads GuideStar India only through its public search method (guidestar_india, on guidestarindia.frappe.cloud), where every value is labelled an aggregator's claim; a profile page read here would not be. A person may read a profile by hand and cite it.",
-      "robots_checked_at": "2026-10-08"
+      "robots_checked_at": "2026-10-08",
+      "source_class": 3
     },
     {
       "key": "ngo_websites",
@@ -62,7 +65,8 @@
         "org"
       ],
       "basis": "A class of sites, not one host: read each NGO's robots.txt and terms before crawling. Cohort NGOs can also give consent directly.",
-      "robots_checked_at": null
+      "robots_checked_at": null,
+      "source_class": null
     },
     {
       "key": "ngo_annual_reports",
@@ -76,7 +80,8 @@
         "org"
       ],
       "basis": "Public PDFs published on each NGO's own site, so that host's robots.txt governs. Download politely and one host at a time.",
-      "robots_checked_at": null
+      "robots_checked_at": null,
+      "source_class": null
     },
     {
       "key": "give_do",
@@ -93,7 +98,8 @@
       "robots_checked_at": "2026-10-08",
       "allowed_paths": [
         "/discover/"
-      ]
+      ],
+      "source_class": 3
     },
     {
       "key": "ngo_darpan",
@@ -108,7 +114,8 @@
         "org"
       ],
       "basis": "Every public search is gated by an image CAPTCHA that tooling cannot solve, and robots.txt answered 503 from outside India. A person must look each record up.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 1
     },
     {
       "key": "fcra_online",
@@ -123,7 +130,8 @@
         "org"
       ],
       "basis": "robots.txt answered 503 from outside India, so its rules are unknown from here and automated access is unestablished. Manual lookup is allowed.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 1
     },
     {
       "key": "income_tax_exemptions",
@@ -137,7 +145,8 @@
         "org"
       ],
       "basis": "robots.txt answered 403 from outside India, so whether automated access is permitted cannot be established. Manual lookup by name or PAN is allowed.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 1
     },
     {
       "key": "mca21",
@@ -151,7 +160,8 @@
         "org"
       ],
       "basis": "Master data search is CAPTCHA-gated and robots.txt answered 403 from outside India. A person must look up CIN and Section 8 status by hand.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 1
     },
     {
       "key": "mca_csr1_registry",
@@ -165,7 +175,8 @@
         "org"
       ],
       "basis": "No public search for CSR-1 was found and the host answers 403 to robots.txt from outside India. Take the number from the NGO's own certificate instead.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 1
     },
     {
       "key": "mca_implementing_agency_master",
@@ -179,7 +190,8 @@
         "org"
       ],
       "basis": "Same host rule as the other MCA CDM products: robots.txt disallows automated access. Manual export from an Indian network is allowed.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 1
     },
     {
       "key": "csr_exchange",
@@ -194,7 +206,8 @@
         "org"
       ],
       "basis": "robots.txt answered 503 from outside India, so automated access is unestablished. Manual lookup of implementing agencies and proposed projects is allowed.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 1
     },
     {
       "key": "dataful_ngo",
@@ -208,7 +221,8 @@
         "org"
       ],
       "basis": "robots.txt allows /datasets, but downloads need a login and a paid plan. A written licence is needed before any of it appears in the open layer.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 3
     },
     {
       "key": "ffrh_ngo_datasets",
@@ -222,7 +236,8 @@
         "org"
       ],
       "basis": "Shared by FFRH for this project. Public release of any CSO fact from it needs that CSO's consent under the DPDP Act.",
-      "robots_checked_at": null
+      "robots_checked_at": null,
+      "source_class": null
     },
     {
       "key": "cso_vault_uploads",
@@ -236,7 +251,8 @@
         "org"
       ],
       "basis": "Documents an organisation uploads about itself. Use is governed by that CSO's consent under the DPDP Act, and the files stay private by default.",
-      "robots_checked_at": null
+      "robots_checked_at": null,
+      "source_class": null
     },
     {
       "key": "org_grant_intelligence",
@@ -255,7 +271,8 @@
       "robots_checked_at": "2026-10-08",
       "allowed_paths": [
         "/project-tech4dev/org-grant-intelligence/414cd6968765bcfff758632797dcbb8d00363ab2/"
-      ]
+      ],
+      "source_class": 3
     },
     {
       "key": "org_grant_intelligence_index",
@@ -278,7 +295,8 @@
       ],
       "allowed_query": {
         "ref": "414cd6968765bcfff758632797dcbb8d00363ab2"
-      }
+      },
+      "source_class": 3
     },
     {
       "key": "org_grant_intelligence_github",
@@ -297,7 +315,8 @@
       "robots_checked_at": null,
       "governs_paths": [
         "/project-tech4dev/org-grant-intelligence"
-      ]
+      ],
+      "source_class": 3
     },
     {
       "key": "org_grant_intelligence_jsdelivr",
@@ -316,7 +335,8 @@
       "robots_checked_at": null,
       "governs_paths": [
         "/gh/project-tech4dev/org-grant-intelligence"
-      ]
+      ],
+      "source_class": 3
     },
     {
       "key": "social_stock_exchange",
@@ -330,7 +350,8 @@
         "org"
       ],
       "basis": "Neither the robots rules nor the terms have been read, and the register is used to learn what disclosures exist rather than as a data source.",
-      "robots_checked_at": null
+      "robots_checked_at": null,
+      "source_class": null
     },
     {
       "key": "ngo_social_accounts",
@@ -345,7 +366,8 @@
         "org"
       ],
       "basis": "LinkedIn permits crawling only under written whitelist approval, and the other platforms require their own APIs. A person may read and enter a fact by hand.",
-      "robots_checked_at": null
+      "robots_checked_at": null,
+      "source_class": null
     }
   ]
 }
