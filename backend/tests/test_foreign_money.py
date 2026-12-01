@@ -161,6 +161,13 @@ class TestAnIndiaArmIsNotMergedIntoItsParent:
         assert fields["name"] == "Michael & Susan Dell Foundation India LLP" and fields["cin"] == "AAI-0398"
         assert "external_ids" not in fields
 
+    def test_researching_the_middle_of_a_chain_keeps_it_and_leaves_out_its_parent_and_its_arm(self):
+        grand = {"concept": "identity", "name": "Dell Global", "external_ids": {"ein": "36-4336415"}, "source_url": "https://a.org"}
+        mid = {"concept": "identity", "name": "Dell Asia", "parent_name": "Dell Global", "cin": "AAI-1", "source_url": "https://b.org"}
+        arm = {"concept": "identity", "name": "Dell India LLP", "parent_name": "Dell Asia", "cin": "AAI-2", "source_url": "https://c.org"}
+        fields, _ = merged_identity([grand, arm, mid], "identity", {"reasons": []}, ("Dell Asia",))
+        assert fields["name"] == "Dell Asia" and fields["cin"] == "AAI-1" and "external_ids" not in fields
+
     def test_a_parent_spelled_with_and_or_by_an_alias_is_still_the_parent(self):
         parent = {"concept": "identity", "name": "Michael & Susan Dell Foundation", "aliases": ["MSDF"],
                   "source_url": "https://dell.org/990-pf.pdf"}

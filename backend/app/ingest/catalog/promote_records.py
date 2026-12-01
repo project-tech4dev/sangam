@@ -317,16 +317,31 @@ def merged_identity(
     names = [name_key(n.replace("&", " and ")) for n in subject if n]
     chosen = next((k for k in names if any(k in _keys(f) for f in ranked)), None)
     mine = [f for f in ranked if chosen in _keys(f)]
-    parent_is_subject = any(_keys(f) & {parent_of[i] for i in child_ids} for f in mine)
-    if child_ids and names and not mine:
-        reasons.append(f"{concept}: the researched name matches no identity finding, so none was left out as a child")
-        child_ids = set()
-    # Researching the arm leaves its parent out; researching the parent leaves its children out.
-    arm = [] if parent_is_subject else [f for f in mine if id(f) in child_ids]
-    parents = {parent_of[id(f)] for f in arm}
-    children = [f for f in ranked if (id(f) in child_ids and f not in arm) or (arm and _keys(f) & parents)]
+    up: list[dict[str, Any]] = []
+    down: list[dict[str, Any]] = []
+    if not names:
+        down = [f for f in ranked if id(f) in child_ids]
+    elif not mine:
+        if child_ids:
+            reasons.append(f"{concept}: the researched name matches no identity finding, so none was left out as a child")
+    else:  # Researching one leaves out everything above it (its parents) and below it (its arms).
+        others = [f for f in ranked if all(f is not m for m in mine)]
+
+        def reach(linked: Any) -> list[dict[str, Any]]:
+            found: list[dict[str, Any]] = []
+            todo = list(mine)
+            while todo:
+                f = todo.pop()
+                new = [g for g in others if all(g is not x for x in found) and linked(f, g)]
+                found += new
+                todo += new
+            return found
+
+        up = reach(lambda f, g: id(f) in parent_of and parent_of[id(f)] not in _keys(f) and parent_of[id(f)] in _keys(g))
+        down = reach(lambda f, g: id(g) in parent_of and parent_of[id(g)] not in _keys(g) and parent_of[id(g)] in _keys(f))
+    children = up + [f for f in down if all(f is not x for x in up)]
     for f in children:
-        why = f"a part of {f['parent_name']!r}" if id(f) in child_ids else "the parent of the one researched"
+        why = "the parent of the one researched" if any(f is x for x in up) else f"a part of {f['parent_name']!r}"
         reasons.append(f"{concept}: {f.get('name')!r} is {why}, not merged into it ({f.get('source_url')})")
     ranked = [f for f in ranked if f not in children]
     if not ranked:
