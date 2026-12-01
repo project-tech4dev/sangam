@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import SimpleNamespace
 from typing import Any
 
+from app.ingest.reading.registry import url_host
 from app.ingest.research.expectations import concepts_for, expected_fields, filled, recent_fiscal_years
 from app.ingest.research.finding_types import YEARLY
 from app.ingest.research.findings import EntityResearch
-from app.ingest.research.source_guards import is_private_source
+from app.ingest.research.source_guards import claimed, is_private_source
 
 # Identity fields every complete save answers; a note or a timestamp is not a field of its own.
 _IDENTITY = {"identity", "org_identity"}
@@ -60,15 +61,19 @@ class Hole:
     program: str | None = None
     # A yearly concept with nothing at all: one gap per year, since a gap for every year is never closed by one.
     years: tuple[str, ...] = ()
+    # (fiscal year, host) where only a third party states it: the researcher looked, so it is not UNRECORDED.
+    claimed: tuple[tuple[str | None, str], ...] = ()
 
     def __str__(self) -> str:
         return self.line
 
     def gaps(self) -> list[dict[str, Any]]:
         # A programme's themes gap names it, which is how unanswered() matches it to the programme.
-        detail = f"{self.program!r}: {UNRECORDED}" if self.program else UNRECORDED
+        unlooked = f"{self.program!r}: {UNRECORDED}" if self.program else UNRECORDED
+        hosts = dict(self.claimed)
         return [{"concept": self.concept, "field": self.field, "fiscal_year": year, "reason": "not_reached",
-                 "detail": detail} for year in (self.years or (self.fiscal_year,))]
+                 "detail": f"Only a third-party source states it: {hosts[year]}." if year in hosts else unlooked}
+                for year in (self.years or (self.fiscal_year,))]
 
 
 def written_by_save(gap: dict[str, Any]) -> bool:
@@ -98,14 +103,28 @@ def holes(entity_kind: str, years: list[str], findings: list[Any], gaps: list[An
     return missing
 
 
+def _naming_third_parties(hole: Hole, third: list[Any]) -> Hole:
+    pairs = []
+    for year in hole.years or (hole.fiscal_year,):
+        source = next((f.source_url for f in third if f.concept == hole.concept
+                       and (year is None or getattr(f, "fiscal_year", None) == year)
+                       and (hole.field is None or filled(getattr(f, hole.field, None)))), None)
+        if source:
+            pairs.append((year, url_host(source)))
+    return replace(hole, claimed=tuple(pairs)) if pairs else hole
+
+
 def unanswered(research: EntityResearch, held: list[dict[str, Any]] | None = None) -> list[Hole]:
     """What a save reporting findings leaves with neither a finding nor a gap; not_found and wrong_entity have none.
     `held` is what earlier days' research found, which answers a field as well as this run's finding."""
     if research.status not in ("complete", "partial") or research.entity_kind == "unknown":
         return []
-    findings, gaps = research.findings, research.gaps
+    findings, gaps, kind = research.findings, research.gaps, research.entity_kind
     years = research.years or list(recent_fiscal_years())
-    missing = holes(research.entity_kind, years, [*findings, *stored(held)], gaps)
+    third = [f for f in findings if claimed(f.model_dump(), kind)]
+    answers = [f for f in findings if not claimed(f.model_dump(), kind)]
+    earlier = stored([h for h in held or [] if not claimed(h, kind)])
+    missing = [_naming_third_parties(h, third) for h in holes(kind, years, [*answers, *earlier], gaps)]
     themes_gaps = [g.detail.lower() for g in gaps if g.concept == "program" and g.field == "themes"]
     untagged: set[str] = set()  # the same programme from two sources is one hole
     private = False
