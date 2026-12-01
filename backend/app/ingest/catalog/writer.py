@@ -364,7 +364,9 @@ async def upsert(
         if verdict in ("ask", "skip"):
             return ("asked" if verdict == "ask" else "skipped"), {}
         if verdict == "update":
-            return await _rename_into(conn, table, candidate, key, updatable, proposed, document_id, gate)
+            return await _rename_into(
+                conn, table, candidate, key, updatable, proposed, document_id, gate, clear
+            )
         if gate.plan:
             return "added", {}
 
@@ -404,7 +406,7 @@ async def upsert(
 
 async def _rename_into(
     conn: Any, table: str, row_id: int, key: dict[str, Any], updatable: tuple[str, ...],
-    proposed: dict[str, Any], document_id: int | None, gate: Gate,
+    proposed: dict[str, Any], document_id: int | None, gate: Gate, clear: tuple[str, ...] = (),
 ) -> tuple[str, dict]:
     """A person said the close match is this row: give it the researched key, then the values.
 
@@ -433,12 +435,15 @@ async def _rename_into(
         return "held", {"reason": gate.items[-1]["reason"]}
     wanted = {**target, **proposed}
     changes = diff_row(existing, wanted)
+    for c in clear:
+        if wanted.get(c) is None and existing[c] is not None:
+            changes[c] = {"old": plain(existing[c]), "new": None}
     if not changes:
         return "matched", {}
     sets = ", ".join(f"{c} = %s" for c in changes)
     await conn.execute(
         f"UPDATE {table} SET {sets}, document_id = coalesce(document_id, %s) WHERE id = %s",
-        (*[wanted[c] for c in changes], document_id, row_id),
+        (*[wanted.get(c) for c in changes], document_id, row_id),
     )
     return "updated", changes
 
