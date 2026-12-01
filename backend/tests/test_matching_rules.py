@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+import pytest
+
 from app.matching import rubric
 from app.matching.match import match
 from app.matching.rules import (
@@ -235,6 +237,17 @@ class TestChecks:
         st, _, not_judged = states(org(), funder_type="csr_foundation", india_csr=None)
         assert "csr1" not in st
         assert "CSR Form 1: whether this funder's money counts as Indian CSR isn't recorded." in not_judged
+
+    @pytest.mark.parametrize("funder_type", ["government", "hni", "private_foundation", "international_agency"])
+    def test_unknown_india_csr_is_not_asked_of_a_type_that_cannot_be_csr(self, funder_type):
+        st, _, not_judged = states(org(), funder_type=funder_type, india_csr=None)
+        assert "csr1" not in st
+        assert not any("CSR Form 1" in n for n in not_judged)
+
+    @pytest.mark.parametrize("funder_type", [None, "other"])
+    def test_unknown_india_csr_is_asked_of_an_untyped_funder(self, funder_type):
+        _, _, not_judged = states(org(), funder_type=funder_type, india_csr=None)
+        assert any("CSR Form 1" in n for n in not_judged)
 
     def test_a_foreign_company_foundation_is_not_asked_for_csr1(self):
         st, _, not_judged = states(org(), funder_type="csr_foundation", india_csr=False, money_origin="foreign")

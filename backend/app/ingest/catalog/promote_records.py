@@ -33,7 +33,6 @@ from app.ingest.catalog.rows import (
     current_funder_type,
     fiscal_year_of,
     http_url,
-    india_csr_for,
     legacy_india_csr,
     normalise_cin,
 )
@@ -355,9 +354,8 @@ def funder_from(row: dict[str, Any], findings: list[dict[str, Any]],
             funder_type=ident.get("funder_type"),
             website=ident.get("website") or row.get("website")
             or (_with_scheme(domains[0]) if domains else None),
-            india_csr=legacy_india_csr(ident.get("funder_type"), ident["section_135_bound"])
-            if "section_135_bound" in ident
-            else india_csr_for(ident.get("funder_type"), ident.get("india_csr"), ident.get("money_origin")),
+            india_csr=ident["india_csr"] if "india_csr" in ident
+            else legacy_india_csr(ident.get("funder_type"), ident.get("section_135_bound")),
             money_origin=ident.get("money_origin"),
             money_origin_source=ident.get("money_origin_source"),
             parent_name=ident.get("parent_name"),

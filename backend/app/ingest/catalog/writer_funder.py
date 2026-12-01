@@ -9,6 +9,7 @@ from app.ingest.catalog.matcher import Match
 from app.ingest.catalog.rows import (
     FunderCsrYearRecord,
     FunderRecord,
+    new_funder_india_csr,
     shape_period,
 )
 from app.ingest.catalog.writer import (
@@ -113,6 +114,7 @@ async def write_funder(
         )
         return "updated", match.entity_id, changes
 
+    proposed["india_csr"] = new_funder_india_csr(rec.funder_type, rec.india_csr)
     if gate:
         gate._item(5, "funders", {"name": rec.name}, outcome="planned" if gate.plan else "written",
                    new={c: plain(v) for c, v in proposed.items() if v is not None and c not in NOT_FACTS})
@@ -127,7 +129,7 @@ async def write_funder(
             "source_name, fetched_at, as_of, content_hash, extractor_version) "
             "VALUES (%s, %s, %s, %s, %s, coalesce(%s, 'unknown'), %s::jsonb, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
             "%s, %s, 'placeholder', %s, %s, %s, %s, %s, %s) RETURNING id",
-            (slug, rec.name, rec.funder_type, rec.website, rec.india_csr, rec.money_origin,
+            (slug, rec.name, rec.funder_type, rec.website, proposed["india_csr"], rec.money_origin,
              json.dumps({"money_origin_source": rec.money_origin_source} if rec.money_origin_source else {}),
              parent_id, rec.cin,
              new_aliases([], rec.aliases, rec.name), rec.intake_mode, rec.funds_external,

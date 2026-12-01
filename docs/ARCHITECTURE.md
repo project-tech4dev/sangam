@@ -256,7 +256,8 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
 - **Theme compares the taxonomy tree**, not Darpan's sector tags; the grain shared and the funder's focus set the points.
 - **Hiding a match is team-wide** and keyed by org and funder, not by run, so it survives a re-run and can be restored.
 - **CSR-1 follows the money, not the funder's type.** It is a check only when `funders.india_csr` is true; NULL is a
-  "Not judged" line, and Pitch step 1 still asks it but a No stops the proposal only when `india_csr` is true. A US
+  "Not judged" line for a corporate or untyped funder (any other type is not asked), and Pitch step 1 asks it on
+  the same terms but a No stops the proposal only when `india_csr` is true. A US
   company foundation is `csr_foundation` with `india_csr = false`, so it is never asked.
 - **FCRA follows `funders.money_origin`, which is provisional.** `foreign` or `mixed` adds the FCRA check; `unknown` is a
   "Not judged" line, never a pass; Scout sets it only from a cited source, never from where the funder is based

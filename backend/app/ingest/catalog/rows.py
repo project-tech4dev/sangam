@@ -218,16 +218,15 @@ def current_funder_type(v: Any) -> str | None:
 
 
 def legacy_india_csr(funder_type: Any, bound: bool | None) -> bool | None:
-    """An old brief's section_135_bound as india_csr, the way 0070 mapped stored rows."""
-    if current_funder_type(funder_type) in ("csr_company", "csr_foundation"):
-        return None if bound is False else True
+    """An old brief's section_135_bound as india_csr: a corporate funder's false is unknown again, as in 0070."""
+    if bound is False and current_funder_type(funder_type) in ("csr_company", "csr_foundation"):
+        return None
     return bound
 
 
-def india_csr_for(funder_type: Any, india_csr: bool | None, money_origin: Any) -> bool | None:
-    """A new Indian corporate funder is Section 135 money unless a source says otherwise, as 0070 set stored rows."""
-    if india_csr is None and current_funder_type(funder_type) in ("csr_company", "csr_foundation") \
-            and money_origin != "foreign":
+def new_funder_india_csr(funder_type: Any, india_csr: bool | None) -> bool | None:
+    """A new corporate funder with no finding is assumed Section 135 money; an existing row never gets this guess."""
+    if india_csr is None and current_funder_type(funder_type) in ("csr_company", "csr_foundation"):
         return True
     return india_csr
 
