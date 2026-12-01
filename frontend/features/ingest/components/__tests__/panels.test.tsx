@@ -291,7 +291,7 @@ describe("ImportThreads", () => {
 
 describe("ScoutRail", () => {
   const access = { staff: false, stewardOf: ["A"], orgs: [{ slug: "a", name: "A" }] };
-  const base = { sources: EMPTY_SOURCES, onSources: vi.fn(), readFrom: null, access, vaultFiles: [], staff: null };
+  const base = { sources: EMPTY_SOURCES, onSources: vi.fn(), onSheetsListed: vi.fn(), readFrom: null, access, vaultFiles: [], staff: null };
 
   it("asks for sources before a research task starts", () => {
     const { rerender } = render(<ScoutRail {...base} started={false} task={null} />);
