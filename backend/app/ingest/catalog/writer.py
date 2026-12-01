@@ -342,9 +342,10 @@ CLASSIFICATION = ("domain_tag_id", "theme_tag_id", "classified_by", "classificat
 
 async def upsert(
     conn: Any, table: str, key: dict[str, Any], updatable: tuple[str, ...],
-    proposed: dict[str, Any], document_id: int | None,
+    proposed: dict[str, Any], document_id: int | None, clear: tuple[str, ...] = (),
 ) -> tuple[str, dict]:
-    """Find the row by its natural key, then insert or diff-update it.
+    """Find the row by its natural key, then insert or diff-update it. A column in `clear` is set to NULL
+    when the proposal leaves it NULL and the row holds a value, for columns that must change together.
 
     Table and column names come from the module constants above, never from a
     caller; only values are parameterised.
@@ -380,6 +381,9 @@ async def upsert(
         return "added", {c: {"old": None, "new": plain(v)} for c, v in zip(cols, values, strict=True)}
 
     changes = diff_row(dict(existing), proposed)
+    for c in clear:
+        if proposed.get(c) is None and existing[c] is not None:
+            changes[c] = {"old": plain(existing[c]), "new": None}
     if not changes:
         if gate:
             gate.same += 1

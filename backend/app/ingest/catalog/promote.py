@@ -35,6 +35,7 @@ from app.ingest.catalog.promote_records import (
     csr_years_from,
     funder_from,
     guarded,
+    hold_foreign_years,
     legacy_grants,
     org_from,
     settle,
@@ -299,7 +300,7 @@ async def _promote_funder(
             if f["concept"] == "document":
                 settle(report, f, {"state": "written"})
     years = {f["fiscal_year"]: f for f in findings if f["concept"] == "csr_year"}
-    for year_record in csr_years_from(row, findings):
+    for year_record in csr_years_from(row, hold_foreign_years(report, findings)):
         state, _ = await write_csr_year(
             conn, year_record, funder_id, docs.get(year_record.source_url)
         )
