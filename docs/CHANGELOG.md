@@ -146,6 +146,7 @@ Which PR brought each remaining migration: `0011`–`0019` #58 · `0020` #61 · 
 - 2026-11-30 · (unmerged) · Scout's Done screen says under each name what the automatic save did: "Saved automatically", or "Held:" and why; a person's later save replaces the hold (`CoverageOut.auto_save`).
 - 2026-12-01 · (unmerged) · A funder whose parent Sangam lacks is saved automatically without the parent link instead of held; one whose parent resembles a stored name still waits.
 - 2026-12-01 · #534 · Scout starts with public websites, Sangam's library and, for staff, every listed team spreadsheet ticked (`DEFAULT_SOURCES`, `withSheets`); the Doc Vault is never pre-ticked. The sheets are ticked once per chat, so an untick survives a task switch.
+- 2026-12-02 · (unmerged) · A note in a researched name is refused (`rows.note_in_name`): an identity finding's `name` at `record_findings` and `save_research`'s `canonical_name`, which also sets the slug. Eight production funders had been named, and slugged, after such notes, e.g. "X (CSR wing)".
 
 ## Funder Match and the taxonomy
 
