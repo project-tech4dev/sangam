@@ -322,6 +322,15 @@ class IdentityFinding(FindingBase, Tagged):
             )
         return cin
 
+    @model_validator(mode="before")
+    @classmethod
+    def _old_flag(cls, data: Any, info: ValidationInfo) -> Any:
+        """A brief saved before 0070 holds section_135_bound, which is india_csr under its old name."""
+        if stored(info) and isinstance(data, dict) and "section_135_bound" in data:
+            data = {k: v for k, v in data.items() if k != "section_135_bound"} | {
+                "india_csr": data.get("india_csr", data["section_135_bound"])}
+        return data
+
     @model_validator(mode="after")
     def _band_is_the_right_way_round(self) -> IdentityFinding:
         lo, hi = self.grant_size_min, self.grant_size_max

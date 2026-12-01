@@ -76,7 +76,7 @@ def api(client_for):
 
 
 def test_new_work_carries_the_match_and_the_funders_form():
-    match = {"id": 5, "score": 62, "run_at": NOW, "india_csr": True,
+    match = {"id": 5, "score": 62, "run_at": NOW, "funder_type": "csr_company", "india_csr": True,
              "detail": {"criteria": [], "not_judged": []}}
     form = {"id": 40, "source_url": "https://tata.example/form.pdf", "fetched_at": NOW}
     work = route.new_work(match, form, "Jan Sahas")
@@ -138,7 +138,7 @@ async def test_create_starts_step_one_from_the_saved_match(api, monkeypatch):
         return {"id": 7, "name": "Jan Sahas", "may_read": True, "may_run": True}
 
     async def match_for(pool, org_id, funder_id):
-        return {"id": 5, "score": 62, "run_at": NOW, "india_csr": False,
+        return {"id": 5, "score": 62, "run_at": NOW, "funder_type": "csr_company", "india_csr": False,
                 "detail": {"criteria": [], "not_judged": []}}
 
     async def funder_form(pool, funder_id):

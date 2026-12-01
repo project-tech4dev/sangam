@@ -23,7 +23,16 @@ _SHOWN = 15
 
 def stored(items: Any) -> list[SimpleNamespace]:
     """Saved findings or gaps (dicts) read the way the contract reads this run's models."""
-    return [SimpleNamespace(**{**dict.fromkeys(("concept", "fiscal_year", "field")), **i}) for i in items or []]
+    return [SimpleNamespace(**{**dict.fromkeys(("concept", "fiscal_year", "field")), **_current_names(i)})
+            for i in items or []]
+
+
+def _current_names(item: dict[str, Any]) -> dict[str, Any]:
+    """A brief saved before 0070 answers india_csr under its old name, as a value or as a gap's field."""
+    if "section_135_bound" in item:
+        item = {k: v for k, v in item.items() if k != "section_135_bound"} | {
+            "india_csr": item.get("india_csr", item["section_135_bound"])}
+    return item | {"field": "india_csr"} if item.get("field") == "section_135_bound" else item
 
 
 def spread(gaps: list[dict[str, Any]], years: list[str]) -> list[dict[str, Any]]:

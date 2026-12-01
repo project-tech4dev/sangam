@@ -18,6 +18,8 @@ AUDIT_DOC_TYPES = frozenset({"audited_financials", "audit_report", "financial_st
 HELD = frozenset({"registered", "provisional"})
 LAPSED = frozenset({"cancelled", "expired", "suspended", "surrendered"})
 INDIA = "India"
+# Types whose money may be Section 135 CSR without a recorded answer; any other type with NULL india_csr is not asked.
+CSR_POSSIBLE = frozenset({"csr_company", "csr_foundation", "other", "", None})
 # Relief, administration and unlabelled spend land here, so sharing it says nothing about fit.
 CATCH_ALL_DOMAIN = "domain-others"
 # check key -> (label, what to do about it)
@@ -341,7 +343,7 @@ def checks(org: OrgProfile, funder: FunderProfile, *, today: date) -> tuple[list
     # CSR-1 follows the money, not the type: a foreign company's foundation is typed csr_foundation too.
     if funder.india_csr:
         states["csr1"] = _credential("csr1", org, today)
-    elif funder.india_csr is None:
+    elif funder.india_csr is None and funder.funder_type in CSR_POSSIBLE:
         not_judged.append("CSR Form 1: whether this funder's money counts as Indian CSR isn't recorded.")
     if funder.money_origin in ("foreign", "mixed"):
         states["fcra"] = _credential("fcra", org, today)

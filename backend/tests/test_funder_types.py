@@ -4,7 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.ingest.catalog.promote_records import funder_from
-from app.ingest.catalog.rows import FunderRecord
+from app.ingest.catalog.rows import FunderRecord, new_funder_india_csr
 from app.ingest.research.finding_types import IdentityFinding
 
 PROV = {"source_url": "https://x.example.org", "source_name": "r", "fetched_at": datetime(2026, 11, 25, tzinfo=UTC),
@@ -53,7 +53,7 @@ def test_a_real_type_from_a_weaker_source_beats_other_from_a_stronger_one():
 
 
 @pytest.mark.parametrize("funder_type, bound, india_csr", [
-    ("corporate_csr", True, True), ("corporate_foundation", False, None), ("csr_company", None, True),
+    ("corporate_csr", True, True), ("corporate_foundation", False, None), ("csr_company", None, None),
     ("private_foundation", False, False), ("international_agency", None, None),
 ])
 def test_a_brief_saved_before_0070_maps_its_flag_as_0065_did(funder_type, bound, india_csr):
@@ -65,15 +65,43 @@ def test_a_brief_saved_before_0070_maps_its_flag_as_0065_did(funder_type, bound,
     assert funder_from(row, [old], {"reasons": [], "held": []}).india_csr is india_csr
 
 
-@pytest.mark.parametrize("funder_type, india_csr, money_origin, promoted", [
-    ("csr_company", None, None, True), ("csr_foundation", None, "foreign", None),
-    ("csr_foundation", False, None, False), ("private_foundation", None, None, None),
-])
-def test_a_new_corporate_funder_is_india_csr_unless_a_source_says_otherwise(funder_type, india_csr, money_origin,
-                                                                            promoted):
+def test_promote_keeps_a_sourced_india_csr_and_guesses_nothing():
     row = {"slug": "bharat-forge", "canonical_name": "Bharat Forge", "entity_name": "Bharat Forge", "website": None,
            "researched_at": datetime(2026, 11, 30, tzinfo=UTC)}
-    new = {"concept": "identity", "name": "Bharat Forge", "funder_type": funder_type, "india_csr": india_csr,
-           "money_origin": money_origin, "source_url": "https://www.bharatforge.com", "source_name": "Bharat Forge",
-           "confidence": "high", "evidence": "Bharat Forge reports its CSR spend in its annual report each year."}
-    assert funder_from(row, [new], {"reasons": [], "held": []}).india_csr is promoted
+    base = {"concept": "identity", "name": "Bharat Forge", "funder_type": "csr_company",
+            "source_url": "https://www.bharatforge.com", "source_name": "Bharat Forge", "confidence": "high",
+            "evidence": "Bharat Forge reports its CSR spend in its annual report each year."}
+    made = {v: funder_from(row, [{**base, "india_csr": v}], {"reasons": [], "held": []}).india_csr
+            for v in (True, False, None)}
+    assert made == {True: True, False: False, None: None}
+
+
+@pytest.mark.parametrize("funder_type, india_csr, expected", [
+    ("csr_company", None, True), ("corporate_foundation", None, True), ("csr_foundation", False, False),
+    ("private_foundation", None, None), (None, None, None),
+])
+def test_a_new_corporate_funder_with_no_finding_is_assumed_india_csr(funder_type, india_csr, expected):
+    assert new_funder_india_csr(funder_type, india_csr) is expected
+
+
+_OLD_IDENTITY = {"concept": "identity", "name": "TCS", "funder_type": "csr_company", "section_135_bound": True,
+                 "source_url": "https://www.tcs.com", "source_name": "TCS", "confidence": "high",
+                 "evidence": "TCS spends its CSR obligation under Section 135 of the Companies Act."}
+
+
+def test_a_brief_saved_before_0070_still_answers_india_csr_for_the_contract():
+    from app.ingest.research.contract import holes
+    from app.ingest.research.contract import stored as read
+
+    def open_fields(findings, gaps):
+        return {h.field for h in holes("funder", ["FY2024-25"], read(findings), read(gaps))}
+    assert "india_csr" not in open_fields([_OLD_IDENTITY], [])
+    gap = {"concept": "identity", "field": "section_135_bound", "reason": "not_stated", "detail": "none"}
+    assert "india_csr" not in open_fields([{k: v for k, v in _OLD_IDENTITY.items() if k != "section_135_bound"}], [gap])
+
+
+def test_a_stored_identity_with_the_old_flag_validates_but_a_new_one_is_refused():
+    kept = IdentityFinding.model_validate(_OLD_IDENTITY, context={"stored": True})
+    assert kept.india_csr is True
+    with pytest.raises(ValidationError):
+        IdentityFinding.model_validate(_OLD_IDENTITY)
