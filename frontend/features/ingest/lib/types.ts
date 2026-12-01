@@ -73,7 +73,7 @@ export type ResearchRecord = {
 export type CoverageCell = {
   year: string | null;
   /** "found", or why not. */
-  status: "found" | "not_attempted" | "not_stated" | "blocked" | "not_written";
+  status: "found" | "not_attempted" | "not_stated" | "blocked" | "not_written" | "claimed";
   detail: string;
 };
 
