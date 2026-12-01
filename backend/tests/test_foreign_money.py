@@ -126,6 +126,17 @@ class TestAnIndiaArmIsNotMergedIntoItsParent:
         assert fields["cin"] == "AAI-0398" and fields["external_ids"] == {"ein": "36-4336415"}
         assert any("matches no identity finding" in r for r in report["reasons"])
 
+    def test_researching_the_parent_keeps_it_when_the_arm_lists_the_typed_name_as_an_alias(self):
+        parent = {"concept": "identity", "name": "Michael & Susan Dell Foundation", "external_ids": {"ein": "36-4336415"},
+                  "source_url": "https://dell.org/990-pf.pdf"}
+        child = {"concept": "identity", "name": "Michael & Susan Dell Foundation India LLP", "aliases": ["MSDF"],
+                 "parent_name": "Michael & Susan Dell Foundation", "cin": "AAI-0398",
+                 "source_url": "https://www.zaubacorp.com/x"}
+        fields, _ = merged_identity([child, parent], "identity", {"reasons": []},
+                                    ("Michael & Susan Dell Foundation", "MSDF"))
+        assert fields["name"] == "Michael & Susan Dell Foundation" and fields["external_ids"] == {"ein": "36-4336415"}
+        assert "cin" not in fields
+
     def test_a_parent_spelled_with_and_or_by_an_alias_is_still_the_parent(self):
         parent = {"concept": "identity", "name": "Michael & Susan Dell Foundation", "aliases": ["MSDF"],
                   "source_url": "https://dell.org/990-pf.pdf"}

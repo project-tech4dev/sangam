@@ -317,8 +317,9 @@ def merged_identity(
     if child_ids and subject_keys and not any(_keys(f) & subject_keys for f in ranked):
         reasons.append(f"{concept}: the researched name matches no identity finding, so none was left out as a child")
         child_ids = set()
-    # When the subject is the child, its parent is the one to leave out.
-    arm = [f for f in ranked if id(f) in child_ids and _keys(f) & subject_keys]
+    # When the subject is the child, its parent is the one to leave out; a matching non-child means the parent is it.
+    parent_is_subject = any(id(f) not in child_ids and _keys(f) & subject_keys for f in ranked)
+    arm = [] if parent_is_subject else [f for f in ranked if id(f) in child_ids and _keys(f) & subject_keys]
     parents = {parent_of[id(f)] for f in arm}
     children = [f for f in ranked if (id(f) in child_ids and f not in arm) or (arm and _keys(f) & parents)]
     for f in children:
