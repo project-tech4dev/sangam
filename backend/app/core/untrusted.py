@@ -9,6 +9,12 @@ UNTRUSTED_HOSTS: tuple[str, ...] = (
     "zaubacorp.com", "tofler.in", "sustainabilityreports.com",
 )
 
+NEWS_HOSTS: tuple[str, ...] = (
+    "indiatimes.com", "business-standard.com", "livemint.com", "thehindu.com", "thehindubusinessline.com",
+    "hindustantimes.com", "financialexpress.com", "moneycontrol.com", "ndtv.com", "indianexpress.com",
+    "news18.com", "deccanherald.com", "yourstory.com",
+)
+
 
 def _host(url: str) -> str:
     try:
@@ -24,3 +30,8 @@ def _on(host: str, root: str) -> bool:
 def untrusted(url: str) -> bool:
     host = _host(url)
     return any(_on(host, h) for h in UNTRUSTED_HOSTS)
+
+
+def news(url: str) -> bool:
+    host = _host(url)
+    return any(_on(host, h) for h in NEWS_HOSTS)
