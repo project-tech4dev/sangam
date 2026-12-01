@@ -362,16 +362,16 @@ async def test_a_reviewed_type_survives_a_reimport(db):
     assert (await one(db, "SELECT funder_type FROM funders WHERE id = %s", fid))["funder_type"] == "government"
 
 
-async def test_a_money_origin_update_stores_the_url_that_stated_it(db):
-    name = f"Zz Misereor Origin {tag()}"
+async def test_a_researched_money_origin_updates_the_funder_with_its_source(db):
+    name = f"Zz Oak {tag()}"
     fid = await funder(db, name)
-    record = FunderRecord(name=name, money_origin="foreign", money_origin_source="https://www.misereor.org/about",
+    record = FunderRecord(name=name, money_origin="foreign", money_origin_source="https://oak.example.org/about",
                           source_url="https://x.example.org", source_name="r", fetched_at=NOW, content_hash="h",
                           extractor_version="v")
     status, _, changes = await writer_funder.write_funder(db, record, Match("exact", fid))
-    row = await one(db, "SELECT money_origin, profile FROM funders WHERE id = %s", fid)
-    assert status == "updated" and "money_origin" in changes and row["money_origin"] == "foreign"
-    assert row["profile"]["money_origin_source"] == "https://www.misereor.org/about"
+    row = await one(db, "SELECT money_origin, profile->>'money_origin_source' AS src FROM funders WHERE id = %s", fid)
+    assert status == "updated" and changes["money_origin"]["new"] == "foreign"
+    assert row == {"money_origin": "foreign", "src": "https://oak.example.org/about"}
 
 
 async def test_a_money_origin_with_no_url_updates_the_value_and_leaves_the_profile(db):
