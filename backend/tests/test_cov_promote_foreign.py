@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from app.ingest.catalog.promote import promote
+from app.ingest.catalog.writer import Gate
 from tests.test_cov_promote import finding, funder, money, one, research, tag
 
 pytestmark = pytest.mark.integration
@@ -82,3 +83,42 @@ async def test_an_ein_another_funder_holds_is_not_written(db):
     assert any(f"[funder:{other}]" in h for h in report["held"])
     assert (await one(db, "SELECT external_ids FROM funders WHERE id = %s", report["entity"]["id"]))[
         "external_ids"] == {}
+
+
+async def test_a_foreign_csr_year_is_held_not_written_with_no_amounts(db):
+    name = f"Zz Year Foundation {tag()}"
+    report = await promote(db, await research(db, name, [
+        identity(name),
+        finding("csr_year", "https://zz-foreign.example.org/report", fiscal_year="FY2023-24", total_spent=usd(1_000_000)),
+    ]))
+    assert report["csr_years"] == []
+    assert any("csr_year FY2023-24" in h and "USD" in h for h in report["held"])
+    assert await one(db, "SELECT 1 FROM funder_csr_years WHERE funder_id = %s", report["entity"]["id"]) is None
+
+
+async def test_a_rupee_figure_later_ends_the_foreign_pair_with_its_amount(db):
+    name = f"Zz Pair Foundation {tag()}"
+    line = {"fiscal_year": "FY2024-25", "partner_name": "Zz Pair Partner", "project_name": "Libraries"}
+    first = await promote(db, await research(db, name, [
+        identity(name), finding("partner", "https://zz-foreign.example.org/grants", amount=usd(200_000), **line)]))
+    await promote(db, await research(db, name, [
+        identity(name), finding("partner", "https://zz-foreign.example.org/grants", amount=money(0.5), **line)]))
+    stored = await one(db, "SELECT amount, amount_original, currency FROM funder_activity WHERE funder_id = %s",
+                       first["entity"]["id"])
+    assert (float(stored["amount"]), stored["amount_original"], stored["currency"]) == (5_000_000, None, None)
+
+
+async def test_a_confirmed_close_match_ends_the_foreign_pair_with_its_rupee_amount(db):
+    name = f"Zz Rename Foundation {tag()}"
+    url = "https://zz-foreign.example.org/grants"
+    line = {"fiscal_year": "FY2024-25", "partner_name": "Zz Rename Partner"}
+    first = await promote(db, await research(db, name, [
+        identity(name), finding("partner", url, amount=usd(200_000), project_name="Rural Libraries", **line)]))
+    fid = first["entity"]["id"]
+    findings = [identity(name), finding("partner", url, amount=money(0.5), project_name="Rural Library", **line)]
+    asked = await promote(db, await research(db, name, findings, slug=f"zz-ask-{tag()}"), gate=Gate())
+    question = next(q for q in asked["questions"] if q["table"] == "funder_activity")
+    await promote(db, await research(db, name, findings, slug=f"zz-upd-{tag()}"),
+                  gate=Gate({question["id"]: "update"}))
+    stored = await one(db, "SELECT amount, amount_original, currency FROM funder_activity WHERE funder_id = %s", fid)
+    assert (float(stored["amount"]), stored["amount_original"], stored["currency"]) == (5_000_000, None, None)

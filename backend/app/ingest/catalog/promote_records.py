@@ -467,6 +467,21 @@ def org_from(row: dict[str, Any], findings: list[dict[str, Any]],
         return None
 
 
+def hold_foreign_years(report: dict[str, Any], findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The findings without any csr_year that has a foreign figure: a year row has no column for one, so it is held."""
+    kept = []
+    for f in findings:
+        foreign = next((v for v in f.values() if isinstance(v, dict) and v.get("currency", "INR") != "INR"), None)
+        if f.get("concept") != "csr_year" or foreign is None:
+            kept.append(f)
+            continue
+        why = (f"csr_year {f.get('fiscal_year')}: {foreign.get('text')} is in {foreign['currency']}, "
+               f"and only grant, spend and programme lines convert to INR.")
+        report["held"].append(why)
+        settle(report, f, {"state": "held", "reason": why})
+    return kept
+
+
 def csr_years_from(row: dict[str, Any], findings: list[dict[str, Any]]) -> list[FunderCsrYearRecord]:
     """One record per fiscal year. Each finding already names its own columns."""
     name = row["canonical_name"] or row["entity_name"]

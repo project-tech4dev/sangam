@@ -123,3 +123,29 @@ class TestAnIndiaArmIsNotMergedIntoItsParent:
                      "source_url": "https://www.zaubacorp.com/x"}
             fields, _ = merged_identity([child, parent], "identity", {"reasons": []})
             assert fields["name"] == "Michael & Susan Dell Foundation" and "parent_name" not in fields
+
+
+class TestForeignFiguresStayVisible:
+    """A foreign figure has no INR in the brief or a review card, so it is shown as the source printed it."""
+
+    USD = {"value": 200_000, "unit": "as_printed", "currency": "USD", "text": "$200,000"}
+
+    def test_the_brief_prints_it_with_its_currency(self):
+        from app.ingest.brief import _money
+
+        assert _money(self.USD) == "$200,000 (USD)"
+
+    def test_a_review_card_shows_it_as_text_not_rupees(self):
+        from app.ingest.catalog.review import _fact
+
+        assert _fact("amount", self.USD) == {"label": "Amount", "value": "$200,000 (USD)", "money": False}
+
+    def test_a_csr_year_with_a_foreign_figure_is_held_with_its_reason(self):
+        from app.ingest.catalog.promote_records import hold_foreign_years
+
+        year = {"concept": "csr_year", "fiscal_year": "FY2023-24", "total_spent": self.USD,
+                "source_url": "https://x.example.org"}
+        rupees = {**year, "fiscal_year": "FY2022-23", "total_spent": {"value": 1, "unit": "crore", "text": "Rs 1 cr"}}
+        report: dict = {"held": []}
+        assert hold_foreign_years(report, [year, rupees]) == [rupees]
+        assert "csr_year FY2023-24: $200,000 is in USD" in report["held"][0]

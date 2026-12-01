@@ -7,6 +7,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from app.ask.tools.sql.catalog import CATALOG
+from app.ingest.brief import foreign_text
 from app.ingest.reading import vault
 from app.ingest.reading.staff_sources import SOURCE_URL_PREFIX
 from app.ingest.research.coverage import CONCEPT_OF_WRITTEN
@@ -77,7 +78,10 @@ def _fact(key: str, v: Any) -> dict[str, Any] | None:
     """One value as a labelled fact. Amounts are INR numbers, for the frontend's one formatter."""
     if isinstance(v, dict):
         inr = to_inr(v)
-        return {"label": words(key), "value": inr, "money": True} if inr is not None else None
+        if inr is not None:
+            return {"label": words(key), "value": inr, "money": True}
+        shown = foreign_text(v)
+        return {"label": words(key), "value": shown, "money": False} if shown else None
     if isinstance(v, bool) or v is None or v == "":
         return None
     if isinstance(v, (int, float)):

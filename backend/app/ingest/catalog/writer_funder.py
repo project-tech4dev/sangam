@@ -290,7 +290,9 @@ async def _write_activity(
     standing = {**(dict(row) if row else {}), **{c: v for c, v in proposed.items() if v is not None}}
     if why := _activity_refusal(key, standing):
         return "held", {"reason": why}
-    return await upsert(conn, "funder_activity", key, FUNDER_ACTIVITY_UPDATABLE, proposed, document_id)
+    # A rupee amount from this source ends any foreign pair the line held: the pair belongs to its amount.
+    clear = ("amount_original", "currency") if proposed.get("amount") is not None else ()
+    return await upsert(conn, "funder_activity", key, FUNDER_ACTIVITY_UPDATABLE, proposed, document_id, clear)
 
 
 def _activity_key(funder_id: int, kind: str, fiscal_year: str, **ids: Any) -> dict[str, Any]:
@@ -395,6 +397,8 @@ async def write_partner(
                     c, plain(stored[c]), None, stored["source_url"], plain(proposed[c]),
                     getattr(rec, "source_type", None) or "unranked", rec.source_url)])
             proposed[c] = None
+        if fill_only and stored["amount"] is not None:
+            proposed["amount_original"] = proposed["currency"] = None
     return await _write_activity(conn, key, proposed, document_id)
 
 
