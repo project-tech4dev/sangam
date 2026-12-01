@@ -40,7 +40,17 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function Picker({ staff, files = [], onChange = vi.fn() }: { staff: boolean; files?: VaultFile[]; onChange?: (c: SourcesChoice) => void }) {
+function Picker({
+  staff,
+  files = [],
+  onChange = vi.fn(),
+  onSheetsListed,
+}: {
+  staff: boolean;
+  files?: VaultFile[];
+  onChange?: (c: SourcesChoice) => void;
+  onSheetsListed?: (paths: string[]) => void;
+}) {
   const [value, setValue] = useState(EMPTY_SOURCES);
   return (
     <SourcePicker
@@ -52,19 +62,23 @@ function Picker({ staff, files = [], onChange = vi.fn() }: { staff: boolean; fil
       staff={staff}
       vaultFiles={files}
       showOrg
+      onSheetsListed={onSheetsListed}
     />
   );
 }
 
 describe("SourcePicker", () => {
-  it("lists the team's spreadsheets for staff and sends the ticked path", async () => {
+  it("lists the team's spreadsheets for staff, reports them once listed, and sends what is ticked", async () => {
     const fetchMock = stubFetch({ "/api/ingest/workbooks": workbooks });
     const onChange = vi.fn();
-    render(<Picker staff onChange={onChange} />);
+    const onSheetsListed = vi.fn();
+    render(<Picker staff onChange={onChange} onSheetsListed={onSheetsListed} />);
     expect(screen.getByText("Looking in your team's files…")).toBeInTheDocument();
     expect(await screen.findByText("Cohort A")).toBeInTheDocument();
     expect(screen.getByText("Cohort · added 1 Oct")).toBeInTheDocument();
     expect(fetchMock.mock.calls[0]![0]).toContain("bucket=staff-sources");
+    expect(onSheetsListed).toHaveBeenCalledWith(["staff-sources/a.xlsx", "staff-sources/b.xlsx"]);
+    expect(onChange).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole("checkbox", { name: /Cohort B/ }));
     expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_SOURCES, staff_paths: ["staff-sources/b.xlsx"] });
@@ -119,17 +133,19 @@ describe("SourcesCard", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("answers with exactly the sources ticked, and signals the pause", async () => {
+  it("starts with everything but the vault ticked, and answers with exactly what stays ticked", async () => {
     stubFetch({ "/api/ingest/workbooks": workbooks });
     pause.event = { value: JSON.stringify(chooseSources) };
     const onPaused = vi.fn();
     render(<SourcesCard agentId="a" access={STAFF} vaultFiles={[]} preset={null} onPaused={onPaused} />);
     expect(onPaused).toHaveBeenCalledWith(true);
     const start = screen.getByRole("button", { name: "Start reading" });
-    expect(start).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: /Public websites/ })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /Sangam's library/ })).toBeChecked();
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: /Cohort B/ })).toBeChecked());
 
-    await userEvent.click(screen.getByRole("checkbox", { name: /Sangam's library/ }));
-    await userEvent.click(await screen.findByRole("checkbox", { name: /Cohort A/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /Public websites/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /Cohort B/ }));
     await userEvent.click(start);
     expect(pause.resolve).toHaveBeenCalledWith({
       decisions: [
