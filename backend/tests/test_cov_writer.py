@@ -360,3 +360,15 @@ async def test_a_reviewed_type_survives_a_reimport(db):
                           source_name="r", fetched_at=NOW, content_hash="h", extractor_version="v")
     await writer_funder.write_funder(db, record, Match("exact", fid))
     assert (await one(db, "SELECT funder_type FROM funders WHERE id = %s", fid))["funder_type"] == "government"
+
+
+async def test_a_researched_money_origin_updates_the_funder_with_its_source(db):
+    name = f"Zz Oak {tag()}"
+    fid = await funder(db, name)
+    record = FunderRecord(name=name, money_origin="foreign", money_origin_source="https://oak.example.org/about",
+                          source_url="https://x.example.org", source_name="r", fetched_at=NOW, content_hash="h",
+                          extractor_version="v")
+    status, _, changes = await writer_funder.write_funder(db, record, Match("exact", fid))
+    row = await one(db, "SELECT money_origin, profile->>'money_origin_source' AS src FROM funders WHERE id = %s", fid)
+    assert status == "updated" and changes["money_origin"]["new"] == "foreign"
+    assert row == {"money_origin": "foreign", "src": "https://oak.example.org/about"}
