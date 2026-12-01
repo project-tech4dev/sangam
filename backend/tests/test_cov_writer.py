@@ -23,7 +23,7 @@ DOC = {"source_type": "org_document", "evidence_tier": "evidenced"}
 
 def rec(**fields) -> SimpleNamespace:
     base = {"source_url": "https://w.example.org/r", "source_name": "report", "fetched_at": NOW, "as_of": None,
-            "content_hash": "h", "extractor_version": "test", "notes": None}
+            "content_hash": "h", "extractor_version": "test", "notes": None, "amount_original": None, "currency": None}
     return SimpleNamespace(**(base | fields))
 
 
