@@ -11,7 +11,8 @@ import httpx
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
-from app.ingest.reading.registry import AccessRule, Category, rule_for_url, url_host
+from app.core.untrusted import news, untrusted
+from app.ingest.reading.registry import AccessRule, Category, rule_for_url
 from app.ingest.refresh import fetch_status
 from app.ingest.refresh.discover import API, GAP, Discovery, Lead, Subject, on_site
 from app.ingest.refresh.judge import Context, OpenGap
@@ -25,8 +26,6 @@ RESULTS = 5
 # Pages read off the funder's site per check: each is fetched and sent whole to the update model, up to 30,000
 # characters each, so an uncapped pick list could make one Sonnet call of 600k characters.
 MAX_PICKS = 5
-# The skill never cites these for a fact; the registry marks the aggregators and media it knows.
-NEVER = ("linkedin.com", "facebook.com", "instagram.com", "twitter.com", "x.com", "youtube.com", "wikipedia.org")
 
 PROMPT = """You decide which search results could fill a fact Sangam is missing about an Indian funder or NGO.
 
@@ -83,8 +82,7 @@ def citable(url: str, domain: str | None) -> bool:
     """Off the funder's site, and not a host the skill forbids as a source of facts."""
     if domain and on_site(url, domain):
         return False
-    host = url_host(url)
-    if any(host == h or host.endswith(f".{h}") for h in NEVER):
+    if untrusted(url) or news(url):
         return False
     found = rule_for_url(url)
     return not (found and (found[0] is AccessRule.MANUAL_AGGREGATOR or Category.MEDIA in found[1].categories))
