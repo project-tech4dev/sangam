@@ -29,7 +29,7 @@ RBI's for USD/GBP/EUR/JPY and ECB cross rates through the euro for 28 more.
 | Data | Goes to | Why |
 |---|---|---|
 | IATI funders (about 150) | `funders`, IATI ID in `external_ids.iati_org_id` | They are funders; profiles and Funder Match already read this table |
-| IATI projects (about 9,000) | `funder_activity`, kind `spend` | The Giving tab and Ask already read it, and `formatMoney` already prints "$200,000 (about ₹1.69 crore)". No new UI |
+| IATI projects (about 11,100) | `funder_activity`, kind `spend` | The Giving tab and Ask already read it, and `formatMoney` already prints "$200,000 (about ₹1.69 crore)". No new UI |
 | US 990-PF filers (144,290) | **new** `us_foundations` | 144k rows in `funders` would bury the 500 researched ones. A lookup table keeps them apart |
 | IATI transactions (1.3M) | nothing | The offset-paged download repeated rows across pages (3,942 reappear on the next page), so rows were also skipped. Project totals cover what we need |
 
@@ -43,7 +43,8 @@ Considered and not chosen:
 | | Projects |
 |---|---|
 | **Loads**: a funder-type publisher, money spent or disbursed, a currency `fx.py` converts, starts FY2015-16 to FY2025-26 | **8,994** from 152 funders |
-| Starts before FY2015-16, where `fx.py` has no rate (open question 1) | 6,415 |
+| **Also loads**: starts before FY2015-16 but ends in FY2015-16 or later, filed under its end year (decision 1) | **2,138** |
+| Starts and ends before FY2015-16, where `fx.py` has no rate | 4,278 |
 | No money spent or disbursed yet | 3,055 |
 | Publisher is not a funder: universities, contractors, Indian NGOs reporting their own work | 2,522 |
 | Blank or mixed currency, or no date | 110 |
@@ -51,7 +52,8 @@ Considered and not chosen:
 ## The mapping
 
 **Funders.** Publisher types Government and Multilateral → `bilateral_multilateral`, Foundation →
-`private_foundation`, International NGO → `international_agency`. `india_csr = false`. Matched first by
+`private_foundation`, International NGO → `international_agency`. `india_csr = false`; `money_origin` stays
+`unknown` (decision 3). Matched first by
 `external_ids.iati_org_id`, then by name. Name matches are listed for a person to check before the first load: Gates
 and Ford are already in Sangam, under EINs.
 
@@ -62,9 +64,9 @@ and Ford are already in Sangam, under EINs.
 | `kind` | `spend` |
 | `project_name` | the title; the IATI ID is appended when two of one funder's projects share a title and year |
 | `partner_name` | the implementing organisation, when given |
-| `amount_original`, `currency` | total disbursed, or total spent when nothing was disbursed, in the reporting currency, times the India share (open question 2) |
-| `amount` | INR at the start year's rate (`fx.inr_for`); the rate goes in `notes` |
-| `fiscal_year` | the FY the project started (April rule) |
+| `amount_original`, `currency` | total disbursed, or total spent when nothing was disbursed, in the reporting currency, times the India share when one is given (decision 2) |
+| `amount` | INR at that `fiscal_year`'s rate (`fx.inr_for`); the rate goes in `notes` |
+| `fiscal_year` | the FY the project started (April rule); for one that started before FY2015-16, the FY it ended |
 | `is_ongoing` | from the IATI activity status |
 | `notes` | IATI ID, status, DAC sector, India share, the rate, and "lifetime total" |
 | `source_key`, `source_name` | `iati_d_portal`, "IATI via d-portal" |
@@ -90,17 +92,18 @@ A Sangam funder whose `external_ids.ein` matches gets "US private foundation · 
 4. **Check**: the Giving tab for Gates, BMZ and Sweden; Ask "who funds health in India?" and "is the Ford Foundation
    a private foundation?"; one Funder Match run.
 
-## Open questions
+## Decisions (2026-12-01)
 
-1. **Projects starting before FY2015-16 (6,415).** File them under their end year, which recovers most of them, or
-   leave them out?
-2. **Multi-country projects (1,818 with a partial India share).** Multiply by India's share (proposed), or store the
-   full amount with the share in notes?
-3. **FCRA.** Set `money_origin = foreign` for these funders? A German ministry's money is plainly foreign, but
-   `docs/FCRA.md` says never infer it from where a funder is based. Proposed: `unknown`, for Scout to confirm with
-   a source.
-4. **Funder Match reads `funder_activity`.** These rows will move match scores for these funders. They are evidence
-   the funders publish about themselves. Is that wanted, or should match skip `source_key = 'iati_d_portal'`?
+1. **Projects that started before FY2015-16 are filed under their end year** when it falls in FY2015-16 to FY2025-26.
+   UNOPS "Alliance of Civilizations" (Dec 2008 – May 2018, $37.8M) shows as FY2018-19, "$37.8M (about ₹264 crore)".
+   This adds 2,138 projects. The 4,278 that ended before FY2015-16 stay out.
+2. **A multi-country project is multiplied by India's share.** Gender at Work's "Power Up Programme" (2020, $1.35M,
+   nine countries, India 6%) is stored as $81,180, about ₹60 lakh, with "6% of $1,352,996" in notes. With no
+   share given, the full amount is stored.
+3. **`money_origin` stays `unknown`**, per `docs/FCRA.md`. BMZ's match shows "FCRA: whether this funder's money is
+   foreign isn't recorded." until Scout confirms it with a source.
+4. **Funder Match counts IATI rows** like any other spend line. Gates's 1,147 India projects become evidence for a
+   health NGO's match.
 
 ## Later
 
