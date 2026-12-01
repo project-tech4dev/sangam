@@ -226,10 +226,11 @@ def _filled(v: Any) -> bool:
     return v not in (None, "", [], {})
 
 
-def answered(gap: dict[str, Any], findings: list[dict[str, Any]]) -> bool:
+def answered(gap: dict[str, Any], findings: list[dict[str, Any]], entity_kind: str | None = None) -> bool:
     """A gap a finding now fills; one covering every year of a yearly concept is never closed by a single year,
     and a field gap only once every such finding has the field (one untagged programme keeps its themes gap)."""
     concept, year, name = gap.get("concept"), gap.get("fiscal_year"), gap.get("field")
+    findings = [f for f in findings if not source_guards.claimed(f, entity_kind)]
     if concept in YEARLY and not year and not name:
         return False
     same = [f for f in findings if f.get("concept") == concept and (not year or f.get("fiscal_year") == year)]
@@ -237,12 +238,12 @@ def answered(gap: dict[str, Any], findings: list[dict[str, Any]]) -> bool:
 
 
 def merged_gaps(prior: list[dict[str, Any]], mine: list[dict[str, Any]],
-                findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+                findings: list[dict[str, Any]], entity_kind: str | None = None) -> list[dict[str, Any]]:
     """This run's gaps over the day's earlier ones, less any a finding now answers."""
     out = list(prior)
     for g in mine:
         _put(out, g, _gap_key)
-    return [g for g in out if not answered(g, findings)]
+    return [g for g in out if not answered(g, findings, entity_kind)]
 
 
 REFUSAL_LINES = 25
