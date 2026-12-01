@@ -98,6 +98,9 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 - **The person makes every choice but one.** `choose_sources` comes before any read, and `RunSources` refuses a read
   outside it; `run_import_now` and every catalog-writer `promote_research` pause too. The exception is saving a new
   organisation, below.
+- **The choice starts ticked, except the Doc Vault.** A run starts from `DEFAULT_SOURCES` (websites and library), and
+  staff also get every listed team spreadsheet, ticked once per chat by the choice's owner (`ScoutChat`, `SourcesCard`)
+  so an untick survives a task switch. An org's private files are always a deliberate tick; unticking everything blocks Send.
 - **A new organisation saves itself; anything a person must judge waits.** `AutoSave` (supervisor middleware) runs
   `catalog/autosave.py` as each researcher returns: a funder or NGO Sangam already holds, a close name, one whose parent
   Sangam cannot link yet (saving first would drop the link for good), or a save that
