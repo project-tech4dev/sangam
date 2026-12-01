@@ -310,16 +310,19 @@ def merged_identity(
     ranked = sorted((f for f in findings if f.get("concept") == concept), key=_source_rank, reverse=True)
     reasons = report["reasons"] if report is not None else []
     # An identity whose parent is another identity here is a child (an India office), not this organisation.
-    subject_keys = {name_key(n.replace("&", " and ")) for n in subject if n}
     parent_of = {id(f): name_key(str(f["parent_name"]).replace("&", " and ")) for f in ranked if f.get("parent_name")}
     child_ids = {id(f) for f in ranked if id(f) in parent_of and parent_of[id(f)] not in _keys(f)
                  and any(parent_of[id(f)] in _keys(g) for g in ranked if g is not f)}
-    if child_ids and subject_keys and not any(_keys(f) & subject_keys for f in ranked):
+    # The subject is the findings the first of its names (canonical, then typed) matches.
+    names = [name_key(n.replace("&", " and ")) for n in subject if n]
+    chosen = next((k for k in names if any(k in _keys(f) for f in ranked)), None)
+    mine = [f for f in ranked if chosen in _keys(f)]
+    parent_is_subject = any(_keys(f) & {parent_of[i] for i in child_ids} for f in mine)
+    if child_ids and names and not mine:
         reasons.append(f"{concept}: the researched name matches no identity finding, so none was left out as a child")
         child_ids = set()
-    # When the subject is the child, its parent is the one to leave out; a matching non-child means the parent is it.
-    parent_is_subject = any(id(f) not in child_ids and _keys(f) & subject_keys for f in ranked)
-    arm = [] if parent_is_subject else [f for f in ranked if id(f) in child_ids and _keys(f) & subject_keys]
+    # Researching the arm leaves its parent out; researching the parent leaves its children out.
+    arm = [] if parent_is_subject else [f for f in mine if id(f) in child_ids]
     parents = {parent_of[id(f)] for f in arm}
     children = [f for f in ranked if (id(f) in child_ids and f not in arm) or (arm and _keys(f) & parents)]
     for f in children:

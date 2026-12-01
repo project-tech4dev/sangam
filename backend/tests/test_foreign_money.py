@@ -137,6 +137,30 @@ class TestAnIndiaArmIsNotMergedIntoItsParent:
         assert fields["name"] == "Michael & Susan Dell Foundation" and fields["external_ids"] == {"ein": "36-4336415"}
         assert "cin" not in fields
 
+    def test_the_canonical_name_outranks_the_typed_one(self):
+        parent = {"concept": "identity", "name": "Michael & Susan Dell Foundation", "external_ids": {"ein": "36-4336415"},
+                  "source_url": "https://dell.org/990-pf.pdf"}
+        child = {"concept": "identity", "name": "Michael & Susan Dell Foundation India LLP",
+                 "parent_name": "Michael & Susan Dell Foundation", "cin": "AAI-0398",
+                 "source_url": "https://www.zaubacorp.com/x"}
+        fields, _ = merged_identity([child, parent], "identity", {"reasons": []},
+                                    ("Michael & Susan Dell Foundation India LLP", "Michael & Susan Dell Foundation"))
+        assert fields["name"] == "Michael & Susan Dell Foundation India LLP" and fields["cin"] == "AAI-0398"
+        assert "external_ids" not in fields
+
+    def test_a_second_finding_for_the_arm_does_not_make_the_parent_the_subject(self):
+        parent = {"concept": "identity", "name": "Michael & Susan Dell Foundation", "external_ids": {"ein": "36-4336415"},
+                  "source_url": "https://dell.org/990-pf.pdf"}
+        register = {"concept": "identity", "name": "Michael & Susan Dell Foundation India LLP",
+                    "parent_name": "Michael & Susan Dell Foundation", "cin": "AAI-0398",
+                    "source_url": "https://www.zaubacorp.com/x"}
+        site = {"concept": "identity", "name": "Michael & Susan Dell Foundation India LLP", "website": "https://msdf.org",
+                "source_url": "https://msdf.org"}
+        fields, _ = merged_identity([parent, register, site], "identity", {"reasons": []},
+                                    ("Michael & Susan Dell Foundation India LLP",))
+        assert fields["name"] == "Michael & Susan Dell Foundation India LLP" and fields["cin"] == "AAI-0398"
+        assert "external_ids" not in fields
+
     def test_a_parent_spelled_with_and_or_by_an_alias_is_still_the_parent(self):
         parent = {"concept": "identity", "name": "Michael & Susan Dell Foundation", "aliases": ["MSDF"],
                   "source_url": "https://dell.org/990-pf.pdf"}
