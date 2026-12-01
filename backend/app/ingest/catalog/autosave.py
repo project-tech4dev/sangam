@@ -60,6 +60,13 @@ def _unsure_parent(held: list[str]) -> str | None:
     return f"its parent might be in Sangam under another name; a person decides. ({line})" if line else None
 
 
+def _unlinked(report: dict[str, Any]) -> str:
+    """Says a parent link was skipped, so a saved funder without one can be found later."""
+    held = report.get("held") or []
+    return (" Its parent is not in Sangam, so it is saved without the link."
+            if any(h.startswith("parent ") and "Research the parent" in h for h in held) else "")
+
+
 async def _plan(row: dict[str, Any]) -> tuple[str | None, dict[str, str], dict[str, Any] | None]:
     """Why a person must look first, else the answers its save needs, else the close-name item the model checks."""
     kind = row.get("entity_kind")
@@ -120,7 +127,7 @@ async def autosave(slug: str, caller: CallerScope) -> Outcome | None:
     else:
         try:
             report = (await save_to_catalog(slug, caller, decisions, floor=settings.auto_save_floor))[0]
-            outcome = (Outcome("saved", f"saved as {report['entity']['name']}.") if report.get("entity")
+            outcome = (Outcome("saved", f"saved as {report['entity']['name']}.{_unlinked(report)}") if report.get("entity")
                        else Outcome("held", " ".join(report.get("reasons") or ["nothing was written."])))
         except SaveRefused as exc:
             outcome = Outcome("held", str(exc))

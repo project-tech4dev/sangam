@@ -202,9 +202,10 @@ class TestAutosave:
         run.plan = {"entity": {"kind": "funder", "id": UNWRITTEN, "name": "Axis Bank Foundation"}, "reasons": [],
                     "held": [("parent 'Axis Bank' of 'Axis Bank Foundation' is not in the catalog, so the link "
                               "is not stored. Research the parent and promote it first.")]}
-        run.saved = {"entity": {"kind": "funder", "id": 40, "name": "Axis Bank Foundation"}}
+        run.saved = {"entity": {"kind": "funder", "id": 40, "name": "Axis Bank Foundation"}, "held": run.plan["held"]}
         out = await auto.autosave("axis-bank-foundation", STAFF)
-        assert out == auto.Outcome("saved", "saved as Axis Bank Foundation.")
+        assert out == auto.Outcome("saved", "saved as Axis Bank Foundation. Its parent is not in Sangam, so it is "
+                                            "saved without the link.")
         assert run.decisions == {}
 
     async def test_a_funder_whose_parent_resembles_a_stored_name_waits(self, run):
