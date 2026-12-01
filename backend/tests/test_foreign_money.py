@@ -115,6 +115,17 @@ class TestAnIndiaArmIsNotMergedIntoItsParent:
         assert "external_ids" not in fields
         assert any("parent of the one researched" in r for r in report["reasons"])
 
+    def test_a_researched_name_matching_no_finding_leaves_nothing_out(self):
+        parent = {"concept": "identity", "name": "Michael & Susan Dell Foundation", "external_ids": {"ein": "36-4336415"},
+                  "source_url": "https://dell.org/990-pf.pdf"}
+        child = {"concept": "identity", "name": "Michael & Susan Dell Foundation India LLP",
+                 "parent_name": "Michael & Susan Dell Foundation", "cin": "AAI-0398",
+                 "source_url": "https://www.zaubacorp.com/x"}
+        report = {"reasons": []}
+        fields, _ = merged_identity([child, parent], "identity", report, ("Dell Foundation India",))
+        assert fields["cin"] == "AAI-0398" and fields["external_ids"] == {"ein": "36-4336415"}
+        assert any("matches no identity finding" in r for r in report["reasons"])
+
     def test_a_parent_spelled_with_and_or_by_an_alias_is_still_the_parent(self):
         parent = {"concept": "identity", "name": "Michael & Susan Dell Foundation", "aliases": ["MSDF"],
                   "source_url": "https://dell.org/990-pf.pdf"}
