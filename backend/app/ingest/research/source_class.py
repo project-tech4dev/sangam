@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from enum import IntEnum
+from typing import Any
 from urllib.parse import urlsplit
 
 from app.core.untrusted import news, untrusted
@@ -29,7 +30,8 @@ def domain(site: str | None) -> str:
         return ""
 
 
-def classify(url: str, own_domains: Iterable[str] = ()) -> SourceClass:
+def classify(url: str, own_domains: Iterable[str] = (),
+             unknown: SourceClass = SourceClass.THIRD_PARTY) -> SourceClass:
     """Trust is earned: an unknown host is class 3, since news and blogs cannot be listed in advance."""
     if is_private_source(url):
         return SourceClass.OWN
@@ -46,4 +48,31 @@ def classify(url: str, own_domains: Iterable[str] = ()) -> SourceClass:
         return SourceClass.OFFICIAL
     if any(d and (host == d or host.endswith("." + d)) for d in map(domain, own_domains)):
         return SourceClass.OWN
-    return SourceClass.THIRD_PARTY
+    return unknown
+
+
+def stamp(findings: list[dict[str, Any]], own_domains: Iterable[str]) -> None:
+    """Sets every finding's class, over whatever the model sent; a partner's unknown host is the recipient's report."""
+    own = list(own_domains)
+    for f in findings:
+        unknown = SourceClass.OWN if f.get("concept") == "partner" else SourceClass.THIRD_PARTY
+        f["source_class"] = int(classify(str(f.get("source_url") or ""), own, unknown))
+
+
+_TABLES = {"funder": "funders", "org": "orgs"}
+OWN_SQL = """
+    SELECT t.website, p.website AS parent FROM {table} t LEFT JOIN {table} p ON p.id = t.parent_id
+     WHERE t.name ILIKE %s OR similarity(t.name, %s) >= 0.4
+     ORDER BY similarity(t.name, %s) DESC LIMIT 1
+"""
+
+
+async def own_domains(conn: Any, entity_kind: str | None, name: str) -> list[str]:
+    """The catalog's site for this organisation and its parent's, matched by name as research_goals matches it."""
+    table = _TABLES.get(entity_kind or "")
+    if not table:
+        return []
+    row = await (await conn.execute(OWN_SQL.format(table=table), (f"%{name}%", name, name))).fetchone()
+    if not row:
+        return []
+    return list(dict.fromkeys(d for d in (domain(row["website"]), domain(row["parent"])) if d))
