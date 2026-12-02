@@ -182,7 +182,7 @@ async def test_a_filer_is_one_with_a_latest_year_mca_return_or_a_funder_the_pool
 
 async def _researched(conn, slug: str, status: str = "done") -> dict:
     """Pool row A, finished with status, its run recording slug; own-research is A's, its-parent is not."""
-    for slug_, name in [("own-research", "a. (the row)"), ("its-parent", "Parent Ltd")]:
+    for slug_, name in [("own-research", "a."), ("its-parent", "Parent Ltd")]:
         await conn.execute("INSERT INTO entity_research (entity_name, slug, status, summary) "
                            "VALUES (%s, %s, 'complete', 's')", (name, slug_))
     row = next(r for r in await queue.claim(conn, CAT, "w1") if r["name"] == "A")
