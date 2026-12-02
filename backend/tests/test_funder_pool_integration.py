@@ -286,7 +286,8 @@ def test_limited_and_private_are_ltd_and_pvt():
         job.name_key("Microsoft Corporation (India) Private Limited")
 
 
-@pytest.mark.parametrize("name", ["J. K. Cement Ltd (JKCL)", "Jay Jay Mills (India) Pvt Ltd", "(only)", "", None])
+@pytest.mark.parametrize("name", ["J. K. Cement Ltd (JKCL)", "Jay Jay Mills (India) Pvt Ltd", "(only)", "", None,
+                                  "ABC (Holdings) Ltd", "Tata Consultancy Services Ltd (TCS)", "X (A) Ltd"])
 async def test_the_python_name_keys_are_the_sql_ones(name):
     async def check(conn):
         sql = (await (await conn.execute("SELECT funder_pool_name_keys(%s) AS k", (name,))).fetchone())["k"]

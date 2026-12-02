@@ -174,3 +174,15 @@ class TestSeparateFilers:
         pool = self._Pool({7})
         verdict, _ = await job.same_or_not(pool, self._row(**row), self._match(7))
         assert verdict.decision == "UNSURE" and pool.asked == 0
+
+
+class TestNameKeys:
+    def test_a_bracketed_word_does_not_make_a_subsidiary_its_parent(self):
+        assert not job.name_keys("ABC (Holdings) Ltd") & job.name_keys("ABC Ltd")
+        assert not job.name_keys("X (India) Pvt Ltd") & job.name_keys("X Pvt Ltd")
+
+    @pytest.mark.parametrize(("a", "b"), [("J. K. Cement Limited (JKCL)", "J.K. CEMENT LTD"),
+                                          ("Tata Consultancy Services Ltd (TCS)", "Tata Consultancy Services Ltd"),
+                                          ("Jay Jay Mills (India) Pvt Ltd", "Jay Jay Mills India Private Limited")])
+    def test_an_abbreviation_or_a_plain_word_still_matches(self, a, b):
+        assert job.name_keys(a) & job.name_keys(b)

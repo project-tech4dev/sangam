@@ -188,9 +188,18 @@ def name_key(name: str | None) -> str | None:
     return re.sub(r"[^a-z0-9]", "", key) or None
 
 
+def abbreviates(name: str | None) -> bool:
+    """funder_pool_abbreviates (0070): the first bracket is the initials of the rest, as in 'J. K. Cement (JKCL)'."""
+    m = re.search(r"\(([^)]*)\)", name or "")
+    tag = re.sub(r"[^a-z0-9]", "", m.group(1).lower()) if m else ""
+    words = re.split(r"[^a-z0-9]+", re.sub(r"\([^)]*\)", "", name or "").lower())
+    return len(tag) >= 2 and "".join(w[0] for w in words if w).startswith(tag)
+
+
 def name_keys(name: str | None) -> set[str]:
-    """funder_pool_name_keys (0070): a bracket's words dropped, or kept as plain words."""
-    return {k for k in (name_key(name), name_key((name or "").replace("(", "").replace(")", ""))) if k}
+    """funder_pool_name_keys (0070): a bracket's words dropped when it abbreviates the name, else kept as words."""
+    dropped = name_key(name) if abbreviates(name) else None
+    return {k for k in (dropped, name_key((name or "").replace("(", "").replace(")", ""))) if k}
 
 
 def named(saved: list[dict[str, Any]], name: str) -> list[dict[str, Any]]:

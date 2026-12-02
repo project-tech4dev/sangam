@@ -8,9 +8,21 @@ CREATE FUNCTION funder_pool_name_key(name text) RETURNS text LANGUAGE sql IMMUTA
            '\mlimited\M', 'ltd', 'g'), '\mprivate\M', 'pvt', 'g'), '[^a-z0-9]', '', 'g'), '')
 $$;
 
--- Both readings of a bracket: dropped ('J. K. Cement Limited (JKCL)') or a plain word ('Jay Jay Mills (India) Pvt Ltd').
+-- True when the first bracket abbreviates the rest: 'J. K. Cement Limited (JKCL)', not '(Holdings)' or '(India)'.
+CREATE FUNCTION funder_pool_abbreviates(name text) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
+  SELECT length(b) >= 2 AND coalesce((
+           SELECT string_agg(left(w, 1), '' ORDER BY n)
+             FROM unnest(regexp_split_to_array(lower(regexp_replace(coalesce(name, ''), '\([^)]*\)', '', 'g')),
+                                               '[^a-z0-9]+')) WITH ORDINALITY AS t(w, n)
+            WHERE w <> ''), '') LIKE b || '%'
+    FROM (SELECT regexp_replace(lower(coalesce((regexp_match(coalesce(name, ''), '\(([^)]*)\)'))[1], '')),
+                                '[^a-z0-9]', '', 'g') AS b) s
+$$;
+
+-- Both readings of a bracket: dropped when it abbreviates the name, or a plain word ('Jay Jay Mills (India) Pvt Ltd').
 CREATE FUNCTION funder_pool_name_keys(name text) RETURNS text[] LANGUAGE sql IMMUTABLE AS $$
-  SELECT array_remove(ARRAY[funder_pool_name_key(name), funder_pool_name_key(translate(name, '()', ''))], NULL)
+  SELECT array_remove(ARRAY[CASE WHEN funder_pool_abbreviates(name) THEN funder_pool_name_key(name) END,
+                            funder_pool_name_key(translate(name, '()', ''))], NULL)
 $$;
 
 UPDATE funder_pool p SET funder_id = r.resolved_funder_id, last_error = NULL, updated_at = now()
