@@ -9,6 +9,7 @@ from typing import Any
 
 import openpyxl
 
+from app.ingest.catalog import undo
 from app.integrations import storage
 
 BUCKET = "staff-sources"
@@ -135,14 +136,16 @@ def plan(match, csra, company_years, have, today: str):
         for comp, fy in sorted((c, y) for c in companies for y in company_years[c]):
             mca = {f: (None if v is None else v * CR) for (f, _), v in zip(FIELDS, csra[(comp, fy)], strict=True)}
             old = have.get((fid, fy))
-            new, changed = {}, []
+            new, changed, filled = {}, [], []
             for f, c in mca.items():
                 s = num(old[f]) if old else None  # numeric arrives as Decimal
                 ok, why = decide(s, c, f)
                 if ok:
                     new[f] = c
                     stats[f"{f}: {why}"] += 1
-                    if s is not None:
+                    if s is None:
+                        filled.append(f)
+                    else:
                         changed.append(f"{f} {s / CR:g} cr")
                 elif why:
                     stats[f"{f}: held, {why}"] += 1
@@ -154,19 +157,22 @@ def plan(match, csra, company_years, have, today: str):
                 held.append((fid, fy, "spent_on_projects", old["spent_on_projects"], new.pop("spent_on_projects"),
                              "above researched total_spent"))
                 changed = [x for x in changed if not x.startswith("spent_on_projects")]
+                filled = [x for x in filled if x != "spent_on_projects"]
             if not new:
                 continue
             stats["rows updated" if old else "rows inserted"] += 1
             note = f"MCA load {today}"
             if old:  # keep the source it replaces and any figure it overwrote
                 note += f"; earlier source: {old['source_name'] or 'unknown'}"
+                if filled:
+                    note += f"; filled {', '.join(filled)}"
                 if changed:
                     note += f"; replaced {', '.join(changed)}"
             rows.append((fid, fy, *(new.get(f) for f, _ in FIELDS), note, fy))
     return rows, held, stats
 
 
-async def run(pool: Any, *, apply: bool, today: str) -> dict[str, Any]:
+async def run(pool: Any, *, funder: int | None = None, apply: bool, today: str) -> dict[str, Any]:
     data = await storage.read(BUCKET, KEY)
     if data is None:
         raise SystemExit(f"{BUCKET}/{KEY} is not in storage")
@@ -179,9 +185,14 @@ async def run(pool: Any, *, apply: bool, today: str) -> dict[str, Any]:
         funders = {r["id"]: r["names"] for r in await (await conn.execute(FUNDER_NAMES)).fetchall()}
         have = {(r["funder_id"], r["fiscal_year"]): r for r in await (await conn.execute(HAVE)).fetchall()}
     match, skipped = match_funders(funders, company_years)
+    if funder is not None:
+        match = {k: v for k, v in match.items() if k == funder}
     rows, held, stats = plan(match, csra, company_years, have, today)
     if apply and rows:
-        async with pool.connection() as conn, conn.transaction(), conn.cursor() as cur:
-            await cur.executemany(UPSERT, rows)
+        async with pool.connection() as conn, conn.transaction():
+            promotion = await undo.start(conn, None, "csr-funder-data mca", None)
+            async with conn.cursor() as cur:
+                await cur.executemany(UPSERT, rows)
+            await undo.finish(conn, promotion)
     return {"funders matched": len(match), "matches skipped": len(skipped), "rows": len(rows),
             "figures held": len(held), **dict(sorted(stats.items())), "held": held, "skipped": skipped}

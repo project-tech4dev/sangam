@@ -71,6 +71,23 @@ def lines(*ids):
             for i in ids]
 
 
+@pytest.fixture(autouse=True)
+def promotions(monkeypatch):
+    """Each applied write opens a promotion so staff can undo it; recorded here, since the fake pool has no table."""
+    opened = []
+
+    async def start(_conn, research_id, slug, user_id):
+        opened.append(slug)
+        return len(opened)
+
+    async def finish(_conn, _promotion_id):
+        return True
+
+    monkeypatch.setattr(themes.undo, "start", start)
+    monkeypatch.setattr(themes.undo, "finish", finish)
+    return opened
+
+
 @pytest.fixture
 def model(monkeypatch):
     def use(answer):
@@ -87,6 +104,18 @@ async def test_themes_saves_a_fit_notes_a_misfit_and_leaves_an_unanswered_line(m
     assert pool.sent(themes.SET_THEME) == [{"id": 10, "theme": 2, "domain": 1, "note": "activity classifier 2026-12-02"}]
     assert pool.sent(themes.SET_NO_FIT) == [{"id": 11, "note": themes.NO_FIT}]
     assert [p[:2] for p in pool.sent(themes.TAG)] == [(7, 2), (7, 4)]
+
+
+async def test_a_theme_from_another_domain_stays_open_and_each_save_is_a_promotion(model, promotions):
+    pool = Pool({themes.TAXONOMY: TAXONOMY + [
+        {"id": 5, "kind": "domain", "code": "education", "label": "Education", "parent": None, "domain": "education"},
+        {"id": 6, "kind": "theme", "code": "school", "label": "School", "parent": "education", "domain": "education"},
+    ], themes.LINES: lines(10, 11)})
+    model([themes.Line(id=10, code="school"), themes.Line(id=11, code="eye-care")])
+    stats = await themes.run(pool, funder=None, apply=True, today="2026-12-02")
+    assert stats == {"lines": 2, "themed": 1, "domain mismatch": 1}
+    assert [p["id"] for p in pool.sent(themes.SET_NO_FIT)] == []
+    assert promotions == ["csr-funder-data themes"]
 
 
 async def test_themes_dry_run_asks_no_model_for_the_whole_catalog():
@@ -119,7 +148,7 @@ def workbook(*rows):
     return buf.getvalue()
 
 
-async def test_mca_run_writes_a_matched_funders_years_only_when_applied(monkeypatch):
+async def test_mca_run_writes_a_matched_funders_years_only_when_applied(monkeypatch, promotions):
     async def read(_bucket, _key):
         return workbook(("2022-23", "Acme Ltd", *[None] * 6, 100, 2, 2, 1))
     monkeypatch.setattr(mca.storage, "read", read)
@@ -133,6 +162,10 @@ async def test_mca_run_writes_a_matched_funders_years_only_when_applied(monkeypa
     wet = Pool(reads)
     await mca.run(wet, apply=True, today="2026-12-02")
     assert [r[:2] for r in wet.sent(mca.UPSERT)] == [(1, "FY2022-23")]
+    assert promotions == ["csr-funder-data mca"]
+
+    other = Pool(reads)
+    assert (await mca.run(other, funder=2, apply=False, today="2026-12-02"))["rows"] == 0
 
 
 async def test_mca_run_stops_when_the_workbook_is_missing(monkeypatch):

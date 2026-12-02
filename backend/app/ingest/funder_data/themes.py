@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from app.agentkit.models import resolve_model
 from app.core.config import get_settings
+from app.ingest.catalog import undo
 
 log = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ SELECT t.id, t.kind, t.code, t.label, p.code AS parent, t.domain FROM tags t LEF
  ORDER BY t.sort_order NULLS LAST, t.id
 """
 LINES = """
-SELECT a.id, a.funder_id, a.kind, d.code AS domain, left(a.project_name, 300) AS project, a.partner_name AS partner
+SELECT a.id, a.funder_id, a.kind, CASE WHEN d.status <> 'deprecated' THEN d.code END AS domain, left(a.project_name, 300) AS project, a.partner_name AS partner
   FROM funder_activity a LEFT JOIN tags d ON d.id = a.domain_tag_id
  WHERE a.theme_tag_id IS NULL AND NOT coalesce(a.classification_confirmed, false)
    AND coalesce(a.project_name, a.partner_name) IS NOT NULL
@@ -37,7 +38,7 @@ SELECT a.id, a.funder_id, a.kind, d.code AS domain, left(a.project_name, 300) AS
 """
 SET_THEME = """
 UPDATE funder_activity SET theme_tag_id = %(theme)s, domain_tag_id = coalesce(domain_tag_id, %(domain)s),
-       classified_by = coalesce(classified_by, 'project_name'),
+       classified_by = coalesce(classified_by, CASE WHEN project_name IS NULL THEN 'partner' ELSE 'project_name' END),
        classification_note = concat_ws('; ', classification_note, %(note)s::text)
  WHERE id = %(id)s AND theme_tag_id IS NULL
 """
@@ -76,10 +77,15 @@ class Taxonomy:
         pops = "\n".join(f"{r['code']} — {r['label']}" for r in rows if r["kind"] == "population")
         self.prompt = PROMPT.replace("{TREE}", "\n".join(tree)).replace("{POPS}", pops)
 
-    def verdict(self, line: dict[str, Any], answer: Line | None) -> tuple[int, int, list[int]] | None:
-        """(theme tag, domain tag, population tags), or None when the answer does not fit the line's domain."""
+    def mismatch(self, line: dict[str, Any], answer: Line | None) -> bool:
+        """A real theme from a domain other than the line's inferred one, which may itself be misfiled."""
         t = self.themes.get(answer.code) if answer else None
-        if t is None or (line["domain"] and t["domain"] != line["domain"]):
+        return bool(t and line["domain"] and t["domain"] != line["domain"])
+
+    def verdict(self, line: dict[str, Any], answer: Line | None) -> tuple[int, int, list[int]] | None:
+        """(theme tag, domain tag, population tags), or None when there is no fit or it is outside the line's domain."""
+        t = self.themes.get(answer.code) if answer else None
+        if t is None or self.mismatch(line, answer):
             return None
         pops = [self.populations[p] for p in dict.fromkeys(answer.populations) if p in self.populations]
         return t["id"], self.ids[("domain", t["domain"])], pops
@@ -124,6 +130,9 @@ async def _save(pool: Any, tax: Taxonomy, chunk: list[dict[str, Any]], answers: 
         if line["id"] not in answers:
             stats["not answered"] += 1
             continue
+        if tax.mismatch(line, answers[line["id"]]):  # not "no fit": stays open to be asked again
+            stats["domain mismatch"] += 1
+            continue
         v = tax.verdict(line, answers[line["id"]])
         if v is None:
             stats["no fit"] += 1
@@ -136,11 +145,15 @@ async def _save(pool: Any, tax: Taxonomy, chunk: list[dict[str, Any]], answers: 
             tags[(line["funder_id"], tag)].append(line["id"])
     if not apply:
         return
+    if not themed:
+        return
     async with pool.connection() as conn, conn.transaction():
+        promotion = await undo.start(conn, None, "csr-funder-data themes", None)  # logged, so it can be undone
         for sql, params in themed:
             await conn.execute(sql, params)
         for (funder, tag), ids in sorted(tags.items()):
             await conn.execute(TAG, (funder, tag, f"from {len(ids)} activity line(s), e.g. [activity:{min(ids)}]"))
+        await undo.finish(conn, promotion)
 
 
 async def run(pool: Any, *, funder: int | None, apply: bool, today: str) -> dict[str, Any]:

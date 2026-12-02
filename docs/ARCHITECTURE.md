@@ -231,8 +231,9 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 - **MCA figures win unless they conflict badly** (`mca.decide`): a gap is filled, a figure within 2x or off by a unit
   is replaced, anything else is held back for a person (`OUT=` writes them). A company two funders claim, or a
   foundation matched only to its parent, is skipped. An existing row keeps its own source columns; `notes` say what MCA filled or replaced.
+  Later research for that year keeps the note and asks before overwriting a figure. Each apply is a logged promotion (`undo.start`), so staff can undo it.
 - **Themes come from the database's own tree**, so a code the model invents never resolves; a theme outside the line's
-  domain is refused. A line it cannot place is noted and not asked again. Confirmed lines are never touched, and
+  domain is left open, not refused for good. A line it cannot place is noted and not asked again. Confirmed lines are never touched, and
   funder tags it adds are `secondary`, inferred, `tagged_by = 'activity-classifier'`.
 - **A dry run never pays the model for the whole catalog**: it counts the lines, and asks only with `FUNDER=`.
 

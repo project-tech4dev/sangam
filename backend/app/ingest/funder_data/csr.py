@@ -34,7 +34,7 @@ async def main(steps: list[str], funder: int | None, org: str | None, apply: boo
     await pool.open()
     try:
         if "mca" in steps:
-            _report("mca", await mca.run(pool, apply=apply, today=today), out)
+            _report("mca", await mca.run(pool, funder=funder, apply=apply, today=today), out)
         if "themes" in steps:
             _report("themes", await themes.run(pool, funder=funder, apply=apply, today=today), out)
     finally:
@@ -52,7 +52,7 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--steps", default=",".join(STEPS), help="comma-separated, from: " + ", ".join(STEPS))
-    p.add_argument("--funder", type=int, help="theme only this funder's lines")
+    p.add_argument("--funder", type=int, help="limit the mca and themes steps to this funder; match still re-runs per --org")
     p.add_argument("--org", help="match only this org's slug or id")
     p.add_argument("--apply", action="store_true", help="write; without it nothing is saved and no match runs")
     p.add_argument("--out", help="a folder for the MCA held and skipped figures as CSV")
