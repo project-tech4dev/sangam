@@ -9,6 +9,7 @@ from app.ingest.catalog.matcher import Match
 from app.ingest.catalog.rows import (
     FunderCsrYearRecord,
     FunderRecord,
+    new_funder_india_csr,
     shape_period,
 )
 from app.ingest.catalog.writer import (
@@ -86,6 +87,8 @@ async def write_funder(
         if existing["funder_type"] and (existing["type_reviewed"] or proposed["funder_type"] == "other"):
             # A type reviewed by hand is kept, and 'other' (nothing fitted) never replaces a real one.
             proposed["funder_type"] = None
+        if existing["type_reviewed"] and existing["money_origin"] != "unknown":
+            proposed["money_origin"] = None  # a hand-reviewed FCRA value is kept, like the type
         changes = diff_row({c: existing[c] for c in FUNDER_UPDATABLE}, proposed)
         if changes and gate and gate.on_change(
             "funders", {"name": existing["name"]}, dict(existing), changes, proposed
@@ -117,6 +120,7 @@ async def write_funder(
         )
         return "updated", match.entity_id, changes
 
+    proposed["india_csr"] = new_funder_india_csr(rec.funder_type, rec.india_csr)
     if gate:
         gate._item(5, "funders", {"name": rec.name}, outcome="planned" if gate.plan else "written",
                    new={c: plain(v) for c, v in proposed.items() if v is not None and c not in NOT_FACTS})
@@ -131,7 +135,7 @@ async def write_funder(
             "source_name, fetched_at, as_of, content_hash, extractor_version) "
             "VALUES (%s, %s, %s, %s, %s, coalesce(%s, 'unknown'), %s::jsonb, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s, "
             "%s, %s, 'placeholder', %s, %s, %s, %s, %s, %s) RETURNING id",
-            (slug, rec.name, rec.funder_type, rec.website, rec.india_csr, rec.money_origin,
+            (slug, rec.name, rec.funder_type, rec.website, proposed["india_csr"], rec.money_origin,
              json.dumps({"money_origin_source": rec.money_origin_source} if rec.money_origin_source else {}),
              parent_id, rec.cin, json.dumps(rec.external_ids),
              new_aliases([], rec.aliases, rec.name), rec.intake_mode, rec.funds_external,
@@ -186,13 +190,17 @@ async def write_csr_year(
             (funder_id, rec.fiscal_year, document_id, *[proposed[c] for c in cols]),
         )
         return "added", {c: {"old": None, "new": plain(proposed[c])} for c in cols}
+    mca_note = existing["notes"] if "MCA load" in (existing["notes"] or "") else None
+    if mca_note and proposed["notes"]:  # keep what the MCA load recorded, once
+        proposed["notes"] = mca_note if proposed["notes"] in mca_note else f"{mca_note}\n{proposed['notes']}"
     changes = diff_row(dict(existing), proposed)
     if not changes:
         if gate:
             gate.same += 1
         return "matched", {}
     if gate:
-        verdict = gate.on_change("funder_csr_years", key, dict(existing), changes, proposed)
+        # A row the MCA load wrote is not overwritten by newer research without a person's say.
+        verdict = gate.on_change("funder_csr_years", key, dict(existing), changes, proposed, ask=bool(mca_note))
         if verdict != "update":
             return ("kept" if verdict == "keep" else "asked"), {}
         if gate.plan:

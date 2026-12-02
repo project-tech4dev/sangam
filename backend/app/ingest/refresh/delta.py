@@ -336,7 +336,8 @@ def apply(delta: Delta, srcs: list[Source], open_gaps: tuple[OpenGap, ...] = (),
         try:
             finding = FINDING.validate_python(json.loads(raw))
         except (ValueError, ValidationError) as exc:
-            out.refused.append(f"{verb}: not a valid finding ({str(exc).splitlines()[0][:160]})")
+            why = exc.errors()[0]["msg"] if isinstance(exc, ValidationError) else str(exc).splitlines()[0]
+            out.refused.append(f"{verb}: not a valid finding ({why[:160]})")
             return None
         # The checks save_research runs, so a refresh cannot save what research could not.
         wrong = source_guards.check_research([finding], kind)

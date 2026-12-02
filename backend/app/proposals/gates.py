@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from app.matching.rules import ITEMS
+from app.matching.rules import CSR_POSSIBLE, ITEMS
 
 BAR = "The funder's own bar"
 _BAR_HEAD = re.compile(r"^[^:]*:\s*")
@@ -39,7 +39,7 @@ def _on_record(key: str, parts: list[str], not_judged: list[str]) -> str:
     return "; ".join(dict.fromkeys(line.rstrip(".") for line in lines)) or "Nothing on record."
 
 
-def build(detail: dict[str, Any], india_csr: bool | None) -> dict[str, Any]:
+def build(detail: dict[str, Any], india_csr: bool | None, funder_type: str | None = None) -> dict[str, Any]:
     """{requirements, earlier_phase, cites} for a new proposal; each requirement is answered in step 1."""
     # match-v3 keeps the registrations as checks; a v2 run kept them in the eligibility criterion.
     eligibility = _criterion(detail, "eligibility") or {}
@@ -47,7 +47,7 @@ def build(detail: dict[str, Any], india_csr: bool | None) -> dict[str, Any]:
     parts += [c["note"] for c in detail.get("checks") or [] if c.get("note")]
     not_judged = list(detail.get("not_judged") or [])
     # Unknown india_csr still asks about CSR-1, but a No stops the proposal only when the law surely applies.
-    csr = india_csr is not False
+    csr = india_csr is True or (india_csr is None and funder_type in CSR_POSSIBLE)
     # The match checks FCRA only for foreign or mixed money, so its check is the signal.
     fcra = any(c.get("key") == "fcra" for c in detail.get("checks") or [])
     keys = ["12a", "80g", *(["csr1"] if csr else []), *(["fcra"] if fcra else []), "audits"]

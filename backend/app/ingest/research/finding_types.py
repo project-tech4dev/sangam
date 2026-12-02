@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validat
 from app.core import fx
 from app.ingest.catalog.rows import (
     CIN_FORMAT,
+    NOTE_IN_NAME,
     PERIOD_SHAPES,
     ClassifiedBy,
     EvidenceTier,
@@ -37,6 +38,7 @@ from app.ingest.catalog.rows import (
     http_url,
     normalise_cin,
     normalise_external_ids,
+    note_in_name,
     shape_period,
 )
 from app.ingest.research.expectations import CONCEPTS as _REGISTRY
@@ -102,6 +104,12 @@ STORED = {"stored": True}
 def stored(info: ValidationInfo) -> bool:
     """A finding read back from entity_research: rules newer than its save rewrite it but never refuse it."""
     return bool((info.context or {}).get("stored"))
+
+
+def _name_alone(v: str, info: ValidationInfo) -> str:
+    if note_in_name(v) and not stored(info):
+        raise ValueError(f"{v!r} {NOTE_IN_NAME}")
+    return v
 
 
 def _code(v: Any) -> Any:
@@ -305,7 +313,8 @@ class Tagged(BaseModel):
 
 class IdentityFinding(FindingBase, Tagged):
     concept: Literal["identity"] = "identity"
-    name: str = Field(min_length=2, description="the legal name as the strongest source writes it")
+    name: str = Field(min_length=2, description="the legal name alone, as the strongest source writes it")
+    _name = field_validator("name")(_name_alone)
     funder_type: FunderType | None = None
     india_csr: bool | None = Field(
         default=None, description="true when the money counts as Section 135 CSR spend; null means unknown, not false")
@@ -313,7 +322,8 @@ class IdentityFinding(FindingBase, Tagged):
         default=None,
         description="foreign only when this source says the money comes from outside India, domestic only when it "
                     "says the money is Indian, mixed when it says both. Never inferred from the funder's country or "
-                    "its parent's; when no source says, record a gap, not a value",
+                    "its parent's; when no source says, record a gap, not a value. An Indian office of a foreign "
+                    "foundation, or a foreign-controlled Indian company, is a gap too",
     )
     website: str | None = None
     parent_name: str | None = Field(
@@ -376,6 +386,15 @@ class IdentityFinding(FindingBase, Tagged):
                 f"{v!r} is not a CIN: 21 characters, e.g. 'L65110GJ1993PLC020769'. Never guess one"
             )
         return cin
+
+    @model_validator(mode="before")
+    @classmethod
+    def _old_flag(cls, data: Any, info: ValidationInfo) -> Any:
+        """A brief saved before 0070 holds section_135_bound, which is india_csr under its old name."""
+        if stored(info) and isinstance(data, dict) and "section_135_bound" in data:
+            data = {k: v for k, v in data.items() if k != "section_135_bound"} | {
+                "india_csr": data.get("india_csr", data["section_135_bound"])}
+        return data
 
     @model_validator(mode="after")
     def _band_is_the_right_way_round(self) -> IdentityFinding:
@@ -785,7 +804,8 @@ class OrgIdentityFinding(FindingBase, Sourced, Tagged):
     """An NGO, not a funder."""
 
     concept: Literal["org_identity"] = "org_identity"
-    name: str = Field(min_length=2, description="the legal name as the strongest source writes it")
+    name: str = Field(min_length=2, description="the legal name alone, as the strongest source writes it")
+    _name = field_validator("name")(_name_alone)
     org_kind: Literal["cso", "intermediary", "government"] | None = None
     legal_form: str | None = Field(
         default=None, description="free text as printed, e.g. 'Public Charitable Trust'"

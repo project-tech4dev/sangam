@@ -1,0 +1,63 @@
+"""make csr-funder-data: load MCA CSR figures, theme new activity lines, then re-run Funder Match. Dry run unless --apply."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import csv
+import logging
+from datetime import UTC, datetime
+
+from app.core.config import get_settings
+from app.db.checkpointer import make_pool
+from app.ingest.funder_data import mca, themes
+from app.matching import run as match
+
+STEPS = ("mca", "themes", "match")
+
+
+def _report(name: str, result: dict, out: str | None) -> None:
+    print(f"\n== {name}")
+    for k, v in result.items():
+        if not isinstance(v, list):
+            print(f"  {k}: {v}")
+    if out and "held" in result:
+        with open(f"{out}/mca_held.csv", "w", newline="") as f:
+            csv.writer(f).writerows([("funder_id", "fy", "field", "sangam", "mca", "why"), *result["held"]])
+        with open(f"{out}/mca_skipped.csv", "w", newline="") as f:
+            csv.writer(f).writerows([("why", "funder_id", "companies"), *result["skipped"]])
+
+
+async def main(steps: list[str], funder: int | None, org: str | None, apply: bool, out: str | None) -> None:
+    today = datetime.now(UTC).date().isoformat()
+    pool = make_pool(get_settings().database_url, max_size=themes.PARALLEL + 1)
+    await pool.open()
+    try:
+        if "mca" in steps:
+            _report("mca", await mca.run(pool, funder=funder, apply=apply, today=today), out)
+        if "themes" in steps:
+            _report("themes", await themes.run(pool, funder=funder, apply=apply, today=today), out)
+    finally:
+        await pool.close()
+    if "match" in steps:
+        if apply:
+            await match.main(org)
+        else:
+            print("\n== match: skipped in a dry run")
+    if not apply:
+        print("\nDry run: nothing was written. Add APPLY=1 to write.")
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--steps", default=",".join(STEPS), help="comma-separated, from: " + ", ".join(STEPS))
+    p.add_argument("--funder", type=int, help="limit the mca and themes steps to this funder; match still re-runs per --org")
+    p.add_argument("--org", help="match only this org's slug or id")
+    p.add_argument("--apply", action="store_true", help="write; without it nothing is saved and no match runs")
+    p.add_argument("--out", help="a folder for the MCA held and skipped figures as CSV")
+    a = p.parse_args()
+    chosen = [s.strip() for s in a.steps.split(",") if s.strip()]
+    if bad := set(chosen) - set(STEPS):
+        p.error(f"unknown step(s): {', '.join(sorted(bad))}")
+    asyncio.run(main(chosen, a.funder, a.org, a.apply, a.out))

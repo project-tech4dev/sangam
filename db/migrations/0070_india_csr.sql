@@ -1,10 +1,10 @@
 -- section_135_bound becomes india_csr: true when the money counts as Section 135 CSR spend, so the NGO needs CSR-1;
 -- NULL is unknown (#324). A corporate funder's NULL becomes true and its false NULL, to be re-checked; a foreign
--- funder's NULL becomes false. Helper names differ from 0064's: the runner applies every file on one session.
+-- funder's NULL or false becomes false. Helper names differ from 0064's: the runner applies every file on one session.
 
 CREATE FUNCTION pg_temp.india_csr_now(funder_type text, money_origin text, v boolean) RETURNS boolean
 LANGUAGE sql IMMUTABLE AS $$
-  SELECT CASE WHEN v IS NULL AND money_origin = 'foreign' THEN false
+  SELECT CASE WHEN v IS NOT TRUE AND money_origin = 'foreign' THEN false
               WHEN funder_type IN ('csr_company', 'csr_foundation') THEN CASE WHEN v IS FALSE THEN NULL ELSE true END
               ELSE v END $$;
 

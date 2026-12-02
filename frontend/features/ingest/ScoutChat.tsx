@@ -18,7 +18,7 @@ import { isPull, leadIn, type ImportTask } from "./lib/composePrompt";
 import { boardOf } from "./lib/board";
 import { slugsOf } from "./lib/done";
 import { failuresOf } from "./lib/failures";
-import { EMPTY_SOURCES, nothingChosen, readingFrom, type SourcesChoice } from "./lib/sourcePick";
+import { DEFAULT_SOURCES, nothingChosen, withSheets, readingFrom, type SourcesChoice } from "./lib/sourcePick";
 import { askLive, fetchImportMessages } from "./lib/threads";
 import { useRunPause } from "./lib/useRunPause";
 
@@ -92,7 +92,14 @@ export function ScoutChat({
   // The run stopped for a person but no card is open, so a message would land on a paused thread.
   const waitingOn = useRunPause(agent);
   const [task, setTask] = useState<ImportTask | null>(null);
-  const [sources, setSources] = useState<SourcesChoice>(EMPTY_SOURCES);
+  const [sources, setSources] = useState<SourcesChoice>(DEFAULT_SOURCES);
+  // The team's spreadsheets start ticked once, here: both pickers report them, and a remount must not re-tick.
+  const sheetsTicked = useRef(false);
+  const tickSheets = useCallback((paths: string[]) => {
+    if (sheetsTicked.current) return;
+    sheetsTicked.current = true;
+    setSources((s) => withSheets(s, paths));
+  }, []);
   // What was ticked before the first message; it answers the run's sources pause so no card asks again.
   const [preset, setPreset] = useState<SourcesChoice | null>(null);
   // A question card is open: the run has stopped to wait for an answer, not finished.
@@ -308,6 +315,7 @@ export function ScoutChat({
       staff={access.staff}
       vaultFiles={vaultFiles}
       showOrg={access.orgs.length > 1}
+      onSheetsListed={tickSheets}
     />
   );
 
@@ -486,6 +494,7 @@ export function ScoutChat({
           task={task}
           sources={sources}
           onSources={setSources}
+          onSheetsListed={tickSheets}
           readFrom={readingFrom(lastSteps)}
           access={access}
           vaultFiles={vaultFiles}
