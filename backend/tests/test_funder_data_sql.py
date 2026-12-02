@@ -1,4 +1,4 @@
-"""make funder-data's writes, type-checked by a real Postgres and rolled back."""
+"""make csr-funder-data's writes, type-checked by a real Postgres and rolled back."""
 
 from __future__ import annotations
 

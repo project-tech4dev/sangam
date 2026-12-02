@@ -1,4 +1,4 @@
-"""make funder-data: load MCA CSR figures, theme new activity lines, then re-run Funder Match. Dry run unless --apply."""
+"""make csr-funder-data: load MCA CSR figures, theme new activity lines, then re-run Funder Match. Dry run unless --apply."""
 
 from __future__ import annotations
 

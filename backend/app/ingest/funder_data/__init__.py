@@ -1,1 +1,1 @@
-"""make funder-data: MCA CSR figures, activity themes and Funder Match, run by hand in that order."""
+"""Funder data loaded from bulk sources, one make target per source; themes.py serves them all."""
