@@ -159,6 +159,7 @@ Which PR brought each remaining migration: `0011`–`0019` #58 · `0020` #61 · 
 - 2026-12-01 · (unmerged) · A funder whose parent Sangam lacks is saved automatically without the parent link instead of held; one whose parent resembles a stored name still waits.
 - 2026-12-01 · #534 · Scout starts with public websites, Sangam's library and, for staff, every listed team spreadsheet ticked (`DEFAULT_SOURCES`, `withSheets`); the Doc Vault is never pre-ticked. The sheets are ticked once per chat, so an untick survives a task switch.
 - 2026-12-02 · #544 · A note in a researched name is refused (`rows.note_in_name`): an identity finding's `name` at `record_findings` and `save_research`'s `canonical_name`, which also sets the slug. Eight production funders had been named, and slugged, after such notes, e.g. "X (CSR wing)".
+- 2026-12-02 · #521 · #512: every finding carries a source class set from its URL (1 official, 2 the funder's own, 3 third party). A funder's class 3 value is kept but answers no field and is held at promotion, the review card labels it "Claimed", Wikipedia never supports money, and Import, Pitch and the gap search share one deny list.
 - 2026-12-02 · (unmerged) · The note-in-name guard also catches a note that opens its brackets with a capital ("X (Now Y Limited)", "(CSR Arm of …)"), and a refused `canonical_name` counts toward moving the run to the strong model.
 
 ## Funder Match and the taxonomy
