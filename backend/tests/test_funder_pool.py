@@ -163,6 +163,7 @@ class TestSeparateFilers:
 
     async def test_query_also_asks_which_candidates_the_pool_created_from_mca_filers(self):
         assert "FROM funder_pool" in job.RECENT_FILERS and job.RECENT_FILERS.count("ANY(%s)") == 2
+        assert "ingest_status = 'done'" in job.RECENT_FILERS
 
     async def test_a_candidate_without_recent_returns_may_be_a_rename_and_waits(self):
         verdict, _ = await job.same_or_not(self._Pool({7}), self._row(), self._match(7, 8))

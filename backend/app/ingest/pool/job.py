@@ -32,16 +32,15 @@ SELECT slug FROM entity_research
 """
 
 
-# Candidates that filed MCA CSR returns in any of the three latest years the MCA data holds, or that the pool
-# created from a recent MCA filer, whose spend years are not yet linked to the new funder.
+# Candidates that filed an MCA CSR return for the latest year the MCA data holds, or that the pool researched from
+# an MCA filer, whose spend years are not yet linked to the funder it saved.
 RECENT_FILERS = """
 SELECT funder_id FROM funder_csr_years
  WHERE funder_id = ANY(%s) AND left(source_name, 3) = 'MCA'
-   AND fiscal_year IN (SELECT DISTINCT fiscal_year FROM funder_csr_years WHERE left(source_name, 3) = 'MCA'
-                        ORDER BY 1 DESC LIMIT 3)
+   AND fiscal_year = (SELECT max(fiscal_year) FROM funder_csr_years WHERE left(source_name, 3) = 'MCA')
 UNION
 SELECT funder_id FROM funder_pool
- WHERE funder_id = ANY(%s) AND signals->'sources' ? 'mca_csr' AND csr_spend_3y_avg_cr > 0
+ WHERE funder_id = ANY(%s) AND ingest_status = 'done' AND signals->'sources' ? 'mca_csr' AND csr_spend_3y_avg_cr > 0
 """
 
 
@@ -64,8 +63,8 @@ async def same_or_not(pool: Any, row: dict[str, Any], match: Match) -> tuple[ide
 
 
 async def separate_filers(pool: Any, row: dict[str, Any], match: Match) -> bool:
-    """A pooled MCA filer with recent spend, and every candidate filing its own recent MCA returns: two companies.
-    A candidate with only older returns may be the same company renamed, so it stays with a person."""
+    """A pooled MCA filer with recent spend, and every candidate filing its own latest-year return: two companies.
+    A candidate with no latest-year return may be the same company renamed, so it stays with a person."""
     if "mca_csr" not in ((row["signals"] or {}).get("sources") or []) or not (row["csr_spend_3y_avg_cr"] or 0) > 0:
         return False
     ids = {c["id"] for c in match.candidates}

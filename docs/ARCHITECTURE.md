@@ -243,8 +243,9 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 - **A close name is asked of the model before research** when the pool row has a CIN or website to compare, on its
   name, CIN, website and parent against each candidate (`job.same_or_not`, `identity.against_all`): SAME is `skipped` with that funder, DIFFERENT from every candidate is researched,
   anything else is `needs_review`. With neither to compare, a pooled MCA filer with recent spend is researched when every
-  candidate files its own recent MCA returns or was pooled from one (`separate_filers`): two filers are two companies, while
-  a candidate with only older returns may be the same one renamed and stays with a person. The answer is written to `resolution_queue` as accepted or rejected with the reason,
+  candidate filed an MCA return for the latest year or was researched by the pool from one (`separate_filers`): two filers
+  in the same year are two companies, while a candidate with no latest-year return may be the same one renamed and stays
+  with a person. The answer is written to `resolution_queue` as accepted or rejected with the reason,
   as a reviewer's would be; a reviewer's own answer is never asked again. Answering a parked close name puts every pool
   row of that name still parked back to `pending` (`answer_queue`), since the worker claims nothing else, and gives
   back the attempt that claim spent.
