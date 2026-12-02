@@ -13,6 +13,7 @@ from app.ingest.reading.staff_sources import SOURCE_URL_PREFIX
 from app.ingest.research.coverage import CONCEPT_OF_WRITTEN
 from app.ingest.research.expectations import CONCEPTS
 from app.ingest.research.finding_types import to_inr
+from app.ingest.research.source_class import OFFICIAL_SUFFIXES, SourceClass, classify
 
 # A finding's bookkeeping, as opposed to what it says.
 _META = {"concept", "evidence", "source_url", "source_name", "confidence", "basis", "source_type",
@@ -98,19 +99,28 @@ def facts(finding: dict[str, Any]) -> list[dict[str, Any]]:
     return [f for k, v in finding.items() if k not in _META and (f := _fact(k, v))]
 
 
-def tag(finding: dict[str, Any]) -> str:
-    """confirmed: a document or registry states it; self_reported: the organisation's own word, or a listing."""
+def tag(finding: dict[str, Any], own: tuple[str, ...] = (), entity_kind: str | None = None) -> str:
+    """confirmed: a document or registry states it; self_reported: their own word; claimed: only a third party (funders)."""
     tier = finding.get("evidence_tier")
     if tier:
         return "confirmed" if tier == "evidenced" else "self_reported"
     if finding.get("source_type") == "registry":
         return "confirmed"
-    # A funder's finding has no tier: a government site, a staff filing export or a published PDF is a document.
-    url = urlparse(finding.get("source_url") or "")
-    host = url.hostname or ""
-    staff = (finding.get("source_url") or "").startswith(SOURCE_URL_PREFIX)
-    documented = staff or host.endswith((".gov.in", ".nic.in")) or url.path.lower().endswith(".pdf")
+    url = str(finding.get("source_url") or "")
+    staff = url.startswith(SOURCE_URL_PREFIX)
+    if entity_kind == "funder":
+        # A row saved before classes existed is classed now, against the website its identity names.
+        if (finding.get("source_class") or classify(url, own)) == SourceClass.THIRD_PARTY:
+            return "claimed"
+        return "self_reported" if staff else "confirmed"
+    # Classes apply to funders only (#512): any other finding keeps the rule it had.
+    parts = urlparse(url)
+    documented = staff or (parts.hostname or "").endswith(OFFICIAL_SUFFIXES) or parts.path.lower().endswith(".pdf")
     return "confirmed" if documented else "self_reported"
+
+
+def _own_sites(found: list[dict[str, Any]]) -> tuple[str, ...]:
+    return tuple(f["website"] for f in found if f["concept"] in ("identity", "org_identity") and f.get("website"))
 
 
 def answers(row: dict[str, Any]) -> list[dict[str, Any]]:
@@ -122,10 +132,11 @@ def answers(row: dict[str, Any]) -> list[dict[str, Any]]:
         c = f["concept"]
         seen[c] = seen.get(c, 0) + 1
         ranked.append((c not in ("identity", "org_identity"), seen[c], i, f))
+    own = _own_sites(found)
     titles = {int(k): t for v in row.get("vault") or [] for k, t in (v.get("titles") or {}).items()}
     return [
         {"concept": f["concept"], "topic": topic(f["concept"]), "year": f.get("fiscal_year"), "facts": facts(f),
-         "tag": tag(f),
+         "tag": tag(f, own, row.get("entity_kind")),
          "quote": f.get("evidence") or "", "source_url": f.get("source_url") or "",
          "source_name": _source_name(f, titles),
          "private": (doc := vault.document_id(f.get("source_url"))) is not None,

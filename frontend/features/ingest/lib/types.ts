@@ -135,7 +135,7 @@ export type ReviewAnswer = {
   topic: string;
   year: string | null;
   facts: ReviewFact[];
-  tag: "confirmed" | "self_reported";
+  tag: "confirmed" | "self_reported" | "claimed";
   quote: string;
   source_url: string;
   source_name: string;

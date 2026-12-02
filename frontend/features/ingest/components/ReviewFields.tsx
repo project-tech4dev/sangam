@@ -8,6 +8,7 @@ import type { ReviewAnswer, ReviewFact, ReviewMissing } from "../lib/types";
 const STAFF_SOURCE = "https://staff-sources.sangam.invalid/";
 const NOTE = {
   self_reported: "This is what they say about themselves. There's no certificate, number or document to back it up.",
+  claimed: "Only a third party says this, such as a news site, aggregator or Wikipedia. It stays research until a filing or the funder's own report says it.",
   not_mentioned: "Sangam didn't find this in anything it read.",
   couldnt_read: "A page that might say was a scan or blocked, so Sangam couldn't read it. Worth opening it yourself.",
   held: "From your organisation's own documents: shown to you, and not saved to Sangam.",
@@ -36,6 +37,7 @@ function Source({ answer }: { answer: ReviewAnswer }) {
 export function Answer({ answer }: { answer: ReviewAnswer }) {
   const [open, setOpen] = useState(false);
   const confirmed = answer.tag === "confirmed";
+  const claimed = answer.tag === "claimed";
   return (
     <div className="review-field">
       <div className="review-field-head">
@@ -51,17 +53,17 @@ export function Answer({ answer }: { answer: ReviewAnswer }) {
         </div>
         <button
           type="button"
-          className={`tag review-field-tag ${confirmed ? "tag-accent-2" : "tag-accent"}`}
+          className={`tag review-field-tag ${confirmed ? "tag-accent-2" : claimed ? "tag-outline" : "tag-accent"}`}
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          {confirmed ? "Confirmed" : "Self-reported"} ›
+          {confirmed ? "Confirmed" : claimed ? "Claimed" : "Self-reported"} ›
         </button>
       </div>
       {open && (
         <div className="review-proof">
           {answer.quote && <p>“{answer.quote}”</p>}
-          {!confirmed && <p className="review-proof-note">{NOTE.self_reported}</p>}
+          {!confirmed && <p className="review-proof-note">{claimed ? NOTE.claimed : NOTE.self_reported}</p>}
           {answer.held && <p className="review-proof-note">{NOTE.held}</p>}
           <Source answer={answer} />
         </div>
