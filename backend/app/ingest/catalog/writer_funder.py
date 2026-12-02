@@ -175,13 +175,17 @@ async def write_csr_year(
             (funder_id, rec.fiscal_year, document_id, *[proposed[c] for c in cols]),
         )
         return "added", {c: {"old": None, "new": plain(proposed[c])} for c in cols}
+    mca_note = existing["notes"] if "MCA load" in (existing["notes"] or "") else None
+    if mca_note and proposed["notes"]:  # keep what the MCA load recorded, once
+        proposed["notes"] = mca_note if proposed["notes"] in mca_note else f"{mca_note}\n{proposed['notes']}"
     changes = diff_row(dict(existing), proposed)
     if not changes:
         if gate:
             gate.same += 1
         return "matched", {}
     if gate:
-        verdict = gate.on_change("funder_csr_years", key, dict(existing), changes, proposed)
+        # A row the MCA load wrote is not overwritten by newer research without a person's say.
+        verdict = gate.on_change("funder_csr_years", key, dict(existing), changes, proposed, ask=bool(mca_note))
         if verdict != "update":
             return ("kept" if verdict == "keep" else "asked"), {}
         if gate.plan:
