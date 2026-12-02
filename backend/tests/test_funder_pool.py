@@ -183,6 +183,9 @@ class TestNameKeys:
 
     @pytest.mark.parametrize(("a", "b"), [("J. K. Cement Limited (JKCL)", "J.K. CEMENT LTD"),
                                           ("Tata Consultancy Services Ltd (TCS)", "Tata Consultancy Services Ltd"),
+                                          ("Steel Authority of India Limited (SAIL)", "Steel Authority of India Ltd"),
+                                          ("Oil and Natural Gas Corporation Ltd (ONGC)", "Oil & Natural Gas Corporation Limited"),
+                                          ("Bank of India (BOI)", "Bank of India"),
                                           ("Jay Jay Mills (India) Pvt Ltd", "Jay Jay Mills India Private Limited")])
     def test_an_abbreviation_or_a_plain_word_still_matches(self, a, b):
         assert job.name_keys(a) & job.name_keys(b)

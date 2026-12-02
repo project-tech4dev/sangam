@@ -258,7 +258,8 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   sets it in `save_to_catalog`'s transaction (`mark_pool_saved`), and undoing the last standing save of that research,
   automatic or not, clears it and says so in `last_error`. "Own" is researched in the row's last run and named for it
   (`funder_pool_name_keys`, `0070`: no punctuation or case, Limited as Ltd, Private as Pvt, and a bracket's words
-  either dropped or kept, so "J.K. Cement Ltd" and "Jay Jay Mills India Pvt Ltd" both match; `job.name_keys` is the same
+  dropped only when it abbreviates the name (its initials, with or without of/and/the/for) and always kept as words,
+  so "J.K. Cement Ltd" and "Jay Jay Mills India Pvt Ltd" match but "ABC (Holdings) Ltd" is not "ABC Ltd"; `job.name_keys` is the same
   rule, and so is the worker's lookup of earlier research). With `funder_id` set, `funder_pool_status` lists the funder once.
 - **A close name is asked of the model before research** when the pool row has a CIN or website to compare, on its
   name, CIN, website and parent against each candidate (`job.same_or_not`, `identity.against_all`): SAME is `skipped` with that funder, DIFFERENT from every candidate is researched,

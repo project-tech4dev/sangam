@@ -287,7 +287,8 @@ def test_limited_and_private_are_ltd_and_pvt():
 
 
 @pytest.mark.parametrize("name", ["J. K. Cement Ltd (JKCL)", "Jay Jay Mills (India) Pvt Ltd", "(only)", "", None,
-                                  "ABC (Holdings) Ltd", "Tata Consultancy Services Ltd (TCS)", "X (A) Ltd"])
+                                  "ABC (Holdings) Ltd", "Tata Consultancy Services Ltd (TCS)", "X (A) Ltd",
+                                  "Steel Authority of India Limited (SAIL)", "Bank of India (BOI)"])
 async def test_the_python_name_keys_are_the_sql_ones(name):
     async def check(conn):
         sql = (await (await conn.execute("SELECT funder_pool_name_keys(%s) AS k", (name,))).fetchone())["k"]

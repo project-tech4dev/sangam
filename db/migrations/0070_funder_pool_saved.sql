@@ -8,15 +8,17 @@ CREATE FUNCTION funder_pool_name_key(name text) RETURNS text LANGUAGE sql IMMUTA
            '\mlimited\M', 'ltd', 'g'), '\mprivate\M', 'pvt', 'g'), '[^a-z0-9]', '', 'g'), '')
 $$;
 
--- True when the first bracket abbreviates the rest: 'J. K. Cement Limited (JKCL)', not '(Holdings)' or '(India)'.
+-- True when the first bracket abbreviates the rest, counting or skipping of/and/the/for: 'J. K. Cement Limited (JKCL)',
+-- 'Steel Authority of India Limited (SAIL)', not '(Holdings)' or '(India)'.
 CREATE FUNCTION funder_pool_abbreviates(name text) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
-  SELECT length(b) >= 2 AND coalesce((
-           SELECT string_agg(left(w, 1), '' ORDER BY n)
-             FROM unnest(regexp_split_to_array(lower(regexp_replace(coalesce(name, ''), '\([^)]*\)', '', 'g')),
-                                               '[^a-z0-9]+')) WITH ORDINALITY AS t(w, n)
-            WHERE w <> ''), '') LIKE b || '%'
+  SELECT length(b) >= 2 AND (a.every LIKE b || '%' OR a.kept LIKE b || '%')
     FROM (SELECT regexp_replace(lower(coalesce((regexp_match(coalesce(name, ''), '\(([^)]*)\)'))[1], '')),
-                                '[^a-z0-9]', '', 'g') AS b) s
+                                '[^a-z0-9]', '', 'g') AS b) s,
+         LATERAL (SELECT coalesce(string_agg(left(w, 1), '' ORDER BY n), '') AS every,
+                         coalesce(string_agg(left(w, 1), '' ORDER BY n) FILTER (WHERE w NOT IN ('of', 'and', 'the', 'for')), '') AS kept
+                    FROM unnest(regexp_split_to_array(lower(regexp_replace(coalesce(name, ''), '\([^)]*\)', '', 'g')),
+                                                      '[^a-z0-9]+')) WITH ORDINALITY AS t(w, n)
+                   WHERE w <> '') a
 $$;
 
 -- Both readings of a bracket: dropped when it abbreviates the name, or a plain word ('Jay Jay Mills (India) Pvt Ltd').

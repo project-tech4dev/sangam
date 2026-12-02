@@ -189,11 +189,12 @@ def name_key(name: str | None) -> str | None:
 
 
 def abbreviates(name: str | None) -> bool:
-    """funder_pool_abbreviates (0070): the first bracket is the initials of the rest, as in 'J. K. Cement (JKCL)'."""
+    """funder_pool_abbreviates (0070): the first bracket is the initials of the rest, with or without of/and/the/for."""
     m = re.search(r"\(([^)]*)\)", name or "")
     tag = re.sub(r"[^a-z0-9]", "", m.group(1).lower()) if m else ""
-    words = re.split(r"[^a-z0-9]+", re.sub(r"\([^)]*\)", "", name or "").lower())
-    return len(tag) >= 2 and "".join(w[0] for w in words if w).startswith(tag)
+    words = [w for w in re.split(r"[^a-z0-9]+", re.sub(r"\([^)]*\)", "", name or "").lower()) if w]
+    kept = [w for w in words if w not in ("of", "and", "the", "for")]
+    return len(tag) >= 2 and any("".join(w[0] for w in ws).startswith(tag) for ws in (words, kept))
 
 
 def name_keys(name: str | None) -> set[str]:
