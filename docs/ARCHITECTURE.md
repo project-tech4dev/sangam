@@ -252,7 +252,14 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   saved and its id goes on the row; one held is still `done`, with the hold reason in `last_error`, for Review. A funder
   already in Sangam is `skipped`; a CIN already on another funder, or research that did not find the funder, is
   `needs_review`. Only a researcher that saved counts, and research for other entities with none named for the row
-  never gives it a CIN or a funder.
+  never gives it a CIN or a funder. A funder needs research named for the row even when it is the only one; one saved
+  under another name leaves the row `done` with that name in `last_error`, for a person.
+- **A saved `done` row is `done` with a `funder_id`**, however it was saved. A Review save of a held row's own research
+  sets it in `save_to_catalog`'s transaction (`mark_pool_saved`), and undoing the last standing save of that research,
+  automatic or not, clears it and says so in `last_error`. "Own" is researched in the row's last run and named for it
+  (`funder_pool_name_keys`, `0070`: no punctuation or case, Limited as Ltd, Private as Pvt, and a bracket's words
+  either dropped or kept, so "J.K. Cement Ltd" and "Jay Jay Mills India Pvt Ltd" both match; `job.name_keys` is the same
+  rule, and so is the worker's lookup of earlier research). With `funder_id` set, `funder_pool_status` lists the funder once.
 - **A close name is asked of the model before research** when the pool row has a CIN or website to compare, on its
   name, CIN, website and parent against each candidate (`job.same_or_not`, `identity.against_all`): SAME is `skipped` with that funder, DIFFERENT from every candidate is researched,
   anything else is `needs_review`. With neither to compare, a pooled MCA filer with recent spend is researched when every

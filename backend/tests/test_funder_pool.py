@@ -113,7 +113,7 @@ class TestPick:
         assert job.pick(saved, "Acme Ltd")["slug"] == "l"
 
     def test_several_researched_and_none_named_picks_no_cin(self):
-        saved = [self._r("g", "Acme Group", cin="L9"), self._r("l", "Acme Limited")]
+        saved = [self._r("g", "Acme Group", cin="L9"), self._r("t", "Acme Trust")]
         picked = job.pick(saved, "Acme Ltd")
         assert picked["cin"] is None and job.verdict(picked)[0] == "needs_review"
 
