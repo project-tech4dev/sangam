@@ -162,9 +162,9 @@ async def test_a_filer_is_one_with_a_latest_year_mca_return_or_a_funder_the_pool
         for key in ("latest", "older", "pool_done", "pool_skipped"):
             ids[key] = (await (await conn.execute(
                 "INSERT INTO funders (slug, name) VALUES (%s, %s) RETURNING id", (f"filer-{key}", key))).fetchone())["id"]
-        for key, year in [("latest", "FY2098-99"), ("older", "FY2097-98")]:
+        for key, year, source in [("latest", "FY2098-99", "mca_csr"), ("older", "FY2097-98", "MCA CSR data")]:
             await conn.execute("INSERT INTO funder_csr_years (funder_id, fiscal_year, source_name) VALUES (%s, %s, %s)",
-                               (ids[key], year, "MCA CSR data"))
+                               (ids[key], year, source))
         for key, status in [("pool_done", "done"), ("pool_skipped", "skipped")]:
             await conn.execute(
                 "INSERT INTO funder_pool (pool_funder_id, category, name, funder_id, ingest_status, csr_spend_3y_avg_cr, "

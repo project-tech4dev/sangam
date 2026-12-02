@@ -36,8 +36,8 @@ SELECT slug FROM entity_research
 # an MCA filer, whose spend years are not yet linked to the funder it saved.
 RECENT_FILERS = """
 SELECT funder_id FROM funder_csr_years
- WHERE funder_id = ANY(%s) AND left(source_name, 3) = 'MCA'
-   AND fiscal_year = (SELECT max(fiscal_year) FROM funder_csr_years WHERE left(source_name, 3) = 'MCA')
+ WHERE funder_id = ANY(%s) AND lower(left(source_name, 3)) = 'mca'
+   AND fiscal_year = (SELECT max(fiscal_year) FROM funder_csr_years WHERE lower(left(source_name, 3)) = 'mca')
 UNION
 SELECT funder_id FROM funder_pool
  WHERE funder_id = ANY(%s) AND ingest_status = 'done' AND signals->'sources' ? 'mca_csr' AND csr_spend_3y_avg_cr > 0
