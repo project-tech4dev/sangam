@@ -38,10 +38,10 @@ SELECT a.id, a.funder_id, a.kind, d.code AS domain, left(a.project_name, 300) AS
 SET_THEME = """
 UPDATE funder_activity SET theme_tag_id = %(theme)s, domain_tag_id = coalesce(domain_tag_id, %(domain)s),
        classified_by = coalesce(classified_by, 'project_name'),
-       classification_note = concat_ws('; ', classification_note, %(note)s)
+       classification_note = concat_ws('; ', classification_note, %(note)s::text)
  WHERE id = %(id)s AND theme_tag_id IS NULL
 """
-SET_NO_FIT = "UPDATE funder_activity SET classification_note = concat_ws('; ', classification_note, %(note)s) WHERE id = %(id)s"
+SET_NO_FIT = "UPDATE funder_activity SET classification_note = concat_ws('; ', classification_note, %(note)s::text) WHERE id = %(id)s"
 TAG = f"""
 INSERT INTO funder_tags (funder_id, tag_id, role, is_inferred, tagged_by, note)
 VALUES (%s, %s, 'secondary', true, '{TAGGER}', %s) ON CONFLICT (funder_id, tag_id) DO NOTHING
