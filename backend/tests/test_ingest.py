@@ -1509,14 +1509,38 @@ class TestTheReviewCardSpeaksPlainly:
         ({"evidence_tier": "evidenced"}, "confirmed"),
         ({"evidence_tier": "claimed", "source_url": "https://x.gov.in/a.pdf"}, "self_reported"),
         ({"source_url": "https://www.mca.gov.in/csr"}, "confirmed"),
-        ({"source_url": "https://staff-sources.sangam.invalid/doc/1"}, "confirmed"),
-        ({"source_url": "https://bank.example/annual-report.pdf"}, "confirmed"),
-        ({"source_url": "https://en.wikipedia.org/wiki/X"}, "self_reported"),
+        ({"source_url": "https://staff-sources.sangam.invalid/doc/1", "source_class": 2}, "self_reported"),
+        ({"source_url": "https://www.coalindia.in/csr", "source_class": 2}, "confirmed"),
+        ({"source_url": "https://indiacsr.in/coal-india-report.pdf", "source_class": 3}, "claimed"),
+        ({"source_url": "https://en.wikipedia.org/wiki/X"}, "claimed"),
+        ({"source_url": "https://bank.example/annual-report.pdf"}, "claimed"),
     ])
-    def test_the_tag_follows_the_source(self, finding, expected):
+    def test_a_funders_tag_follows_the_source_class(self, finding, expected):
         from app.ingest.catalog import review
 
-        assert review.tag(finding) == expected
+        assert review.tag(finding, entity_kind="funder") == expected
+
+    @pytest.mark.parametrize(("finding", "expected"), [
+        ({"evidence_tier": "evidenced", "source_url": "https://indiacsr.in/x", "source_class": 3}, "confirmed"),
+        ({"evidence_tier": "claimed", "source_url": "https://x.gov.in/a.pdf", "source_class": 1}, "self_reported"),
+        ({"source_url": "https://indiacsr.in/ngo-report.pdf", "source_class": 3}, "confirmed"),
+        ({"source_url": "https://en.wikipedia.org/wiki/X", "source_class": 3}, "self_reported"),
+        ({"source_url": "https://staff-sources.sangam.invalid/doc/1"}, "confirmed"),
+    ])
+    def test_an_ngos_tag_is_unchanged(self, finding, expected):
+        from app.ingest.catalog import review
+
+        assert review.tag(finding, entity_kind="org") == expected
+
+    def test_an_old_row_takes_its_own_site_from_its_identity(self):
+        from app.ingest.catalog import review
+
+        row = {"entity_kind": "funder",
+               "findings": [{"concept": "identity", "website": "https://www.coalindia.in", "source_url": self.URL},
+                            {"concept": "csr_spend", "source_url": "https://coalindia.in/csr/report.pdf"},
+                            {"concept": "partner", "source_url": "https://en.wikipedia.org/wiki/Coal_India"}]}
+        tags = {a["concept"]: a["tag"] for a in review.answers(row)}
+        assert tags["csr_spend"] == "confirmed" and tags["partner"] == "claimed"
 
     def test_identity_first_then_one_per_topic(self):
         from app.ingest.catalog import review
