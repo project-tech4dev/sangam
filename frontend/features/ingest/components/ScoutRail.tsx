@@ -15,6 +15,7 @@ export function ScoutRail({
   task,
   sources,
   onSources,
+  onSheetsListed,
   readFrom,
   access,
   vaultFiles,
@@ -24,6 +25,7 @@ export function ScoutRail({
   task: ImportTask | null;
   sources: SourcesChoice;
   onSources: (next: SourcesChoice) => void;
+  onSheetsListed: (paths: string[]) => void;
   readFrom: string | null;
   access: ImportAccess;
   vaultFiles: VaultFile[];
@@ -35,13 +37,14 @@ export function ScoutRail({
         <section className="card scout-rail-section">
           <span className="card-kicker">Before Scout starts</span>
           <strong className="card-title">Where should Scout read from?</strong>
-          <span className="card-body">Nothing is opened until you choose. Scout reads only what you tick.</span>
+          <span className="card-body">Scout reads only what you have ticked.</span>
           <SourcePicker
             value={sources}
             onChange={onSources}
             staff={access.staff}
             vaultFiles={vaultFiles}
             showOrg={access.orgs.length > 1}
+            onSheetsListed={onSheetsListed}
           />
         </section>
       )}

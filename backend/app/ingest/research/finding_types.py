@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validat
 
 from app.ingest.catalog.rows import (
     CIN_FORMAT,
+    NOTE_IN_NAME,
     PERIOD_SHAPES,
     ClassifiedBy,
     EvidenceTier,
@@ -34,6 +35,7 @@ from app.ingest.catalog.rows import (
     fiscal_year_of,
     http_url,
     normalise_cin,
+    note_in_name,
     shape_period,
 )
 from app.ingest.research.expectations import CONCEPTS as _REGISTRY
@@ -99,6 +101,12 @@ STORED = {"stored": True}
 def stored(info: ValidationInfo) -> bool:
     """A finding read back from entity_research: rules newer than its save rewrite it but never refuse it."""
     return bool((info.context or {}).get("stored"))
+
+
+def _name_alone(v: str, info: ValidationInfo) -> str:
+    if note_in_name(v) and not stored(info):
+        raise ValueError(f"{v!r} {NOTE_IN_NAME}")
+    return v
 
 
 def _code(v: Any) -> Any:
@@ -267,7 +275,8 @@ class Tagged(BaseModel):
 
 class IdentityFinding(FindingBase, Tagged):
     concept: Literal["identity"] = "identity"
-    name: str = Field(min_length=2, description="the legal name as the strongest source writes it")
+    name: str = Field(min_length=2, description="the legal name alone, as the strongest source writes it")
+    _name = field_validator("name")(_name_alone)
     funder_type: FunderType | None = None
     india_csr: bool | None = Field(
         default=None, description="true when the money counts as Section 135 CSR spend; null means unknown, not false")
@@ -745,7 +754,8 @@ class OrgIdentityFinding(FindingBase, Sourced, Tagged):
     """An NGO, not a funder."""
 
     concept: Literal["org_identity"] = "org_identity"
-    name: str = Field(min_length=2, description="the legal name as the strongest source writes it")
+    name: str = Field(min_length=2, description="the legal name alone, as the strongest source writes it")
+    _name = field_validator("name")(_name_alone)
     org_kind: Literal["cso", "intermediary", "government"] | None = None
     legal_form: str | None = Field(
         default=None, description="free text as printed, e.g. 'Public Charitable Trust'"

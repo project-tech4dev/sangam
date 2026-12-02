@@ -82,6 +82,23 @@ async def test_a_newer_csr_year_updates_under_the_gate_and_reports_the_change(db
     assert float(year["total_spent"]) == 2e7
 
 
+async def test_research_never_overwrites_an_mca_row_without_asking_and_keeps_its_note(db):
+    t = tag()
+    name = f"Zz Mca Ltd {t}"
+    fid = await funder(db, name)
+    await db.execute("INSERT INTO funder_csr_years (funder_id, fiscal_year, total_spent, notes, as_of) "
+                     "VALUES (%s, 'FY2023-24', 1000, 'MCA load 2026-12-02; replaced total_spent 1 cr', 'FY2022-23')",
+                     (fid,))
+    report = await promote(db, await research(db, name, [
+        finding("identity", "https://x.example.org", name=name),
+        finding("csr_year", "https://x.example.org/r", fiscal_year="FY2023-24", total_spent=money(2)),
+    ]), gate=Gate())
+    assert report["csr_years"] == [{"fiscal_year": "FY2023-24", "status": "asked"}]
+    year = await one(db, "SELECT total_spent, notes FROM funder_csr_years WHERE funder_id = %s", fid)
+    assert float(year["total_spent"]) == 1000
+    assert year["notes"].startswith("MCA load 2026-12-02")
+
+
 async def test_a_plan_over_a_stored_funder_changes_nothing(db):
     t = tag()
     name = f"Zz Plan Stored Ltd {t}"

@@ -143,6 +143,23 @@ def reject_if_aggregate(name: str) -> str:
     return name
 
 
+# A researcher's note in a name becomes the funder's name and its URL: "X (CSR arm; separate trust)".
+_NOTE = re.compile(r";|\b(trading as|formerly|now known|erstwhile|merger with|merged with|w\.e\.f)\b", re.IGNORECASE)
+# Case-sensitive, so a branch, a unit or an acronym in brackets stays a name: "(Delhi Branch)", "(CSR)".
+_NOTE_IN_BRACKETS = re.compile(
+    r"\([^()]*(:|\boffice,|\b(renamed|separate|operations|merger|effective|registered as|now|parent|giving|entity|filer"
+    r"|related|distinct|(arm|wing|unit|division) of|CSR (arm|wing|division|unit))\b)[^()]*\)"
+    # A note may open with a capital: "(Now Y Limited)", "(CSR Arm of Y)". Only as the first word, never all caps.
+    r"|\(\s*(CSR )?(Now|Renamed|Separate|Merger|Registered [Aa]s|(Arm|Wing|Unit|Division) [Oo]f)\b"
+)
+NOTE_IN_NAME = ("is a name with a note in it. Give the name alone, as the source prints it; a former or trading "
+                "name goes in aliases on its own, and the note goes in the summary.")
+
+
+def note_in_name(name: str | None) -> bool:
+    return bool(name and (_NOTE.search(name) or _NOTE_IN_BRACKETS.search(name)))
+
+
 def _fiscal_year(v: str) -> str:
     if not FISCAL_YEAR.match(v):
         raise ValueError(f"fiscal_year must look like 'FY2023-24', got {v!r}")

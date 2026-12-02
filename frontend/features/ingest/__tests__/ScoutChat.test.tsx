@@ -85,16 +85,20 @@ describe("ScoutChat, before the first message", () => {
     expect(screen.getAllByRole("radio")).toHaveLength(4);
   });
 
-  it("needs a source before a research task can be sent, then sends it with the ticked sources", async () => {
+  it("starts with websites and the library ticked, needs one before sending, and sends the ticked sources", async () => {
     const { onFirstSend } = renderChat();
     await userEvent.click(screen.getByRole("radio", { name: /Research a funder/ }));
     const box = screen.getByRole("textbox", { name: "Message Scout" });
     expect(box).toHaveValue("Funding profile for ");
-    expect(screen.getByText("Choose where Scout reads from first.")).toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox", { name: /Public websites/ })[0]).toBeChecked();
+    expect(screen.getAllByRole("checkbox", { name: /Sangam's library/ })[0]).toBeChecked();
     const send = screen.getByRole("button", { name: "Send to Scout" });
-    expect(send).toBeDisabled();
 
-    // The inline picker and the rail's both set the same choice.
+    // Unticking both blocks sending; the inline picker and the rail's set the same choice.
+    await userEvent.click(screen.getAllByRole("checkbox", { name: /Sangam's library/ })[0]!);
+    await userEvent.click(screen.getAllByRole("checkbox", { name: /Public websites/ })[0]!);
+    expect(screen.getByText("Choose where Scout reads from first.")).toBeInTheDocument();
+    expect(send).toBeDisabled();
     await userEvent.click(screen.getAllByRole("checkbox", { name: /Public websites/ })[0]!);
     expect(chat.context).toHaveBeenLastCalledWith({
       description: "Sources the person ticked for this Import run",
@@ -106,6 +110,22 @@ describe("ScoutChat, before the first message", () => {
     expect(onFirstSend).toHaveBeenCalledWith("Funding profile for KABIL");
     expect(chat.send).toHaveBeenCalledWith("Funding profile for KABIL");
     expect(box).toHaveValue("");
+  });
+
+  it("ticks the team's spreadsheets once, so one unticked stays unticked across a task switch", async () => {
+    stubFetch({ "/workbooks": [{ path: "staff-sources/a.xlsx", name: "Cohort A", folder: "f", folder_label: "", size: 1, updated_at: null }] });
+    renderChat({ access: STAFF });
+    await userEvent.click(screen.getByRole("radio", { name: /Research a funder/ }));
+    const sheet = () => screen.getAllByRole("checkbox", { name: /Cohort A/ });
+    await waitFor(() => expect(sheet()[0]).toBeChecked());
+    await userEvent.click(sheet()[0]!);
+    sheet().forEach((box) => expect(box).not.toBeChecked());
+
+    await userEvent.click(screen.getByRole("radio", { name: /Get the latest news/ }));
+    await userEvent.click(screen.getByRole("radio", { name: /Research a funder/ }));
+    await screen.findAllByRole("checkbox", { name: /Cohort A/ });
+    await new Promise((r) => setTimeout(r, 50));
+    sheet().forEach((box) => expect(box).not.toBeChecked());
   });
 
   it("sends a fixed pull with ⌘↵ and no sources step", async () => {
