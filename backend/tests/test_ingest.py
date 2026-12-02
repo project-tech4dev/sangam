@@ -1581,6 +1581,23 @@ class TestTheReviewCardSpeaksPlainly:
         assert q["about"] == "KABIL"
         assert q["fields"][0]["old"] == 43700000.0
 
+    async def test_a_funder_review_with_a_third_party_finding_is_served(self, client_for, monkeypatch):
+        from app.api.routes import ingest as ingest_api
+        from app.ingest.catalog import review
+
+        row = {"entity_kind": "funder", "findings": [
+            {"concept": "partner", "source_url": "https://en.wikipedia.org/wiki/X", "source_class": 3}]}
+
+        async def view(slug, caller):
+            return {"slug": "acme", "name": "Acme", "kind": "funder", "existing": False,
+                    "answers": review.answers(row), "missing": [], "questions": [], "saves": []}
+
+        monkeypatch.setattr("app.ingest.catalog.save.review_view", view)
+        async with client_for(ingest_api.router) as client:
+            resp = await client.get("/api/ingest/research/acme/review")
+        assert resp.status_code == 200
+        assert resp.json()["answers"][0]["tag"] == "claimed"
+
     async def test_no_research_is_404(self, client_for, monkeypatch):
         from app.api.routes import ingest as ingest_api
 
