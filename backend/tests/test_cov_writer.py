@@ -82,6 +82,23 @@ async def test_a_newer_csr_year_updates_under_the_gate_and_reports_the_change(db
     assert float(year["total_spent"]) == 2e7
 
 
+async def test_research_never_overwrites_an_mca_row_without_asking_and_keeps_its_note(db):
+    t = tag()
+    name = f"Zz Mca Ltd {t}"
+    fid = await funder(db, name)
+    await db.execute("INSERT INTO funder_csr_years (funder_id, fiscal_year, total_spent, notes, as_of) "
+                     "VALUES (%s, 'FY2023-24', 1000, 'MCA load 2026-12-02; replaced total_spent 1 cr', 'FY2022-23')",
+                     (fid,))
+    report = await promote(db, await research(db, name, [
+        finding("identity", "https://x.example.org", name=name),
+        finding("csr_year", "https://x.example.org/r", fiscal_year="FY2023-24", total_spent=money(2)),
+    ]), gate=Gate())
+    assert report["csr_years"] == [{"fiscal_year": "FY2023-24", "status": "asked"}]
+    year = await one(db, "SELECT total_spent, notes FROM funder_csr_years WHERE funder_id = %s", fid)
+    assert float(year["total_spent"]) == 1000
+    assert year["notes"].startswith("MCA load 2026-12-02")
+
+
 async def test_a_plan_over_a_stored_funder_changes_nothing(db):
     t = tag()
     name = f"Zz Plan Stored Ltd {t}"
@@ -372,3 +389,26 @@ async def test_a_researched_money_origin_updates_the_funder_with_its_source(db):
     row = await one(db, "SELECT money_origin, profile->>'money_origin_source' AS src FROM funders WHERE id = %s", fid)
     assert status == "updated" and changes["money_origin"]["new"] == "foreign"
     assert row == {"money_origin": "foreign", "src": "https://oak.example.org/about"}
+
+
+async def test_a_money_origin_with_no_url_updates_the_value_and_leaves_the_profile(db):
+    name = f"Zz Origin No Url {tag()}"
+    fid = await funder(db, name)
+    record = FunderRecord(name=name, money_origin="domestic", source_url="https://x.example.org", source_name="r",
+                          fetched_at=NOW, content_hash="h", extractor_version="v")
+    await writer_funder.write_funder(db, record, Match("exact", fid))
+    row = await one(db, "SELECT money_origin, profile FROM funders WHERE id = %s", fid)
+    assert row["money_origin"] == "domestic" and "money_origin_source" not in row["profile"]
+
+
+async def test_a_reviewed_money_origin_survives_a_reimport_but_an_unknown_one_is_filled(db):
+    name = f"Zz Reviewed Origin {tag()}"
+    fid = await funder(db, name, money_origin="foreign")
+    await db.execute("""UPDATE funders SET profile = profile || '{"funder_type_reviewed": true}' WHERE id = %s""", (fid,))
+    record = FunderRecord(name=name, money_origin="domestic", source_url="https://x.example.org", source_name="r",
+                          fetched_at=NOW, content_hash="h", extractor_version="v")
+    await writer_funder.write_funder(db, record, Match("exact", fid))
+    assert (await one(db, "SELECT money_origin FROM funders WHERE id = %s", fid))["money_origin"] == "foreign"
+    await db.execute("UPDATE funders SET money_origin = 'unknown' WHERE id = %s", (fid,))
+    await writer_funder.write_funder(db, record, Match("exact", fid))
+    assert (await one(db, "SELECT money_origin FROM funders WHERE id = %s", fid))["money_origin"] == "domestic"

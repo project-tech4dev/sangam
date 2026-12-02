@@ -165,9 +165,9 @@ class Gate:
 
     def on_change(
         self, table: str, key: dict[str, Any], existing: dict[str, Any], changes: dict[str, Any],
-        proposed: dict[str, Any],
+        proposed: dict[str, Any], *, ask: bool = False,
     ) -> str:
-        """update | keep | ask, for a stored row whose values differ from the research."""
+        """update | keep | ask, for a stored row whose values differ from the research. `ask` skips the newer-wins rule."""
         facts = {c: v for c, v in changes.items() if c not in NOT_FACTS}
         if not facts:
             self.same += 1
@@ -176,7 +176,7 @@ class Gate:
         row = _cite(table, existing.get("id"))
         common = {"row": row, "changes": facts, "stored_as_of": existing.get("as_of"),
                   "new_as_of": proposed.get("as_of")}
-        if old and new and new >= old:
+        if not ask and old and new and new >= old:
             self._item(2, table, key, **common, outcome="planned" if self.plan else "written")
             return "update"
         item = self._item(3, table, key, **common)

@@ -92,7 +92,8 @@ def test_india_csr_backfills_corporate_funders_and_their_undo_log(conn):
                  "zz-foundation-false": ("csr_foundation", False, "unknown"),
                  "zz-company-true": ("csr_company", True, "unknown"),
                  "zz-trust-false": ("private_foundation", False, "unknown"),
-                 "zz-agency-unknown": ("international_agency", None, "foreign")}
+                 "zz-agency-unknown": ("international_agency", None, "foreign"),
+                 "zz-foreign-foundation-false": ("csr_foundation", False, "foreign")}
         for slug, (kind, bound, origin) in cases.items():
             conn.execute("INSERT INTO funders (slug, name, funder_type, section_135_bound, money_origin) "
                          "VALUES (%s, %s, %s, %s, %s)", (slug, slug, kind, bound, origin))
@@ -103,7 +104,8 @@ def test_india_csr_backfills_corporate_funders_and_their_undo_log(conn):
 
         got = dict(conn.execute("SELECT slug, india_csr FROM funders WHERE slug LIKE 'zz-%'").fetchall())
         assert got == {"zz-company-unknown": True, "zz-foundation-false": None,
-                       "zz-company-true": True, "zz-trust-false": False, "zz-agency-unknown": False}
+                       "zz-company-true": True, "zz-trust-false": False, "zz-agency-unknown": False,
+                       "zz-foreign-foundation-false": False}
         logged = conn.execute("SELECT count(*) FROM catalog_writes WHERE promotion_id = %s AND "
                               "(new_row ? 'section_135_bound' OR old_row ? 'section_135_bound')", (promotion,))
         assert logged.fetchone()[0] == 0
