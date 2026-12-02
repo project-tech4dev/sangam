@@ -32,12 +32,16 @@ SELECT slug FROM entity_research
 """
 
 
-# Candidates that filed MCA CSR returns in any of the three latest years the MCA data holds.
+# Candidates that filed MCA CSR returns in any of the three latest years the MCA data holds, or that the pool
+# created from a recent MCA filer, whose spend years are not yet linked to the new funder.
 RECENT_FILERS = """
-SELECT DISTINCT funder_id FROM funder_csr_years
+SELECT funder_id FROM funder_csr_years
  WHERE funder_id = ANY(%s) AND left(source_name, 3) = 'MCA'
    AND fiscal_year IN (SELECT DISTINCT fiscal_year FROM funder_csr_years WHERE left(source_name, 3) = 'MCA'
                         ORDER BY 1 DESC LIMIT 3)
+UNION
+SELECT funder_id FROM funder_pool
+ WHERE funder_id = ANY(%s) AND signals->'sources' ? 'mca_csr' AND csr_spend_3y_avg_cr > 0
 """
 
 
@@ -66,7 +70,8 @@ async def separate_filers(pool: Any, row: dict[str, Any], match: Match) -> bool:
         return False
     ids = {c["id"] for c in match.candidates}
     async with pool.connection() as conn:
-        filers = {r["funder_id"] for r in await (await conn.execute(RECENT_FILERS, (list(ids),))).fetchall()}
+        rows = await (await conn.execute(RECENT_FILERS, (list(ids), list(ids)))).fetchall()
+    filers = {r["funder_id"] for r in rows}
     return bool(ids) and ids <= filers
 
 
