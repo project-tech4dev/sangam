@@ -123,3 +123,54 @@ class TestPick:
     def test_one_research_with_several_identity_findings_is_still_the_row_s(self):
         saved = [self._r("l", "Acme Limited"), self._r("l", "Acme Limited", cin="L1")]
         assert job.pick(saved, "Acme Ltd")["cin"] == "L1"
+
+
+class TestSeparateFilers:
+    class _Pool:
+        def __init__(self, filers):
+            self.filers, self.asked = filers, 0
+
+        def connection(self):
+            pool = self
+
+            class _Conn:
+                async def __aenter__(self):
+                    return self
+
+                async def __aexit__(self, *a):
+                    return False
+
+                async def execute(self, sql, params):
+                    pool.asked += 1
+
+                    class _Cur:
+                        async def fetchall(self):
+                            return [{"funder_id": i} for i in params[0] if i in pool.filers]
+                    return _Cur()
+            return _Conn()
+
+    def _row(self, sources=("mca_csr",), spend=3.0):
+        return {"name": "Sapat International", "cin": None, "csr_spend_3y_avg_cr": spend,
+                "signals": {"sources": list(sources)}}
+
+    def _match(self, *ids):
+        return job.Match(method="trigram", score=0.82,
+                         candidates=[{"id": i, "name": f"funder {i}"} for i in ids])
+
+    async def test_two_recent_mca_filers_are_different_funders(self):
+        verdict, same = await job.same_or_not(self._Pool({7}), self._row(), self._match(7))
+        assert verdict.decision == "DIFFERENT" and same is None
+
+    async def test_query_also_asks_which_candidates_the_pool_created_from_mca_filers(self):
+        assert "FROM funder_pool" in job.RECENT_FILERS and job.RECENT_FILERS.count("ANY(%s)") == 2
+        assert "ingest_status = 'done'" in job.RECENT_FILERS
+
+    async def test_a_candidate_without_recent_returns_may_be_a_rename_and_waits(self):
+        verdict, _ = await job.same_or_not(self._Pool({7}), self._row(), self._match(7, 8))
+        assert verdict.decision == "UNSURE"
+
+    @pytest.mark.parametrize("row", [{"sources": ()}, {"spend": 0}, {"spend": None}])
+    async def test_a_pooled_row_not_filing_recently_waits_without_a_query(self, row):
+        pool = self._Pool({7})
+        verdict, _ = await job.same_or_not(pool, self._row(**row), self._match(7))
+        assert verdict.decision == "UNSURE" and pool.asked == 0

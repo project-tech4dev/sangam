@@ -32,6 +32,18 @@ SELECT slug FROM entity_research
 """
 
 
+# Candidates that filed an MCA CSR return for the latest year the MCA data holds, or that the pool researched from
+# an MCA filer, whose spend years are not yet linked to the funder it saved.
+RECENT_FILERS = """
+SELECT funder_id FROM funder_csr_years
+ WHERE funder_id = ANY(%s) AND lower(left(source_name, 3)) = 'mca'
+   AND fiscal_year = (SELECT max(fiscal_year) FROM funder_csr_years WHERE lower(left(source_name, 3)) = 'mca')
+UNION
+SELECT funder_id FROM funder_pool
+ WHERE funder_id = ANY(%s) AND ingest_status = 'done' AND signals->'sources' ? 'mca_csr' AND csr_spend_3y_avg_cr > 0
+"""
+
+
 def method(match_method: str) -> str:
     """ingest_run_items.match_method has no 'website'; a website match is an identifier match there."""
     return "identifier" if match_method == "website" else match_method
@@ -41,11 +53,25 @@ async def same_or_not(pool: Any, row: dict[str, Any], match: Match) -> tuple[ide
     """The model's answer for a close name; a row with no CIN or website has nothing to tell them apart by."""
     signals = row["signals"] or {}
     if not (row["cin"] or signals.get("website")):
+        if await separate_filers(pool, row, match):
+            return identity.Verdict(decision="DIFFERENT", reason="both file their own MCA CSR returns."), None
         return identity.Verdict(decision="UNSURE", reason="no CIN or website to compare."), None
     pooled = {"name": row["name"], "cin": row["cin"], "website": signals.get("website"),
               "parent_name": signals.get("parent_name"), "aliases": signals.get("aliases")}
     verdict, same = await identity.against_all(pooled, "funders", [c["id"] for c in match.candidates], pool)
     return verdict, same["id"] if same else None
+
+
+async def separate_filers(pool: Any, row: dict[str, Any], match: Match) -> bool:
+    """A pooled MCA filer with recent spend, and every candidate filing its own latest-year return: two companies.
+    A candidate with no latest-year return may be the same company renamed, so it stays with a person."""
+    if "mca_csr" not in ((row["signals"] or {}).get("sources") or []) or not (row["csr_spend_3y_avg_cr"] or 0) > 0:
+        return False
+    ids = {c["id"] for c in match.candidates}
+    async with pool.connection() as conn:
+        rows = await (await conn.execute(RECENT_FILERS, (list(ids), list(ids)))).fetchall()
+    filers = {r["funder_id"] for r in rows}
+    return bool(ids) and ids <= filers
 
 
 async def decided_by_model(conn: Any, row: dict[str, Any], status: str, funder_id: int | None, notes: str) -> None:

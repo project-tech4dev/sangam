@@ -14,6 +14,14 @@ export type SourcesChoice = {
 /** Nothing ticked: the person chooses every source. */
 export const EMPTY_SOURCES: SourcesChoice = { web: false, library: false, vault_org: null, vault_docs: [], staff_paths: [] };
 
+/** What a new run starts with: everything but the Doc Vault; the team's spreadsheets are added once listed. */
+export const DEFAULT_SOURCES: SourcesChoice = { ...EMPTY_SOURCES, web: true, library: true };
+
+/** The choice with these spreadsheets ticked too. */
+export function withSheets(choice: SourcesChoice, paths: string[]): SourcesChoice {
+  return { ...choice, staff_paths: [...new Set([...choice.staff_paths, ...paths])] };
+}
+
 export const nothingChosen = (c: SourcesChoice) => !c.web && !c.library && c.vault_docs.length === 0 && c.staff_paths.length === 0;
 
 /** The tool call a HumanInTheLoopMiddleware interrupt is paused on, or null. */

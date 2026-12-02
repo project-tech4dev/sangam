@@ -98,15 +98,20 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 - **The person makes every choice but one.** `choose_sources` comes before any read, and `RunSources` refuses a read
   outside it; `run_import_now` and every catalog-writer `promote_research` pause too. The exception is saving a new
   organisation, below.
+- **The choice starts ticked, except the Doc Vault.** A run starts from `DEFAULT_SOURCES` (websites and library), and
+  staff also get every listed team spreadsheet, ticked once per chat by the choice's owner (`ScoutChat`, `SourcesCard`)
+  so an untick survives a task switch. An org's private files are always a deliberate tick; unticking everything blocks Send.
 - **A new organisation saves itself; anything a person must judge waits.** `AutoSave` (supervisor middleware) runs
-  `catalog/autosave.py` as each researcher returns: a funder or NGO Sangam already holds, a close name, one whose parent
-  Sangam cannot link yet (saving first would drop the link for good), or a save that
+  `catalog/autosave.py` as each researcher returns: a funder or NGO Sangam already holds, a close name, a funder whose parent
+  resembles a stored name without matching, an NGO whose parent Sangam lacks, or a save that
   leaves the profile under `AUTO_SAVE_FLOOR` (30%, rolled back inside the save's transaction) is held for Review with
   its reason in `entity_research.auto_save`. A close name goes to `catalog/identity.py`: one call on `IDENTITY_MODEL`
   (blank = `RESEARCH_MODEL`), no web, comparing CIN, website, address and parent from public findings only: its reason
   is stored on the shared research row. Only DIFFERENT saves, as a new
   organisation, and only when it differs from every close candidate, not just the nearest; SAME and UNSURE wait. The
   stored records are read first and the model is asked with no connection held. Its verdict is the `identity_verdict` Langfuse score. The floor binds only the automatic save; a person may save a thin profile.
+  A funder whose parent Sangam lacks saves without the link: most are foreign groups (Apple, Canon) no run researches,
+  so holding them never cleared.
   `SCOUT_AUTO_SAVE=0` turns it off. A run with no user does not auto-save; the funder pool saves as its own user (`0069`).
 - **The supervisor never reads the web or writes catalog rows.** Researchers read; `catalog/writer*.py` writes, always with fixed
   SQL. The model never writes SQL here.
@@ -131,6 +136,13 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   Constraints never live in skills, because loading a skill is the model's choice.
 - **A save is repaired only where nothing is lost, and refused once.** A URL split at its colon, the summary's
   counts and a year on a gap that is not by year are fixed in place (#171).
+- **A name is a name, never a note.** An identity finding's `name` and `save_research`'s `canonical_name` become the
+  funder's or org's name and its slug, so a note in one ("X (CSR arm; separate trust)", "X (formerly Y)") is refused
+  (`rows.note_in_name`): a former or trading name goes in `aliases`, the note in the summary. Bracket keywords match
+  lowercase; a few may open the brackets with a capital ("(Now Y Limited)", "(CSR Arm of Y)"), never in all caps, so a
+  branch, a unit, an acronym or a title-case name ("(Delhi Branch)", "(NOW)", "(Parent Teacher Association)") stays a
+  name. A `canonical_name` refused this way counts toward moving the run to `MODEL`, like a save refused for its content. A
+  stored finding is never refused, so research saved before the rule still promotes; aliases are not checked.
 - **Code checks the shape; a model judges the quality, as a score.** `record_findings` validates each finding, gap and
   unplaced fact on its own, drops (and names) unknown keys, and refuses only the bad items, so only those are sent
   again. The draft lives in a ContextVar beside `snapshots.COLLECTED`, outside the messages, so summarisation and
@@ -212,6 +224,19 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   an `unknown` value answers no topic gap, and a yearly gap never reopens a year the record holds. A fact whose
   sentence is still on its own page is never removed, whatever a gap page says.
 
+### Funder data refresh (`make csr-funder-data`)
+
+- **Three steps, in order, each runnable alone** (`app/ingest/funder_data/csr.py`, `STEPS=`): MCA figures, activity
+  themes, then Funder Match, since match reads both. Run by hand for now; a schedule belongs to #513.
+- **MCA figures win unless they conflict badly** (`mca.decide`): a gap is filled, a figure within 2x or off by a unit
+  is replaced, anything else is held back for a person (`OUT=` writes them). A company two funders claim, or a
+  foundation matched only to its parent, is skipped. An existing row keeps its own source columns; `notes` say what MCA filled or replaced.
+  Later research for that year keeps the note and asks before overwriting a figure. Each apply is a logged promotion (`undo.start`), so staff can undo it.
+- **Themes come from the database's own tree**, so a code the model invents never resolves; a theme outside the line's
+  domain is left open, not refused for good. A line it cannot place is noted and not asked again. Confirmed lines are never touched, and
+  funder tags it adds are `secondary`, inferred, `tagged_by = 'activity-classifier'`.
+- **A dry run never pays the model for the whole catalog**: it counts the lines, and asks only with `FUNDER=`.
+
 ### Funder pool worker
 
 - **One process researches the pool, and the settings rows are its only switch.** `app/ingest/pool/worker.py` rereads
@@ -230,7 +255,10 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   never gives it a CIN or a funder.
 - **A close name is asked of the model before research** when the pool row has a CIN or website to compare, on its
   name, CIN, website and parent against each candidate (`job.same_or_not`, `identity.against_all`): SAME is `skipped` with that funder, DIFFERENT from every candidate is researched,
-  anything else is `needs_review`. The answer is written to `resolution_queue` as accepted or rejected with the reason,
+  anything else is `needs_review`. With neither to compare, a pooled MCA filer with recent spend is researched when every
+  candidate filed an MCA return for the latest year or was researched by the pool from one (`separate_filers`): two filers
+  in the same year are two companies, while a candidate with no latest-year return may be the same one renamed and stays
+  with a person. The answer is written to `resolution_queue` as accepted or rejected with the reason,
   as a reviewer's would be; a reviewer's own answer is never asked again. Answering a parked close name puts every pool
   row of that name still parked back to `pending` (`answer_queue`), since the worker claims nothing else, and gives
   back the attempt that claim spent.

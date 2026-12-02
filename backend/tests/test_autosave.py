@@ -198,12 +198,22 @@ class TestAutosave:
         assert out == auto.Outcome("held", "same as Indian Oil [funder:13], already in Sangam: same CIN.")
         assert close.decisions is None
 
-    async def test_a_funder_whose_parent_is_not_saved_waits(self, run):
+    async def test_a_funder_whose_parent_is_not_in_sangam_saves_without_the_link(self, run):
         run.plan = {"entity": {"kind": "funder", "id": UNWRITTEN, "name": "Axis Bank Foundation"}, "reasons": [],
                     "held": [("parent 'Axis Bank' of 'Axis Bank Foundation' is not in the catalog, so the link "
                               "is not stored. Research the parent and promote it first.")]}
+        run.saved = {"entity": {"kind": "funder", "id": 40, "name": "Axis Bank Foundation"}, "held": run.plan["held"]}
         out = await auto.autosave("axis-bank-foundation", STAFF)
-        assert out.outcome == "held" and out.reason.startswith("its parent is not in Sangam yet")
+        assert out == auto.Outcome("saved", "saved as Axis Bank Foundation. Its parent is not in Sangam, so it is "
+                                            "saved without the link.")
+        assert run.decisions == {}
+
+    async def test_a_funder_whose_parent_resembles_a_stored_name_waits(self, run):
+        run.plan = {"entity": {"kind": "funder", "id": UNWRITTEN, "name": "Axis Bank Foundation"}, "reasons": [],
+                    "held": [("parent 'Axis Bank' of 'Axis Bank Foundation' resembles Axis Bank Ltd without "
+                              "matching. Not linked — a person decides which, if either, it is.")]}
+        out = await auto.autosave("axis-bank-foundation", STAFF)
+        assert out.outcome == "held" and out.reason.startswith("its parent might be in Sangam under another name")
         assert run.decisions is None
 
     async def test_an_ngo_whose_parent_is_not_saved_waits(self, run):

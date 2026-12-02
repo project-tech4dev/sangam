@@ -144,7 +144,12 @@ Which PR brought each remaining migration: `0011`–`0019` #58 · `0020` #61 · 
 - 2026-11-30 · (unmerged) · Scout saves a new organisation itself as its researcher returns (`AutoSave`, `catalog/autosave.py`); one Sangam holds, a close name or a profile under 30% is held for Review with its reason in `entity_research.auto_save` (`0066`). `SCOUT_AUTO_SAVE`, `AUTO_SAVE_FLOOR`.
 - 2026-11-30 · (unmerged) · A close name before an automatic save is decided by one model call (`catalog/identity.py`, `IDENTITY_MODEL`): DIFFERENT saves it as new, SAME or UNSURE holds it; `identity_verdict` score; `make evals TAG=identity` on the pool's parked pairs and one rename.
 - 2026-11-30 · (unmerged) · The funder pool saves the funders it researches by the same rules, as its own user (`0069`), replacing #520's seven: a close name is asked of the model before research (SAME skipped, DIFFERENT researched, UNSURE `needs_review`), and a held save keeps its reason in `last_error`.
+- 2026-12-02 · (unmerged) · A funder pool close name with no CIN or website is researched as its own funder when it and every look-alike file their own MCA CSR returns for the latest year (or the pool researched the look-alike from one); before, all 892 waited for a person. Two production trials (72 rows) found no wrong clears.
 - 2026-11-30 · (unmerged) · Scout's Done screen says under each name what the automatic save did: "Saved automatically", or "Held:" and why; a person's later save replaces the hold (`CoverageOut.auto_save`).
+- 2026-12-01 · (unmerged) · A funder whose parent Sangam lacks is saved automatically without the parent link instead of held; one whose parent resembles a stored name still waits.
+- 2026-12-01 · #534 · Scout starts with public websites, Sangam's library and, for staff, every listed team spreadsheet ticked (`DEFAULT_SOURCES`, `withSheets`); the Doc Vault is never pre-ticked. The sheets are ticked once per chat, so an untick survives a task switch.
+- 2026-12-02 · #544 · A note in a researched name is refused (`rows.note_in_name`): an identity finding's `name` at `record_findings` and `save_research`'s `canonical_name`, which also sets the slug. Eight production funders had been named, and slugged, after such notes, e.g. "X (CSR wing)".
+- 2026-12-02 · (unmerged) · The note-in-name guard also catches a note that opens its brackets with a capital ("X (Now Y Limited)", "(CSR Arm of …)"), and a refused `canonical_name` counts toward moving the run to the strong model.
 
 ## Funder Match and the taxonomy
 
@@ -157,6 +162,7 @@ Which PR brought each remaining migration: `0011`–`0019` #58 · `0020` #61 · 
 - 2026-10-11 · #161 · match-v2: theme compares the taxonomy tree, not Darpan sectors; Others is never a shared area.
 - 2026-10-11 · #164 · Taxonomy page: a theme is the fallback when the source is no more specific.
 - 2026-11-30 · #514 · Funder Match match-v3: six criteria out of 100 (theme 35, geography 30, population 5, relationship 10, funding size 15, capacity 5); eligibility is a check that earns no points; theme counts the grain shared and the funder's focus; geography has state bands; strong needs 75 and 65 judged points. Saved runs keep `judged` and the checks in `card`; hiding a match is team-wide (`0067_funder_match_hidden`); the screen is a compact list with a top-15 shortlist. Sim over 68 orgs: 201 strong, 848 medium, 3,113 low, 13,858 not scored. Design: `docs/features/2026-11-30-funder-match-v3.md`.
+- 2026-12-02 · (this PR) · `make csr-funder-data`: MCA CSR figures from the CSRAnalytics workbook in staff storage, then themes for unthemed activity lines (`RESEARCH_MODEL`) with the funder tags they imply, then Funder Match. Run by hand; dry run unless `APPLY=1`. A schedule waits on #513.
 
 ## Auth, roles and RLS
 
