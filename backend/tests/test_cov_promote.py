@@ -342,6 +342,21 @@ async def test_an_aggregator_value_on_a_funder_is_held_by_the_source_guard(db):
     assert not await one(db, "SELECT 1 FROM metrics WHERE funder_id = %s", report["entity"]["id"])
 
 
+async def test_a_held_subject_identity_does_not_let_the_parents_stand_in_for_it(db):
+    t = tag()
+    name, parent = f"Zz Held Foundation {t}", f"Zz Held Parent Ltd {t}"
+    report = await promote(db, await research(db, name, [
+        finding("identity", "https://en.wikipedia.org/wiki/Zz", name=name, parent_name=parent, source_class=3),
+        finding("identity", f"https://zzheld{t}.example.org/about", name=parent,
+                website=f"https://zzheld{t}.example.org"),
+        finding("csr_year", f"https://zzheld{t}.example.org/ar.pdf", fiscal_year="FY2023-24",
+                prescribed_csr=money(12.5), total_spent=money(13)),
+    ]))
+    assert report["entity"] is None
+    assert any("own identity is held" in r for r in report["reasons"])
+    assert not await one(db, "SELECT 1 FROM funders WHERE name = %s", parent)
+
+
 # --- the gate: plan, and changes asked about ---------------------------------------------------
 
 
