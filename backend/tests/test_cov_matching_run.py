@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
+import psycopg
 import pytest
 
 from app.matching import run as match_run
@@ -80,3 +81,42 @@ async def test_an_unknown_org_exits_and_still_closes_the_pool(harness):
     with pytest.raises(SystemExit, match="no org nobody"):
         await match_run.main("nobody")
     assert saved == [] and pool.closed
+
+
+async def test_a_failed_org_does_not_stop_the_rest_and_the_run_exits_with_the_failures(harness, monkeypatch, capsys):
+    install, saved = harness
+    pool = install([*ORGS, {"id": 3, "slug": "third"}])
+    monkeypatch.setattr(match_run, "RETRY_AFTER_S", 0)
+    real = match_run.run_and_save
+    calls = []
+
+    async def flaky(reader, writer, org_id, run_by):
+        calls.append(org_id)
+        if org_id == 1:
+            raise ValueError("a bug")
+        if org_id == 2 and calls.count(2) == 1:
+            raise psycopg.OperationalError("connection dropped")
+        return await real(reader, writer, org_id, run_by)
+
+    monkeypatch.setattr(match_run, "run_and_save", flaky)
+    with pytest.raises(SystemExit, match="1 of 3 orgs failed.*kabil"):
+        await match_run.main(None)
+    assert calls == [1, 2, 2, 3]  # the bug is not retried; the dropped connection is, once
+    assert [s[0] for s in saved] == [2, 3] and pool.closed
+    assert "kabil: FAILED ValueError: a bug" in capsys.readouterr().out
+
+
+async def test_a_second_transient_failure_is_not_retried_again(harness, monkeypatch):
+    install, _ = harness
+    install(ORGS[:1])
+    monkeypatch.setattr(match_run, "RETRY_AFTER_S", 0)
+    calls = []
+
+    async def down(reader, writer, org_id, run_by):
+        calls.append(org_id)
+        raise psycopg.OperationalError("still down")
+
+    monkeypatch.setattr(match_run, "run_and_save", down)
+    with pytest.raises(SystemExit, match="1 of 1 orgs failed"):
+        await match_run.main(None)
+    assert calls == [1, 1]
