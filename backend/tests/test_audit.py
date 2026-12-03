@@ -95,14 +95,15 @@ class TestWhatItReads:
         assert len(evidence) == 3
         assert "Thoubal" in evidence[1] and "SQL: SELECT district" in evidence[1]
 
-    def test_compare_fit_output_is_evidence(self):
+    @pytest.mark.parametrize("name", ["compare_fit", "quick_scan_funder"])
+    def test_a_fit_score_is_evidence(self, name):
         messages = [
             HumanMessage("How well does KABIL fit Axis?"),
-            ToolMessage("1 funder checked.\nAxis Bank Foundation · 82 strong", name="compare_fit", tool_call_id="1"),
+            ToolMessage("1 funder checked.\nAxis Bank Foundation · 82 strong", name=name, tool_call_id="1"),
             AIMessage("Axis is a strong fit, 82 [score:4]."),
         ]
         [block] = collect_turn(messages).evidence
-        assert block.startswith("compare_fit") and "82 strong" in block
+        assert block.startswith(name) and "82 strong" in block
 
     @pytest.mark.parametrize("content, name", [
         ("db_query rejected: unknown column", "db_query"),

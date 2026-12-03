@@ -34,6 +34,8 @@ PAGE_CHARS = 5_000
 QUICK_SCAN = "Quick scan from Ask: identity, stated geography and eligibility only, from one web search."
 # What reaches Ask from a page is capped; the full sentence stays in the brief.
 SHOWN_CHARS = 200
+# AG-UI streams every model call in the run; the read stays out of the chat, and Langfuse still traces it.
+QUIET = {"emit-messages": False, "emit-tool-calls": False}
 
 
 class Cited(BaseModel):
@@ -108,8 +110,9 @@ SYSTEM = (
 
 async def read(model: Any, name: str, results: list[dict[str, Any]]) -> Scan:
     """One tool-calling read: a strict schema compiles for about 90 s on its first call after a deploy."""
-    reply = await model.with_structured_output(Scan, method="function_calling", include_raw=True).ainvoke(
-        [("system", SYSTEM), ("user", f"Funder: {name}\n\n{pages(results)}")])
+    reader = model.with_structured_output(Scan, method="function_calling", include_raw=True).with_config(
+        metadata=QUIET)
+    reply = await reader.ainvoke([("system", SYSTEM), ("user", f"Funder: {name}\n\n{pages(results)}")])
     if reply.get("parsed") is not None:
         return reply["parsed"]
     calls = getattr(reply.get("raw"), "tool_calls", None) or []

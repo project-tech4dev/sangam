@@ -117,15 +117,22 @@ class TestRead:
         raw = AIMessage("", tool_calls=[{"name": "Scan", "id": "r1", "args": {
             "is_this_funder": True, "funder_type": "not-a-type", "canonical_name": "Example Foundation"}}])
 
+        seen = {}
+
         class Model:
             def with_structured_output(self, schema, **kw):
-                return SimpleNamespace(ainvoke=self.reply)
+                return self
 
-            async def reply(self, messages):
+            def with_config(self, **kw):
+                seen.update(kw)
+                return self
+
+            async def ainvoke(self, messages):
                 return {"parsed": None, "raw": raw}
 
         out = await scan.read(Model(), "Example", [{"url": URL, "raw_content": "text"}])
         assert out.is_this_funder and out.canonical_name == "Example Foundation" and out.funder_type is None
+        assert seen == {"metadata": scan.QUIET}
 
 
 class TestLenient:
