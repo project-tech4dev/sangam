@@ -54,7 +54,7 @@ from app.ingest.reading import staff_sources, vault
 from app.ingest.research import source_guards
 from app.ingest.research.expectations import PROMOTABLE
 from app.ingest.research.finding_types import TYPED_SINCE
-from app.ingest.research.source_class import classed
+from app.ingest.research.source_class import classed, own_domains
 
 logger = logging.getLogger(__name__)
 
@@ -418,7 +418,10 @@ async def _promote(conn: Any, row: dict[str, Any], asking: Gate | None = None) -
     findings = guarded(report, findings, await staff_sources.hold_mismatched(findings, datasets))
     # A vault finding was checked against its org's files at save; here only the funder's general facts pass.
     findings = guarded(report, findings, vault.hold_at_promote(findings, row.get("entity_kind")))
-    findings = classed(findings)
+    # Classes gate funders only, so only a funder looks up the catalog's own sites.
+    name = row.get("canonical_name") or row.get("entity_name") or ""
+    sites = await own_domains(conn, "funder", name) if row.get("entity_kind") == "funder" else []
+    findings = classed(findings, sites)
     findings = guarded(report, findings, source_guards.hold_at_promote(findings, row.get("entity_kind")))
 
     # An NGO is not a funder, and the two kinds reach different tables through

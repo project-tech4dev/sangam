@@ -29,7 +29,7 @@ def money(crore: float) -> dict[str, Any]:
 
 def finding(concept: str, source: str, /, **fields: Any) -> dict[str, Any]:
     return {"concept": concept, "evidence": EVIDENCE, "source_url": source, "source_name": "Annual report",
-            "confidence": "high", **fields}
+            "confidence": "high", "source_class": 2, **fields}
 
 
 @pytest.fixture(autouse=True)
