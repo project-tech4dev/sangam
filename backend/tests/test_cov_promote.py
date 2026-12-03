@@ -357,6 +357,18 @@ async def test_a_held_subject_identity_does_not_let_the_parents_stand_in_for_it(
     assert not await one(db, "SELECT 1 FROM funders WHERE name = %s", parent)
 
 
+async def test_a_held_subject_identity_leaves_an_unlinked_one_to_build_the_funder(db):
+    t = tag()
+    name, other = f"Zz Held Name {t}", f"Zz Held Name Trust {t}"
+    report = await promote(db, await research(db, name, [
+        finding("identity", "https://en.wikipedia.org/wiki/Zz", name=name, source_class=3),
+        finding("identity", f"https://zzunlinked{t}.example.org/about", name=other,
+                website=f"https://zzunlinked{t}.example.org"),
+    ]))
+    assert report["entity"]["name"] == other
+    assert not any("is held, so none is built" in r for r in report["reasons"])
+
+
 # --- the gate: plan, and changes asked about ---------------------------------------------------
 
 
