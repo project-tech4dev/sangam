@@ -170,6 +170,14 @@ describe("OrgFunding", () => {
     expect(within(row).getByRole("link", { name: "AR 2023-24 ↗" })).toBeInTheDocument();
   });
 
+  it("shows a foreign grant as printed, with its rupees", () => {
+    const funders = page([
+      group({ lines: [partnerLine({ id: 1, amount: 1_078_792, amount_original: 10_000, currency: "GBP" })] }),
+    ]);
+    render(<OrgFunding slug="kabil" name="KABIL Trust" funders={funders} financials={[]} />);
+    expect(screen.getByText("£10,000 (about ₹10.8 lakh)")).toBeInTheDocument();
+  });
+
   it("says when no figures were found", () => {
     render(<OrgFunding slug="k" name="K" funders={page([])} financials={[]} />);
     expect(screen.getByText("No figures found for any year.")).toBeInTheDocument();
