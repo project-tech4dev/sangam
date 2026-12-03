@@ -102,6 +102,10 @@ async def test_apply_writes_lines_clears_old_ones_and_refills_us_foundations(mon
     assert counts == {"funders added": 1, "funders matched": 1, "lines written": 1,
                       "lines a researched line holds": 1, "old IATI lines deleted": 4, "us_foundations": 1}
     assert len(pool.sent("INSERT INTO funder_activity")) == 2 and pool.sent("TRUNCATE us_foundations")
+    assert pool.sent("DELETE FROM funder_activity WHERE source_key = 'iati_d_portal' AND external_ref")[0][:3] == (
+        "XM-1-1", 7, "FY2019-20")
+    order = [s for s, _ in pool.conn.writes]
+    assert order.index(load.REKEYED) < order.index(load.UPSERT)
     assert any(s == "copy row" for s, _ in pool.conn.writes)
 
 

@@ -148,16 +148,17 @@ async def _org(conn: Any, org_id: int, tax: Taxonomy) -> OrgProfile | None:
     return org
 
 
-# Money given in India: not a loan or an investment, not a worldwide total, not a line that repeats a filed grant
-# (0073; NULL on older lines, which are India's).
-INDIA_GRANTS = """coalesce(flow_type, 'grant') IN ('grant', 'unknown')
+# Money given in India: a grant (a type not given may be a loan), not a worldwide total, not a line that repeats a
+# filed grant (0073; NULL on older lines, which are India's).
+INDIA_GRANTS = """coalesce(flow_type, 'grant') = 'grant'
           AND coalesce(amount_basis, 'india_only') IN ('india_only', 'india_share')
           AND coalesce(recipient_country, 'IN') = 'IN' AND duplicate_of IS NULL"""
-# One source per funder and year: IATI's projects when it reported any, else what research found, never both.
-ONE_SOURCE = """(source_key = 'iati_d_portal' OR NOT EXISTS (
+# One source per funder and year: IATI's projects when it counts any, else what research found, never both. The
+# subquery's bare columns are the IATI line's own, so a year of IATI loans leaves research standing.
+ONE_SOURCE = f"""(source_key = 'iati_d_portal' OR NOT EXISTS (
           SELECT 1 FROM funder_activity i WHERE i.funder_id = funder_activity.funder_id
              AND i.fiscal_year = funder_activity.fiscal_year AND i.kind = 'spend'
-             AND i.source_key = 'iati_d_portal' AND i.amount IS NOT NULL))"""
+             AND i.source_key = 'iati_d_portal' AND i.amount IS NOT NULL AND {INDIA_GRANTS}))"""
 
 
 async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> list[FunderProfile]:

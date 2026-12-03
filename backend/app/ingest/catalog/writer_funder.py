@@ -17,6 +17,7 @@ from app.ingest.catalog.writer import (
     EXTRACTOR_TAGGER,
     GATE,
     NOT_FACTS,
+    OFFICIAL_SOURCES,
     UNWRITTEN,
     Conflict,
     Owner,
@@ -120,7 +121,7 @@ async def write_funder(
         )
         return "updated", match.entity_id, changes
 
-    proposed["india_csr"] = new_funder_india_csr(rec.funder_type, rec.india_csr)
+    proposed["india_csr"] = new_funder_india_csr(rec.funder_type, rec.india_csr, rec.money_origin)
     if gate:
         gate._item(5, "funders", {"name": rec.name}, outcome="planned" if gate.plan else "written",
                    new={c: plain(v) for c, v in proposed.items() if v is not None and c not in NOT_FACTS})
@@ -233,9 +234,7 @@ FUNDER_ACTIVITY_UPDATABLE = ("domain_tag_id", "theme_tag_id", "classified_by", "
                              "start_date", "end_date", "relationship_status", "partner_org_id",
                              "source_type", "evidence", "amount_original", "currency", "source_key")
 
-# A line a bulk file wrote holds the filing's own figure, so research never rewrites it (0073); a line research adds
-# says research wrote it, as a bulk line names its file.
-OFFICIAL_SOURCES = ("irs990pf", "iati_d_portal")
+# A line research adds says research wrote it, as a bulk line names its file (0073).
 RESEARCH_SOURCE = "research"
 
 

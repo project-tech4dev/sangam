@@ -260,6 +260,7 @@ class ProjectCounts(ReadModel):
     projects: int = 0
     counted: int = 0
     loans: int = 0
+    untyped: int = 0
     share_unknown: int = 0
 
 

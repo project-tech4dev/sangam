@@ -48,6 +48,9 @@ describe("figures", () => {
     expect(filingLine(filing({ total_grants: 10_000_000, grants_to_india: 5_000_000, countries_count: 1 })))
       .toContain("(50%)");
     expect(filingLine(filing({ total_grants: null, countries_count: null }))).toBe("");
+    expect(filingLine(filing({ grants_to_india: 0, countries_count: 0 }))).toBe("lists no grants outside the US");
+    expect(filingLine(filing({ grants_to_india: 0, grants_other_countries: 9_000, countries_count: 2 })))
+      .toBe("also gave $9K in 2 other countries");
   });
 });
 
@@ -86,33 +89,35 @@ describe("FunderIndiaMoney", () => {
 
 describe("FunderProjects", () => {
   it("shows nothing without projects", () => {
-    const { container } = render(<FunderProjects projects={[]} counts={{ projects: 0, counted: 0, loans: 0, share_unknown: 0 }} />);
+    const { container } = render(<FunderProjects projects={[]} counts={{ projects: 0, counted: 0, loans: 0, untyped: 0, share_unknown: 0 }} />);
     expect(container).toBeEmptyDOMElement();
   });
 
   it("lists projects with their basis, what is not counted and how many are shown", () => {
     render(<FunderProjects
-      counts={{ projects: 1200, counted: 1000, loans: 150, share_unknown: 50 }}
+      counts={{ projects: 1200, counted: 1000, loans: 150, untyped: 20, share_unknown: 50 }}
       projects={[
         project(),
         project({ id: 2, amount_basis: "india_share", india_share: 0.25, flow_type: "loan", amount: null, theme: "Water" }),
         project({ id: 3, amount_basis: "share_unknown", flow_type: null }),
         project({ id: 4, amount_basis: "other" }),
+        project({ id: 5, flow_type: "unknown" }),
       ]}
     />);
-    expect(screen.getByText(/1,000 projects counted; not counted: 150 loans or investments, 50 multi-country projects/))
+    expect(screen.getByText(/1,000 projects counted; not counted: 150 loans or investments, 20 projects with no finance type, 50 multi-country projects/))
       .toBeInTheDocument();
-    expect(screen.getByText(/The 4 largest are listed/)).toBeInTheDocument();
-    expect(screen.getByText("India only")).toBeInTheDocument();
+    expect(screen.getByText(/The 5 largest are listed/)).toBeInTheDocument();
+    expect(screen.getAllByText("India only")).toHaveLength(2);
     expect(screen.getByText("India 25%")).toBeInTheDocument();
     expect(screen.getByText("loan, not counted")).toBeInTheDocument();
+    expect(screen.getByText("no finance type, not counted")).toBeInTheDocument();
     expect(screen.getByText("India's share not stated")).toBeInTheDocument();
     expect(screen.getByText("other")).toBeInTheDocument();
     expect(screen.getByText("Water")).toBeInTheDocument();
   });
 
   it("names no left-out projects when all are counted", () => {
-    render(<FunderProjects counts={{ projects: 1, counted: 1, loans: 0, share_unknown: 0 }} projects={[project()]} />);
+    render(<FunderProjects counts={{ projects: 1, counted: 1, loans: 0, untyped: 0, share_unknown: 0 }} projects={[project()]} />);
     expect(screen.getByText(/1 project counted\./)).toBeInTheDocument();
   });
 });

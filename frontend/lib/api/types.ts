@@ -212,7 +212,7 @@ export type ProjectLine = {
   flow_type: string | null; is_ongoing: boolean | null; theme: string | null;
   source_name: string | null; source_url: string | null;
 };
-export type ProjectCounts = { projects: number; counted: number; loans: number; share_unknown: number };
+export type ProjectCounts = { projects: number; counted: number; loans: number; untyped: number; share_unknown: number };
 export type GranteePlace = { state: string | null; grants: number; amount: number | null; district_names: string[] };
 export type FootprintState = {
   fiscal_year: string; state: string | null; districts: number; district_names: string[];

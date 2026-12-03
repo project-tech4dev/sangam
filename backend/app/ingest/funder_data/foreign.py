@@ -266,6 +266,8 @@ def merge(lines: list[Grant]) -> list[Grant]:
             kept.refs.append(ln.external_ref)
         else:
             out[k] = replace(ln, refs=[ln.external_ref])
+    for ln in out.values():
+        ln.external_ref = min(ln.refs)  # the same line whichever grant a file lists first
     return list(out.values())
 
 
@@ -282,7 +284,6 @@ ON CONFLICT (source_key, external_ref) WHERE external_ref IS NOT NULL DO UPDATE 
   location_id = EXCLUDED.location_id, notes = EXCLUDED.notes, as_of = EXCLUDED.as_of,
   source_url = EXCLUDED.source_url, fetched_at = EXCLUDED.fetched_at, recipient_address = EXCLUDED.recipient_address,
   amount_basis = EXCLUDED.amount_basis, recipient_country = EXCLUDED.recipient_country
-RETURNING id
 """
 FILING_UPSERT = """
 INSERT INTO funder_filings (funder_id, fiscal_year, regime, period_end, currency, total_grants, grants_to_india,
@@ -296,6 +297,12 @@ ON CONFLICT (funder_id, fiscal_year, regime) DO UPDATE SET
   grants_to_india_count = EXCLUDED.grants_to_india_count, grants_other_countries = EXCLUDED.grants_other_countries,
   countries_count = EXCLUDED.countries_count, assets = EXCLUDED.assets, figures = EXCLUDED.figures,
   notes = EXCLUDED.notes, source_url = EXCLUDED.source_url, fetched_at = EXCLUDED.fetched_at, as_of = EXCLUDED.as_of
+"""
+# The filed years this run read, and the lines of them it no longer writes. Years and funders it did not read stay.
+STALE_GRANTS = f"""
+DELETE FROM funder_activity a USING unnest(%(funders)s::bigint[], %(years)s::text[]) AS r(funder_id, fiscal_year)
+ WHERE a.source_key = '{SOURCE_KEY}' AND a.funder_id = r.funder_id AND a.fiscal_year = r.fiscal_year
+   AND NOT (coalesce(a.external_ref, '') = ANY(%(refs)s))
 """
 # Other lines' keys, which a grant line must not collide with: the line already there stands for it.
 TAKEN_KEYS = """
@@ -371,18 +378,13 @@ async def run_irs(pool: Any, data: Path, funder_ids: list[int] | None, apply: bo
         return report
     async with pool.connection() as conn, conn.transaction():
         promotion = await undo.start(conn, None, "foreign-funder-data irs", None)
-        kept: list[int] = []
         async with conn.cursor() as cur:
-            await cur.executemany(GRANT_UPSERT, to_write, returning=True)
-            while True:
-                if (r := await cur.fetchone()) is not None:
-                    kept.append(r["id"])
-                if not cur.nextset():
-                    break
-            gone = await cur.execute(
-                f"DELETE FROM funder_activity WHERE source_key = '{SOURCE_KEY}' AND funder_id = ANY(%s) "
-                "AND NOT (id = ANY(%s))", (ids, kept))
+            # Before the upsert: a leaving line can hold the key of one arriving under another external_ref.
+            gone = await cur.execute(STALE_GRANTS, {"funders": [f["funder_id"] for f in filings],
+                                                    "years": [f["fiscal_year"] for f in filings],
+                                                    "refs": [r["external_ref"] for r in to_write]})
             report["old grant lines deleted"] = gone.rowcount
+            await cur.executemany(GRANT_UPSERT, to_write)
             await cur.executemany(FILING_UPSERT, filings)
             marked = await (await conn.execute(WORLDWIDE, {"tol": SAME_TOTAL, "ids": ids})).fetchall()
             report["research spend lines marked worldwide"] = len(marked)

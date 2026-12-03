@@ -67,7 +67,7 @@ function SpendTable({ spend, programs }: { spend: SpendLine[]; programs: Program
 
 export function FunderGiving({
   slug, spend, csrYears, partners, programs, parent, indiaCsr = null, indiaMoney = [], filings = [], projects = [],
-  projectCounts = { projects: 0, counted: 0, loans: 0, share_unknown: 0 },
+  projectCounts = { projects: 0, counted: 0, loans: 0, untyped: 0, share_unknown: 0 },
 }: {
   slug: string; spend: SpendLine[]; csrYears: CsrYear[]; partners: PartnerGroupPage;
   programs: ProgramNode[]; parent: EntityRef | null; indiaCsr?: boolean | null;

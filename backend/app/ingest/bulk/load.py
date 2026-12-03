@@ -56,6 +56,14 @@ WHERE funder_activity.source_key = '{SOURCE_KEY}'
 RETURNING id
 """
 
+# A project re-pulled under a new title or year keeps its IATI ID but not its key: its old line goes first, since
+# either unique index would refuse the new one.
+REKEYED = f"""
+DELETE FROM funder_activity WHERE source_key = '{SOURCE_KEY}' AND external_ref = %s
+   AND NOT (funder_id = %s AND fiscal_year = %s AND project_name IS NOT DISTINCT FROM %s
+            AND partner_name IS NOT DISTINCT FROM %s)
+"""
+
 FOUNDATION_COLUMNS = ("ein", "name", "latest_tax_period", "tax_periods", "latest_object_id", "latest_xml_batch_id",
                       "source_url", "fetched_at")
 
@@ -153,6 +161,9 @@ async def apply(pool: Any, publishers: dict[str, Publisher], lines: list[Line], 
             counts[f"funders {what}"] += 1
         kept: list[int] = []
         async with conn.cursor() as cur:
+            await cur.executemany(REKEYED, [
+                (ln.iati_id, funder_ids[ln.publisher], ln.fiscal_year, ln.project_name, ln.partner_name)
+                for ln in lines])
             await cur.executemany(UPSERT, [
                 (funder_ids[ln.publisher], ln.fiscal_year, ln.project_name, ln.partner_name, ln.amount,
                  ln.amount_original, ln.currency, ln.is_ongoing, ln.as_of, ln.notes, SOURCE_KEY, SOURCE_NAME,

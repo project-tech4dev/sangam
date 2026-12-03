@@ -50,15 +50,16 @@ const money = (row: IndiaMoneyYear | undefined) =>
 /* The filing's year beside the money: what share of all its grants went to India, and where else it gives. */
 export function filingLine(f: Filing): string {
   const parts: string[] = [];
-  if (f.total_grants && f.grants_to_india != null) {
-    const share = (100 * f.grants_to_india) / f.total_grants;
-    parts.push(`${compact(f.grants_to_india, f.currency)} to India of ${compact(f.total_grants, f.currency)} in total grants `
+  const india = f.grants_to_india ?? 0;
+  if (f.total_grants && india > 0) {
+    const share = (100 * india) / f.total_grants;
+    parts.push(`${compact(india, f.currency)} to India of ${compact(f.total_grants, f.currency)} in total grants `
       + `(${share < 10 ? share.toFixed(1) : Math.round(share)}%)`);
   }
   if (f.countries_count) {
     parts.push(`also gave ${compact(f.grants_other_countries, f.currency)} in ${count(f.countries_count, "other country", "other countries")}`);
   } else if (f.countries_count === 0) {
-    parts.push("India is its only grant country outside the US");
+    parts.push(india > 0 ? "India is its only grant country outside the US" : "lists no grants outside the US");
   }
   return parts.join(" · ");
 }
@@ -125,6 +126,7 @@ export function FunderProjects({ projects, counts }: { projects: ProjectLine[]; 
   if (counts.projects === 0) return null;
   const left = [
     counts.loans ? count(counts.loans, "loan or investment", "loans or investments") : null,
+    counts.untyped ? `${count(counts.untyped, "project")} with no finance type` : null,
     counts.share_unknown ? `${count(counts.share_unknown, "multi-country project")} without India's share` : null,
   ].filter(Boolean);
   return (
@@ -144,7 +146,7 @@ export function FunderProjects({ projects, counts }: { projects: ProjectLine[]; 
                   <div className="profile-row">
                     {p.amount_basis && <PTag>{p.amount_basis === "india_share" && p.india_share
                       ? `India ${Math.round(p.india_share * 100)}%` : BASIS[p.amount_basis] ?? p.amount_basis}</PTag>}
-                    {p.flow_type && !["grant", "unknown"].includes(p.flow_type) && <PTag>{p.flow_type}, not counted</PTag>}
+                    {p.flow_type && p.flow_type !== "grant" && <PTag>{p.flow_type === "unknown" ? "no finance type" : p.flow_type}, not counted</PTag>}
                   </div>
                 </td>
                 <td>{p.fiscal_year}</td>

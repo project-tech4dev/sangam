@@ -99,6 +99,11 @@ CLOSE_MATCH = {
 }
 
 
+# A line a bulk file wrote holds the filing's own figure: research never rewrites it, and a close name never offers it.
+OFFICIAL_SOURCES = ("irs990pf", "iati_d_portal")
+CLOSE_MATCH_SKIP = {"funder_activity": "coalesce(source_key, '') NOT IN ('irs990pf', 'iati_d_portal')"}
+
+
 CHOICES = {3: ("update", "keep"), 4: ("update", "new", "skip")}
 
 
@@ -196,6 +201,8 @@ class Gate:
         if column and key.get("funder_id") not in (None, UNWRITTEN):
             # Column names come from CLOSE_MATCH, never a caller; only values are parameterised.
             where = " AND ".join(f"{c} IS NOT DISTINCT FROM %s" for c in agree)
+            if skip := CLOSE_MATCH_SKIP.get(table):
+                where += f" AND {skip}"
             rows = await (
                 await conn.execute(
                     f"SELECT id, {column} AS name, similarity({column}, %s) AS score FROM {table} "
@@ -423,6 +430,7 @@ async def _rename_into(
     ).fetchone())
     if existing.get("classification_confirmed"):
         proposed = {c: v for c, v in proposed.items() if c not in CLASSIFICATION}
+    proposed = {c: v for c, v in proposed.items() if c != "source_key"}  # a row that exists keeps its source
     # A proposed NULL never erases, so the key the row ends up with keeps the row's own values there.
     target = {c: existing[c] if v is None else v for c, v in key.items()}
     where = " AND ".join(f"{c} IS NOT DISTINCT FROM %s" for c in target)

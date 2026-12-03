@@ -276,6 +276,20 @@ async def test_a_research_line_says_so_and_never_rewrites_a_filed_grant(db):
     assert status == "added" and stored == {"Zz Filed": ("irs990pf", 100.0), "Zz Found": ("research", 50.0)}
 
 
+async def test_a_close_name_never_offers_a_filed_grant_to_be_rewritten(db):
+    fid = await funder(db, f"Zz Close Filer {tag()}")
+    await db.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name, amount, source_key, "
+                     "external_ref) VALUES (%s, 'partner', 'FY2023-24', 'ZZ SANKARA EYE FOUNDATION', 100, "
+                     "'irs990pf', 'x:2')", (fid,))
+    with gated(Gate()) as gate:
+        status, _ = await writer_funder.write_partner(db, _partner("Zz Sankara Eye Foundation", 50.0), fid,
+                                                      program_id=None, document_id=None)
+    stored = {r["partner_name"]: (r["source_key"], float(r["amount"])) for r in await rows(
+        db, "SELECT partner_name, source_key, amount FROM funder_activity WHERE funder_id = %s", fid)}
+    assert status == "added" and not gate.asked()
+    assert stored == {"ZZ SANKARA EYE FOUNDATION": ("irs990pf", 100.0), "Zz Sankara Eye Foundation": ("research", 50.0)}
+
+
 async def test_tags_skip_an_invented_code_and_add_a_real_one_once(db):
     fid = await funder(db, f"Zz Tags Ltd {tag()}")
     tagged = SimpleNamespace(themes=["skilling", "not-a-code"], populations=[], lenses=[], tag_note="n")

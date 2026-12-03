@@ -110,6 +110,11 @@ async def test_place_finds_a_state_and_a_district_and_skips_other_countries(monk
     assert located.asked.count(("Kerala", None)) == 1  # the second Kochi line reads the cache
 
 
+def test_a_merged_line_keeps_the_same_external_ref_whichever_grant_a_file_lists_first():
+    a, b = _grant(ref="1:2"), _grant(ref="1:1")
+    assert f.merge([a, b])[0].external_ref == "1:1" and f.merge([b, _grant(ref="1:2")])[0].external_ref == "1:1"
+
+
 def test_a_grant_row_has_rupees_a_basis_and_notes():
     ln = _grant(ref="1:1")
     ln.grants, ln.refs = 2, ["1:1", "1:2"]
@@ -159,6 +164,11 @@ async def test_run_irs_apply_writes_grants_filings_and_marks_worldwide_spend(tmp
     report = await f.run_irs(pool, tmp_path, None, apply=True)
     assert len(pool.sent("INSERT INTO funder_activity")) == 3
     assert len(pool.sent("INSERT INTO funder_filings")) == 1
+    order = [s for s, _ in pool.conn.writes]
+    assert next(i for i, s in enumerate(order) if "DELETE FROM funder_activity" in s) < next(
+        i for i, s in enumerate(order) if "INSERT INTO funder_activity" in s)
+    [stale] = pool.sent("DELETE FROM funder_activity")
+    assert stale["funders"] == [7] and stale["years"] == ["FY2023-24"] and len(stale["refs"]) == 3
     assert report["old grant lines deleted"] == 2 and report["research spend lines marked worldwide"] == 1
 
 

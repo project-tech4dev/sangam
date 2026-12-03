@@ -84,6 +84,11 @@ def test_a_new_corporate_funder_with_no_finding_is_assumed_india_csr(funder_type
     assert new_funder_india_csr(funder_type, india_csr) is expected
 
 
+@pytest.mark.parametrize("money_origin, expected", [("foreign", None), ("domestic", True), ("mixed", True), (None, True)])
+def test_a_foreign_corporate_funder_is_not_assumed_india_csr(money_origin, expected):
+    assert new_funder_india_csr("csr_foundation", None, money_origin) is expected
+
+
 _OLD_IDENTITY = {"concept": "identity", "name": "TCS", "funder_type": "csr_company", "section_135_bound": True,
                  "source_url": "https://www.tcs.com", "source_name": "TCS", "confidence": "high",
                  "evidence": "TCS spends its CSR obligation under Section 135 of the Companies Act."}
