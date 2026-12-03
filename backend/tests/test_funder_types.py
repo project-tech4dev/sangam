@@ -133,7 +133,7 @@ def test_sources_that_disagree_on_money_origin_leave_it_unknown():
            "researched_at": datetime(2026, 11, 30, tzinfo=UTC)}
     report = {"reasons": [], "held": []}
     rec = funder_from(row, [_money("domestic"), _money("foreign", "https://www.misereor.org/report")], report)
-    assert (rec.money_origin, rec.money_origin_source) == (None, None)
+    assert (rec.money_origin, rec.money_origin_source) == ("unknown", None)
     assert any("money_origin cited sources disagree" in r for r in report["reasons"])
     same = funder_from(row, [_money("foreign"), _money("Foreign", "https://www.misereor.org/report")], report)
     assert same.money_origin == "foreign"

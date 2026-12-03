@@ -330,7 +330,7 @@ def merged_identity(
                 reasons.append(f"{concept}: {k} {fields[k]!r} kept over {v!r} ({f.get('source_url')})")
     if conflicted:
         reasons.append(f"{concept}: money_origin cited sources disagree, left unknown")
-        del fields["money_origin"], fields["money_origin_source"]
+        fields["money_origin"], fields["money_origin_source"] = "unknown", None  # explicit, so the writer resets a stored value
     if vague:
         fields.setdefault("funder_type", "other")
     reasons.extend(f"{concept}: theme {t!r} not tagged (at most {MAX_THEMES})" for t in fields["themes"][MAX_THEMES:])

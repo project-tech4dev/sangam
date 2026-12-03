@@ -105,6 +105,8 @@ async def write_funder(
         if "money_origin" in changes and rec.money_origin_source:
             sets.append("profile = coalesce(profile, '{}'::jsonb) || jsonb_build_object('money_origin_source', %s::text)")
             values.append(rec.money_origin_source)
+        elif "money_origin" in changes and rec.money_origin == "unknown":
+            sets.append("profile = coalesce(profile, '{}'::jsonb) - 'money_origin_source'")
         if added:
             sets.append("aliases = aliases || %s::text[]")
             values.append(added)

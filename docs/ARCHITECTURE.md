@@ -99,8 +99,8 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   outside it; `run_import_now` and every catalog-writer `promote_research` pause too. The exception is saving a new
   organisation, below.
 - **`money_origin` is researched only from a cited source.** Never inferred from the funder's or its parent's country; no
-  source means a gap, and a gap never turns a known value back to `unknown`. Cited sources that disagree leave it a
-  gap too, so a `foreign` finding never loses to an earlier `domestic` ([FCRA](FCRA.md)).
+  source means a gap, and a gap never turns a known value back to `unknown`. Cited sources that disagree reset an
+  unreviewed value to `unknown`, so a `foreign` finding never loses to a `domestic` one ([FCRA](FCRA.md)).
 - **The choice starts ticked, except the Doc Vault.** A run starts from `DEFAULT_SOURCES` (websites and library), and
   staff also get every listed team spreadsheet, ticked once per chat by the choice's owner (`ScoutChat`, `SourcesCard`)
   so an untick survives a task switch. An org's private files are always a deliberate tick; unticking everything blocks Send.
