@@ -357,6 +357,19 @@ async def test_a_held_subject_identity_does_not_let_the_parents_stand_in_for_it(
     assert not await one(db, "SELECT 1 FROM funders WHERE name = %s", parent)
 
 
+async def test_a_held_link_in_the_parent_chain_does_not_let_the_grandparent_stand_in(db):
+    t = tag()
+    name, parent, grand = f"Zz Chain Foundation {t}", f"Zz Chain Ltd {t}", f"Zz Chain Holdings {t}"
+    report = await promote(db, await research(db, name, [
+        finding("identity", "https://en.wikipedia.org/wiki/Zz1", name=name, parent_name=parent, source_class=3),
+        finding("identity", "https://en.wikipedia.org/wiki/Zz2", name=parent, parent_name=grand, source_class=3),
+        finding("identity", f"https://zzchain{t}.example.org/about", name=grand,
+                website=f"https://zzchain{t}.example.org"),
+    ]))
+    assert report["entity"] is None
+    assert not await one(db, "SELECT 1 FROM funders WHERE name = %s", grand)
+
+
 async def test_a_held_subject_identity_leaves_an_unlinked_one_to_build_the_funder(db):
     t = tag()
     name, other = f"Zz Held Name {t}", f"Zz Held Name Trust {t}"
