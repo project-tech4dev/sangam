@@ -108,6 +108,10 @@ class TestClassedBeforePromotion:
         old = [spend(source_url=AGGREGATOR), {"concept": "partner", "source_url": "https://ngo.example/report"}]
         assert [f["source_class"] for f in classed(old)] == [3, 2]
 
+    def test_a_legacy_grant_is_classed_as_the_partner_line_it_becomes(self):
+        grant = {"concept": "grant", "source_url": "https://ngo.example/report"}
+        assert classed([grant])[0]["source_class"] == 2
+
     def test_a_catalog_site_makes_an_old_finding_the_funders_own(self):
         old = spend(source_url="https://www.parent-group.com/csr")
         assert classed([old], ["parent-group.com"])[0]["source_class"] == 2
