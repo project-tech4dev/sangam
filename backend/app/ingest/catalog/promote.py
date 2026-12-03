@@ -430,7 +430,8 @@ async def _promote(conn: Any, row: dict[str, Any], asking: Gate | None = None) -
     names = (row.get("canonical_name"), row.get("entity_name"))
     held_own = subject_identity(stated, names) if row.get("entity_kind") != "org" else []
     if held_own and not subject_identity(findings, names):
-        linked = linked_identities(findings, held_own)
+        # Walked over the pre-hold identities, so a held link in the chain still reaches the ones above it.
+        linked = [f for f in linked_identities(stated, held_own) if any(f is k for k in findings)]
         if linked:
             report["reasons"].append("identity: the funder's own identity is held, so none is built from one linked to it")
         findings = [f for f in findings if all(f is not x for x in linked)]
