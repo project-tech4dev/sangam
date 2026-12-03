@@ -143,7 +143,7 @@ async def _org(conn: Any, org_id: int, tax: Taxonomy) -> OrgProfile | None:
     org.partner_lines = [
         PartnerLine(**r) for r in await _rows(conn, """
             SELECT id, funder_id, relationship_status FROM funder_activity
-            WHERE partner_org_id = %s ORDER BY id""", (org_id,))
+            WHERE partner_org_id = %s AND coalesce(recipient_country, 'IN') = 'IN' ORDER BY id""", (org_id,))
     ]
     return org
 

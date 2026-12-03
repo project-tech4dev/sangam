@@ -67,6 +67,8 @@ async def _profiles(db):
 async def test_both_sides_of_a_match_are_read_with_their_themes_places_and_bars(db):
     oid, fid, other, spend, ids = await _profiles(db)
     tax = await matching._taxonomy(db)
+    await db.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name, partner_org_id, "
+                     "recipient_country) VALUES (%s, 'partner', 'FY2023-24', 'Zz Abroad', %s, 'KE')", (other, oid))
 
     org = await matching._org(db, oid, tax)
     assert org.location_ids == {ids["assam"]} and "population-women" in org.population
