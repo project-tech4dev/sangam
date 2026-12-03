@@ -28,6 +28,7 @@ async def test_a_scan_never_replaces_a_researchers_brief_saved_the_same_day(db):
 
 
 async def test_every_search_counts_and_a_failed_one_is_found_only_today(db):
+    await db.execute("SELECT 1")  # opens the test's transaction, so save_brief's nests in it and rolls back
     pool, reason = _PoolOf(db), f"{scan.QUICK_SCAN} {tag()}"
     found, missed = f"zz-qs-{tag()}", f"zz-qs-{tag()}"
     assert await quick_scan.save_brief(pool, _brief("Zz", reason=reason), found, None)
