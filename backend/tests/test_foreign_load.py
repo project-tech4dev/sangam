@@ -154,6 +154,6 @@ async def test_main_second_pass_applies_the_decided_list(monkeypatch, tmp_path, 
 
 
 async def test_a_rerun_reuses_the_funder_that_holds_the_publishers_lines():
-    pool = Pool({"SELECT funder_id FROM funder_activity": [{"funder_id": 31}]})
+    pool = Pool({"SELECT DISTINCT f.id FROM funder_activity": [{"id": 31}]})
     assert await load._funder(pool.conn, publisher(None, "Some Ministry"), None, ["P-1"]) == (31, "matched")
     assert not pool.sent("INSERT INTO funders")

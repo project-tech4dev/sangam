@@ -134,10 +134,11 @@ async def _funder(conn: Any, p: Publisher, chosen: int | None, refs: Sequence[st
             chosen = holder["id"]  # a re-run: the funder this load created last time
     elif chosen is None and refs:
         earlier = await (await conn.execute(
-            "SELECT funder_id FROM funder_activity WHERE source_key = %s AND external_ref = ANY(%s) "
-            "ORDER BY funder_id LIMIT 1", (SOURCE_KEY, refs))).fetchone()
+            "SELECT DISTINCT f.id FROM funder_activity a JOIN funders f ON f.id = a.funder_id "
+            "WHERE a.source_key = %s AND a.external_ref = ANY(%s) AND lower(f.name) = lower(%s) "
+            "AND NOT f.external_ids ? 'iati_org_id' ORDER BY f.id LIMIT 1", (SOURCE_KEY, refs, p.name))).fetchone()
         if earlier:
-            chosen = earlier["funder_id"]  # a re-run: the funder that holds this publisher's lines from last time
+            chosen = earlier["id"]  # a re-run: the same-name funder holding its lines, not one a person picked
     if chosen is not None:
         await conn.execute(
             "UPDATE funders SET funder_type = coalesce(funder_type, %s), "
