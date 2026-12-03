@@ -52,8 +52,8 @@ def classify(url: str, own_domains: Iterable[str] = (),
 
 
 def _class_of(f: dict[str, Any], own: list[str]) -> int:
-    # A partner's unknown host is the recipient's own report.
-    unknown = SourceClass.OWN if f.get("concept") == "partner" else SourceClass.THIRD_PARTY
+    # A partner's unknown host is the recipient's own report; so is a legacy grant's, which promotion folds into one.
+    unknown = SourceClass.OWN if f.get("concept") in ("partner", "grant") else SourceClass.THIRD_PARTY
     return int(classify(str(f.get("source_url") or ""), own, unknown))
 
 
