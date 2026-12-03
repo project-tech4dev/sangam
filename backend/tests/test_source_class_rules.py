@@ -148,3 +148,14 @@ def test_the_subject_identity_is_the_one_the_researched_name_matches():
     assert subject_identity([parent, foundation, other], (None, "X CSR")) == [foundation]
     assert subject_identity([parent], ("X Foundation",)) == []
     assert subject_identity([foundation], (None, None)) == []
+
+
+def test_only_identities_linked_by_parent_name_follow_a_held_subject():
+    from app.ingest.catalog.promote_records import linked_identities
+    held = {"concept": "identity", "name": "X Foundation", "parent_name": "X Ltd"}
+    parent = {"concept": "identity", "name": "X Ltd", "parent_name": "X Holdings"}
+    grand = {"concept": "identity", "name": "X Holdings"}
+    arm = {"concept": "identity", "name": "X Foundation India", "parent_name": "X Foundation"}
+    unrelated = {"concept": "identity", "name": "X Foundation Trust"}
+    found = linked_identities([parent, grand, arm, unrelated], [held])
+    assert {f["name"] for f in found} == {"X Ltd", "X Holdings", "X Foundation India"}

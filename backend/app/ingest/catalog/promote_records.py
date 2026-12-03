@@ -308,6 +308,23 @@ def subject_identity(findings: list[dict[str, Any]], subject: tuple[str | None, 
     return [f for f in ranked if chosen in _keys(f)]
 
 
+def linked_identities(findings: list[dict[str, Any]], subject: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The identity findings tied to `subject` by parent_name, above or below it at any depth."""
+    def parent(f: dict[str, Any]) -> str | None:
+        return name_key(str(f["parent_name"]).replace("&", " and ")) if f.get("parent_name") else None
+
+    others = [f for f in findings if f.get("concept") == "identity" and all(f is not m for m in subject)]
+    found: list[dict[str, Any]] = []
+    todo = list(subject)
+    while todo:
+        f = todo.pop()
+        new = [g for g in others if all(g is not x for x in found)
+               and (parent(f) in _keys(g) or (parent(g) is not None and parent(g) in _keys(f)))]
+        found += new
+        todo += new
+    return found
+
+
 def merged_identity(
     findings: list[dict[str, Any]], concept: str, report: dict[str, Any] | None = None,
     subject: tuple[str | None, ...] = (),
