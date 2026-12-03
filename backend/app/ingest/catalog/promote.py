@@ -232,7 +232,7 @@ async def link_partner_lines(conn: Any, org_id: int) -> int:
     keys = {name_key(n) for n in (org["name"], *(org["aliases"] or []))}
     rows = await (await conn.execute(
         "SELECT id, partner_name, partner_canonical FROM funder_activity "
-        "WHERE kind = 'partner' AND partner_org_id IS NULL AND coalesce(recipient_country, 'IN') = 'IN'"
+        "WHERE kind = 'partner' AND partner_org_id IS NULL AND (recipient_country IS NULL OR recipient_country = 'IN')"
     )).fetchall()
     ids = [r["id"] for r in rows
            if keys & {name_key(n) for raw in (r["partner_name"], r["partner_canonical"]) if raw

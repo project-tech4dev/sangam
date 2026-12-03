@@ -143,16 +143,16 @@ async def _org(conn: Any, org_id: int, tax: Taxonomy) -> OrgProfile | None:
     org.partner_lines = [
         PartnerLine(**r) for r in await _rows(conn, """
             SELECT id, funder_id, relationship_status FROM funder_activity
-            WHERE partner_org_id = %s AND coalesce(recipient_country, 'IN') = 'IN' ORDER BY id""", (org_id,))
+            WHERE partner_org_id = %s AND (recipient_country IS NULL OR recipient_country = 'IN') ORDER BY id""", (org_id,))
     ]
     return org
 
 
 # Money given in India: a grant (a type not given may be a loan), not a worldwide total, not a line that repeats a
-# filed grant (0073; NULL on older lines, which are India's).
-INDIA_GRANTS = """coalesce(flow_type, 'grant') = 'grant'
-          AND coalesce(amount_basis, 'india_only') IN ('india_only', 'india_share')
-          AND coalesce(recipient_country, 'IN') = 'IN' AND duplicate_of IS NULL"""
+# filed grant (0073; NULL on older lines, which are India's). Written IS NULL OR: Postgres misestimates coalesce().
+INDIA_GRANTS = """(flow_type IS NULL OR flow_type = 'grant')
+          AND (amount_basis IS NULL OR amount_basis IN ('india_only', 'india_share'))
+          AND (recipient_country IS NULL OR recipient_country = 'IN') AND duplicate_of IS NULL"""
 # One source per funder and year: IATI's projects when it counts any, else what research found, never both. The
 # subquery's bare columns are the IATI line's own, so a year of IATI loans leaves research standing.
 ONE_SOURCE = f"""(source_key = 'iati_d_portal' OR NOT EXISTS (
@@ -195,7 +195,7 @@ async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> li
         SELECT a.funder_id, t.id, t.slug, t.label, t.kind
         FROM funder_activity a, LATERAL (VALUES (a.domain_tag_id), (a.theme_tag_id), (a.csr_sector_id)) AS c(tag_id)
         JOIN tags t ON t.id = c.tag_id
-        WHERE coalesce(a.recipient_country, 'IN') = 'IN' AND coalesce(a.flow_type, 'grant') = 'grant'
+        WHERE (a.recipient_country IS NULL OR a.recipient_country = 'IN') AND (a.flow_type IS NULL OR a.flow_type = 'grant')
           AND {where.format(col='a.funder_id')}""", params):
         tag_rows[r["funder_id"]].append(r)
     labels = tax.labels()
@@ -212,8 +212,8 @@ async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> li
             WHERE t.kind = 'sub_theme' AND {where.format(col='ft.funder_id')}
             UNION
             SELECT a.funder_id, a.theme_tag_id FROM funder_activity a JOIN tags t ON t.id = a.theme_tag_id
-            WHERE t.kind = 'sub_theme' AND coalesce(a.recipient_country, 'IN') = 'IN'
-              AND coalesce(a.flow_type, 'grant') = 'grant' AND {where.format(col='a.funder_id')}
+            WHERE t.kind = 'sub_theme' AND (a.recipient_country IS NULL OR a.recipient_country = 'IN')
+              AND (a.flow_type IS NULL OR a.flow_type = 'grant') AND {where.format(col='a.funder_id')}
         ) x GROUP BY funder_id""", params):
         if r["funder_id"] in funders:
             funders[r["funder_id"]].sub_theme_count = r["n"]

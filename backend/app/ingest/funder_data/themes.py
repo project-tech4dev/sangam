@@ -34,7 +34,8 @@ SELECT a.id, a.funder_id, a.kind, CASE WHEN d.status <> 'deprecated' THEN d.code
   FROM funder_activity a LEFT JOIN tags d ON d.id = a.domain_tag_id
  WHERE a.theme_tag_id IS NULL AND NOT coalesce(a.classification_confirmed, false)
    AND coalesce(a.project_name, a.partner_name) IS NOT NULL
-   AND coalesce(a.classification_note, '') NOT LIKE %(no_fit)s AND coalesce(a.recipient_country, 'IN') = 'IN'
+   AND coalesce(a.classification_note, '') NOT LIKE %(no_fit)s
+   AND (a.recipient_country IS NULL OR a.recipient_country = 'IN')
    AND (%(funder)s::bigint IS NULL OR a.funder_id = %(funder)s)
  ORDER BY a.id
 """
@@ -52,8 +53,8 @@ LINE_THEMES = """
 SELECT a.funder_id, a.theme_tag_id AS tag, count(*) AS n
   FROM funder_activity a
  WHERE a.funder_id = ANY(%(funders)s) AND a.theme_tag_id IS NOT NULL
-   AND coalesce(a.recipient_country, 'IN') = 'IN' AND a.duplicate_of IS NULL
-   AND coalesce(a.flow_type, 'grant') = 'grant'
+   AND (a.recipient_country IS NULL OR a.recipient_country = 'IN') AND a.duplicate_of IS NULL
+   AND (a.flow_type IS NULL OR a.flow_type = 'grant')
  GROUP BY 1, 2
 """
 # Populations are not kept on a line, so an earlier run's count lives only in its tag's note.

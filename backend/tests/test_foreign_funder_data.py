@@ -105,4 +105,16 @@ def test_only_a_grant_counts_as_money_in_india_and_a_year_of_iati_loans_leaves_r
 
 def test_a_funders_inferred_themes_come_from_its_grants_not_its_loans():
     from app.ingest.funder_data import themes
-    assert "coalesce(a.flow_type, 'grant') = 'grant'" in themes.LINE_THEMES
+    assert "(a.flow_type IS NULL OR a.flow_type = 'grant')" in themes.LINE_THEMES
+
+
+def test_no_india_filter_is_written_with_coalesce():
+    # Postgres guessed coalesce() at 2 rows of 72k, and Match's read passed its timeout.
+    import inspect
+    import re
+
+    from app.ingest.funder_data import themes
+    from app.repositories import matching, profile_facts
+    for sql in (inspect.getsource(matching), profile_facts._INDIA_MONEY, profile_facts._GRANTEE_PLACES,
+                themes.LINES, themes.LINE_THEMES):
+        assert not re.search(r"coalesce\((a\.)?(recipient_country|flow_type|amount_basis)", sql)
