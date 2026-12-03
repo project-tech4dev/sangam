@@ -13,6 +13,7 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from app.ingest.brief import fact_key
+from app.ingest.reading.registry import url_host
 from app.ingest.research import source_guards
 from app.ingest.research.finding_types import FINDING_MODELS, YEARLY
 from app.ingest.research.findings import Gap, Unplaced
@@ -39,6 +40,8 @@ class Draft:
     slug: str | None = None
     # The organisation's site and its parent's: a page there is its own word (class 2).
     own_domains: list[str] = field(default_factory=list)
+    # From research_goals: only a funder's third-party-only facts are named in record's reply.
+    entity_kind: str | None = None
 
 
 # One per launched researcher; ChosenSources opens it beside snapshots.collecting().
@@ -188,6 +191,7 @@ def record(draft: Draft, findings: Any, gaps: Any, unplaced: Any) -> str:
     refused: list[str] = []
     dropped: list[str] = []
     replaced: list[str] = []
+    new: list[dict[str, Any]] = []
     targets = {"findings": (draft.findings, _finding_key), "gaps": (draft.gaps, _gap_key),
                "unplaced": (draft.unplaced, _unplaced_key)}
     for kind, value in (("findings", findings), ("gaps", gaps), ("unplaced", unplaced)):
@@ -206,6 +210,8 @@ def record(draft: Draft, findings: Any, gaps: Any, unplaced: Any) -> str:
                 replaced.append(label(stored))
             _put(target, stored, key)
             accepted[kind] += 1
+            if kind == "findings":
+                new.append(stored)
     _learn_own_domains(draft)
     stamp(draft.findings, draft.own_domains)
     out = [(f"Recorded {accepted['findings']} findings, {accepted['gaps']} gaps, {accepted['unplaced']} unplaced. "
@@ -215,6 +221,10 @@ def record(draft: Draft, findings: Any, gaps: Any, unplaced: Any) -> str:
         out.append(f"Replaced an earlier finding from the same page with other values: {', '.join(replaced)}. Fine "
                    "for a correction; if they are two facts, send both again, each with the name, programme, project, "
                    "place or year that tells them apart.")
+    if third := third_party_only(draft, new):
+        out.append(f"Only a third party states these, so they answer nothing yet: {'; '.join(third)}. Look for each "
+                   "on the funder's own site, its reports or a filing; if none states it, record a gap naming what "
+                   "you read.")
     if dropped:
         out.append(f"Dropped keys that are not fields (the rest of each item was kept): {', '.join(dropped)}.")
     if refused:
@@ -224,6 +234,22 @@ def record(draft: Draft, findings: Any, gaps: Any, unplaced: Any) -> str:
 
 def _filled(v: Any) -> bool:
     return v not in (None, "", [], {})
+
+
+def third_party_only(draft: Draft, new: list[dict[str, Any]]) -> list[str]:
+    """What a funder's new third-party findings state that no official or own finding in the run does yet."""
+    if draft.entity_kind != "funder":
+        return []
+    strong = [f for f in draft.findings if not source_guards.claimed(f, "funder")]
+    out = []
+    for f in (f for f in new if source_guards.claimed(f, "funder")):
+        same = [g for g in strong if g.get("concept") == f.get("concept") and g.get("fiscal_year") == f.get("fiscal_year")]
+        fields = [k for k, v in f.items()
+                  if k not in source_guards.BOOKKEEPING | {"fiscal_year"} and _filled(v) and not any(_filled(g.get(k)) for g in same)]
+        if fields:
+            year = f" {f['fiscal_year']}" if f.get("fiscal_year") else ""
+            out.append(f"{f['concept']}{year} {', '.join(fields)} from {url_host(str(f.get('source_url') or ''))}")
+    return list(dict.fromkeys(out))
 
 
 def answered(gap: dict[str, Any], findings: list[dict[str, Any]], entity_kind: str | None = None) -> bool:
