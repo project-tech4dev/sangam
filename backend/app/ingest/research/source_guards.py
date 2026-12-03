@@ -23,7 +23,7 @@ MONEY_CONCEPTS: frozenset[str] = frozenset(
 )
 # Where primary sources are thin; anything else an identity finding sets needs its own source.
 WIKIPEDIA_IDENTITY: frozenset[str] = frozenset({"name", "founded_year", "parent_name", "aliases"})
-_BOOKKEEPING: frozenset[str] = frozenset(FindingBase.model_fields) | {"concept"}
+BOOKKEEPING: frozenset[str] = frozenset(FindingBase.model_fields) | {"concept"}
 
 
 def claimed(finding: dict[str, Any], entity_kind: str | None) -> bool:
@@ -39,7 +39,7 @@ def _wikipedia(concept: str, finding: dict[str, Any]) -> list[str]:
                  f"it draws on.")]
     if concept == "identity":
         extra = sorted(k for k in FINDING_MODELS["identity"].model_fields
-                       if k not in WIKIPEDIA_IDENTITY | _BOOKKEEPING and finding.get(k) not in (None, "", [], {}))
+                       if k not in WIKIPEDIA_IDENTITY | BOOKKEEPING and finding.get(k) not in (None, "", [], {}))
         if extra:
             return [(f"identity from Wikipedia: it may give only the name, founded year, parent and aliases; "
                      f"drop {', '.join(extra)} or cite their own source.")]

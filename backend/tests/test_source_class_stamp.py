@@ -100,3 +100,36 @@ async def test_research_goals_never_offers_source_class_as_a_key(monkeypatch):
     patch_catalog(monkeypatch, "get_pool", lambda: ScriptPool(ScriptConn()))
     out = await catalog_tools.research_goals.ainvoke({"name": "Coal India", "entity_kind": "funder"})
     assert "keys:" in out and "source_class" not in out
+
+
+class TestTheReplyNamesThirdPartyOnlyFields:
+    NOTE = "Only a third party states"
+
+    def test_a_funder_fact_only_a_third_party_gives_is_named(self):
+        d = draft.Draft(entity_kind="funder", own_domains=["coalindia.in"])
+        reply = draft.record(d, [spend("https://indiacsr.in/coal-india")], None, None)
+        assert self.NOTE in reply and "csr_spend FY2023-24" in reply and "indiacsr.in" in reply
+
+    def test_only_the_fields_no_own_copy_gives_are_named(self):
+        d = draft.Draft(entity_kind="funder", own_domains=["coalindia.in"])
+        draft.record(d, [identity("https://www.coalindia.in/")], None, None)
+        third = {**identity("https://www.coalindia.in/"), "source_url": "https://www.zaubacorp.com/COAL-INDIA",
+                 "founded_year": 1975}
+        reply = draft.record(d, [third], None, None)
+        assert "identity founded_year from zaubacorp.com" in reply and "name" not in reply.split(self.NOTE)[1]
+
+    def test_a_fact_already_on_the_own_site_is_not_named(self):
+        d = draft.Draft(entity_kind="funder", own_domains=["coalindia.in"])
+        draft.record(d, [spend("https://www.coalindia.in/csr")], None, None)
+        assert self.NOTE not in draft.record(d, [spend("https://indiacsr.in/coal-india")], None, None)
+
+    def test_an_ngo_is_never_told(self):
+        d = draft.Draft(entity_kind="org")
+        assert self.NOTE not in draft.record(d, [spend("https://indiacsr.in/coal-india")], None, None)
+
+
+async def test_research_goals_tells_the_draft_its_entity_kind(monkeypatch):
+    patch_catalog(monkeypatch, "get_pool", lambda: ScriptPool(ScriptConn()))
+    with draft.drafting() as current:
+        await catalog_tools.research_goals.ainvoke({"name": "Coal India", "entity_kind": "funder"})
+    assert current.entity_kind == "funder"
