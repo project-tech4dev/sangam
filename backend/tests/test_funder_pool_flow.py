@@ -138,6 +138,28 @@ class TestProcess:
         assert await job.process(FakePool(conn), row, self._no_research) == ("skipped", None)
         assert conn.ran("UPDATE funder_pool SET ingest_status")[0][0] == "skipped"
 
+    @pytest.mark.parametrize(("signals", "stub", "researched"), [
+        ({"research_existing": True}, True, True),     # a placeholder this row was loaded to fill
+        ({"research_existing": True}, False, False),   # filled since: skipped like any other
+        ({}, True, False),                             # a placeholder no one asked to fill
+    ])
+    async def test_a_placeholder_is_researched_only_when_the_row_asks(self, monkeypatch, signals, stub, researched):
+        conn = FakeConn({"INSERT INTO ingest_runs": [{"id": 7}], "RETURNING last_run_id": [{"last_run_id": 7}],
+                         "AS stub FROM funders": [{"stub": stub}],
+                         "SELECT r.slug": [{"slug": "acme", "entity_name": "Acme Ltd", "canonical_name": None,
+                                            "status": "complete", "auto_save": {"outcome": "saved"},
+                                            "resolved_funder_id": 5, "cin": None}]})
+
+        async def resolve(c, name, cin=None, website=None):
+            return Match("exact", entity_id=5)
+
+        async def research(row):
+            return [{"slug": "acme"}]
+
+        monkeypatch.setattr(job, "resolve_funder", resolve)
+        status, _ = await job.process(FakePool(conn), _row(signals=signals), research if researched else self._no_research)
+        assert status == ("done" if researched else "skipped")
+
     async def test_a_close_name_goes_to_review_not_research(self, conn, monkeypatch):
         async def resolve(c, name, cin=None, website=None):
             return Match("trigram", score=0.8, candidates=[{"id": 3}])
