@@ -305,7 +305,7 @@ def merged_identity(
     reasons = report["reasons"] if report is not None else []
     fields: dict[str, Any] = {k: [] for k in _IDENTITY_LISTS}
     used = [ranked[0]]
-    vague = False
+    vague = conflicted = False
     for f in ranked:
         for k, v in f.items():
             if k in _IDENTITY_META or v is None or v == "" or v == [] or v == {}:
@@ -328,7 +328,12 @@ def merged_identity(
             elif str(v).strip().lower() != str(fields[k]).strip().lower():
                 if k == "name" and v not in fields["aliases"]:
                     fields["aliases"].append(v)
+                if k == "money_origin":
+                    conflicted = True  # a cited foreign must not lose to an earlier domestic: leave it a gap
                 reasons.append(f"{concept}: {k} {fields[k]!r} kept over {v!r} ({f.get('source_url')})")
+    if conflicted:
+        reasons.append(f"{concept}: money_origin cited sources disagree, left unknown")
+        fields["money_origin"], fields["money_origin_source"] = "unknown", None  # explicit, so the writer resets a stored value
     if vague:
         fields.setdefault("funder_type", "other")
     reasons.extend(f"{concept}: theme {t!r} not tagged (at most {MAX_THEMES})" for t in fields["themes"][MAX_THEMES:])

@@ -285,7 +285,7 @@ class FunderRecord(Provenance, Tags):
     funder_type: FunderType | None = None
     website: str | None = None
     india_csr: bool | None = None
-    money_origin: Literal["domestic", "foreign", "mixed"] | None = None
+    money_origin: Literal["domestic", "foreign", "mixed", "unknown"] | None = None
     money_origin_source: str | None = None
     parent_name: str | None = None
     """The company a foundation belongs to. Resolved to funders.parent_id by the

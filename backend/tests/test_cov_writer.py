@@ -412,3 +412,15 @@ async def test_a_reviewed_money_origin_survives_a_reimport_but_an_unknown_one_is
     await db.execute("UPDATE funders SET money_origin = 'unknown' WHERE id = %s", (fid,))
     await writer_funder.write_funder(db, record, Match("exact", fid))
     assert (await one(db, "SELECT money_origin FROM funders WHERE id = %s", fid))["money_origin"] == "domestic"
+
+
+async def test_a_conflict_resets_an_unreviewed_money_origin_and_clears_its_source(db):
+    name = f"Zz Origin Conflict {tag()}"
+    fid = await funder(db, name, money_origin="domestic")
+    await db.execute("""UPDATE funders SET profile = profile || '{"money_origin_source": "https://x.example.org"}' WHERE id = %s""", (fid,))
+    record = FunderRecord(name=name, money_origin="unknown", source_url="https://x.example.org", source_name="r",
+                          fetched_at=NOW, content_hash="h", extractor_version="v")
+    status, _, changes = await writer_funder.write_funder(db, record, Match("exact", fid))
+    row = await one(db, "SELECT money_origin, profile FROM funders WHERE id = %s", fid)
+    assert status == "updated" and changes["money_origin"]["new"] == "unknown"
+    assert row["money_origin"] == "unknown" and "money_origin_source" not in row["profile"]
