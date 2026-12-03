@@ -165,8 +165,11 @@ async def test_run_irs_apply_writes_grants_filings_and_marks_worldwide_spend(tmp
     assert len(pool.sent("INSERT INTO funder_activity")) == 3
     assert len(pool.sent("INSERT INTO funder_filings")) == 1
     order = [s for s, _ in pool.conn.writes]
-    assert next(i for i, s in enumerate(order) if "DELETE FROM funder_activity" in s) < next(
-        i for i, s in enumerate(order) if "INSERT INTO funder_activity" in s)
+    at = {k: next(i for i, s in enumerate(order) if k in s) for k in
+          ("UPDATE funder_activity a SET external_ref", "DELETE FROM funder_activity", "INSERT INTO funder_activity")}
+    assert list(at.values()) == sorted(at.values())  # an amended grant is rekeyed, not deleted and re-inserted
+    [rekey] = pool.sent("UPDATE funder_activity a SET external_ref")
+    assert len(rekey["refs"]) == 3 and rekey["partners"] == [p.lower() for p in rekey["partners"]]
     [stale] = pool.sent("DELETE FROM funder_activity")
     assert stale["funders"] == [7] and stale["years"] == ["FY2023-24"] and len(stale["refs"]) == 3
     assert report["old grant lines deleted"] == 2 and report["research spend lines marked worldwide"] == 1

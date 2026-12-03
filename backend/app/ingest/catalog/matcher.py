@@ -193,11 +193,12 @@ async def resolve_funder(
         if row and _same_organisation(name, row["name"], row["aliases"] or []):
             return Match("identifier", row["id"])
 
-    row = await (
-        await conn.execute("SELECT id FROM funders WHERE lower(name) = lower(%s)", (name,))
-    ).fetchone()
-    if row and not await apart(row["id"]):
-        return Match("exact", row["id"])
+    # A name two funders share resolves neither: it falls through to trigram, which only proposes.
+    rows = await (await conn.execute(
+        "SELECT id FROM funders WHERE lower(name) = lower(%s) ORDER BY id LIMIT 2", (name,))).fetchall()
+    free = [r["id"] for r in rows if not await apart(r["id"])]
+    if len(free) == 1:
+        return Match("exact", free[0])
 
     # One funder per spelling. Two rows sharing an alias is a case a person settles.
     rows = await (
@@ -226,11 +227,11 @@ async def resolve_funder(
             (name, TRIGRAM_FLOOR),
         )
     ).fetchall()
-    for row in rows:
-        if same_but_for_boilerplate(name, row["name"]) and _is_foundation(name) == _is_foundation(
-            row["name"]
-        ) and not await apart(row["id"]):
-            return Match("boilerplate", row["id"], 1.0)
+    same = [row["id"] for row in rows
+            if same_but_for_boilerplate(name, row["name"]) and _is_foundation(name) == _is_foundation(row["name"])]
+    same = [i for i in same if not await apart(i)]
+    if len(same) == 1:
+        return Match("boilerplate", same[0], 1.0)
 
     rows = await (
         await conn.execute(

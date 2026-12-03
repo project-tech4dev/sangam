@@ -53,6 +53,7 @@ SELECT a.funder_id, a.theme_tag_id AS tag, count(*) AS n
   FROM funder_activity a
  WHERE a.funder_id = ANY(%(funders)s) AND a.theme_tag_id IS NOT NULL
    AND coalesce(a.recipient_country, 'IN') = 'IN' AND a.duplicate_of IS NULL
+   AND coalesce(a.flow_type, 'grant') = 'grant'
  GROUP BY 1, 2
 """
 # Populations are not kept on a line, so an earlier run's count lives only in its tag's note.

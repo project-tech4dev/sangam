@@ -62,6 +62,16 @@ async def test_a_name_never_joins_two_funders_with_different_eins(db):
     assert (found.method, found.entity_id) == ("exact", bare)
 
 
+async def test_a_name_two_funders_share_is_proposed_never_picked(db):
+    t = tag()
+    first = await funder(db, f"Zz Hewlett Family Foundation {t}", external_ids=Json({"ein": "11-1111111"}))
+    second = await funder(db, f"Zz Hewlett Family Foundation {t}", external_ids=Json({"ein": "22-2222222"}))
+    found = await resolve_funder(db, f"Zz Hewlett Family Foundation {t}")
+    assert found.entity_id is None and {c["id"] for c in found.candidates} == {first, second}
+    only = await resolve_funder(db, f"Zz Hewlett Family Foundation {t}", external_ids={"ein": "11-1111111"})
+    assert (only.method, only.entity_id) == ("identifier", first)
+
+
 async def test_a_resembling_funder_is_proposed_not_resolved(db):
     t = tag()
     stored = await funder(db, f"Zqvortex Harmony Holdings {t}")

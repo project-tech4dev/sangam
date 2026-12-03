@@ -195,7 +195,8 @@ async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> li
         SELECT a.funder_id, t.id, t.slug, t.label, t.kind
         FROM funder_activity a, LATERAL (VALUES (a.domain_tag_id), (a.theme_tag_id), (a.csr_sector_id)) AS c(tag_id)
         JOIN tags t ON t.id = c.tag_id
-        WHERE coalesce(a.recipient_country, 'IN') = 'IN' AND {where.format(col='a.funder_id')}""", params):
+        WHERE coalesce(a.recipient_country, 'IN') = 'IN' AND coalesce(a.flow_type, 'grant') = 'grant'
+          AND {where.format(col='a.funder_id')}""", params):
         tag_rows[r["funder_id"]].append(r)
     labels = tax.labels()
     for fid, rows in tag_rows.items():

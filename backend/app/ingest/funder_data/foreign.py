@@ -298,6 +298,18 @@ ON CONFLICT (funder_id, fiscal_year, regime) DO UPDATE SET
   countries_count = EXCLUDED.countries_count, assets = EXCLUDED.assets, figures = EXCLUDED.figures,
   notes = EXCLUDED.notes, source_url = EXCLUDED.source_url, fetched_at = EXCLUDED.fetched_at, as_of = EXCLUDED.as_of
 """
+# An amended return renumbers every grant: the line already holding a key takes the new ref and keeps its id and links.
+REKEY_GRANTS = f"""
+UPDATE funder_activity a SET external_ref = r.ref
+  FROM unnest(%(funders)s::bigint[], %(years)s::text[], %(states)s::bigint[], %(districts)s::bigint[],
+              %(projects)s::text[], %(partners)s::text[], %(refs)s::text[])
+       AS r(funder_id, fiscal_year, state_id, district_id, project_name, partner, ref)
+ WHERE a.source_key = '{SOURCE_KEY}' AND a.kind = 'partner' AND a.funder_id = r.funder_id
+   AND a.fiscal_year = r.fiscal_year AND a.state_location_id IS NOT DISTINCT FROM r.state_id
+   AND a.location_id IS NOT DISTINCT FROM r.district_id AND a.project_name IS NOT DISTINCT FROM r.project_name
+   AND lower(a.partner_name) = r.partner AND a.external_ref IS DISTINCT FROM r.ref
+   AND NOT EXISTS (SELECT 1 FROM funder_activity x WHERE x.source_key = '{SOURCE_KEY}' AND x.external_ref = r.ref)
+"""
 # The filed years this run read, and the lines of them it no longer writes. Years and funders it did not read stay.
 STALE_GRANTS = f"""
 DELETE FROM funder_activity a USING unnest(%(funders)s::bigint[], %(years)s::text[]) AS r(funder_id, fiscal_year)
@@ -379,6 +391,12 @@ async def run_irs(pool: Any, data: Path, funder_ids: list[int] | None, apply: bo
     async with pool.connection() as conn, conn.transaction():
         promotion = await undo.start(conn, None, "foreign-funder-data irs", None)
         async with conn.cursor() as cur:
+            await cur.execute(REKEY_GRANTS, {
+                "funders": [w["funder_id"] for w in to_write], "years": [w["fiscal_year"] for w in to_write],
+                "states": [w["state_id"] for w in to_write], "districts": [w["district_id"] for w in to_write],
+                "projects": [w["project_name"] for w in to_write],
+                "partners": [w["partner_name"].lower() for w in to_write],
+                "refs": [w["external_ref"] for w in to_write]})
             # Before the upsert: a leaving line can hold the key of one arriving under another external_ref.
             gone = await cur.execute(STALE_GRANTS, {"funders": [f["funder_id"] for f in filings],
                                                     "years": [f["fiscal_year"] for f in filings],
