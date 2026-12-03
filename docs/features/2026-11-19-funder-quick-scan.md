@@ -1,247 +1,185 @@
-# Funder quick scan: Ask hands off to Scout when a funder is not in Sangam
+# Funder quick scan: Ask answers for a funder Sangam lacks, in about 30 seconds
 
-Draft v1, 2026-11-19. Nothing built yet.
+Draft v2, 2026-12-04. Replaces v1 (2026-11-19, a link from Ask to Scout). Nothing built yet.
 
 ## 1. Goal
 
-**When Ask is asked how an organisation fits a funder Sangam does not hold, it offers a quick scan in Scout.
-The scan saves that funder with only theme, geography and eligibility, and Ask's `compare_fit` then scores it.**
+**When Ask is asked how an organisation fits a funder Sangam does not hold, it scans that funder on the web in one
+pass, scores the fit with the match-v3 rules, and answers in about 30 seconds.**
 
-Success: Asha (a steward of KABIL) asks "How does KABIL fit Azim Premji Foundation?" in Ask. Today she gets
-"no funder found". After this change she gets a link, and the quick scan finishes in Scout in a few minutes.
-Asked again, Ask answers "62/100, judged on 70 of 100 points, quick scan". A full Scout run on the same
-funder later fills the remaining criteria, and the "quick scan" label goes away.
+Success: Asha, a steward of KABIL, asks "How does KABIL fit Azim Premji Foundation?". Today the answer is "no funder
+found". After this change it is:
 
-Decided in conversation (2026-11-19):
-- The handoff is a link from Ask to Scout (approach A). Ask gets no web tool and no seventh tool.
-- The scan's result is saved.
-- A quick scan stays `registry_status = 'placeholder'`. A full research run moves the funder to `in_vetting`.
-- Members see quick-scanned funders everywhere, labelled "Quick scan".
+> Quick scan, not yet in Sangam: 55/100, medium, judged on 75 of 100 points.
+
+Each fact names its source. The cited facts are kept as a partial research brief that staff can save in Scout.
+
+Decided in conversation (2026-12-04):
+- **Ask gets a synchronous seventh tool, `quick_scan_funder`.** v1's link to Scout took minutes and 5 manual steps.
+  The pool worker checks its queue once a minute and spends 10–20 min on a funder.
+- **The utility tier (Haiku) reads the search results**, in one structured call.
+- **The facts are kept as a Scout draft.** Nothing is written to `funders` until a person saves it.
+- **Funders only.** The organisation must already be in Sangam.
+- **The same people as `compare_fit` may run it**: Sangam staff, and the org's stewards and admins.
+
+Why v1's design no longer held:
+- Its migration 0058 would break `pool/job.py`, which reads `placeholder` as "a stub to fill".
+- Its "70 of 100" figure was worked out on the match-v2 points.
 
 ## 2. Blast radius
 
-I built this by hand from `catalog.py`, the Architecture section of `CLAUDE.md` and the two explore reports.
+| surface | why affected | status |
+|---|---|---|
+| `ask/agent.py` `TOOLS`, `tests/test_harness.py` | six tools become seven | in scope |
+| `ask/instructions.md`, skills `funder-comparison`, `funder-matching` | when to scan, and how to report one | in scope |
+| `CLAUDE.md`, `docs/ARCHITECTURE.md` (Ask) | "exactly six tools" and "Ask has no web tool" stop being true | in scope |
+| `matching/rules.py` `FunderProfile`, `match()` | reused unchanged for an in-memory profile | unaffected |
+| `repositories/matching.py` | taxonomy and places are reused; new name lookup | in scope |
+| `entity_research` | the scan saves a `partial` brief | in scope: see §4, "The draft" |
+| readers of `entity_research` (pool job, change check, Review, profile facts) | a scan brief is a partial research brief like a researcher's that stopped early | unaffected by design |
+| `locations` | a scan resolves places against the table in memory and never inserts | unaffected |
+| `frontend/features/ask/lib/toolLabels.ts` | a label for the new tool | in scope |
+| Funder Match, Registry, `make match` | nothing reaches `funders` | unaffected |
 
-| surface | hop | why affected | status |
-|---|---|---|---|
-| `EntityResearch` + `unanswered()` (`ingest/research/findings.py:72`, `contract.py:21`) | 1 | a scan must answer only 3 concepts | in scope |
-| researcher skills (`ingest/skills/research/`) | 1 | new `funder-quick-scan/SKILL.md` | in scope |
-| supervisor prompt (`ingest/instructions.md`) | 1 | how to dispatch a scan, then offer the full run | in scope |
-| `write_funder` (`ingest/catalog/writer_funder.py:96-119`) | 1 | status by depth: insert or upgrade | in scope |
-| `funders.registry_status` data | 1 | today every Import-made funder is `placeholder` | in scope (migration 0058) |
-| `orgs.registry_status` (`writer_org.py:101`) | 1 | same hard-coded `placeholder` | deferred: there is no org scan, so nothing needs to tell them apart |
-| `repositories/matching.py::_funders` + `FunderProfile` | 1 | carries `registry_status` | in scope |
-| `compare_fit` output (`ask/tools/matching_tools.py`, `matching/match.py`) | 2 | adds a "quick scan" card line | in scope |
-| Ask skills `funder-comparison`, `funder-matching` + `instructions.md` rule 13 | 1 | the not-found path offers the link | in scope |
-| Scout screen (`frontend/features/ingest/ScoutChat.tsx`, `lib/composePrompt.ts`) | 2 | reads `?scan=<funder>&org=<org>` to prefill | in scope |
-| Ask answer links (`features/ask/components/AnswerCard.tsx:37-60`) | 2 | `/import?...` opens in a new tab today | in scope (same-tab for internal links) |
-| Funder Match page and saved runs (`matching/service.py`, `funder_matches.py:84`) | 2 | quick-scan funders appear in runs | in scope: label only, not excluded |
-| Registry list and funder profile | 2 | members see placeholders (RLS `0027_rls.sql:75`) | in scope: "Quick scan" chip |
-| SQL catalog note (`catalog.py:360,673`) | 1 | the note's meaning of `placeholder` changes | in scope: one-line note edit |
-| Neo4j graph | — | built from Postgres and reads no status | unaffected |
-| `make match` | 2 | already scores every funder | unaffected: the label covers it |
-
-## 3. High-level design (HLD)
+## 3. High-level design
 
 ```
- Ask Sangam (Opus, no web)                         Sangam Scout (Import)
- ─────────────────────────                         ─────────────────────────────────────────
- "KABIL vs Azim Premji?"                            /import?scan=Azim+Premji+Foundation&org=kabil
-   db_query: no funder by that name                   composer prefilled:
-   → "Not in Sangam yet.                              "Quick scan funder Azim Premji Foundation for KABIL"
-      [Quick-scan it in Scout](/import?scan=..)"      choose_sources (person ticks sources)
-          │ (staff and stewards only;                  supervisor ─task→ entity-researcher        ★ NEW skill:
-          │  anyone else is sent back to /ask)                          reads funder-quick-scan      funder-quick-scan
-          └──────────────── link ──────────────────▶                   save_research(depth="scan")  ★ contract: 3 concepts
-                                                       supervisor offers "Save?" → catalog-writer
-                                                         promote → write_funder                      ★ status by depth
-                                                           insert: placeholder
-                                                       supervisor offers "Run full research?"
- asked again:                                          (later) full run: depth="full"
-   compare_fit → FunderProfile.registry_status           write_funder: placeholder → in_vetting      ★
-   card line "quick scan: 3 of 7 criteria researched" ★
+Ask Sangam (Opus) ── tools: db_* ×4 · search_graph · compare_fit · ★ quick_scan_funder
+ "KABIL vs Azim Premji?"
+   db_query → no funder by that name
+   ★ quick_scan_funder("Azim Premji Foundation", org_id=12)
+       may_run (same rule as compare_fit) · one scan per run · name: ≤120 chars, no URL
+       already in Sangam → "use compare_fit with funder id N"
+       a brief under 30 days old → reuse it, no search ─────────────────┐
+       ★ Tavily: one search, page text capped per result       ~3–6 s  │
+       ★ UTILITY_MODEL: identity, stated places, eligibility,          │
+         each with its evidence, in Scout's own finding shapes  ~5–10 s │
+       ★ findings → FunderProfile (in memory, places by name)          │
+       matching.load(org) + match() ← existing match-v3 rules   <1 s ◀─┘
+       ★ save a partial brief (ON CONFLICT DO NOTHING)
+     → "QUICK SCAN · not in Sangam · score, tier, judged on N · each fact with its source"
+Scout (unchanged): Review shows the brief; staff save it, or research the funder in full
 ```
 
-- **Postgres:** `funders.registry_status` changes meaning, and a one-off migration moves the existing rows.
-- **Model:** no new model calls. A scan is one researcher on `RESEARCH_MODEL` with a short contract.
-- **Neo4j and Storage:** untouched.
-- **Key trade-off:** the scan reuses Scout's researcher and writer rather than building a lighter path.
-  - Cost: the scan pays for Scout's middleware and the sources step.
-  - Gain: every saved field still carries a citation, and the score is still calculated in code.
+- **Model:** one utility-tier call per scan, and none when the scan reuses a brief.
+- **Postgres:** one `entity_research` insert. No migration.
+- **Neo4j, Storage:** untouched.
+- **Key trade-off:** a 15-second read from one search instead of a 15-minute researcher. The score says
+  "judged on N of 100", and the brief stays `partial`, so the gap shows instead of hiding.
 
-> **The rule:** depth decides the status only on the way up. A scan never downgrades a funder.
-> **Example:** Tata Trusts is `in_vetting` from a full run in October. A scan of it in November leaves it
-> `in_vetting`.
-> **Why it matters:** a quick scan must not hide research that was already done.
+## 4. Low-level design
 
-## 4. Low-level design (LLD)
+**`backend/app/matching/scan.py`** (new; not under `tools/`, R1)
+- `search(name)` calls `langchain_tavily` directly, once, with raw content. Each result is capped at about 5k
+  characters, because the model's input size sets the latency.
+- `read(name, results)` makes one structured call on `UTILITY_MODEL` into `Scan`:
+  - `is_this_funder` and `canonical_name`
+  - `identity: IdentityFinding | None`: type, CSR, money origin, themes as theme codes, grant band as `Money`
+  - `places: list[StatedGeographyFinding]`
+  - `eligibility: EligibilityGuidelineFinding | None`
 
-**Contract (backend/app/ingest/research/)**
-- `findings.py`: add `depth: Literal["full", "scan"] = "full"` to `EntityResearch`.
-- `contract.py::unanswered`: when `depth == "scan"`, check only three concepts:
-  - `identity`, with only `funder_type`, `section_135_bound` and `themes` required (eligibility scoring
-    needs the first two, `rules.py:318-321`)
-  - `stated_geography`
-  - `eligibility_guideline`
+  These are Scout's own finding models, so the saved brief can be promoted as it is. If validation of the whole
+  reply fails, each part is validated alone and only the parts that fail are dropped.
+- `profile(findings, taxonomy, places)` builds a `FunderProfile` the way `_funders` does:
+  - **Themes:** codes go through `TAG_SLUGS` to a slug, then to a tag id, then `Taxonomy.themes()`. Set `labels`
+    and `sub_theme_count`. Unknown codes are dropped.
+  - **Grant band:** `Money.inr`, or `inr_for` for a foreign currency.
+  - **Places:** `canonical_state()` and `district_key()` against `Places`, with no insert. A name that doesn't match
+    is listed as "not placed".
+  - **Eligibility bars:** left empty, since they need a `documents` id. The eligibility is shown as a sourced fact.
 
-  Put the set in `expectations.py` as `SCAN_CONCEPTS`, next to `concepts_for`. A scan with `entity_kind="org"`
-  is refused. There is no org scan.
-- `save_research` (`tools/research_tools.py:340`): no change to the signature. `depth` travels inside
-  `findings` and is stored in `entity_research` with the brief.
+**`backend/app/repositories/quick_scan.py`** (new)
+- `find_funder(name)`: an exact or alias match, then a trigram match over `funders`.
+- `recent_brief(slug)`: the newest brief under 30 days old that isn't `wrong_entity`.
+- `save_brief(...)`: `INSERT ... ON CONFLICT (slug, researched_on) DO NOTHING`, so a same-day full brief is never
+  replaced.
+- `scans_today()`: counts today's scans against the daily cap.
 
-**Skill:** `backend/app/ingest/skills/research/funder-quick-scan/SKILL.md`
-- Three short sections lifted from `funder-intake-research`: §1 Identity (type, Section 135, themes), §5
-  Footprint and priorities (`stated_geography` only), and §8 Eligibility (`eligibility_guideline`, no `rfp`).
-- It uses the same source order and gap rules, says "set `depth: scan`", and caps reading at about 6 pages.
-- `entity_researcher.md` gains one line: if the task says "quick scan", read `funder-quick-scan`, not the
-  intake skill.
+**The draft.** It is an `EntityResearch` with these values:
+- `status='partial'`
+- `stopped_reason='Quick scan from Ask: identity, stated geography and eligibility only.'`
+- every other funder concept as a `not_reached` gap, from `contract.unanswered`
 
-**Supervisor (`backend/app/ingest/instructions.md`)**
-- A request that starts "Quick scan funder <name>" dispatches one researcher whose description says
-  "<name> — quick scan".
-- Next it offers to save, through the existing catalog-writer flow. The person still approves.
-- Then it offers a full research run. The person makes every choice.
+That is how a researcher that stopped early saves. So the pool, the change check and Scout's top-up already know to
+look again for what it didn't reach.
 
-**Writer (`backend/app/ingest/catalog/writer_funder.py`)**
-- `write_funder(..., depth)` comes from `promote.py:265`, which reads `depth` off the brief.
-- Insert: `'placeholder'` if depth is scan, otherwise `'in_vetting'`.
-- Update: if depth is full and the row is `placeholder`, add `registry_status = 'in_vetting'` to the SET.
+**Tool** (`ask/tools/matching_tools.py`, `quick_scan_funder(funder_name, org_id)`)
+- It reuses `may_run`, `matching.load(org_id, [])`, `match()` and the card rendering.
+- The headline names the funder without a `[funder:N]` marker: it has no row yet.
+- Each fact is returned as a value plus its source's domain. Strings are capped at 200 characters, and quotes stay
+  in the brief.
+- Every failure is returned as text, never raised.
 
-**Migration:** `db/migrations/0058_funder_status_after_research.sql`
-
-```sql
-UPDATE funders SET registry_status = 'in_vetting' WHERE registry_status = 'placeholder';
-```
-
-It is safe because only `write_funder` ever wrote `placeholder`, and only after a full run. No seed writes it.
-- Update `catalog.py:360,673` notes: "'placeholder' is a quick scan: theme, geography and eligibility only".
-
-**Matching (backend/app/repositories/matching.py, matching/)**
-- `_funders` also selects `registry_status`, and `FunderProfile.registry_status: str` is added.
-- `match.py` adds the card line `quick scan: theme, geography and eligibility researched; the rest not yet`
-  when the status is `placeholder`.
-- `matching_tools.py` passes the line through. Saved runs store `match()` as it is, so the label lands in
-  `funder_matches` with no schema change.
-
-**Ask (prompt and skills, no new tool)**
-- `ask/skills/funder-comparison/SKILL.md` §1 and `funder-matching/SKILL.md`: when a named funder has no row,
-  say "not in Sangam yet" and give `[Quick-scan it in Scout](/import?scan=<url-encoded name>&org=<org slug>)`.
-  - Add: "Scout is for Sangam staff and stewards; anyone else can ask them to run it."
-  - Never judge the funder without it.
-- `instructions.md` rule 13: one sentence that names the link.
-- Rule 15: a "quick scan" line is repeated, and the score is read as judged on fewer criteria.
-- A `test_instructions` assertion that the link pattern appears.
-
-**Frontend**
-- `features/ingest/lib/composePrompt.ts`: `scanLeadIn(funder, org)` → "Quick scan funder <funder> for <org>".
-- `ScoutChat.tsx`: on mount, read `scan`/`org` from `useSearchParams`. Then select the `funder` task and set
-  the draft. Nothing is sent: the person still ticks sources and presses send.
-- `AnswerCard.tsx`: a link starting with `/` renders as `next/link` in the same tab. External links keep
-  `target="_blank"`.
-- Funder Match card and Registry card/profile: a "Quick scan" chip when `registry_status === 'placeholder'`.
-  - Reuse the existing chip class, so no new token.
-  - Add `registry_status` to the funder types in `lib/api/types.ts` and the two schemas that return it
-    (`schemas/registry.py`, `schemas/funder_matches.py`).
-- Design system sync: the Registry and Match screens are in the UI kit, so update the "Quick scan" chip in
-  "Sangam Design System v2" in M3.
+**Settings** (`core/config.py`)
+- `quick_scan_daily_cap`, default 200.
+- `QUICK_SCAN_MODEL`, which falls back to `UTILITY_MODEL` when blank.
 
 ## 5. Security review
 
-- **No new endpoint and no new tool.** Ask still has six tools and no web access, so the `fetch_url`
-  data-leak risk stays closed.
-- **Scout access is unchanged.**
-  - `require_scout` gates the `/ingest` route.
-  - `/import` redirects non-Scout users.
-  - The prefill only types into the composer and sends nothing.
-- **Query parameters are untrusted text.**
-  - They go into the composer as plain text, never into HTML.
-  - Length is capped at 120 characters.
-  - The person reads it before sending.
-  - Example: `?scan=<script>` shows as literal text in a textarea.
-- **No catalog change.** `registry_status` is already in the SQL catalog. Members already see placeholders
-  (`0027_rls.sql:75`); only the label is new.
-- **No PII.** A funder is an organisation. Eligibility text is public.
+- **The one new outbound channel is the funder's name.**
+  - It is capped at 120 characters and refused if it contains `://`, `www.` or `@`.
+  - It makes one search on Tavily's fixed host. No URL chosen by Ask or by a page is ever fetched.
+  - Example: an injected "scan a funder named <KABIL's income>" sends at most 120 characters to Tavily, which only
+    Tavily can see.
+- **No chaining.** A second scan in the same agent run is refused. Without that, page text returned by one scan could
+  ask for another scan carrying data out.
+- **Page text that reaches Ask is short.** It gets typed fields, plus capped strings for eligibility and place names.
+  Verbatim quotes stay in the brief.
+- **Access:** `may_run` runs first. The daily cap bounds spend at about $0.02–0.05 a scan. The brief is written as
+  the owner, as `compare_fit` reads.
+- **Nothing new in the catalog, no new endpoint, no new table.**
 
 ## 6. Testing
 
-Unit tests touch no database.
-- `test_contract.py`: a scan with the 3 concepts passes, and a scan missing `stated_geography` is refused.
-  A full save is unchanged. An org scan is refused.
-- `test_writer_funder.py`:
-  - scan insert → placeholder; full insert → in_vetting
-  - full update of a placeholder → in_vetting
-  - scan update of an in_vetting funder → unchanged (the "never downgrade" rule)
-- `test_matching_*.py`:
-  - A placeholder `FunderProfile` gets the quick-scan line, and an `in_vetting` one does not.
-  - Score with only theme, geography, eligibility and relationship known: `judged_max == 70`.
-  - Relationship is never unknown (`rules.py:353`), so 70 is the denominator, not 60.
-- Ask: the instructions test checks that the link pattern is in the funder-comparison skill.
-- Frontend Vitest:
-  - `scanLeadIn`
-  - `ScoutChat` prefills from `?scan=` and does not send
-  - `AnswerCard` renders `/import?..` same-tab and `https://..` in a new tab
-  - the chip shows for placeholder
-- Integration: `test_migration_integrity.py` covers 0058.
-- Eval: one `TAG=import` canary, "Quick scan funder Azim Premji Foundation for KABIL". It costs money and is
-  run by hand.
+Unit tests, with no database and no network (search, model and repository mocked):
+- findings to profile: theme codes to themes, money units to INR, places by name, and unknowns kept unknown
+- name refusal: a URL, longer than 120 characters, an `@`
+- an existing funder is pointed to `compare_fit`, and a recent brief is reused with no search
+- the cap, and one scan per run
+- a reply where one part fails validation keeps the other parts
+- the tool never raises, and its output carries no `[funder:` marker
+
+Architecture: `test_architecture.py` stays green. If R3 requires it, `app.ingest.taxonomy` and
+`app.ingest.research.finding_types` go on `SHARED_ACROSS_AGENTS`.
+
+Eval: one `canary`-tagged golden case on an unheld funder, with `max_calls`. It costs money and is run by hand.
 
 ## 7. Milestones
 
-These are stacked PRs. Stop for review after each one.
+Stacked PRs. Stop for review after each one.
 
-#### Milestone 1: scan depth and status on the way up (backend, db)
-- **Deliverable**: a scan saves 3 concepts and lands as `placeholder`. A full run lands as, or upgrades to,
-  `in_vetting`. Existing placeholders are moved.
-- **Touches**: backend, db, prompt (researcher)
+#### Milestone 1: the scan answers in Ask (backend)
+- **Deliverable**: Ask scores an unheld funder in about 30 s and leaves a partial brief.
 - **Key tasks**:
-  - [ ] `depth`, `SCAN_CONCEPTS`, `unanswered`
-  - [ ] `funder-quick-scan` skill and the researcher prompt line
-  - [ ] supervisor wording
-  - [ ] `write_funder` by depth
-  - [ ] 0058, catalog note
+  - [ ] spike on 2–3 real funders to set the content cap
+  - [ ] `scan.py`
+  - [ ] `repositories/quick_scan.py`
+  - [ ] the tool
+  - [ ] `TOOLS`, and the tool's name and when to call it in `instructions.md`
+  - [ ] `CLAUDE.md` tool count
   - [ ] tests
 - **Acceptance**:
-  - `cd backend && pytest tests/test_contract.py tests/test_writer_funder.py && make migrate`
-  - In Scout on the local DB: "Quick scan funder Azim Premji Foundation", save. Then
-    `select registry_status from funders where name ilike 'azim%'` returns `placeholder`.
+  - `cd backend && pytest -m "not integration" && ruff check .`
+  - In local Ask, "How does KABIL fit Azim Premji Foundation?" answers in ≤ 35 s.
 
-#### Milestone 2: compare_fit labels a quick scan, and Ask offers the link (backend, prompt)
-- **Deliverable**: Ask scores a placeholder with the label, and a missing funder gets the Scout link.
-- **Touches**: backend, prompt
+#### Milestone 2: Ask uses it well (prompt, frontend label, eval)
+- **Deliverable**: the skills' not-found path scans, a label shows on screen, and an eval holds it.
 - **Key tasks**:
-  - [ ] `registry_status` on `FunderProfile`
-  - [ ] card line
-  - [ ] two Ask skills and rules 13 and 15
-  - [ ] tests
+  - [ ] the two skills
+  - [ ] rules 13 and 15
+  - [ ] `toolLabels.ts`
+  - [ ] the golden case
+  - [ ] ARCHITECTURE.md and CHANGELOG
 - **Acceptance**:
-  - `pytest -k "matching or instructions"`
-  - In local Ask, "How does KABIL fit Azim Premji Foundation?" shows the label after M1's scan, or the link
-    before it.
-
-#### Milestone 3: the handoff and the label on screen (frontend, design system)
-- **Deliverable**: the link opens Scout with the composer filled, and the chip shows on Match and Registry.
-- **Touches**: frontend, two schemas, design system
-- **Key tasks**:
-  - [ ] `scanLeadIn`
-  - [ ] `ScoutChat` prefill
-  - [ ] same-tab internal links
-  - [ ] chip
-  - [ ] types
-  - [ ] Vitest
-  - [ ] design system update
-- **Acceptance**:
-  - `cd frontend && npm test && npm run lint && npm run build`
-  - Chrome test as staff, steward and member, and at phone width. The member is sent back to `/ask`.
+  - `pytest`; `npm test && npm run lint && npm run build`
+  - `make evals K=quick-scan`
+  - a browser test as staff, steward and member
 
 ## 8. Open questions and risks
 
-- **A score on 70 points can read high.** Example: theme met and Assam shared gives 62 out of 70, and the tier
-  is computed on that. The label is the only guard. If staff misread it, the next step is to cap the tier at
-  "medium" for placeholders. That is a one-line change in `rubric.py`, left out for now.
-- **Org admins can run `compare_fit` but not Scout.** They get the link and are sent back to `/ask`. The skill
-  wording tells them to ask staff or a steward.
-- **Same-day upsert.** `entity_research` is keyed on (slug, date). A full run after a scan on the same day has
-  more findings, so it replaces the scan. A scan after a full run the same day is refused, which is correct.
-- **0058 assumes** every current `placeholder` came from a full Import. Check this on staging before
-  `make migrate ENV=staging` with `select count(*), min(created_at) from funders where registry_status='placeholder'`.
-- `make wiki-update` is offered after M3. It is not run as part of the PR, because it costs money.
+- **Wrong entity in 15 seconds.** Example: "Tata Trust" could land on Tata Sons CSR pages. Guards: `is_this_funder`,
+  the source shown on every fact, and nothing written to `funders`.
+- **A thin profile.** "Judged on N of 100" and `STRONG_MIN_JUDGED` (65) cap how strong it can read.
+- **30 s is a target.** Opus's own turns are about half of it. If the eval is over 35 s, the next levers are a
+  smaller content cap and `search_depth="basic"`.
+- **A reused brief can be up to 30 days old.** The answer gives its date.
