@@ -22,7 +22,7 @@ class FunderListItem(ReadModel):
 
 
 class FunderDetail(FunderListItem):
-    section_135_bound: bool | None = None
+    india_csr: bool | None = None
     cin: str | None = None            # corporate funders only (0031)
     aliases: list[str] = []
     tags: list[TagRef] = []

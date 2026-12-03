@@ -44,6 +44,18 @@ SELECT funder_id FROM funder_pool
 """
 
 
+# A row loaded to fill a stub (signals.research_existing, e.g. make foreign-load's placeholders) is researched though
+# its name resolves, while that funder is still a placeholder; Scout's save then writes onto it.
+PLACEHOLDER = "SELECT registry_status = 'placeholder' AS stub FROM funders WHERE id = %s"
+
+
+async def fills_stub(conn: Any, row: dict[str, Any], funder_id: int | None) -> bool:
+    if funder_id is None or not (row["signals"] or {}).get("research_existing"):
+        return False
+    found = await (await conn.execute(PLACEHOLDER, (funder_id,))).fetchone()
+    return bool(found and found["stub"])
+
+
 def method(match_method: str) -> str:
     """ingest_run_items.match_method has no 'website'; a website match is an identifier match there."""
     return "identifier" if match_method == "website" else match_method
@@ -89,8 +101,10 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
     async with pool.connection() as conn:
         run_id = await queue.start_run(conn, row)
         website = (row["signals"] or {}).get("website")
-        match = await resolve_funder(conn, row["name"], cin=row["cin"], website=website)
-        if match.resolved:
+        ein = (row["signals"] or {}).get("ein")
+        match = await resolve_funder(conn, row["name"], cin=row["cin"], website=website,
+                                     external_ids={"ein": ein} if ein else None)
+        if match.resolved and not await fills_stub(conn, row, match.entity_id):
             await record_item(conn, run_id, SOURCE, "funder", "matched", subject=row["name"], target_table="funders",
                               target_id=str(match.entity_id), match_method=method(match.method))
             await queue.finish(conn, row, "skipped", funder_id=match.entity_id)

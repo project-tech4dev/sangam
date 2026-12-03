@@ -1,7 +1,8 @@
+import collections
 from decimal import Decimal
 
 from app.ingest.funder_data import mca
-from app.ingest.funder_data.themes import Line, Taxonomy
+from app.ingest.funder_data.themes import Line, Taxonomy, tag_plan
 
 CR = mca.CR
 
@@ -98,3 +99,15 @@ def test_a_line_in_another_domain_is_a_mismatch_not_a_no_fit():
     assert TAX.mismatch(line, Line(id=9, code="eye-care"))
     assert not TAX.mismatch(line, Line(id=9, code="unclear"))
     assert not TAX.mismatch({"id": 9, "domain": None}, Line(id=9, code="eye-care"))
+
+
+def test_a_funder_is_tagged_only_with_themes_enough_of_its_lines_share():
+    lines = [{"funder_id": 1, "tag": 10, "n": 95}, {"funder_id": 1, "tag": 11, "n": 5}, {"funder_id": 1, "tag": 12, "n": 1},
+             {"funder_id": 2, "tag": 12, "n": 1}]
+    tagged = [{"funder_id": 1, "tag": 12, "kind": "sub_theme", "n": 1},
+              {"funder_id": 1, "tag": 20, "kind": "population", "n": 3}]
+    keep, drop, themed = tag_plan(lines, tagged, collections.Counter({(1, 20): 2, (1, 21): 1}))
+    assert themed == {1: 101, 2: 1}
+    # 5% of 101 lines is 5.05: a population noted at 3 and seen twice more is 5, still short; a small funder's one line counts
+    assert keep == {(1, 10): 95, (2, 12): 1}
+    assert sorted(drop) == [(1, 12), (1, 20)]

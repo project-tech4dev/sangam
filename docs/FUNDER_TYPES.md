@@ -21,6 +21,15 @@ NULL means the type has not been researched. `funder_group` is a generated colum
 **A type is not the CSR law.** Whether an NGO needs CSR-1 depends on whether the money is Section 135 CSR money, not on
 the type: a US company foundation is `csr_foundation` and needs no CSR-1.
 
+## `india_csr`: is the money Section 135 CSR spend
+
+`true` when it is, so the NGO needs CSR-1: a company bound by the law, or its foundation spending that company's CSR.
+`false` for a foreign funder or an Indian company giving outside its CSR. NULL is unknown, never false. It was
+`section_135_bound` until `0070`, which set a corporate funder's NULL to true and its false to NULL, to be re-checked; a foreign funder's NULL or false
+became false. Import gives a new corporate funder with no finding `true`, and never changes a stored value that way.
+
+Example: TCS is `csr_company` with `india_csr = true`; Reliance Foundation went from false to NULL in `0070`.
+
 ## `money_origin`: is the money foreign under FCRA
 
 `domestic`, `foreign`, `mixed` or `unknown` (the default). `unknown` never means domestic. Where it is set, the source

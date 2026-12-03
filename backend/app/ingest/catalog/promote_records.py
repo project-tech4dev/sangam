@@ -12,6 +12,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from app.ingest.brief import fact_key
+from app.ingest.catalog.matcher import name_key
 from app.ingest.catalog.rows import (
     CIN_FORMAT,
     ContactRecord,
@@ -33,6 +34,7 @@ from app.ingest.catalog.rows import (
     current_funder_type,
     fiscal_year_of,
     http_url,
+    legacy_india_csr,
     normalise_cin,
 )
 from app.ingest.catalog.writer import SOURCE_PRECEDENCE, Conflict, Owner, write_tags
@@ -293,21 +295,65 @@ def _source_rank(f: dict[str, Any]) -> tuple[int, bool]:
     return SOURCE_PRECEDENCE.get(f.get("source_type"), 0), f.get("evidence_tier") == "evidenced"
 
 
+def _keys(f: dict[str, Any]) -> set[str]:
+    """Every spelling a finding goes by: its name and aliases, with '&' read as 'and'."""
+    return {name_key(str(n).replace("&", " and ")) for n in [f.get("name"), *(f.get("aliases") or [])] if n}
+
+
 def merged_identity(
-    findings: list[dict[str, Any]], concept: str, report: dict[str, Any] | None = None
+    findings: list[dict[str, Any]], concept: str, report: dict[str, Any] | None = None,
+    subject: tuple[str | None, ...] = (),
 ) -> tuple[dict[str, Any], dict[str, Any]] | None:
     """Every identity finding as one (fields, anchor): lists unioned, each other field from the strongest source
-    stating it. The anchor is the weakest source a field came from, so the record never outranks a value it holds."""
+    stating it; `subject` names the one researched: never dropped as a child, and with no match nothing is."""
     ranked = sorted((f for f in findings if f.get("concept") == concept), key=_source_rank, reverse=True)
+    reasons = report["reasons"] if report is not None else []
+    # An identity whose parent is another identity here is a child (an India office), not this organisation.
+    parent_of = {id(f): name_key(str(f["parent_name"]).replace("&", " and ")) for f in ranked if f.get("parent_name")}
+    child_ids = {id(f) for f in ranked if id(f) in parent_of and parent_of[id(f)] not in _keys(f)
+                 and any(parent_of[id(f)] in _keys(g) for g in ranked if g is not f)}
+    # The subject is the findings the first of its names (canonical, then typed) matches.
+    names = [name_key(n.replace("&", " and ")) for n in subject if n]
+    chosen = next((k for k in names if any(k in _keys(f) for f in ranked)), None)
+    mine = [f for f in ranked if chosen in _keys(f)]
+    up: list[dict[str, Any]] = []
+    down: list[dict[str, Any]] = []
+    if not names:
+        down = [f for f in ranked if id(f) in child_ids]
+    elif not mine:
+        if child_ids:
+            reasons.append(f"{concept}: the researched name matches no identity finding, so none was left out as a child")
+    else:  # Researching one leaves out everything above it (its parents) and below it (its arms).
+        others = [f for f in ranked if all(f is not m for m in mine)]
+
+        def reach(linked: Any) -> list[dict[str, Any]]:
+            found: list[dict[str, Any]] = []
+            todo = list(mine)
+            while todo:
+                f = todo.pop()
+                new = [g for g in others if all(g is not x for x in found) and linked(f, g)]
+                found += new
+                todo += new
+            return found
+
+        up = reach(lambda f, g: id(f) in parent_of and parent_of[id(f)] not in _keys(f) and parent_of[id(f)] in _keys(g))
+        down = reach(lambda f, g: id(g) in parent_of and parent_of[id(g)] not in _keys(g) and parent_of[id(g)] in _keys(f))
+    children = up + [f for f in down if all(f is not x for x in up)]
+    for f in children:
+        why = "the parent of the one researched" if any(f is x for x in up) else f"a part of {f['parent_name']!r}"
+        reasons.append(f"{concept}: {f.get('name')!r} is {why}, not merged into it ({f.get('source_url')})")
+    ranked = [f for f in ranked if f not in children]
     if not ranked:
         return None
-    reasons = report["reasons"] if report is not None else []
     fields: dict[str, Any] = {k: [] for k in _IDENTITY_LISTS}
     used = [ranked[0]]
-    vague = False
+    vague = conflicted = False
     for f in ranked:
         for k, v in f.items():
-            if k in _IDENTITY_META or v is None or v == "" or v == []:
+            if k in _IDENTITY_META or v is None or v == "" or v == [] or v == {}:
+                continue
+            if k == "external_ids":  # each number from the strongest source naming it
+                fields[k] = {**v, **fields.get(k, {})}
                 continue
             if k == "funder_type" and (v := current_funder_type(v)) == "other":
                 # 'other' says nothing fitted, so any real type, even from a weaker source, beats it.
@@ -317,12 +363,19 @@ def merged_identity(
                 fields[k].extend(x for x in v if x not in fields[k])
             elif k not in fields:
                 fields[k] = v
+                if k == "money_origin":
+                    fields["money_origin_source"] = f.get("source_url")
                 if f not in used:
                     used.append(f)
             elif str(v).strip().lower() != str(fields[k]).strip().lower():
                 if k == "name" and v not in fields["aliases"]:
                     fields["aliases"].append(v)
+                if k == "money_origin":
+                    conflicted = True  # a cited foreign must not lose to an earlier domestic: leave it a gap
                 reasons.append(f"{concept}: {k} {fields[k]!r} kept over {v!r} ({f.get('source_url')})")
+    if conflicted:
+        reasons.append(f"{concept}: money_origin cited sources disagree, left unknown")
+        fields["money_origin"], fields["money_origin_source"] = "unknown", None  # explicit, so the writer resets a stored value
     if vague:
         fields.setdefault("funder_type", "other")
     reasons.extend(f"{concept}: theme {t!r} not tagged (at most {MAX_THEMES})" for t in fields["themes"][MAX_THEMES:])
@@ -335,7 +388,7 @@ def merged_identity(
 def funder_from(row: dict[str, Any], findings: list[dict[str, Any]],
                 report: dict[str, Any] | None = None) -> FunderRecord | None:
     """One funder record, from every identity finding and any identifiers saved before 0031."""
-    merged = merged_identity(findings, "identity", report)
+    merged = merged_identity(findings, "identity", report, (row.get("canonical_name"), row.get("entity_name")))
     identity, first = merged if merged else (None, None)
     legacy = [f for f in findings if f["concept"] == "identifier"]
     anchor = first or (legacy[0] if legacy else None)
@@ -345,15 +398,23 @@ def funder_from(row: dict[str, Any], findings: list[dict[str, Any]],
     old = _legacy_identifiers(legacy)
     cins = [c for c in map(normalise_cin, old.get("cin", [])) if CIN_FORMAT.fullmatch(c)]
     domains = old.get("domain", [])
+    for end in ("grant_size_min", "grant_size_max"):
+        m = ident.get(end)
+        if report is not None and m and m.get("currency", "INR") != "INR":
+            report["held"].append(f"{end}: {m['text']} is {m['currency']} with no fiscal year to convert it at")
     try:
         return FunderRecord(
             name=ident.get("name") or row["canonical_name"] or row["entity_name"],
             funder_type=ident.get("funder_type"),
             website=ident.get("website") or row.get("website")
             or (_with_scheme(domains[0]) if domains else None),
-            section_135_bound=ident.get("section_135_bound"),
+            india_csr=ident["india_csr"] if "india_csr" in ident
+            else legacy_india_csr(ident.get("funder_type"), ident.get("section_135_bound")),
+            money_origin=ident.get("money_origin"),
+            money_origin_source=ident.get("money_origin_source"),
             parent_name=ident.get("parent_name"),
             cin=ident.get("cin") or (cins[0] if cins else None),
+            external_ids=ident.get("external_ids") or {},
             aliases=[*(ident.get("aliases") or []), *old.get("name", [])],
             intake_mode=ident.get("intake_mode"),
             funds_external=ident.get("funds_external"),
@@ -397,7 +458,8 @@ def _http_only(url: str | None) -> str | None:
 def org_from(row: dict[str, Any], findings: list[dict[str, Any]],
              report: dict[str, Any] | None = None) -> OrgRecord | None:
     """One org record, the same shape as funder_from; the anchor finding's tier ranks the write."""
-    merged = merged_identity(findings, "org_identity", report)
+    merged = merged_identity(findings, "org_identity", report,
+                             (row.get("canonical_name"), row.get("entity_name")))
     identity, first = merged if merged else (None, None)
     identifiers = [f for f in findings if f["concept"] == "org_identifier"]
     anchor = first or (identifiers[0] if identifiers else None)
@@ -428,6 +490,21 @@ def org_from(row: dict[str, Any], findings: list[dict[str, Any]],
     except ValueError as exc:
         logger.info("org record refused for %s: %s", row["slug"], exc)
         return None
+
+
+def hold_foreign_years(report: dict[str, Any], findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The findings without any csr_year that has a foreign figure: a year row has no column for one, so it is held."""
+    kept = []
+    for f in findings:
+        foreign = next((v for v in f.values() if isinstance(v, dict) and v.get("currency", "INR") != "INR"), None)
+        if f.get("concept") != "csr_year" or foreign is None:
+            kept.append(f)
+            continue
+        why = (f"csr_year {f.get('fiscal_year')}: {foreign.get('text')} is in {foreign['currency']}, "
+               f"and only grant, spend and programme lines convert to INR.")
+        report["held"].append(why)
+        settle(report, f, {"state": "held", "reason": why})
+    return kept
 
 
 def csr_years_from(row: dict[str, Any], findings: list[dict[str, Any]]) -> list[FunderCsrYearRecord]:

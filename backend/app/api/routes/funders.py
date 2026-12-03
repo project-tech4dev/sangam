@@ -22,11 +22,11 @@ async def list_funders(
     pool: PoolDep,
     page: LegacyPageParams = Depends(),
     tag: str | None = None,
-    section_135: bool | None = None,
+    india_csr: bool | None = None,
     user_id: UUID = Depends(get_current_user),
 ) -> list[FunderListItem]:
     rows, _ = await repo.list_funders(
-        pool, limit=page.limit, offset=page.offset, tag=tag, section_135=section_135,
+        pool, limit=page.limit, offset=page.offset, tag=tag, india_csr=india_csr,
     )
     return [FunderListItem.model_validate(r) for r in rows]
 

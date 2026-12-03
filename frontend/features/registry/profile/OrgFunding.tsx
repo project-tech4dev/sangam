@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ListMore } from "@/components/ui";
 import type { FinancialYear, PartnerGroupPage } from "@/lib/api";
+import { formatMoney } from "@/lib/format";
 import { distinctLines, usePartnerGroups } from "./partnerGroups";
 import { Card, humanise, inr, PTag, shortSource, SourceLink } from "./shared";
 
@@ -30,7 +31,7 @@ export function OrgFunding({ slug, name, funders, financials }: {
               <div key={line.id} className="profile-row profile-metric">
                 <PTag>{line.fy_is_dated ? line.fiscal_year : "undated"}</PTag>
                 {line.relationship_status && <PTag>{humanise(line.relationship_status)}</PTag>}
-                {line.amount != null && <span>{inr(line.amount)}</span>}
+                {line.amount != null && <span>{formatMoney(Number(line.amount), line.amount_original, line.currency)}</span>}
                 <span className="muted">{(line.notes ?? line.project_name ?? "").split("\n")[0]}</span>
                 <SourceLink url={line.source_url} />
               </div>

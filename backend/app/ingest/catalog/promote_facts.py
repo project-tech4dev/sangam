@@ -52,6 +52,7 @@ from app.ingest.catalog.writer_org import (
 )
 from app.ingest.geography import resolve_location
 from app.ingest.research.expectations import activity_kind
+from app.ingest.research.finding_types import Money
 from app.ingest.taxonomy import resolve_classification, resolve_csr_sector
 
 
@@ -153,6 +154,51 @@ def _describe(concept: str, f: Any) -> str:
     return getattr(f, "fiscal_year", None) or "no distinguishing field"
 
 
+# The lines a foreign funder's money lands on; any other concept holds a foreign figure.
+CONVERTS = ("csr_spend", "partner", "programme_spend")
+
+
+class NoRate(Exception):
+    """A foreign amount with no rate for its year: held, never stored as rupees."""
+
+
+def _foreign_money(f: Any) -> Money | None:
+    """The first amount on a finding that is not in rupees."""
+    for name in type(f).model_fields:
+        m = getattr(f, name, None)
+        if isinstance(m, Money) and m.currency != "INR":
+            return m
+    return None
+
+
+def _rated(m: Money, fiscal_year: str) -> tuple[float, str]:
+    """INR and the rate's note, raising NoRate rather than guess."""
+    got = m.inr_for(fiscal_year)
+    if got is None:
+        raise NoRate(f"{m.text}: no {m.currency} rate for {fiscal_year}")
+    return got
+
+
+def _inr(f: Any, name: str) -> float | None:
+    m = getattr(f, name)
+    return _rated(m, f.fiscal_year)[0] if m is not None else None
+
+
+def _original(f: Any) -> dict[str, Any]:
+    """amount_original and currency for a foreign amount, with the rate in the notes; nothing for rupees."""
+    m = f.amount
+    if m is None or m.currency == "INR":
+        return {}
+    note = _rated(m, f.fiscal_year)[1]
+    if f.source_year:
+        note += f"; the source's year is {f.source_year}"
+    return {"amount_original": m.value, "currency": m.currency, "notes": note}
+
+
+def _with_note(notes: str | None, extra: dict[str, Any]) -> str | None:
+    return "\n".join(n for n in (notes, extra.get("notes")) if n) or None
+
+
 async def write_facts(
     conn: Any, row: dict[str, Any], findings: list[dict[str, Any]], owner: Owner,
     programs: Programmes, docs: dict[str, int], report: dict[str, Any],
@@ -181,6 +227,13 @@ async def write_facts(
             report["held"].append(
                 f"{concept} {_describe(concept, f)}: its programme {named!r} is not in Sangam "
                 f"({programs.why_not(named)}); held with it rather than written with no programme."
+            )
+            return None
+        foreign = _foreign_money(f)
+        if foreign is not None and concept not in CONVERTS:
+            report["held"].append(
+                f"{concept} {_describe(concept, f)}: {foreign.text} is in {foreign.currency}, and only grant, "
+                f"spend and programme lines convert to INR."
             )
             return None
         document_id = docs.get(f.source_url)
@@ -220,15 +273,16 @@ async def write_facts(
                 report["held"].extend(f"csr_spend {_describe(concept, f)}: {r}" for r in why)
                 if domain_id is None:
                     return None
+                extra = _original(f)
                 rec = FunderCsrSpendRecord(
-                    fiscal_year=f.fiscal_year, amount=f.amount.inr,
-                    outlay=f.outlay.inr if f.outlay else None,
+                    fiscal_year=f.fiscal_year, amount=_inr(f, "amount"), outlay=_inr(f, "outlay"),
+                    amount_original=extra.get("amount_original"), currency=extra.get("currency"),
                     project_name=f.project_name, project_count=f.project_count,
                     designation=f.designation, partner_name=f.partner_name,
                     partner_csr1=f.partner_csr1, implementation_mode=f.implementation_mode,
                     is_ongoing=f.is_ongoing, domain=f.domain, theme=f.theme,
                     classified_by=f.classified_by, classification_note=f.classification_note,
-                    as_of=f.fiscal_year, notes=_with_sector(f), **base,
+                    as_of=f.source_year or f.fiscal_year, notes=_with_note(_with_sector(f), extra), **base,
                 )
                 status, change = await write_csr_spend(
                     conn, rec, funder_id, program_id=program_id, state_id=state_id,
@@ -337,15 +391,17 @@ async def write_facts(
                     names = {"funder_name": name, "partner_name": line_name,
                              "partner_canonical": f.partner_canonical or f.partner_name,
                              "notes": "\n".join(s for s in said if s) or None}
+                extra = _original(f)
+                names["notes"] = _with_note(names["notes"], extra)
                 rec = FunderPartnerRecord(
                     fiscal_year=f.fiscal_year, partner_kind=f.partner_kind,
                     partner_csr1=f.partner_csr1, project_name=project,
                     start_date=f.start_date, end_date=f.end_date,
                     relationship_status=f.relationship_status,
-                    outlay=f.outlay.inr if f.outlay else None,
-                    amount=f.amount.inr if f.amount else None,
+                    outlay=_inr(f, "outlay"), amount=_inr(f, "amount"),
+                    amount_original=extra.get("amount_original"), currency=extra.get("currency"),
                     source_type=f.source_type, evidence_tier=f.evidence_tier,
-                    as_of=f.fiscal_year, **names, **prov,
+                    as_of=f.source_year or f.fiscal_year, **names, **prov,
                 )
                 status, _ = await write_partner(
                     conn, rec, line_funder, program_id=line_program, document_id=document_id,
@@ -366,11 +422,13 @@ async def write_facts(
                 report["held"].extend(f"programme_spend {f.program_name!r}: {r}" for r in why)
                 if domain_id is None:
                     return None
+                extra = _original(f)
                 rec = FunderProgrammeSpendRecord(
-                    fiscal_year=f.fiscal_year, program_name=f.program_name, amount=f.amount.inr,
+                    fiscal_year=f.fiscal_year, program_name=f.program_name, amount=_inr(f, "amount"),
+                    amount_original=extra.get("amount_original"), currency=extra.get("currency"),
                     domain=f.domain, theme=f.theme, classified_by=f.classified_by,
-                    classification_note=f.classification_note, notes=f.notes,
-                    as_of=f.fiscal_year, **base,
+                    classification_note=f.classification_note, notes=_with_note(f.notes, extra),
+                    as_of=f.source_year or f.fiscal_year, **base,
                 )
                 status, _ = await write_programme_spend(
                     conn, rec, funder_id, program_id=program_id, domain_id=domain_id,
@@ -483,6 +541,8 @@ async def write_facts(
 
         except ValidationError as exc:
             report["held"].append(f"{concept}: {exc.errors()[0]['msg']}")
+        except NoRate as exc:
+            report["held"].append(f"{concept} {_describe(concept, f)}: {exc}")
         return status
 
     for concept in order:

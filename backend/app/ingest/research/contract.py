@@ -14,7 +14,8 @@ from app.ingest.research.source_guards import is_private_source
 
 # Identity fields every complete save answers; a note or a timestamp is not a field of its own.
 _IDENTITY = {"identity", "org_identity"}
-_NOT_ASKED = {"as_of", "tag_note", "staff_count_note"}
+# An Indian funder has no foreign registry number, so its absence is not a hole.
+_NOT_ASKED = {"as_of", "tag_note", "staff_count_note", "external_ids"}
 # A comma counts only between digits, so "In 2023, across" reads the year alone.
 _NUMBER = re.compile(r"(?<![\w.])\d(?:\d|,(?=\d))*(?:\.\d+)?")
 _FISCAL = re.compile(r"\d{4}\s*[-–]\s*\d{2,4}")
@@ -23,7 +24,16 @@ _SHOWN = 15
 
 def stored(items: Any) -> list[SimpleNamespace]:
     """Saved findings or gaps (dicts) read the way the contract reads this run's models."""
-    return [SimpleNamespace(**{**dict.fromkeys(("concept", "fiscal_year", "field")), **i}) for i in items or []]
+    return [SimpleNamespace(**{**dict.fromkeys(("concept", "fiscal_year", "field")), **_current_names(i)})
+            for i in items or []]
+
+
+def _current_names(item: dict[str, Any]) -> dict[str, Any]:
+    """A brief saved before 0070 answers india_csr under its old name, as a value or as a gap's field."""
+    if "section_135_bound" in item:
+        item = {k: v for k, v in item.items() if k != "section_135_bound"} | {
+            "india_csr": item.get("india_csr", item["section_135_bound"])}
+    return item | {"field": "india_csr"} if item.get("field") == "section_135_bound" else item
 
 
 def spread(gaps: list[dict[str, Any]], years: list[str]) -> list[dict[str, Any]]:

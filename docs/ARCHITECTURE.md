@@ -98,6 +98,9 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 - **The person makes every choice but one.** `choose_sources` comes before any read, and `RunSources` refuses a read
   outside it; `run_import_now` and every catalog-writer `promote_research` pause too. The exception is saving a new
   organisation, below.
+- **`money_origin` is researched only from a cited source.** Never inferred from the funder's or its parent's country; no
+  source means a gap, and a gap never turns a known value back to `unknown`. Cited sources that disagree reset an
+  unreviewed value to `unknown`, so a `foreign` finding never loses to a `domestic` one ([FCRA](FCRA.md)).
 - **The choice starts ticked, except the Doc Vault.** A run starts from `DEFAULT_SOURCES` (websites and library), and
   staff also get every listed team spreadsheet, ticked once per chat by the choice's owner (`ScoutChat`, `SourcesCard`)
   so an untick survives a task switch. An org's private files are always a deliberate tick; unticking everything blocks Send.
@@ -123,6 +126,17 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   promotion folds them into one record (`promote.merged_identity`): lists unioned, each other field from the strongest
   source stating it, at most three themes, and every value or theme left out named in `reasons`. An org record takes the
   tier of the weakest source it carries, so a claimed value never rides in on an evidenced one.
+- **Every `amount` is INR; a foreign one keeps what was printed beside it.** A `Money` finding carries its currency;
+  `.inr` and `to_inr` return None for anything but rupees, so a dollar figure can never pass as one. A grant, spend or
+  programme line converts at its year's RBI average (`core/fx.py`, Table 133) into `amount`, keeps `amount_original` and
+  `currency` (0071, any ISO code), and names the rate in `notes`. A currency RBI does not publish (SEK, CHF, AUD…)
+  crosses through the euro: RBI's INR per EUR over ECB's fiscal-year mean of units per EUR (`core/fx_ecb.py`, generated
+  by `scripts/fx_ecb_rates.py`). No rate for the year, or any other concept, and the figure is held
+  with its reason. A foreign band has no year, so `grant_size_*` stay NULL for it. A tax or calendar year is `TY2024`/
+  `CY2024` and is filed as FY2024-25 (#492), the source's year in `as_of`; a bare "2024" is still refused.
+- **A foreign funder is found again by its registry number.** `funders.external_ids` (0071; `ein` is unique) is matched
+  before the CIN with the same same-organisation guard; a number another funder holds, or one differing from the stored
+  one, is held, never written.
 - **A programme's tags are its owner's too.** Promotion writes each programme's themes, populations and lenses onto
   `funder_tags`/`org_tags` as `role = 'secondary'` (the Registry reads only those), never over a primary one. A programme
   with a description and no theme is saved with a `not_reached` `themes` gap naming it, unless one names it already.
@@ -281,6 +295,13 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
   Design and numbers: [2026-11-30-funder-match-v3](features/2026-11-30-funder-match-v3.md).
 - **Theme compares the taxonomy tree**, not Darpan's sector tags; the grain shared and the funder's focus set the points.
 - **Hiding a match is team-wide** and keyed by org and funder, not by run, so it survives a re-run and can be restored.
+- **CSR-1 follows the money, not the funder's type.** It is a check only when `funders.india_csr` is true; NULL is a
+  "Not judged" line for a corporate or untyped funder (any other type is not asked), and Pitch step 1 asks it on
+  the same terms but a No stops the proposal only when `india_csr` is true. A US
+  company foundation is `csr_foundation` with `india_csr = false`, so it is never asked.
+- **FCRA follows `funders.money_origin`, which is provisional.** `foreign` or `mixed` adds the FCRA check; `unknown` is a
+  "Not judged" line, never a pass; Scout sets it only from a cited source, never from where the funder is based
+  ([FCRA](FCRA.md)).
 - **A saved run is written by the people responsible for the org** — staff, or the org's admins and stewards — and no
   role may update or delete one.
 

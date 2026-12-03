@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { dayMonth, dayMonthYear, displayName, formatInr, funderTypeLabel, monthYear, titleCase } from "@/lib/format";
+import {
+  dayMonth, dayMonthYear, displayName, formatInr, formatMoney, funderTypeLabel, monthYear, titleCase,
+} from "@/lib/format";
 
 describe("titleCase", () => {
   it("softens Darpan's shouting but keeps short words upper case", () => {
@@ -17,6 +19,17 @@ describe("formatInr", () => {
     expect(formatInr(7_500_000)).toBe("₹75 lakh");
     expect(formatInr(40_000)).toBe("₹40,000");
     expect(formatInr(-150_000)).toBe("-₹1.5 lakh");
+  });
+});
+
+describe("formatMoney", () => {
+  it("shows a foreign amount as printed, with its rupees", () => {
+    expect(formatMoney(16_915_120, 200_000, "USD")).toBe("$200,000 (about ₹1.69 crore)");
+    expect(formatMoney(1_078_792, 10_000, "GBP")).toBe("£10,000 (about ₹10.8 lakh)");
+  });
+  it("is plain rupees without an original", () => {
+    expect(formatMoney(5_000_000)).toBe("₹50 lakh");
+    expect(formatMoney(5_000_000, null, null)).toBe("₹50 lakh");
   });
 });
 

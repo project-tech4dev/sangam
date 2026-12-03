@@ -47,6 +47,17 @@ class TestScoutRequest:
         assert "Acme Ltd" in text and "Acme Group" in text and "indian csr" in text
         assert "save" not in text.lower()
 
+    def test_names_the_iati_id_when_the_row_has_one(self):
+        text = worker.request({"name": "Sweden", "category": "bilateral_multilateral", "cin": None,
+                               "signals": {"iati_org_id": "SE-0"}})
+        assert "It publishes to IATI as SE-0." in text
+
+    def test_names_the_ein_and_india_grants_for_a_us_foundation(self):
+        text = worker.request({"name": "MacArthur", "category": "western_funders", "cin": None,
+                               "signals": {"ein": "23-7093598", "irs_india_grants": 89, "irs_india_usd": 28700000}})
+        assert "EIN 23-7093598." in text
+        assert "89 grants to India totalling USD 28,700,000." in text
+
     def test_aliases_read_as_a_list_not_python(self):
         text = worker.request({"name": "Acme", "category": "indian_csr", "cin": None,
                                "signals": {"aliases": ["Acme", "Acme Corp"]}})

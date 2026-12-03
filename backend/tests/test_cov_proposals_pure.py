@@ -69,20 +69,31 @@ def _detail(note="", not_judged=(), cites=(), relationship_points=None):
             "not_judged": list(not_judged)}
 
 
-def test_build_lists_csr1_only_for_section_135_money():
-    csr = gates.build(_detail(), "csr_company")
-    trust = gates.build(_detail(), "trust")
-    bound = gates.build(_detail(), "trust", section_135_bound=True)
+def test_build_asks_csr1_unless_the_money_is_not_indian_csr():
+    csr = gates.build(_detail(), True)
+    foreign = gates.build(_detail(), False)
+    unknown = gates.build(_detail(), None)
     assert [r["key"] for r in csr["requirements"]] == ["12a", "80g", "csr1", "audits"]
-    assert [r["key"] for r in trust["requirements"]] == ["12a", "80g", "audits"]
-    assert "csr1" in [r["key"] for r in bound["requirements"]]
     assert [r["hard"] for r in csr["requirements"]] == [False, False, True, False]
+    assert [r["key"] for r in foreign["requirements"]] == ["12a", "80g", "audits"]
+    # Unknown still asks, but a No does not stop the proposal.
+    assert [(r["key"], r["hard"]) for r in unknown["requirements"]] == [
+        ("12a", False), ("80g", False), ("csr1", False), ("audits", False)]
+
+
+def test_build_does_not_ask_csr1_of_a_type_that_cannot_be_csr_when_india_csr_is_unknown():
+    for funder_type in ("government", "hni", "private_foundation"):
+        keys = [r["key"] for r in gates.build(_detail(), None, funder_type)["requirements"]]
+        assert "csr1" not in keys
+    for funder_type in ("csr_company", "csr_foundation", "other", None):
+        assert "csr1" in [r["key"] for r in gates.build(_detail(), None, funder_type)["requirements"]]
+    assert "csr1" in [r["key"] for r in gates.build(_detail(), True, "private_foundation")["requirements"]]
 
 
 def test_build_says_what_the_match_found_on_record():
     detail = _detail(note="12A registered on 2015-03-01.; 80G not recorded", not_judged=["Audited accounts for 2023"],
                      cites=["[org:7]"])
-    built = gates.build(detail, "trust")
+    built = gates.build(detail, False)
     on_record = {r["key"]: r["on_record"] for r in built["requirements"]}
     assert on_record == {"12a": "12A registered on 2015-03-01", "80g": "80G not recorded",
                          "audits": "Audited accounts for 2023"}
@@ -92,16 +103,16 @@ def test_build_says_what_the_match_found_on_record():
 def test_build_reads_a_v3_runs_checks():
     detail = {"criteria": [], "not_judged": [], "checks": [
         {"key": "12a", "note": "12A registered"}, {"key": "audits", "note": "2 of 3 audited years on record"}]}
-    on_record = {r["key"]: r["on_record"] for r in gates.build(detail, "trust")["requirements"]}
+    on_record = {r["key"]: r["on_record"] for r in gates.build(detail, False)["requirements"]}
     assert on_record == {"12a": "12A registered", "80g": "Nothing on record.",
                          "audits": "2 of 3 audited years on record"}
 
 
 def test_build_asks_for_fcra_when_the_match_checked_it_and_a_no_stops():
     detail = {"criteria": [], "not_judged": [], "checks": [{"key": "fcra", "note": "FCRA not recorded"}]}
-    reqs = {r["key"]: r for r in gates.build(detail, "trust")["requirements"]}
+    reqs = {r["key"]: r for r in gates.build(detail, False)["requirements"]}
     assert reqs["fcra"]["hard"] and reqs["fcra"]["on_record"] == "FCRA not recorded"
-    assert "fcra" not in [r["key"] for r in gates.build({"criteria": [], "checks": []}, "trust")["requirements"]]
+    assert "fcra" not in [r["key"] for r in gates.build({"criteria": [], "checks": []}, False)["requirements"]]
 
 
 def test_build_turns_the_funders_own_bar_into_a_requirement_clipped_for_the_screen():

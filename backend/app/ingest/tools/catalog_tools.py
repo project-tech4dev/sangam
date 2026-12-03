@@ -58,10 +58,10 @@ async def funder_dossier(name: str, entity_kind: str = "funder") -> str:
         return refusal
     entity_table, _, sections = _BY_KIND[entity_kind]
     noun = "funder" if entity_kind == "funder" else "organisation"
-    # Both tables carry these; funder_type and section_135_bound are a funder's
+    # Both tables carry these; funder_type and india_csr are a funder's
     # and org_kind and legal_form are an NGO's, so the head line differs.
     head = (
-        "id, name, slug, registry_status, funder_type, website, parent_id, section_135_bound, cin, aliases, "
+        "id, name, slug, registry_status, funder_type, website, parent_id, india_csr, cin, aliases, "
         "intake_mode, funds_external, typical_duration_months, grant_size_min, grant_size_max"
         if entity_kind == "funder"
         else "id, name, slug, registry_status, org_kind, legal_form, registration_date, cohort, website, "

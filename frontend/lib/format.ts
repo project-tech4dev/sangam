@@ -21,6 +21,15 @@ export function formatInr(value: number): string {
   return `${sign}₹${abs.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 }
 
+const SYMBOLS: Record<string, string> = { USD: "$", GBP: "£", EUR: "€", JPY: "¥" };
+
+/** A foreign amount as the source printed it, with its rupees: "$200,000 (about ₹1.69 crore)". */
+export function formatMoney(amount: number, original?: number | null, currency?: string | null): string {
+  if (original == null || !currency) return formatInr(amount);
+  const printed = `${SYMBOLS[currency] ?? `${currency} `}${Number(original).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+  return `${printed} (about ${formatInr(amount)})`;
+}
+
 /** "10 Oct 2026", the date style of Funder Match and Proposals. */
 export const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });

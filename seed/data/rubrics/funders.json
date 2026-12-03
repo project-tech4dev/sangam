@@ -7,7 +7,7 @@
     "focus_sectors": ["sustainable livelihoods", "natural resource management", "agriculture", "skill development"],
     "geographies": ["India", "Assam", "Udalguri"],
     "profile": {
-      "section_135_bound": true,
+      "india_csr": true,
       "flagship_program": "Sustainable Livelihoods Programme",
       "funding_trend": "CSR spend ~₹91 cr (FY20-21) → ~₹427 cr (FY24-25), ~4.7x in four years",
       "kabil_grant_status": "Concluded (2018–22); delivered 24,765 families against a 15,000 target"
@@ -23,7 +23,7 @@
     "focus_sectors": ["school education", "livelihoods"],
     "geographies": ["India", "Northeast India", "Assam", "Udalguri"],
     "profile": {
-      "section_135_bound": false,
+      "india_csr": false,
       "flagship_program": "School education; livelihoods is an actively funded secondary vertical",
       "funding_trend": "Total spend roughly doubled in two years (₹1,528 cr → ₹3,206 cr)",
       "grant_terms": "1–10 year grants (most 3–4 years), few lakh to tens of crores; makes corpus/core grants",
@@ -40,7 +40,7 @@
     "focus_sectors": ["health", "environment", "water conservation", "rural development"],
     "geographies": ["India", "Assam", "Udalguri", "Baksa"],
     "profile": {
-      "section_135_bound": true,
+      "india_csr": true,
       "flagship_program": "Health (~40% of spend); CONSERW/Jaldhara environment & water vertical funds KABIL",
       "funding_trend": "Funding ~3x in three years; share of SBI CSR routed through the Foundation grew ~50%→~60%",
       "grant_terms": "₹50 lakh – ₹5 crore, 1–3 years, project-based; publishes eligibility checklist (12AA/80G/FCRA + 3-year track record)",
@@ -58,7 +58,7 @@
     "focus_sectors": ["health", "nutrition", "education", "livelihoods"],
     "geographies": ["India", "Northeast India", "Assam"],
     "profile": {
-      "section_135_bound": false,
+      "india_csr": false,
       "source_funder_type": "family_trust_network",
       "flagship_program": "Health/nutrition and education dominant; livelihoods/NRM secondary (NEIDA covers Nagaland/Arunachal/Mizoram, not Assam)",
       "funding_trend": "Disbursements on track to roughly 3.5x from ₹575 cr (FY23-24) to ₹2,000 cr target (FY26-27); shifting from direct implementation toward grant-making",

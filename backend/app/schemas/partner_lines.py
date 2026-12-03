@@ -17,8 +17,12 @@ class PartnerLineOut(ReadModel):
     program_id: int | None = None
     program_name: str | None = None
     amount: float | None = None           # INR; null means not public, never zero
+    amount_original: float | None = None  # a foreign amount as printed; amount is its INR conversion
+    currency: str | None = None
     start_date: date | None = None
     end_date: date | None = None
+    recipient_country: str = "IN"         # ISO; XX when the filing names none
+    duplicate_of: int | None = None       # the filed grant this line repeats: shown, never counted
     relationship_status: str | None = None
     notes: str | None = None
     source_name: str | None = None

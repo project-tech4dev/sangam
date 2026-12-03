@@ -33,11 +33,18 @@ def _crore(value: Any) -> str:
     return f"₹{n / 10_000_000:,.2f} cr" if n >= 10_000_000 else f"₹{n:,.0f}"
 
 
+def foreign_text(m: dict[str, Any] | None) -> str | None:
+    """A foreign Money as the source printed it with its currency; None for anything else."""
+    if not m or m.get("currency", "INR") == "INR" or not m.get("text"):
+        return None
+    return f"{m['text']} ({m['currency']})"
+
+
 def _money(m: dict[str, Any] | None) -> str | None:
     """A Money finding, printed as the source wrote it and as INR."""
     inr = to_inr(m)
     if inr is None:
-        return None
+        return foreign_text(m)
     return f"{_crore(inr)} ({m['text']})"
 
 

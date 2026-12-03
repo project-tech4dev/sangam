@@ -1,4 +1,4 @@
-.PHONY: help up down logs wiki wiki-update wiki-fix wiki-preview seed locations-seed taxonomy-seed graph-seed match csr-funder-data pool-load pool-worker source-check calls-pull calls-match news-pull news-visibility news-seed smoke client-docs staff-source db-clean db-reset db-backup db-upgrade \
+.PHONY: help up down logs wiki wiki-update wiki-fix wiki-preview seed locations-seed taxonomy-seed graph-seed match csr-funder-data foreign-funder-data pool-load pool-worker source-check calls-pull calls-match news-pull news-visibility news-seed smoke client-docs foreign-load staff-source db-clean db-reset db-backup db-upgrade \
         db-init-remote db-push-remote migrate migrate-status psql db-url checkpoint-sizes prune-checkpoints audit-review \
         dev-backend dev-frontend frontend-reinstall evals
 
@@ -139,6 +139,12 @@ csr-funder-data:  ## MCA CSR figures, activity themes, then Funder Match; STEPS=
 		$(if $(STEPS),--steps $(STEPS)) $(if $(FUNDER),--funder $(FUNDER)) $(if $(ORG),--org $(ORG)) \
 		$(if $(OUT),--out /out) $(if $(APPLY),--apply)
 
+foreign-funder-data:  ## Foreign funders' India grants, yearly filings, IATI basis, themes, Match: DATA="<folder>" STEPS=irs,iati,themes,match FUNDER=<id,id>; dry run unless APPLY=1
+	@test "$(ENV)" = local || { echo 'foreign-funder-data runs with ENV=local only until the production plan is agreed.'; exit 2; }
+	@test -n "$(DATA)" || { echo 'usage: make foreign-funder-data DATA="<folder>" [STEPS=...] [FUNDER=id,id] [APPLY=1]'; exit 2; }
+	$(COMPOSE) run --rm --no-deps -v "$$(cd "$(DATA)" && pwd):/data:ro" backend python -m app.ingest.funder_data.foreign \
+		--data /data $(if $(STEPS),--steps $(STEPS)) $(if $(FUNDER),--funder $(FUNDER)) $(if $(APPLY),--apply)
+
 pool-load:  ## Load FILE=<funder_pool_load.csv> into funder_pool; safe to rerun, never resets a row's progress
 	$(if $(FILE),,$(error FILE is required: make pool-load FILE=/path/to/funder_pool_load.csv))
 	$(COMPOSE) run --rm --no-deps -v "$(abspath $(dir $(FILE))):/pool:ro" backend \
@@ -240,6 +246,15 @@ client-docs:  ## Render docs/entities from the research table (host venv)
 	@set -a; [ -f .env ] && . ./.env; set +a; \
 	cd backend && DATABASE_URL="$(if $(filter staging,$(ENV)),$(DB_URL),postgresql://sangam:sangam@localhost:5433/sangam)" \
 	.venv/bin/python -m app.ingest.render_docs
+
+# IATI projects and the IRS 990-PF list from their bulk folders (docs/features/2026-12-01-iati-and-irs-bulk-load.md).
+# Host venv, run from the repo root so relative paths work. Without APPLY=1 it only writes the funder match list to review.
+foreign-load:  ## Load IATI + IRS bulk files: make foreign-load IATI=<dir> IRS=<dir> MATCHES=<csv> [APPLY=1]
+	@test "$(ENV)" = local || { echo 'foreign-load runs with ENV=local only until the production plan is agreed.'; exit 2; }
+	@test -n "$(IATI)" -a -n "$(IRS)" -a -n "$(MATCHES)" || { echo 'usage: make foreign-load IATI=<dir> IRS=<dir> MATCHES=<csv> [APPLY=1]'; exit 2; }
+	@DATABASE_URL=postgresql://sangam:sangam@localhost:5433/sangam \
+	PYTHONPATH=backend backend/.venv/bin/python -m app.ingest.bulk.load --iati "$(IATI)" --irs "$(IRS)" \
+	  --matches "$(MATCHES)" $(if $(APPLY),--apply)
 
 # Upload one staff-only workbook (spec §4). Host venv: the file is on this machine. Staging only:
 # Storage is global, so a local row would name a cloud object.
