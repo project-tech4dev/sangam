@@ -167,6 +167,22 @@ describe("FunderGiving", () => {
   });
 });
 
+describe("FunderGiving partner amounts", () => {
+  it("shows a foreign amount as printed, with its rupees", () => {
+    render(
+      <FunderGiving
+        slug="tata" programs={[]} spend={[]} parent={null} csrYears={[]}
+        partners={page([
+          group({ key: "a", name: "KABIL Trust", org_slug: "kabil", lines: [
+            partnerLine({ id: 1, amount: 16_915_120, amount_original: 200_000, currency: "USD" }),
+          ] }),
+        ])}
+      />,
+    );
+    expect(screen.getByText("$200,000 (about ₹1.69 crore)")).toBeInTheDocument();
+  });
+});
+
 const fp = (over: Partial<FootprintState>): FootprintState => ({
   fiscal_year: "FY2024", state: "Assam", districts: 0, district_names: [], source_name: null, source_url: null, ...over,
 });
