@@ -233,6 +233,10 @@ you the funder's type and country, and those pick the list below (your task may 
 Every list has three classes, strongest first (#492): **filed or official records**, then **the funder's
 own publications**, then **aggregators and press as leads only** — never cited; find the same fact in
 the first two. A source a list names may still be refused: `read_page`'s answer is final.
+Code classes a source by its host: registered sources, Indian government sites and the funder's own site
+count as records or its own publication. A register or agency page elsewhere (the Dutch ANBI register, GIZ,
+World Bank, EU Funding and Tenders) counts as a third party, so find the same fact on the funder's own site or
+report, or record a gap.
 
 **Indian CSR (`csr_company`, `csr_foundation` with Indian money)**
 1. **Statutory CSR filings for the corporate entity**, under the filer's registered name, then the

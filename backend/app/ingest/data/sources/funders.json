@@ -458,7 +458,8 @@
         "funder"
       ],
       "basis": "robots.txt disallows only search, admin and login paths. https://www.irs.gov/about-irs/use-of-content-from-irsgov: content by federal employees \"is not subject to copyright and may be freely copied\". Class 1 for US foundations (#492).",
-      "robots_checked_at": "2026-12-01"
+      "robots_checked_at": "2026-12-01",
+    "source_class": 1
     },
     {
       "key": "uk_charity_commission",
@@ -472,7 +473,8 @@
         "funder"
       ],
       "basis": "robots.txt is an empty Disallow (every page allowed). The register footer: \"All content is available under the Open Government Licence v3.0\". Class 1 for UK charities (#492).",
-      "robots_checked_at": "2026-12-01"
+      "robots_checked_at": "2026-12-01",
+    "source_class": 1
     },
     {
       "key": "oscr",
@@ -486,7 +488,8 @@
         "funder"
       ],
       "basis": "robots.txt disallows two PDFs only. https://www.oscr.org.uk/crown-copyright: parts of the Register may be downloaded under the Open Government Licence; unusually high daily access may be denied, so read single pages. Class 1 (#492).",
-      "robots_checked_at": "2026-12-01"
+      "robots_checked_at": "2026-12-01",
+    "source_class": 1
     },
     {
       "key": "iati_standard",
@@ -500,7 +503,8 @@
         "funder"
       ],
       "basis": "robots.txt disallows only /cms/. IATI Web Terms: \"IATI data is open data\" under each publisher's attribution-only licence; no unreasonable load from automated requests. Class 2: a funder's own published data (#492).",
-      "robots_checked_at": "2026-12-01"
+      "robots_checked_at": "2026-12-01",
+    "source_class": 2
     },
     {
       "key": "iati_d_portal",
@@ -514,7 +518,8 @@
         "funder"
       ],
       "basis": "Covered by the IATI Web Terms (web-terms.iatistandard.org, websites list includes *.d-portal.org): open data, no load that affects availability for others. robots.txt redirects with no rules. Class 2 (#492).",
-      "robots_checked_at": "2026-12-01"
+      "robots_checked_at": "2026-12-01",
+    "source_class": 2
     },
     {
       "key": "fcdo_devtracker",
@@ -528,7 +533,8 @@
         "funder"
       ],
       "basis": "No robots.txt (404). Every page's footer: \"All content is available under the Open Government Licence v3.0\". The agency's own project data, class 2 for a bilateral donor (#492).",
-      "robots_checked_at": "2026-12-01"
+      "robots_checked_at": "2026-12-01",
+    "source_class": 2
     },
     {
       "key": "candid",
@@ -542,7 +548,8 @@
         "funder"
       ],
       "basis": "Terms of service 1.7(8) forbid \"robots, spider, similar data gathering and extraction methods\", expressly for AI use; robots.txt disallows ClaudeBot and anthropic-ai; full profiles need a paid plan. A lead only (#492 class 3).",
-      "robots_checked_at": "2026-12-01"
+      "robots_checked_at": "2026-12-01",
+    "source_class": 3
     },
     {
       "key": "guidestar",
@@ -556,7 +563,8 @@
         "funder"
       ],
       "basis": "A Candid product: the Candid terms of service entry above forbid scraping it, expressly for AI use. A lead only (#492 class 3).",
-      "robots_checked_at": "2026-12-01"
+      "robots_checked_at": "2026-12-01",
+    "source_class": 3
     },
     {
       "key": "foundation_directory",
@@ -570,7 +578,8 @@
         "funder"
       ],
       "basis": "A Candid product: the Candid terms of service entry above forbid scraping it, expressly for AI use. A lead only (#492 class 3).",
-      "robots_checked_at": "2026-12-01"
+      "robots_checked_at": "2026-12-01",
+    "source_class": 3
     },
     {
       "key": "kindora",
@@ -584,7 +593,8 @@
         "funder"
       ],
       "basis": "https://www.kindora.co/en/terms section 6: users agree not to \"Scrape, harvest, or systematically extract data from the Services\"; the database is Kindora's property and needs an account. A lead only (#492 class 3).",
-      "robots_checked_at": "2026-12-01"
+      "robots_checked_at": "2026-12-01",
+    "source_class": 3
     }
   ]
 }
