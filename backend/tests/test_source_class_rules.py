@@ -4,6 +4,7 @@ from app.ingest.research.contract import unanswered, written_by_save
 from app.ingest.research.expectations import concepts_for
 from app.ingest.research.finding_types import FINDING_MODELS, STORED
 from app.ingest.research.findings import EntityResearch
+from app.ingest.research.source_class import classed
 from tests.test_cov_ingest_tools_research import research, spend
 
 FY = "FY2023-24"
@@ -91,9 +92,27 @@ class TestHeldAtPromotion:
         kept, held = source_guards.hold_at_promote([claimed_spend(), own_spend()], "funder")
         assert [f["source_url"] for f in kept] == [OWN] and "indiacsr.in" in held[0]
 
-    def test_a_finding_saved_before_classes_existed_is_not_held(self):
-        kept, _ = source_guards.hold_at_promote([spend(source_url=AGGREGATOR.replace("indiacsr", "x-csr"))], "funder")
-        assert len(kept) == 1
+    def test_a_finding_saved_before_classes_existed_is_classed_from_its_url_and_held(self):
+        kept, held = source_guards.hold_at_promote(classed([spend(source_url=AGGREGATOR)]), "funder")
+        assert kept == [] and "indiacsr.in" in held[0]
+
+    def test_an_old_finding_on_the_funders_own_site_is_kept(self):
+        identity = {"concept": "identity", "name": "Coal India Limited", "website": "https://www.coalindia.in",
+                    "source_url": "https://www.coalindia.in/about"}
+        kept, held = source_guards.hold_at_promote(classed([identity, spend(source_url=OWN)]), "funder")
+        assert [f["concept"] for f in kept] == ["identity", "csr_spend"] and held == []
+
+
+class TestClassedBeforePromotion:
+    def test_a_missing_class_follows_the_save_rule(self):
+        old = [spend(source_url=AGGREGATOR), {"concept": "partner", "source_url": "https://ngo.example/report"}]
+        assert [f["source_class"] for f in classed(old)] == [3, 2]
+
+    def test_a_stored_class_is_kept_and_the_row_is_not_changed(self):
+        stored, old = spend(source_url=AGGREGATOR, source_class=2), spend(source_url=AGGREGATOR)
+        out = classed([stored, old])
+        assert out[0] is stored and out[0]["source_class"] == 2
+        assert out[1] is not old and "source_class" not in old
 
 
 class TestWikipedia:

@@ -51,12 +51,23 @@ def classify(url: str, own_domains: Iterable[str] = (),
     return unknown
 
 
+def _class_of(f: dict[str, Any], own: list[str]) -> int:
+    # A partner's unknown host is the recipient's own report.
+    unknown = SourceClass.OWN if f.get("concept") == "partner" else SourceClass.THIRD_PARTY
+    return int(classify(str(f.get("source_url") or ""), own, unknown))
+
+
 def stamp(findings: list[dict[str, Any]], own_domains: Iterable[str]) -> None:
-    """Sets every finding's class, over whatever the model sent; a partner's unknown host is the recipient's report."""
+    """Sets every finding's class, over whatever the model sent."""
     own = list(own_domains)
     for f in findings:
-        unknown = SourceClass.OWN if f.get("concept") == "partner" else SourceClass.THIRD_PARTY
-        f["source_class"] = int(classify(str(f.get("source_url") or ""), own, unknown))
+        f["source_class"] = _class_of(f, own)
+
+
+def classed(findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A finding saved before classes existed gets one, as a copy, against the website its identity names."""
+    own = [f["website"] for f in findings if f.get("concept") in ("identity", "org_identity") and f.get("website")]
+    return [f if f.get("source_class") else {**f, "source_class": _class_of(f, own)} for f in findings]
 
 
 _TABLES = {"funder": "funders", "org": "orgs"}
