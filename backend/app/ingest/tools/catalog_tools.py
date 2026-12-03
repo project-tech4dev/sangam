@@ -392,6 +392,7 @@ async def research_goals(name: str, entity_kind: str, years: str = "", top_up: s
             return f"No saved {entity_kind} research has the slug {top_up!r}. Call research_goals again without top_up."
         if (current := draft.CURRENT.get()) is not None:
             current.slug = saved.slug if saved else None
+            current.entity_kind = entity_kind
             current.own_domains = list(dict.fromkeys([*current.own_domains, *sites]))
             stamp(current.findings, current.own_domains)
 
