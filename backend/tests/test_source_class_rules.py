@@ -108,6 +108,11 @@ class TestClassedBeforePromotion:
         old = [spend(source_url=AGGREGATOR), {"concept": "partner", "source_url": "https://ngo.example/report"}]
         assert [f["source_class"] for f in classed(old)] == [3, 2]
 
+    def test_a_catalog_site_makes_an_old_finding_the_funders_own(self):
+        old = spend(source_url="https://www.parent-group.com/csr")
+        assert classed([old], ["parent-group.com"])[0]["source_class"] == 2
+        assert classed([old])[0]["source_class"] == 3
+
     def test_a_stored_class_is_kept_and_the_row_is_not_changed(self):
         stored, old = spend(source_url=AGGREGATOR, source_class=2), spend(source_url=AGGREGATOR)
         out = classed([stored, old])

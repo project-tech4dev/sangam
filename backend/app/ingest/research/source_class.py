@@ -64,9 +64,10 @@ def stamp(findings: list[dict[str, Any]], own_domains: Iterable[str]) -> None:
         f["source_class"] = _class_of(f, own)
 
 
-def classed(findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """A finding saved before classes existed gets one, as a copy, against the website its identity names."""
+def classed(findings: list[dict[str, Any]], sites: Iterable[str] = ()) -> list[dict[str, Any]]:
+    """A finding saved before classes existed gets one, as a copy, against its identity's website and the catalog's."""
     own = [f["website"] for f in findings if f.get("concept") in ("identity", "org_identity") and f.get("website")]
+    own += list(sites)
     return [f if f.get("source_class") else {**f, "source_class": _class_of(f, own)} for f in findings]
 
 
