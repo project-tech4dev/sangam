@@ -50,16 +50,20 @@ async def insert_run(pool: Any, org_id: int, run_id: UUID, run_by: UUID | None, 
     async with pool.connection() as conn, conn.transaction():
         await conn.execute("SELECT pg_advisory_xact_lock(%s, %s)", (RUN_LOCK, org_id))
         run_at = (await (await conn.execute("SELECT now() AS t")).fetchone())["t"]
-        for r in rows:
-            cur = await conn.execute(
-                """INSERT INTO funder_matches (run_id, org_id, funder_id, run_at, run_by, rubric_version, score, card)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
-                (run_id, org_id, r["funder_id"], run_at, run_by, rubric_version, r["score"], Jsonb(r["card"])),
-            )
-            match_id = (await cur.fetchone())["id"]
-            await conn.execute(
-                "INSERT INTO funder_match_details (match_id, detail) VALUES (%s, %s)", (match_id, Jsonb(r["detail"]))
-            )
+        # Two statements for the whole run: one per row cost a round trip per funder, minutes for 3,000.
+        ids = await (await conn.execute(
+            """INSERT INTO funder_matches (run_id, org_id, funder_id, run_at, run_by, rubric_version, score, card)
+               SELECT %s, %s, (r->>'funder_id')::bigint, %s, %s, %s, (r->>'score')::smallint, r->'card'
+               FROM jsonb_array_elements(%s) r RETURNING id, funder_id""",
+            (run_id, org_id, run_at, run_by, rubric_version,
+             Jsonb([{"funder_id": r["funder_id"], "score": r["score"], "card": r["card"]} for r in rows])),
+        )).fetchall()
+        match_id = {i["funder_id"]: i["id"] for i in ids}
+        await conn.execute(
+            """INSERT INTO funder_match_details (match_id, detail)
+               SELECT (d->>'match_id')::bigint, d->'detail' FROM jsonb_array_elements(%s) d""",
+            (Jsonb([{"match_id": match_id[r["funder_id"]], "detail": r["detail"]} for r in rows]),),
+        )
     return {"run_id": run_id, "run_at": run_at}
 
 
