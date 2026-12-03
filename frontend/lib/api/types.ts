@@ -76,6 +76,8 @@ export type PartnerLineRow = {
   start_date: string | null; end_date: string | null; relationship_status: string | null; notes: string | null;
   source_name: string | null; source_url: string | null; fetched_at: string | null;
   fy_is_dated: boolean; // false when fiscal_year is only when the source was read
+  recipient_country?: string; // ISO; XX when the filing names none
+  duplicate_of?: number | null; // the filed grant this line repeats: shown, never counted
 };
 
 export type StoryEntity = {
@@ -192,6 +194,26 @@ export type CsrYear = {
   spent_on_projects: number | null; unspent_transferred: number | null; local_area_spent: number | null;
   source_name: string | null; source_url: string | null;
 };
+/** Money one source says a funder gave in India in a year: irs (filed), research, or iati. Never summed across iati and the rest. */
+export type IndiaMoneyYear = {
+  fiscal_year: string; source: "irs" | "research" | "iati"; lines: number; amount: number;
+  currency: string | null; amount_original: number | null;
+};
+/** A funder's yearly totals as its filing states them, in the filing's currency. */
+export type Filing = {
+  fiscal_year: string; regime: string; period_end: string | null; currency: string; total_grants: number | null;
+  grants_to_india: number | null; grants_to_india_count: number | null; grants_other_countries: number | null;
+  countries_count: number | null; source_name: string | null; source_url: string | null;
+  by_country?: Record<string, [number, number]> | null; // ISO code -> [grants, amount]; XX: no country named
+};
+export type ProjectLine = {
+  id: number; project_name: string | null; fiscal_year: string; as_of: string | null; amount: number | null;
+  amount_original: number | null; currency: string | null; amount_basis: string | null; india_share: number | null;
+  flow_type: string | null; is_ongoing: boolean | null; theme: string | null;
+  source_name: string | null; source_url: string | null;
+};
+export type ProjectCounts = { projects: number; counted: number; loans: number; untyped: number; share_unknown: number };
+export type GranteePlace = { state: string | null; grants: number; amount: number | null; district_names: string[] };
 export type FootprintState = {
   fiscal_year: string; state: string | null; districts: number; district_names: string[];
   source_name: string | null; source_url: string | null;
@@ -265,6 +287,8 @@ export type OrgProfile = ProfileFacts & {
 /** GET /api/funders/{slug}/profile; `brief` is null when no research brief is published. */
 export type FunderProfile = ProfileFacts & {
   funder: FunderIdentity; partners: PartnerGroupPage; spend: SpendLine[]; csr_years: CsrYear[];
+  india_money: IndiaMoneyYear[]; filings: Filing[]; projects: ProjectLine[]; project_counts: ProjectCounts;
+  grantee_places: GranteePlace[];
   footprint: FootprintState[]; stated: StatedPlace[]; eligibility: EligibilityDoc[]; open_calls: OpenCall[];
 };
 

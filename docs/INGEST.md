@@ -109,6 +109,14 @@ Media & Signals news pull (`app/ingest/news/`), run only when named. It writes t
 every record to `ingest_run_items`. India CSR and GDELT are parked: their code is gone, and asking for
 either records a refused row with the reason (`runner.PARKED`).
 
+**A bulk load** sits beside both: `make foreign-load` (`app/ingest/bulk/`) reads two downloaded folders
+that stay outside the repo. IATI projects become `funder_activity` spend lines (`source_key`
+`iati_d_portal`, one per project, its lifetime total under the year it started) for about 155 funders
+found by `resolve_funder` or added as placeholders; the IRS 990-PF index refills `us_foundations`, a
+lookup by EIN. It uses the matcher but not the writer: a first pass writes a match list for a person to
+check, and only `APPLY=1` writes, in one transaction. Plan and decisions:
+`docs/features/2026-12-01-iati-and-irs-bulk-load.md`.
+
 ## Sources: access rules are config, not comments
 
 Every source carries the rule that governs it and the evidence for that rule — `access_rule`,

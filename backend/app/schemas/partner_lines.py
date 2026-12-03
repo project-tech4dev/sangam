@@ -21,6 +21,8 @@ class PartnerLineOut(ReadModel):
     currency: str | None = None
     start_date: date | None = None
     end_date: date | None = None
+    recipient_country: str = "IN"         # ISO; XX when the filing names none
+    duplicate_of: int | None = None       # the filed grant this line repeats: shown, never counted
     relationship_status: str | None = None
     notes: str | None = None
     source_name: str | None = None

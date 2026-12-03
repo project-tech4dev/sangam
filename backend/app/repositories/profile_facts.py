@@ -131,6 +131,73 @@ WHERE a.funder_id = %(id)s AND a.kind = 'programme' AND a.is_public
 ORDER BY 3 NULLS LAST, a.fiscal_year, a.id
 """
 
+# Money given in India, per year and source: grants (as filed with the IRS, or found by research) and IATI projects
+# that are India's alone or carry India's stated share. Loans, equity, projects of no stated type, worldwide totals and projects whose India
+# share is unknown are not counted, nor a research line that repeats a filed grant (duplicate_of). Sources are kept
+# apart: Gates files the same grants with the IRS and IATI.
+_INDIA_MONEY = """
+SELECT fiscal_year,
+       CASE WHEN source_key = 'irs990pf' THEN 'irs' WHEN source_key = 'iati_d_portal' THEN 'iati' ELSE 'research' END
+         AS source,
+       count(*) AS lines, sum(amount) AS amount,
+       CASE WHEN count(DISTINCT currency) = 1 AND bool_and(currency IS NOT NULL) THEN min(currency) END AS currency,
+       CASE WHEN count(DISTINCT currency) = 1 AND bool_and(currency IS NOT NULL) THEN sum(amount_original) END
+         AS amount_original
+FROM funder_activity
+WHERE funder_id = %(id)s AND is_public AND amount IS NOT NULL AND duplicate_of IS NULL
+  AND coalesce(recipient_country, 'IN') = 'IN' AND coalesce(flow_type, 'grant') = 'grant'
+  AND ((kind = 'partner' AND coalesce(amount_basis, 'india_only') IN ('india_only', 'india_share'))
+       OR (kind = 'spend' AND source_key = 'iati_d_portal' AND amount_basis IN ('india_only', 'india_share')))
+GROUP BY 1, 2
+ORDER BY 1 DESC, 2
+"""
+
+_FILINGS = f"""
+SELECT fiscal_year, regime, period_end, currency, total_grants, grants_to_india, grants_to_india_count,
+       grants_other_countries, countries_count, figures->'by_country' AS by_country, {source('x')}
+FROM funder_filings x WHERE funder_id = %(id)s
+ORDER BY fiscal_year DESC, regime
+"""
+
+# IATI projects, largest counted first; loans and unknown shares follow so the page can say what was left out.
+_PROJECTS = f"""
+SELECT a.id, a.project_name, a.fiscal_year, a.as_of, a.amount, a.amount_original, a.currency, a.amount_basis,
+       a.india_share, a.flow_type, a.is_ongoing, t.label AS theme, {source('a')}
+FROM funder_activity a LEFT JOIN tags t ON t.id = a.theme_tag_id
+WHERE a.funder_id = %(id)s AND a.kind = 'spend' AND a.source_key = 'iati_d_portal' AND a.is_public
+ORDER BY (coalesce(a.flow_type, 'grant') = 'grant' AND a.amount IS NOT NULL) DESC,
+         a.amount DESC NULLS LAST, a.id
+LIMIT 25
+"""
+_PROJECT_COUNTS = """
+SELECT count(*) AS projects,
+       count(*) FILTER (WHERE amount IS NOT NULL AND coalesce(flow_type, 'grant') = 'grant') AS counted,
+       count(*) FILTER (WHERE flow_type IN ('loan', 'equity', 'guarantee')) AS loans,
+       count(*) FILTER (WHERE flow_type = 'unknown') AS untyped,
+       count(*) FILTER (WHERE amount_basis = 'share_unknown' AND coalesce(flow_type, 'grant') = 'grant')
+         AS share_unknown
+FROM funder_activity WHERE funder_id = %(id)s AND kind = 'spend' AND source_key = 'iati_d_portal' AND is_public
+"""
+
+# Where its Indian grantees are registered: the address on each grant, by state. Not where the work happens.
+# A year the IRS lists grants in India takes those alone, as the money card does: research repeats them.
+_GRANTEE_PLACES = f"""
+SELECT COALESCE(s.name, {STATE_OF}) AS state, count(*) AS grants, sum(a.amount) AS amount,
+       COALESCE(array_agg(DISTINCT l.name ORDER BY l.name) FILTER (WHERE l.kind = 'district'), '{{}}') AS district_names
+FROM funder_activity a
+LEFT JOIN locations l ON l.id = a.location_id
+LEFT JOIN locations lp ON lp.id = l.parent_id
+LEFT JOIN locations s ON s.id = a.state_location_id
+WHERE a.funder_id = %(id)s AND a.kind = 'partner' AND a.is_public AND a.duplicate_of IS NULL
+  AND coalesce(a.recipient_country, 'IN') = 'IN' AND (a.state_location_id IS NOT NULL OR a.location_id IS NOT NULL)
+  AND (a.source_key = 'irs990pf' OR NOT EXISTS (
+         SELECT 1 FROM funder_activity i WHERE i.funder_id = a.funder_id AND i.fiscal_year = a.fiscal_year
+            AND i.kind = 'partner' AND i.source_key = 'irs990pf' AND i.recipient_country = 'IN'
+            AND i.duplicate_of IS NULL))
+GROUP BY 1
+ORDER BY 2 DESC, 1
+"""
+
 _CSR_YEARS = f"""
 SELECT fiscal_year, prescribed_csr, total_spent, spent_on_projects, unspent_transferred, local_area_spent,
        {source('x')}
@@ -268,6 +335,11 @@ async def funder_facts(pool: Any, owner_pool: Any, slug_or_id: str) -> FunderFac
         rest = {
             "spend": await _all(conn, _SPEND, p),
             "csr_years": await _all(conn, _CSR_YEARS, p),
+            "india_money": await _all(conn, _INDIA_MONEY, p),
+            "filings": await _all(conn, _FILINGS, p),
+            "projects": await _all(conn, _PROJECTS, p),
+            "project_counts": await (await conn.execute(_PROJECT_COUNTS, p)).fetchone(),
+            "grantee_places": await _all(conn, _GRANTEE_PLACES, p),
             "footprint": await _all(conn, _FOOTPRINT, p),
             "stated": await _all(conn, _STATED, p),
             "eligibility": await _all(conn, _ELIGIBILITY, p),

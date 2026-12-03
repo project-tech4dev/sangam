@@ -263,9 +263,10 @@ def legacy_india_csr(funder_type: Any, bound: bool | None) -> bool | None:
     return bound
 
 
-def new_funder_india_csr(funder_type: Any, india_csr: bool | None) -> bool | None:
-    """A new corporate funder with no finding is assumed Section 135 money; an existing row never gets this guess."""
-    if india_csr is None and current_funder_type(funder_type) in ("csr_company", "csr_foundation"):
+def new_funder_india_csr(funder_type: Any, india_csr: bool | None, money_origin: Any = None) -> bool | None:
+    """A new Indian corporate funder with no finding is assumed Section 135 money; foreign money never is."""
+    if india_csr is None and current_funder_type(funder_type) in ("csr_company", "csr_foundation") \
+            and money_origin != "foreign":
         return True
     return india_csr
 

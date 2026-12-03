@@ -67,6 +67,8 @@ async def _profiles(db):
 async def test_both_sides_of_a_match_are_read_with_their_themes_places_and_bars(db):
     oid, fid, other, spend, ids = await _profiles(db)
     tax = await matching._taxonomy(db)
+    await db.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name, partner_org_id, "
+                     "recipient_country) VALUES (%s, 'partner', 'FY2023-24', 'Zz Abroad', %s, 'KE')", (other, oid))
 
     org = await matching._org(db, oid, tax)
     assert org.location_ids == {ids["assam"]} and "population-women" in org.population
@@ -136,3 +138,14 @@ async def test_a_spend_line_on_a_plain_theme_counts_once(db):
                      "classified_by) VALUES (%s, 'spend', 'FY2020-21', 60, %s, 'report')", (fid, theme))
     f = (await matching._funders(db, [fid], await matching._taxonomy(db)))[0]
     assert [(a, t.themes) for a, t in f.spend_lines] == [(60, {"theme-skilling"})] and f.tagged_spend == 60
+
+
+async def test_a_loan_or_a_worldwide_total_is_not_money_given_in_india(db):
+    _, fid, _, _, _ = await _profiles(db)
+    theme = await _tag(db, "theme-skilling")
+    for amount, flow, basis in [(60, "grant", "india_share"), (500, "loan", "india_only"), (900, "grant", "worldwide")]:
+        await db.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, amount, theme_tag_id, classified_by, "
+                         "flow_type, amount_basis, project_name) VALUES (%s, 'spend', 'FY2020-21', %s, %s, 'report', %s, %s, %s)",
+                         (fid, amount, theme, flow, basis, f"{flow} {basis}"))
+    f = (await matching._funders(db, [fid], await matching._taxonomy(db)))[0]
+    assert f.tagged_spend == 60 and [y for _, y in f.spend].count("FY2020-21") == 1

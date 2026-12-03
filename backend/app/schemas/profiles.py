@@ -213,6 +213,64 @@ class CsrYear(ReadModel):
     source_url: str | None = None
 
 
+class IndiaMoneyYear(ReadModel):
+    """Money one source says a funder gave in India in a year; sources are never added together."""
+
+    fiscal_year: str
+    source: str                        # irs | research | iati
+    lines: int
+    amount: float                      # INR
+    currency: str | None = None        # set when every line was in this one currency
+    amount_original: float | None = None
+
+
+class Filing(ReadModel):
+    fiscal_year: str
+    regime: str
+    period_end: date | None = None
+    currency: str
+    total_grants: float | None = None
+    grants_to_india: float | None = None
+    grants_to_india_count: int | None = None
+    grants_other_countries: float | None = None
+    countries_count: int | None = None
+    by_country: dict[str, list[float]] | None = None  # ISO code -> [grants, amount in the filing's currency]
+    source_name: str | None = None
+    source_url: str | None = None
+
+
+class ProjectLine(ReadModel):
+    id: int
+    project_name: str | None = None
+    fiscal_year: str
+    as_of: str | None = None
+    amount: float | None = None
+    amount_original: float | None = None
+    currency: str | None = None
+    amount_basis: str | None = None
+    india_share: float | None = None
+    flow_type: str | None = None
+    is_ongoing: bool | None = None
+    theme: str | None = None
+    source_name: str | None = None
+    source_url: str | None = None
+
+
+class ProjectCounts(ReadModel):
+    projects: int = 0
+    counted: int = 0
+    loans: int = 0
+    untyped: int = 0
+    share_unknown: int = 0
+
+
+class GranteePlace(ReadModel):
+    state: str | None = None
+    grants: int
+    amount: float | None = None
+    district_names: list[str] = Field(default_factory=list)
+
+
 class FootprintState(ReadModel):
     fiscal_year: str
     state: str | None = None
@@ -288,6 +346,11 @@ class FunderFacts(ProfileFacts):
     partners: PartnerGroupPage = Field(default_factory=PartnerGroupPage)  # first page, by partner
     spend: list[SpendLine] = Field(default_factory=list)
     csr_years: list[CsrYear] = Field(default_factory=list)
+    india_money: list[IndiaMoneyYear] = Field(default_factory=list)
+    filings: list[Filing] = Field(default_factory=list)
+    projects: list[ProjectLine] = Field(default_factory=list)
+    project_counts: ProjectCounts = Field(default_factory=ProjectCounts)
+    grantee_places: list[GranteePlace] = Field(default_factory=list)
     footprint: list[FootprintState] = Field(default_factory=list)
     stated: list[StatedPlace] = Field(default_factory=list)
     eligibility: list[EligibilityDoc] = Field(default_factory=list)

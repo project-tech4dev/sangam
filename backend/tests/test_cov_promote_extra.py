@@ -125,7 +125,11 @@ async def test_link_partner_lines_matches_a_variant_and_ignores_a_missing_org(db
     fid = await funder(db, f"Zz Variant Giver {tag()}")
     line = await one(db, "INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name) "
                          "VALUES (%s, 'partner', 'FY2022-23', %s) RETURNING id", fid, f"{name} (ZVT)")
+    abroad = await one(db, "INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name, "
+                           "recipient_country) VALUES (%s, 'partner', 'FY2022-23', %s, 'KE') RETURNING id", fid, name)
     assert await link_partner_lines(db, oid) == 1
     assert (await one(db, "SELECT partner_org_id FROM funder_activity WHERE id = %s", line["id"]))[
         "partner_org_id"] == oid
+    assert (await one(db, "SELECT partner_org_id FROM funder_activity WHERE id = %s", abroad["id"]))[
+        "partner_org_id"] is None
     assert await link_partner_lines(db, -1) == 0

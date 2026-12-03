@@ -50,6 +50,13 @@ def request(row: dict[str, Any]) -> str:
         lines.append(f"Its parent is {parent}.")
     if row.get("cin"):
         lines.append(f"Its CIN is {row['cin']}.")
+    if iati := signals.get("iati_org_id"):
+        lines.append(f"It publishes to IATI as {iati}.")
+    if ein := signals.get("ein"):
+        lines.append(f"It is a US private foundation, EIN {ein}.")
+        if grants := signals.get("irs_india_grants"):
+            lines.append(f"Its IRS 990-PF returns list {grants} grants to India "
+                         f"totalling USD {signals.get('irs_india_usd', 0):,}.")
     lines.append("Research this one organisation only and report back.")
     return " ".join(lines)
 
