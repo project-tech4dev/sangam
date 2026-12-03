@@ -1,0 +1,61 @@
+"""What a quick scan reads and keeps: a held funder by name, a recent brief, today's count, and the scan's brief."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from psycopg_pool import AsyncConnectionPool
+
+from app.ingest.catalog.matcher import resolve_funder
+from app.ingest.research.finding_types import SCHEMA_VERSION
+from app.ingest.research.findings import EntityResearch
+
+# A brief this recent stands in for a new search.
+REUSE_DAYS = 30
+
+
+async def held_funder(pool: AsyncConnectionPool, name: str) -> dict[str, Any] | None:
+    """The funder Sangam already holds under this name, by Scout's matcher; a trigram hit is a likely match only."""
+    async with pool.connection() as conn:
+        match = await resolve_funder(conn, name)
+        if match.method == "none" or match.entity_id is None:
+            return None
+        row = await (await conn.execute("SELECT id, name FROM funders WHERE id = %s", (match.entity_id,))).fetchone()
+    return {**row, "method": match.method} if row else None
+
+
+async def recent_brief(pool: AsyncConnectionPool, slugs: list[str]) -> dict[str, Any] | None:
+    async with pool.connection() as conn:
+        return await (await conn.execute(
+            """SELECT id, entity_name, canonical_name, findings, researched_on, stopped_reason
+                 FROM entity_research
+                WHERE slug = ANY(%s) AND entity_kind = 'funder' AND status IN ('complete', 'partial')
+                  AND researched_on >= current_date - %s
+                ORDER BY researched_on DESC, id DESC LIMIT 1""", (slugs, REUSE_DAYS))).fetchone()
+
+
+async def scans_today(pool: AsyncConnectionPool, reason: str) -> int:
+    async with pool.connection() as conn:
+        row = await (await conn.execute(
+            "SELECT count(*) AS n FROM entity_research WHERE researched_on = current_date AND stopped_reason = %s",
+            (reason,))).fetchone()
+    return row["n"]
+
+
+async def save_brief(pool: AsyncConnectionPool, research: EntityResearch, slug: str, user_id: Any) -> int | None:
+    """Kept only when the day has no brief for this funder yet: a scan never replaces a researcher's save."""
+    stored = [f.model_dump(mode="json") for f in research.findings]
+    async with pool.connection() as conn, conn.transaction():
+        row = await (await conn.execute(
+            """INSERT INTO entity_research (
+                   entity_name, canonical_name, entity_kind, slug, website, status, stopped_reason, summary,
+                   findings, not_found, sources_read, fact_count, goals, schema_version, gaps, years, researched_by)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s::jsonb, %s, %s::jsonb, %s, %s)
+               ON CONFLICT (slug, researched_on) DO NOTHING
+               RETURNING id""",
+            (research.entity_name, research.canonical_name, research.entity_kind, slug, research.website,
+             research.status, research.stopped_reason, research.summary, json.dumps(stored), research.not_found,
+             research.sources_read, len(stored), json.dumps(research.goals), SCHEMA_VERSION,
+             json.dumps([g.model_dump(mode="json") for g in research.gaps]), research.years, user_id))).fetchone()
+    return row["id"] if row else None

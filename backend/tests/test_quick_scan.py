@@ -1,0 +1,216 @@
+"""Quick scan: a funder Sangam lacks, read from one search into Scout's findings and scored by match-v3."""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+from types import SimpleNamespace
+
+import pytest
+from langchain_core.messages import AIMessage, HumanMessage
+
+from app.ask import middleware as mw
+from app.ask.tools import matching_tools
+from app.core.security import chat_user_id
+from app.ingest.taxonomy import TAG_SLUGS
+from app.matching import scan
+from app.matching.rules import Location, OrgProfile, Places
+from app.repositories import matching, quick_scan
+from app.repositories.matching import Taxonomy
+
+THEME = next(c for c, s in TAG_SLUGS["themes"].items() if s.startswith("theme-"))
+SUB = next(c for c, s in TAG_SLUGS["themes"].items()
+           if s.startswith("sub_theme-") and c != THEME)
+URL = "https://funder.example.org/about"
+QUOTE = "The foundation supports community organisations working with children in Assam."
+
+TAX = Taxonomy([
+    {"id": 1, "slug": "domain-x", "label": "X", "kind": "domain", "parent_id": None},
+    {"id": 2, "slug": TAG_SLUGS["themes"][THEME], "label": "Theme", "kind": "theme", "parent_id": 1},
+    {"id": 3, "slug": TAG_SLUGS["themes"][SUB], "label": "Sub", "kind": "sub_theme", "parent_id": 2},
+], [])
+PLACES = Places([Location(1, "country", "India", None), Location(10, "state", "Assam", 1),
+                 Location(11, "district", "Kamrup", 10), Location(20, "state", "Goa", 1)])
+
+
+def _scan(**over) -> scan.Scan:
+    cite = {"quote": QUOTE, "url": URL}
+    data = {
+        "is_this_funder": True, "canonical_name": "Example Foundation", "funder_type": "private_foundation",
+        "identity": cite, "themes": [THEME, "not-a-code"], "themes_quote": cite,
+        "grant_min": {**cite, "value": 15, "unit": "lakh", "text": "Rs 15 lakh"},
+        "grant_max": {**cite, "value": 20, "unit": "lakh", "text": "Rs 20 lakh"},
+        "places": [{**cite, "state": "Assam", "district": "Kamrup"}, {**cite, "state": "Atlantis"},
+                   {**cite, "state": "Goa", "url": "https://elsewhere.example.com/"}],
+        "eligibility": {"quote": "Registered Indian NGOs with 12A and 80G may apply for a grant.", "url": URL},
+    }
+    return scan.Scan.model_validate({**data, **over})
+
+
+class TestName:
+    @pytest.mark.parametrize("name", ["https://evil.example/x", "www.x.org", "a@b.org", "x" * 121, "  "])
+    def test_anything_but_a_name_is_refused(self, name):
+        assert scan.name_problem(name)
+
+    def test_a_name_passes(self):
+        assert scan.name_problem("Azim Premji Foundation") is None
+
+
+class TestFindings:
+    def test_each_fact_becomes_one_of_scouts_findings(self):
+        found = scan.findings("Example", _scan(), {URL})
+        concepts = [f["concept"] for f in found]
+        assert concepts.count("identity") == 2 and "eligibility_guideline" in concepts
+        assert [f["state"] for f in found if f["concept"] == "stated_geography"] == ["Assam", "Atlantis"]
+
+    def test_a_fact_from_a_page_the_search_did_not_return_is_dropped(self):
+        found = scan.findings("Example", _scan(), {URL})
+        assert all(f["source_url"] == URL for f in found)
+
+    def test_a_fact_scout_would_refuse_is_dropped_alone(self):
+        found = scan.findings("Example", _scan(eligibility={"quote": "too short", "url": URL}), {URL})
+        assert "eligibility_guideline" not in {f["concept"] for f in found}
+        assert "identity" in {f["concept"] for f in found}
+
+    def test_a_partial_brief_leaves_every_other_concept_not_reached(self):
+        found = scan.findings("Example", _scan(), {URL})
+        brief = scan.brief("Example", _scan(), found, [URL])
+        assert brief.status == "partial" and brief.stopped_reason == scan.QUICK_SCAN
+        reached = {g.concept for g in brief.gaps if g.reason == "not_reached"}
+        assert {"csr_spend", "partner", "rfp"} <= reached
+
+
+class TestProfile:
+    def test_the_profile_is_what_a_held_funder_with_these_facts_would_load(self):
+        found = scan.findings("Example", _scan(), {URL})
+        funder, unplaced = scan.profile("Example Foundation", found, TAX, PLACES)
+        assert funder.id == 0 and funder.funder_type == "private_foundation"
+        assert funder.grant_size_min == Decimal(1500000) and funder.grant_size_max == Decimal(2000000)
+        assert funder.location_ids == {11}
+        assert unplaced == ["Atlantis"]
+        assert TAG_SLUGS["themes"][THEME] in funder.themes.themes
+
+    def test_what_was_not_found_stays_unknown(self):
+        found = scan.findings("Example", _scan(grant_min=None, grant_max=None, funder_type=None), {URL})
+        funder, _ = scan.profile("Example", found, TAX, PLACES)
+        assert funder.grant_size_min is None and funder.funder_type is None and funder.india_csr is None
+
+    def test_a_scan_never_adds_a_place(self):
+        assert scan.place_id(PLACES, "assam", None) == 10
+        assert scan.place_id(PLACES, "Assam", "Kamrup District") == 11
+        assert scan.place_id(PLACES, "Assam", "Nowhere") is None
+
+
+class TestLenient:
+    def test_one_bad_place_drops_itself_not_the_read(self):
+        out = scan.lenient({"is_this_funder": True, "funder_type": "private_foundation",
+                            "places": [{"quote": QUOTE, "url": URL, "state": "Assam"}, {"state": 3}]})
+        assert out.funder_type == "private_foundation" and [p.state for p in out.places] == ["Assam"]
+
+
+def _tool_env(monkeypatch, *, may_run=True, held=None, prior=None, today=0, read=None):
+    calls = SimpleNamespace(saved=[], searched=0)
+
+    async def _may_run(pool, user, org_id):
+        return may_run
+
+    async def _held(pool, name):
+        return held
+
+    async def _load(pool, org_id, ids, **kw):
+        return OrgProfile(id=9, name="KABIL", location_ids={11}, themes=TAX.themes([2])), [], PLACES
+
+    async def _recent(pool, slugs):
+        return prior
+
+    async def _today(pool, reason):
+        return today
+
+    async def _search(name, key):
+        calls.searched += 1
+        return [{"url": URL, "title": "About", "raw_content": "text"}]
+
+    async def _read(model, name, results):
+        return read or _scan()
+
+    async def _save(pool, research, slug, user):
+        calls.saved.append(slug)
+        return 1
+
+    async def _taxonomy(pool, **kw):
+        return TAX
+
+    monkeypatch.setattr(matching_tools, "get_pool", lambda: None)
+    monkeypatch.setattr(matching_tools, "resolve_model", lambda spec: None)
+    monkeypatch.setattr(matching_tools, "get_settings",
+                        lambda: SimpleNamespace(sql_timeout_ms=5000, quick_scan_daily_cap=5, tavily_api_key="k",
+                                                utility_model="anthropic:x"))
+    for target, name, fn in ((matching, "may_run", _may_run), (quick_scan, "held_funder", _held),
+                             (matching, "load", _load), (quick_scan, "recent_brief", _recent),
+                             (quick_scan, "scans_today", _today), (scan, "search", _search), (scan, "read", _read),
+                             (quick_scan, "save_brief", _save), (matching, "taxonomy", _taxonomy)):
+        monkeypatch.setattr(target, name, fn)
+    return calls
+
+
+async def _run(name="Example Foundation"):
+    token = chat_user_id.set("00000000-0000-0000-0000-000000000009")
+    try:
+        return await matching_tools.quick_scan_funder.ainvoke({"funder_name": name, "org_id": 9})
+    finally:
+        chat_user_id.reset(token)
+
+
+class TestTool:
+    async def test_it_scores_the_scan_and_keeps_the_brief(self, monkeypatch):
+        calls = _tool_env(monkeypatch)
+        out = await _run()
+        assert "QUICK SCAN" in out and "judged on" in out and "source: funder.example.org" in out
+        assert "[funder:0]" not in out
+        assert calls.saved == ["example-foundation"]
+
+    async def test_a_recent_brief_is_reused_with_no_search(self, monkeypatch):
+        found = scan.findings("Example", _scan(), {URL})
+        calls = _tool_env(monkeypatch, prior={"findings": found, "canonical_name": "Example Foundation",
+                                              "entity_name": "Example", "researched_on": date(2026, 12, 1)})
+        out = await _run()
+        assert calls.searched == 0 and not calls.saved and "01 Dec 2026" in out
+
+    async def test_a_held_funder_goes_to_compare_fit(self, monkeypatch):
+        calls = _tool_env(monkeypatch, held={"id": 7, "name": "Example Foundation", "method": "exact"})
+        out = await _run()
+        assert "compare_fit(9, [7])" in out and calls.searched == 0
+
+    @pytest.mark.parametrize("env, name, says", [
+        ({"may_run": False}, "Example", "refused"),
+        ({}, "https://evil.example", "refused"),
+        ({"today": 5}, "Example", "used up"),
+        ({"read": _scan(is_this_funder=False)}, "Example", "different organisation"),
+    ])
+    async def test_it_refuses_without_searching(self, monkeypatch, env, name, says):
+        calls = _tool_env(monkeypatch, **env)
+        out = await _run(name)
+        assert says in out and not calls.saved
+
+    async def test_it_never_raises(self, monkeypatch):
+        _tool_env(monkeypatch)
+
+        async def boom(name, key):
+            raise RuntimeError("search down")
+
+        monkeypatch.setattr(scan, "search", boom)
+        assert (await _run()).startswith("quick_scan_funder failed: RuntimeError")
+
+
+class TestOneScanPerQuestion:
+    def _call(self, i):
+        return AIMessage("", tool_calls=[{"name": "quick_scan_funder", "args": {}, "id": f"s{i}"}])
+
+    def test_the_first_runs_and_a_second_is_refused(self):
+        messages = [HumanMessage("q"), self._call(1), self._call(2)]
+        assert mw.quick_scan_refusal(messages, {"id": "s1"}) is None
+        assert "one quick scan" in mw.quick_scan_refusal(messages, {"id": "s2"})
+
+    def test_a_new_question_may_scan_again(self):
+        messages = [HumanMessage("q"), self._call(1), HumanMessage("q2"), self._call(2)]
+        assert mw.quick_scan_refusal(messages, {"id": "s2"}) is None
