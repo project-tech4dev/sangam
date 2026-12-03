@@ -128,6 +128,17 @@ def test_money_origin_promotes_with_the_url_that_stated_it():
     assert funder_from(row, [plain], {"reasons": [], "held": []}).money_origin is None
 
 
+def test_sources_that_disagree_on_money_origin_leave_it_unknown():
+    row = {"slug": "misereor", "canonical_name": "Misereor", "entity_name": "Misereor", "website": None,
+           "researched_at": datetime(2026, 11, 30, tzinfo=UTC)}
+    report = {"reasons": [], "held": []}
+    rec = funder_from(row, [_money("domestic"), _money("foreign", "https://www.misereor.org/report")], report)
+    assert (rec.money_origin, rec.money_origin_source) == (None, None)
+    assert any("money_origin cited sources disagree" in r for r in report["reasons"])
+    same = funder_from(row, [_money("foreign"), _money("Foreign", "https://www.misereor.org/report")], report)
+    assert same.money_origin == "foreign"
+
+
 def test_the_goal_list_offers_only_the_money_origins_a_finding_may_save():
     from app.ingest.research.expectations import expected_fields
 
