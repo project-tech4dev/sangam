@@ -46,8 +46,15 @@ class MatchReason(ReadModel):
     text: str
 
 
+class MatchCheck(ReadModel):
+    key: Literal["12a", "80g", "audits", "csr1", "fcra"]
+    state: Literal["held", "short", "not_recorded", "unreadable"]
+
+
 class MatchCard(ReadModel):
     reasons: list[MatchReason]
+    judged: int | None = Field(default=None, description="judged points out of 100; null on a v2 row")
+    checks: list[MatchCheck] = []
 
 
 class MatchOut(ReadModel):
@@ -56,6 +63,10 @@ class MatchOut(ReadModel):
     score: int | None
     prev_score: int | None = Field(description="this funder's score in the run before; null when unscored or absent")
     tier: Tier
+    held_back: bool
+    hidden: bool = False
+    hidden_by: str | None = Field(default=None, description="who hid it")
+    hidden_at: datetime | None = None
     card: MatchCard
 
 

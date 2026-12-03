@@ -589,8 +589,9 @@ class TestFindingsAreShapedLikeTheRowsTheyBecome:
     """
 
     # The tier pair is the finding's own source, filled into source_type/evidence, never a target.
+    # source_year is filled from a calendar-year fiscal_year, never by the researcher.
     EVIDENCE = frozenset({"concept", "evidence", "source_url", "source_name", "confidence", "basis",
-                          "source_type", "evidence_tier", "page"})
+                          "source_type", "evidence_tier", "page", "source_year"})
 
     def fields_of(self, concept: str) -> set[str]:
         return set(FINDING_MODELS[concept].model_fields) - self.EVIDENCE
@@ -1034,11 +1035,13 @@ class TestNothingResearchedIsSilentlyDropped:
     evidenced, saved — and thrown away on promotion without a word.
 
     Seven were: five of the ten statutory CSR items, the parent-company link
-    and section_135_bound. That is the "pulled the information but nothing got
+    and india_csr. That is the "pulled the information but nothing got
     saved" complaint in miniature, and nothing in the code would have said so.
     """
 
-    EVIDENCE = frozenset({"concept", "evidence", "source_url", "source_name", "confidence", "basis", "page"})
+    # source_year reaches as_of where a foreign amount can land, and is the evidence's own year elsewhere.
+    EVIDENCE = frozenset({"concept", "evidence", "source_url", "source_name", "confidence", "basis", "page",
+                          "source_year"})
 
     @pytest.mark.parametrize("concept", sorted(CONCEPT_TABLES))
     def test_every_finding_field_reaches_a_record(self, concept):

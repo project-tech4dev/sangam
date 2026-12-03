@@ -72,6 +72,7 @@ export function SourcePicker({
   vaultFiles,
   showOrg,
   disabled = false,
+  onSheetsListed,
 }: {
   value: SourcesChoice;
   onChange: (next: SourcesChoice) => void;
@@ -79,8 +80,14 @@ export function SourcePicker({
   vaultFiles: VaultFile[];
   showOrg: boolean;
   disabled?: boolean;
+  /** Told the team's spreadsheet paths once listed, so the owner of the choice can tick them by default. */
+  onSheetsListed?: (paths: string[]) => void;
 }) {
   const { files, failed } = useWorkbooks(staff);
+
+  useEffect(() => {
+    if (files?.length) onSheetsListed?.(files.map((f) => f.path));
+  }, [files, onSheetsListed]);
 
   // One organisation's files per run: picking another's starts a new pick.
   function toggleVault(f: VaultFile) {

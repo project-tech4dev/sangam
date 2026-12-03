@@ -33,10 +33,14 @@ export function FunderProfileTabs({ profile, briefHref }: { profile: FunderProfi
       {tab === "giving" && (
         <FunderGiving
           slug={funder.slug} spend={profile.spend} csrYears={profile.csr_years} programs={profile.programs}
-          parent={funder.parent} partners={profile.partners}
+          parent={funder.parent} indiaCsr={funder.india_csr} partners={profile.partners} indiaMoney={profile.india_money}
+          filings={profile.filings} projects={profile.projects} projectCounts={profile.project_counts}
         />
       )}
-      {tab === "reach" && <FunderReach metrics={profile.metrics} footprint={profile.footprint} stated={profile.stated} />}
+      {tab === "reach" && (
+        <FunderReach metrics={profile.metrics} footprint={profile.footprint} stated={profile.stated}
+          granteePlaces={profile.grantee_places} />
+      )}
       {tab === "news" && <NewsSocial stories={profile.news} counts={profile.stories} name={funder.name} />}
       {tab === "research" && (
         <ResearchSources documents={profile.documents} research={profile.research} briefHref={briefHref} />

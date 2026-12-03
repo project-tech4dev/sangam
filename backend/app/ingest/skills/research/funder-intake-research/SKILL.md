@@ -13,7 +13,7 @@ below ends as one of two things:**
   silent (name it), `blocked` when you could not read it (name the page or registry), `not_reached`
   when the run stopped first (name what was left unread).
 
-Record each with `record_findings` as you go. `save_research` refuses a save that leaves a concept, an asked year or an identity field with neither, and names only those.
+Record each with `record_findings` as you go. `save_research` saves a concept, an asked year or an identity field left with neither as a `not_reached` gap, and names those.
 
 Marks in the tables:
 - **★** — Sangam has no column yet. Save it in `unplaced` as `{field, value, evidence, source_url, page}`,
@@ -25,7 +25,7 @@ Marks in the tables:
 
 | Section | Fields |
 |---|---|
-| 1. Identity | name, other names, type, parent and its CIN, CIN, Section 135, website, founded, legal form, registered office, intake posture (intake mode, funds external, duration, grant band) |
+| 1. Identity | name, other names, type, parent and its CIN, CIN, India CSR money, website, founded, legal form, registered office, intake posture (intake mode, funds external, duration, grant band) |
 | 2. CSR by year | every statutory figure, impact assessment done |
 | 3. Spend lines | per FY per project: name, filed sector → Schedule VII clause⚙, domain / theme, state / district, partner and CSR-1, implementation mode, outlay, amount, project count, ongoing |
 | 4. Programme tree | theme → programme → component → phase, with its own figure per component per FY, documents |
@@ -46,7 +46,9 @@ Marks in the tables:
 | type | `identity.funder_type` | One of nine: `csr_company` (a company spending its own CSR, e.g. ITC), `csr_foundation` (a company's foundation, e.g. Infosys Foundation), `private_foundation` (a private or family foundation or trust, e.g. Azim Premji Foundation, Tata Trusts), `hni` (an individual or giving network), `intermediary` (re-grants others' money, e.g. Global Greengrants Fund), `international_agency` (a foreign development or church agency, e.g. Misereor), `bilateral_multilateral` (a government or multilateral donor, e.g. a UN agency), `government` (an Indian government or statutory body), `other` only when none fits. |
 | parent, and the parent's CIN | `identity.parent_name`; the CIN in the evidence | The Section 135 filer is often the parent. Never merge them; never put the parent's CIN on the foundation. |
 | CIN | `identity.cin` | A company only; a trust has none. Never guessed. |
-| Section 135 | `identity.section_135_bound` | |
+| foreign registry numbers | `identity.external_ids` | A foreign funder's numbers, from the registry's own page: `ein` (US IRS, e.g. Ford Foundation 13-1684331), `uk_charity_no`, `oscr_no`, `rsin`, `iati_org_id`, `oecd_donor_code`. They are how a re-run finds the same funder. An Indian funder has none and needs no gap. |
+| India CSR money | `identity.india_csr` | `true` when the money counts as Section 135 CSR spend: a company bound by the law, or its foundation spending that company's CSR. `false` for a foreign funder, or an Indian company giving outside its CSR. Null when no source says. |
+| foreign money | `identity.money_origin` | Whether the money an NGO would receive counts as foreign under FCRA. `foreign` only when the source says the money comes from outside India (Misereor's annual report: church collections, donations and German federal grants); `domestic` only when it says the money is Indian; `mixed` when it says both. **Never inferred** from where the funder or its parent is based: J.P. Morgan India's CSR page says nothing about where its money comes from, so record a gap. An Indian office of a foreign foundation, or an Indian subsidiary of a multinational giving CSR, is also a gap even when its CSR report calls the spend Indian: legal review is pending. Look at the "about" page, the annual report's income section, or the registration (a US 990-PF, a UK charity record). The rule is provisional: `docs/FCRA.md`. |
 | website | `identity.website` | |
 | founded | `identity.founded_year` | The year, as printed. |
 | legal form | `identity.legal_form` | As printed: "Public Charitable Trust", "Section 8 Company". |
@@ -56,7 +58,7 @@ Marks in the tables:
 | intake route, and whether it is live | ★ `intake_route` | Portal URL, email address or RFP process; the date you checked, and what you saw: does the portal load, is the form years old, does the page still exist. A readable but stale form is said here, not as an access state. |
 | funds external | `identity.funds_external` | `true` for a grantmaker (gives to NGOs), `false` for an implementer (runs the work itself and solicits corporate payers), null when it does not say. Closed or informational only is `intake_mode` `closed`. A "Partner with us" page can mean any of these: quote what decided it. |
 | duration | `identity.typical_duration_months` | Hard numbers only. |
-| grant band | `identity.grant_size_min`, `grant_size_max` | A rupee figure as printed, with its unit. Nothing published is a gap — never estimate from sector norms. |
+| grant band | `identity.grant_size_min`, `grant_size_max` | As printed, with its unit or currency. Nothing published is a gap — never estimate from sector norms. A foreign band is kept in the brief but not on the funder's row, since it has no year to convert at. |
 | co-funding share | ★ `co_funding_share` | "Covers up to 90% of project cost". |
 | live call or historical disclosure | ★ `call_or_disclosure` | Many "CSR information" pages describe money already spent, not an open call: say which. A line naming its implementing agency "TBD" is a live, open slot — flag it here, and save the line as `csr_spend` with no partner. It is not an `rfp` unless it has a title and a deadline. |
 
@@ -207,6 +209,12 @@ classification, not a tag. SDGs are ⚙, derived from the themes.
 
 - **Amounts and years follow your prompt's Money and Fiscal years rules**: an amount as printed with its
   unit (`inr`, `lakh`, `crore`), never converted; a year as `FY2024-25`.
+- **A foreign amount keeps its currency.** `{"value": 200000, "unit": "as_printed", "currency": "USD",
+  "text": "$200,000"}`: the full number, never converted to rupees yourself. Sangam converts it at the year's
+  average and keeps the original beside it. USD, GBP, EUR, JPY and the currencies the ECB quotes (SEK, CHF,
+  AUD, CAD, NOK, DKK…) convert; any other currency goes in the evidence and notes, with no amount.
+- **A foreign report's year is its own.** A US 990-PF for tax year 2024 is `fiscal_year: "TY2024"`, a UK
+  calendar-year report `"CY2024"`; both are filed as `FY2024-25`, and the year as printed is kept.
 - **Every value carries its exact source, including "not stated".** A URL or a staff workbook's cell
   marker. "Not stated" with a URL means the page was read and was silent; a field you never looked for is
   `not_reached`, not `not_stated`.
@@ -217,9 +225,15 @@ classification, not a tag. SDGs are ⚙, derived from the themes.
 
 ## Where to look, in this order
 
-The order is strength of evidence for money. Your STEP 1 confirmation search always comes first, and
+The order is strength of evidence for money. Your STEP 1 confirmation search always comes first; it tells
+you the funder's type and country, and those pick the list below (your task may name them already).
 **`read_source_rows` is called after every web read** — its first call closes the web tools.
 
+Every list has three classes, strongest first (#492): **filed or official records**, then **the funder's
+own publications**, then **aggregators and press as leads only** — never cited; find the same fact in
+the first two. A source a list names may still be refused: `read_page`'s answer is final.
+
+**Indian CSR (`csr_company`, `csr_foundation` with Indian money)**
 1. **Statutory CSR filings for the corporate entity**, under the filer's registered name, then the
    foundation's. The filer carries the Section 135 obligation.
 2. **The funder's own publications** — annual reports and the CSR annexure, CSR policy, annual action
@@ -228,6 +242,42 @@ The order is strength of evidence for money. Your STEP 1 confirmation search alw
    which funders rarely publish.
 4. **Staff workbooks, last** — the files picked on the sources card, read with `read_source_rows`.
    Their layouts and units are in your prompt ("The staff sheets").
+
+**US foundations, corporate and community foundations, public charities**
+1. **IRS records** — the 990-PF (Part XV lists grants paid; a public charity's 990 Schedule F lists foreign
+   grants) for the latest three tax years, and the EIN and foundation status from the IRS's Tax Exempt
+   Organization Search. A year is `TY2024`; amounts in USD.
+2. **Its own site** — India or South Asia programme pages, grants database, eligibility, how to apply,
+   annual report.
+3. **Recipients' records** for Indian grantees the filing names.
+Leads only: ProPublica Nonprofit Explorer (it points to the filing; cite the filing), Candid, press.
+
+**UK and European foundations, church and development agencies**
+1. **The national register** — the Charity Commission for England and Wales (charity number, accounts,
+   income), OSCR for Scotland, the Dutch ANBI register; elsewhere the register named on the funder's site.
+2. **Its own site and annual report** — grant and partner lists, India programmes; its IATI or 360Giving
+   data when it publishes them.
+Leads only: Stiftungssuche, Philea, Candid, Devex, press.
+
+**Bilateral and multilateral donors (`bilateral_multilateral`)**
+1. **What the agency publishes** — its India country page and project database (FCDO DevTracker, GIZ
+   project data, World Bank projects), its IATI feed, its calls portal (EU Funding and Tenders).
+2. **Government of India records** of the assistance, where online.
+Leads only: OECD CRS figures (aggregate, often refused to automated reading), DevelopmentAid, Devex, press.
+
+**Indian private and family foundations, trusts (`private_foundation` with Indian money)**
+1. **Official records that are online** — MCA company master data for a Section 8 company, the
+   NGO-DARPAN profile. The FCRA and 12A/80G lookups do not open from outside India: a gap, not a guess.
+2. **Its own site** — annual report, audited accounts, grants list, programmes, how to apply.
+Leads only: Hurun India Philanthropy List, the India Philanthropy Report, Daanveda, press.
+
+**Indian government agencies and schemes (`government`)** — the agency is the funder, its schemes programmes.
+1. **Scheme guidelines and notifications**, Union Budget grants-in-aid, Parliament answers on releases.
+2. **The agency's own site** — scheme pages, calls, nodal officers.
+Leads only: CSR and grant listing sites, press.
+
+**HNIs (`hni`)** — research the family foundation as above; a named person only as a public list publishes
+them (name, rank, amount, cause, foundation, city), and never their contact details.
 
 **When a source will not open,** try the Internet Archive copy of the same URL and label it `archived`.
 If a primary legal source (mca.gov.in, csr.gov.in, indiacode.nic.in) is unreachable, say so: a statutory

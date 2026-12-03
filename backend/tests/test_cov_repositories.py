@@ -111,7 +111,7 @@ async def test_funders_list_detail_scores_and_name_variants(db):
     pool = _PoolOf(db)
     t = tag()
     sub = await _tag_id(db, "sub_theme-vocational-foundational")
-    fid = await funder(db, f"The Zz Variant Giver {t} Pvt Ltd", aliases=[f"ZVG {t}"], section_135_bound=True)
+    fid = await funder(db, f"The Zz Variant Giver {t} Pvt Ltd", aliases=[f"ZVG {t}"], india_csr=True)
     await db.execute("INSERT INTO funder_tags (funder_id, tag_id) VALUES (%s, %s)", (fid, sub))
     assam = await one(db, "SELECT id FROM locations WHERE kind = 'state' AND name = 'Assam'")
     await db.execute("INSERT INTO funder_locations (funder_id, location_id, role) VALUES (%s, %s, 'funds')",
@@ -119,9 +119,9 @@ async def test_funders_list_detail_scores_and_name_variants(db):
 
     own = (await one(db, "INSERT INTO tags (slug, label) VALUES (%s, 'Zz sector') RETURNING id", f"zz-sector-{t}"))["id"]
     await db.execute("INSERT INTO funder_tags (funder_id, tag_id) VALUES (%s, %s)", (fid, own))
-    (mine,), total = await funders.list_funders(pool, limit=5, offset=0, tag=f"zz-sector-{t}", section_135=True)
+    (mine,), total = await funders.list_funders(pool, limit=5, offset=0, tag=f"zz-sector-{t}", india_csr=True)
     assert total == 1 and mine["id"] == fid and "Zz sector" in mine["focus_sectors"]
-    assert await funders.list_funders(pool, limit=5, offset=0, tag=f"zz-sector-{t}", section_135=False) == ([], 0)
+    assert await funders.list_funders(pool, limit=5, offset=0, tag=f"zz-sector-{t}", india_csr=False) == ([], 0)
     assert mine["geographies"] == ["Assam"] and mine["latest_scores"] == {}
 
     detail = await funders.get_funder(pool, str(fid))

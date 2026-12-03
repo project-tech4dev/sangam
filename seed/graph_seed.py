@@ -26,7 +26,7 @@ def collect_episodes(database_url: str) -> list[dict]:
     with psycopg.connect(database_url, row_factory=dict_row) as conn:
         funders = conn.execute(
             """
-            SELECT f.name, f.funder_type, f.section_135_bound, f.profile,
+            SELECT f.name, f.funder_type, f.india_csr, f.profile,
                    COALESCE(t.sectors, '{}') AS focus_sectors,
                    COALESCE(l.geos, '{}') AS geographies
             FROM funders f
@@ -43,8 +43,8 @@ def collect_episodes(database_url: str) -> list[dict]:
         ).fetchall()
         for f in funders:
             profile_lines = "\n".join(f"{k}: {v}" for k, v in (f["profile"] or {}).items())
-            section = ("It is a Section-135-bound CSR funder." if f["section_135_bound"]
-                       else "It is not Section-135-bound." if f["section_135_bound"] is False else "")
+            section = ("Its money counts as Indian CSR spend under Section 135." if f["india_csr"]
+                       else "Its money is not Indian CSR spend." if f["india_csr"] is False else "")
             episodes.append(
                 {
                     "name": f"funder-profile-{f['name']}",

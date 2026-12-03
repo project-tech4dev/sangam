@@ -22,7 +22,7 @@ services:
     command: python -m app.ingest.pool.worker
     restart: unless-stopped
     stop_grace_period: 150s   # the worker's own grace is 120 s
-    mem_limit: 2g
+    mem_limit: ${POOL_WORKER_MEM_LIMIT:-2g}   # about 1g per POOL_MAX_JOBS
 
   frontend:
     image: ghcr.io/project-tech4dev/sangam-frontend:${TAG:-latest}

@@ -62,7 +62,7 @@ make prune-checkpoints   # delete old subagent checkpoints; dry run unless APPLY
 make wiki-update         # refresh openwiki/ pages whose source changed (no model call when none did)
 make wiki-fix MSG="..."  # have OpenWiki correct a wrong page; never hand-edit openwiki/
 make wiki                # regenerate openwiki/ from scratch (~20 min, COSTS MONEY)
-make wiki-deploy         # publish openwiki/ to https://sangam-wiki.vercel.app (by hand, like the app)
+make wiki-preview        # view the wiki site locally; a merge publishes it to https://wiki.asksangam.org
 ```
 
 Running a piece outside Docker:
@@ -260,18 +260,20 @@ read-only transaction with the same `statement_timeout`).
 
 **Funder matching is judged in code, not by a model.** `compare_fit(org_id, funder_ids=None)` loads
 an `OrgProfile` and `FunderProfile`s with fixed SQL (`repositories/matching.py`), and
-`app/matching/rules.py` — pure, no I/O — judges the seven criteria of the **match-v2** rubric
-(`app/matching/rubric.py`): theme 25, geography 15, population 15, eligibility 20, relationship 10,
-funding size 10, capacity 5. Theme compares the `/resources/taxonomy` tree, not Darpan's `sector`
-tags: a tag brings its ancestors and a sub-theme its Schedule VII clauses, and the finest grain both
-sides share scores (theme 25, clause 15, domain 10). A criterion's status (met / partial / fail / unknown) is computed from
-its points, an unknown one is left out of the score rather than counted as zero, and a funder
+`app/matching/rules.py` — pure, no I/O — judges the six criteria of the **match-v3** rubric
+(`app/matching/rubric.py`): theme 35, geography 30, population 5, relationship 10, funding size 15,
+capacity 5, out of 100. Eligibility is a check that earns no points and is never a verdict (`Match.checks`).
+Theme compares the `/resources/taxonomy` tree, not Darpan's `sector` tags: a tag brings its ancestors
+and a sub-theme its Schedule VII clauses, the finest grain both sides share scores, and the funder's focus
+scales it. Strong needs 75 and at least 65 judged points (`STRONG_MIN_JUDGED`). A criterion's status (met / partial / fail / unknown) is computed from
+its points, an unknown one is left out of the score rather than counted as zero (one exception: a funder with
+no recorded place scores 0 on geography, so a funder known only by theme cannot rank on theme alone), and a funder
 sharing no place or theme gets a NULL score. `app/matching/match.py` builds the card lines, summary and
 "what would raise the score" from templates. Changing a rule is `rules.py`; changing a point value
 or a tier is `rubric.py`. The shape follows the Funder Match spec (`features-plans/funder-match/` on `docs/funder-match-spec`),
 and a saved run stores `match()` as it is. Design:
 `docs/features/2026-10-10-funder-matching-match-v1.md`, and the theme change in
-`docs/features/2026-10-11-funder-match-v2-themes.md`. Two model-judged versions came before it —
+`docs/features/2026-10-11-funder-match-v2-themes.md`, and v3 in `docs/features/2026-11-30-funder-match-v3.md`. Two model-judged versions came before it —
 a `funder-assessor` subagent per pair, then `org-readiness` once plus assessors — and were removed
 for running ~35 open-ended queries per subagent.
 
@@ -537,8 +539,8 @@ and `ngo-brief-for-funders` for a comparison across several), and **what the cat
 with it** (`catalog-mapping` before a write, `catalog-write-report` after). The two outer
 groups split by entity kind because the kinds genuinely differ; the record, the mapping and the report do not. **The pull pair is the researcher's contract**: they live under
 `skills/research/`, which `entity-researcher` declares and the supervisor's listing skips (that folder holds no
-`SKILL.md` itself). It reads the one for its kind with `read_file`, and `save_research` refuses a save that
-leaves a field with neither a finding nor a gap (`app/ingest/research/contract.py`). The other five are the supervisor's. Constraints never live there: progressive disclosure
+`SKILL.md` itself). It reads the one for its kind with `read_file`, and `save_research` saves a field left with neither a finding
+nor a gap as a `not_reached` gap, so a top-up asks for it again (`app/ingest/research/contract.py`). The other five are the supervisor's. Constraints never live there: progressive disclosure
 means the model chooses whether to load, and the money-unit rule, the entity-confirmation step and
 the access rules cannot be optional. `docs/SKILLS.md` has the mechanism, the discovery rules and
 the honest cost.
@@ -599,7 +601,7 @@ matching, join requests) is not built.
 
 ## Before opening a pull request
 
-Run all three on the branch's diff before `gh pr create`, fix what they find, and say in the PR body
+Run all four on the branch's diff before `gh pr create`, fix what they find, and say in the PR body
 that they ran:
 
 1. **Code review**: `/code-review`.
@@ -607,6 +609,14 @@ that they ran:
 3. **Design system sync**: if the PR touches `frontend/components/`, `globals.css` or a screen the UI kit
    recreates, update "Sangam Design System v2" in the same PR (`docs/DESIGN_SYSTEM.md`). Otherwise
    say so in the PR body.
+4. **Review page**: before pushing, open a local HTML page in the browser with the diff against `master`, the
+   main changes, the architectural decisions, the key changes, the results of 1–3 and the tests, and the draft
+   PR title and body. It also shows:
+   - **Deploy order and rollback**: what must run before or after the Deploy workflow (a migration, a
+     `make match`), and what breaks if a step is skipped.
+   - **A public-repo check**: no CSV, funder list, Drive link, production data or real name in the diff.
+
+   Push only after the author signs off on it.
 
 ## Deployment
 

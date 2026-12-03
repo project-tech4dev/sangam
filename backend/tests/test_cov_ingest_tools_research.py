@@ -430,12 +430,29 @@ class TestSaveResearch:
         [(_sql, params)] = saving.conn.sql("INSERT INTO entity_research")
         return json.loads(params[8])
 
-    async def test_a_field_with_neither_finding_nor_gap_is_refused_and_nothing_is_written(self, saving):
+    async def test_a_field_with_neither_finding_nor_gap_is_saved_as_not_reached(self, saving, monkeypatch):
+        scores = []
+        monkeypatch.setattr(research_tools, "score_answer", lambda name, value, **kw: scores.append((name, value)))
         out = await self.save(research(gaps=[]))
-        assert out.startswith("REFUSED, nothing saved: every field gets a finding or a gap")
-        assert "Nothing already recorded needs sending again" in out
-        # Finishing the contract is the expected loop, not a refusal that moves the run to the strong model.
-        assert not saving.conn.sql("INSERT") and self.run.refusals == 0
+        assert out.startswith("Saved as entity_research #31"), out
+        assert "were saved as not reached" in out and "identity: no finding and no gap" in out
+        [(_sql, params)] = saving.conn.sql("INSERT INTO entity_research")
+        gaps = json.loads(params[14])
+        assert {g["concept"] for g in gaps} == set(concepts_for("funder"))  # csr_spend: the years it lacks
+        assert {g["reason"] for g in gaps} == {"not_reached"} and self.run.refusals == 0
+        assert scores == [("research_unrecorded_fields", len(gaps))]
+
+    async def test_a_complete_save_with_unrecorded_fields_is_partial(self, saving):
+        out = await self.save(research(gaps=[], status="complete", stopped_reason=None))
+        assert "status partial" in out
+        [(_sql, params)] = saving.conn.sql("INSERT INTO entity_research")
+        assert params[5] == "partial" and "not recorded by the researcher" in params[6]
+
+    async def test_a_save_that_answers_every_field_scores_zero(self, saving, monkeypatch):
+        scores = []
+        monkeypatch.setattr(research_tools, "score_answer", lambda name, value, **kw: scores.append((name, value)))
+        out = await self.save(research())
+        assert "saved as not reached" not in out and scores == [("research_unrecorded_fields", 0)]
 
     async def test_a_whole_save_problem_is_refused_and_counted(self, saving):
         out = await self.save(research(stopped_reason=None))
@@ -644,6 +661,12 @@ class TestSaveResearch:
         with snapshots.collecting():
             out = await self.save(research())
         assert f"No tool read these cited pages in this run; check the findings citing them: {URL}." in out
+
+    async def test_a_note_in_the_canonical_name_is_refused_before_it_becomes_a_slug(self, saving):
+        out = await self.save(research(canonical_name="Example Foundation (CSR arm; separate trust)"))
+        assert out.startswith("REFUSED, nothing saved: canonical_name") and "aliases" in out, out
+        assert self.run.refusals == 1 and self.run.saved is None
+        assert saving.conn.sql("INSERT INTO entity_research") == []
 
     async def test_outside_a_run_it_says_so(self):
         assert "no research run is open" in await research_tools.save_research.ainvoke(

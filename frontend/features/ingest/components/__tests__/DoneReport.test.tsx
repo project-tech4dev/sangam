@@ -119,6 +119,34 @@ describe("DoneReport", () => {
     expect(screen.getByText("Registration: 2 facts")).toBeInTheDocument();
   });
 
+  it("says which rows Scout saved itself and why the others wait", async () => {
+    const at = "2026-11-30T10:00:00Z";
+    stubFetch({
+      "/research/kabil/coverage": { ...saved, auto_save: { outcome: "saved", reason: "saved as KABIL.", at } },
+      "/research/pratham/coverage": {
+        ...unsaved,
+        auto_save: { outcome: "held", reason: "might be Pratham Books [org:12]; a person decides.", at },
+      },
+      "/review": review(),
+      "/queue": [],
+    });
+    renderDone(["kabil", "pratham"]);
+    expect(await screen.findByText("Saved automatically", {}, LATE)).toBeInTheDocument();
+    expect(screen.getByText("Held: might be Pratham Books; a person decides.")).toBeInTheDocument();
+  });
+
+  it("drops a hold once a person has saved the row", async () => {
+    stubFetch({
+      "/research/kabil/coverage": { ...saved, auto_save: { outcome: "held", reason: "23% complete.", at: "2026-11-30T10:00:00Z" } },
+      "/review": review(),
+      "/queue": [],
+    });
+    renderDone(["kabil"]);
+    expect(await screen.findByRole("heading", { name: "Saved 1 organisation" }, LATE)).toBeInTheDocument();
+    expect(screen.queryByText(/Held:/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Saved automatically")).not.toBeInTheDocument();
+  });
+
   it("saves from a row's review, then reloads that row", async () => {
     let stage: "unsaved" | "saved" = "unsaved";
     const fetchMock = stubFetch({

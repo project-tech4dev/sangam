@@ -18,6 +18,7 @@ from app.agentkit.middleware import cheap_summarizer, clear_old_tool_results, fa
 from app.agentkit.models import resolve_model
 from app.core.config import Settings, get_settings
 from app.ingest.middleware import (
+    AutoSave,
     CallerNote,
     CheckpointSize,
     ChosenSources,
@@ -393,6 +394,7 @@ def build_ingest_agent(settings: Settings, checkpointer: BaseCheckpointSaver):
             *fallback(settings.model, research_spec),
             cheap_summarizer(utility, backend),
             CallerNote(),
+            *([AutoSave()] if settings.scout_auto_save else []),
             ChosenSources(),
             TickedSources(),
             run_plan(),

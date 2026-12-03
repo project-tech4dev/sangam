@@ -151,12 +151,45 @@ def _same_organisation(name: str, held: str, aliases: list[str]) -> bool:
     return any(same(n) for n in (held, *aliases))
 
 
-async def resolve_funder(conn: Any, name: str, cin: str | None = None, website: str | None = None) -> Match:
-    """In order: CIN, exact name, alias, the name's variants, website domain, boilerplate, trigram.
+# Registries that give one organisation one number. An IATI publisher can hold several org IDs, so it never splits.
+ONE_NUMBER_KEYS = frozenset({"ein", "uk_charity_no", "oscr_no", "rsin"})
+
+
+async def _registered_apart(conn: Any, funder_id: int, ids: dict[str, str]) -> bool:
+    """The funder holds another number in a one-number registry: a different organisation with the same name, as
+    three US foundations that each file as 'Gupta Family Foundation'."""
+    ids = {key: value for key, value in ids.items() if key in ONE_NUMBER_KEYS}
+    if not ids:
+        return False
+    row = await (await conn.execute("SELECT external_ids FROM funders WHERE id = %s", (funder_id,))).fetchone()
+    held = (row["external_ids"] if row else None) or {}
+    return any(key in held and held[key] != value for key, value in ids.items())
+
+
+async def resolve_funder(
+    conn: Any, name: str, cin: str | None = None, website: str | None = None,
+    external_ids: dict[str, str] | None = None,
+) -> Match:
+    """In order: foreign registry ids, CIN, exact name, alias, the name's variants, website domain, boilerplate, trigram.
 
     A CIN hit must also look like the same organisation: filings attach to the parent (D7), so a
     foundation's research often carries its parent's CIN. Such a hit falls through to the name steps.
+    No step after the ids resolves to a funder registered under another number in the same registry: such a funder
+    is only proposed, so a person decides (the Gates Foundation and its Trust file under two EINs).
     """
+    ids = {key: value for key, value in (external_ids or {}).items() if value}
+
+    async def apart(funder_id: int) -> bool:
+        return await _registered_apart(conn, funder_id, ids)
+
+    for key, value in ids.items():
+        row = await (
+            await conn.execute(
+                "SELECT id, name, aliases FROM funders WHERE external_ids->>%s = %s", (key, value)
+            )
+        ).fetchone()
+        if row and _same_organisation(name, row["name"], row["aliases"] or []):
+            return Match("identifier", row["id"])
     if cin:
         row = await (
             await conn.execute(
@@ -166,11 +199,12 @@ async def resolve_funder(conn: Any, name: str, cin: str | None = None, website: 
         if row and _same_organisation(name, row["name"], row["aliases"] or []):
             return Match("identifier", row["id"])
 
-    row = await (
-        await conn.execute("SELECT id FROM funders WHERE lower(name) = lower(%s)", (name,))
-    ).fetchone()
-    if row:
-        return Match("exact", row["id"])
+    # A name two funders share resolves neither: it falls through to trigram, which only proposes.
+    rows = await (await conn.execute(
+        "SELECT id FROM funders WHERE lower(name) = lower(%s) ORDER BY id LIMIT 2", (name,))).fetchall()
+    free = [r["id"] for r in rows if not await apart(r["id"])]
+    if len(free) == 1:
+        return Match("exact", free[0])
 
     # One funder per spelling. Two rows sharing an alias is a case a person settles.
     rows = await (
@@ -180,14 +214,15 @@ async def resolve_funder(conn: Any, name: str, cin: str | None = None, website: 
             (name,),
         )
     ).fetchall()
-    if len(rows) == 1:
+    if len(rows) == 1 and not await apart(rows[0]["id"]):
         return Match("alias", rows[0]["id"])
     for spelling in variants(name):
-        if (found := await _one(conn, "funders", spelling)) is not None:
+        if (found := await _one(conn, "funders", spelling)) is not None and not await apart(found):
             return Match("alias", found)
     # A company and its foundation can share a site, so the domain must also name the same organisation.
     hits = await _by_website(conn, "funders", website)
-    if len(hits) == 1 and _same_organisation(name, hits[0]["name"], hits[0]["aliases"] or []):
+    if len(hits) == 1 and _same_organisation(name, hits[0]["name"], hits[0]["aliases"] or []) \
+            and not await apart(hits[0]["id"]):
         return Match("website", hits[0]["id"])
 
     # Same name plus "Limited" or "Trust" is the same funder, so it resolves
@@ -198,11 +233,11 @@ async def resolve_funder(conn: Any, name: str, cin: str | None = None, website: 
             (name, TRIGRAM_FLOOR),
         )
     ).fetchall()
-    for row in rows:
-        if same_but_for_boilerplate(name, row["name"]) and _is_foundation(name) == _is_foundation(
-            row["name"]
-        ):
-            return Match("boilerplate", row["id"], 1.0)
+    same = [row["id"] for row in rows
+            if same_but_for_boilerplate(name, row["name"]) and _is_foundation(name) == _is_foundation(row["name"])]
+    same = [i for i in same if not await apart(i)]
+    if len(same) == 1:
+        return Match("boilerplate", same[0], 1.0)
 
     rows = await (
         await conn.execute(

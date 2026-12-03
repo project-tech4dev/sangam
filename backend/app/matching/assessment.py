@@ -1,4 +1,4 @@
-"""One organisation against one funder under match-v2. rules.py judges each criterion; rubric.py counts."""
+"""One organisation against one funder under match-v3. rules.py judges each criterion; rubric.py counts."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validat
 
 from app.matching import rubric
 
-Code = Literal["theme", "geography", "population", "eligibility", "relationship", "funding_size", "capacity"]
+Code = Literal["theme", "geography", "population", "relationship", "funding_size", "capacity"]
 
 
 class Criterion(BaseModel):
@@ -56,6 +56,20 @@ class Reason(BaseModel):
     text: str
 
 
+class Check(BaseModel):
+    """A paper the funder may ask for. It earns no points and never changes the score."""
+
+    key: Literal["12a", "80g", "audits", "csr1", "fcra"]
+    label: str
+    state: Literal["held", "short", "not_recorded", "unreadable"]
+    note: str
+    action: str | None = None
+
+    @property
+    def text(self) -> str:
+        return f"{self.label} {self.state.replace('_', ' ')}"
+
+
 class Match(BaseModel):
     """The spec's card and detail for one pair; score and tier are always arithmetic on the criteria."""
 
@@ -70,6 +84,7 @@ class Match(BaseModel):
     summary: str
     not_judged: list[str]
     improve: list[str]
+    checks: list[Check] = []
 
     @model_validator(mode="after")
     def _every_criterion_once_in_order(self) -> Match:
@@ -85,4 +100,4 @@ class Match(BaseModel):
     @computed_field
     @property
     def tier(self) -> rubric.Tier:
-        return rubric.tier(self.score["of_100"] if self.score else None)
+        return rubric.tier(*((self.score["of_100"], self.score["judged_max"]) if self.score else (None, None)))

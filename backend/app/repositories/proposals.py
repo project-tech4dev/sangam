@@ -55,7 +55,7 @@ async def match_for(pool: Any, org_id: int, funder_id: int) -> dict | None:
                  SELECT run_id FROM funder_matches WHERE org_id = %(org)s ORDER BY run_at DESC LIMIT 1
                )
                SELECT m.id, m.score, m.run_at, d.detail,
-                      f.id AS funder_id, f.name AS funder_name, f.funder_type, f.section_135_bound
+                      f.id AS funder_id, f.name AS funder_name, f.funder_type, f.india_csr
                FROM funder_matches m
                JOIN latest l ON l.run_id = m.run_id
                JOIN funder_match_details d ON d.match_id = m.id

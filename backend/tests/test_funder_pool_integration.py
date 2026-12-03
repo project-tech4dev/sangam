@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import os
+from contextlib import asynccontextmanager
 
 import psycopg
 import pytest
 from psycopg.rows import dict_row
 
-from app.ingest.pool import queue
+from app.ingest.pool import job, queue
+from app.repositories import ingest as ingest_repo
 
 DSN = os.environ.get("TEST_DATABASE_URL", "postgresql://sangam:sangam@localhost:5433/sangam")
 CAT = "test_category"
@@ -103,5 +105,73 @@ async def test_a_failure_retries_until_max_attempts():
         await queue.start_run(conn, row)
         assert await queue.fail(conn, row, "boom") == "pending"
         assert await queue.fail(conn, {**row, "attempts": 3}, "boom") == "failed"
+
+    await _run(check)
+
+
+class _OnePool:
+    """answer_queue's pool, over the test's own connection so the rollback covers it."""
+
+    def __init__(self, conn):
+        self.conn = conn
+
+    @asynccontextmanager
+    async def connection(self):
+        yield self.conn
+
+
+@pytest.mark.parametrize("same", [False, True])
+async def test_answering_a_pool_close_name_requeues_its_row(same):
+    async def check(conn):
+        await conn.execute("UPDATE funder_pool SET ingest_status = 'needs_review', attempts = 1, "
+                           "last_error = 'a close name in Sangam; a person decides' WHERE name = 'A'")
+        funder = await (await conn.execute("INSERT INTO funders (slug, name) VALUES ('pool-test-funder', 'Pool test funder') "
+                                       "RETURNING id")).fetchone()
+        item = await (await conn.execute(
+            "INSERT INTO resolution_queue (raw_name, entity_kind, context, candidates, source) "
+            "VALUES ('A', 'funder', %s::jsonb, %s::jsonb, 'funder_pool') RETURNING id",
+            (f'{{"pool_funder_id": "a-{CAT}", "category": "{CAT}"}}', f'[{{"id": {funder["id"]}}}]'))).fetchone()
+        answered = await ingest_repo.answer_queue(_OnePool(conn), item["id"], same=same,
+                                                  candidate_id=funder["id"] if same else None, user_id=None)
+        assert answered["status"] == ("accepted" if same else "rejected")
+        back = await (await conn.execute("SELECT ingest_status, last_error, attempts FROM funder_pool "
+                                         "WHERE pool_funder_id = %s", (f"a-{CAT}",))).fetchone()
+        assert back == {"ingest_status": "pending", "last_error": None, "attempts": 0}
+
+    await _run(check)
+
+
+async def test_answering_a_close_name_from_elsewhere_leaves_the_pool_alone():
+    async def check(conn):
+        await conn.execute("UPDATE funder_pool SET ingest_status = 'needs_review', "
+                           "last_error = 'a close name in Sangam; a person decides' WHERE name = 'A'")
+        item = await (await conn.execute(
+            "INSERT INTO resolution_queue (raw_name, entity_kind, candidates, source) "
+            "VALUES ('A', 'funder', '[]'::jsonb, 'scout') RETURNING id")).fetchone()
+        await ingest_repo.answer_queue(_OnePool(conn), item["id"], same=False, candidate_id=None, user_id=None)
+        back = await (await conn.execute("SELECT ingest_status FROM funder_pool WHERE pool_funder_id = %s",
+                                         (f"a-{CAT}",))).fetchone()
+        assert back["ingest_status"] == "needs_review"
+
+    await _run(check)
+
+
+async def test_a_filer_is_one_with_a_latest_year_mca_return_or_a_funder_the_pool_researched():
+    async def check(conn):
+        ids = {}
+        for key in ("latest", "older", "pool_done", "pool_skipped"):
+            ids[key] = (await (await conn.execute(
+                "INSERT INTO funders (slug, name) VALUES (%s, %s) RETURNING id", (f"filer-{key}", key))).fetchone())["id"]
+        for key, year, source in [("latest", "FY2098-99", "mca_csr"), ("older", "FY2097-98", "MCA CSR data")]:
+            await conn.execute("INSERT INTO funder_csr_years (funder_id, fiscal_year, source_name) VALUES (%s, %s, %s)",
+                               (ids[key], year, source))
+        for key, status in [("pool_done", "done"), ("pool_skipped", "skipped")]:
+            await conn.execute(
+                "INSERT INTO funder_pool (pool_funder_id, category, name, funder_id, ingest_status, csr_spend_3y_avg_cr, "
+                "signals) VALUES (%s, %s, %s, %s, %s, 5, '{\"sources\": [\"mca_csr\"]}')",
+                (f"filer-{key}", CAT, key, ids[key], status))
+        every = list(ids.values())
+        rows = await (await conn.execute(job.RECENT_FILERS, (every, every))).fetchall()
+        assert {r["funder_id"] for r in rows} == {ids["latest"], ids["pool_done"]}
 
     await _run(check)

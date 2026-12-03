@@ -8,6 +8,7 @@ from typing import Any, ClassVar, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.core import fx
 from app.ingest.research.expectations import activity_kind
 
 FISCAL_YEAR = re.compile(r"^FY\d{4}-\d{2}$")
@@ -82,6 +83,27 @@ def distinct_names(v: list[str]) -> list[str]:
     return out
 
 
+# A foreign funder's registry numbers, the keys 0071's CHECK allows; funders_ein_key makes an EIN unique.
+EXTERNAL_ID_KEYS = ("ein", "uk_charity_no", "oscr_no", "rsin", "iati_org_id", "oecd_donor_code")
+ExternalIdKey = Literal[*EXTERNAL_ID_KEYS]
+EIN_FORMAT = re.compile(r"^(\d{2})-?(\d{7})$")
+
+
+def normalise_external_ids(ids: dict[str, str]) -> dict[str, str]:
+    """One spelling per number, so a re-run matches: an EIN is NN-NNNNNNN, and a bad one is refused."""
+    out = {}
+    for key, value in ids.items():
+        v = value.strip()
+        if key == "ein":
+            m = EIN_FORMAT.fullmatch(v)
+            if not m:
+                raise ValueError(f"{value!r} is not an EIN: nine digits, e.g. '13-1684331'. Never guess one")
+            v = f"{m.group(1)}-{m.group(2)}"
+        if v:
+            out[key] = v
+    return out
+
+
 def normalise_cin(v: str) -> str:
     """One spelling per CIN: upper case, no spaces. The MCA prints it both ways."""
     return re.sub(r"\s+", "", v).upper()
@@ -141,6 +163,23 @@ def reject_if_aggregate(name: str) -> str:
             f"is not a funder's spend; report it, do not record it as an entity."
         )
     return name
+
+
+# A researcher's note in a name becomes the funder's name and its URL: "X (CSR arm; separate trust)".
+_NOTE = re.compile(r";|\b(trading as|formerly|now known|erstwhile|merger with|merged with|w\.e\.f)\b", re.IGNORECASE)
+# Case-sensitive, so a branch, a unit or an acronym in brackets stays a name: "(Delhi Branch)", "(CSR)".
+_NOTE_IN_BRACKETS = re.compile(
+    r"\([^()]*(:|\boffice,|\b(renamed|separate|operations|merger|effective|registered as|now|parent|giving|entity|filer"
+    r"|related|distinct|(arm|wing|unit|division) of|CSR (arm|wing|division|unit))\b)[^()]*\)"
+    # A note may open with a capital: "(Now Y Limited)", "(CSR Arm of Y)". Only as the first word, never all caps.
+    r"|\(\s*(CSR )?(Now|Renamed|Separate|Merger|Registered [Aa]s|(Arm|Wing|Unit|Division) [Oo]f)\b"
+)
+NOTE_IN_NAME = ("is a name with a note in it. Give the name alone, as the source prints it; a former or trading "
+                "name goes in aliases on its own, and the note goes in the summary.")
+
+
+def note_in_name(name: str | None) -> bool:
+    return bool(name and (_NOTE.search(name) or _NOTE_IN_BRACKETS.search(name)))
 
 
 def _fiscal_year(v: str) -> str:
@@ -217,6 +256,21 @@ def current_funder_type(v: Any) -> str | None:
     return v if v in get_args(FunderType) else "other"
 
 
+def legacy_india_csr(funder_type: Any, bound: bool | None) -> bool | None:
+    """An old brief's section_135_bound as india_csr: a corporate funder's false is unknown again, as in 0070."""
+    if bound is False and current_funder_type(funder_type) in ("csr_company", "csr_foundation"):
+        return None
+    return bound
+
+
+def new_funder_india_csr(funder_type: Any, india_csr: bool | None, money_origin: Any = None) -> bool | None:
+    """A new Indian corporate funder with no finding is assumed Section 135 money; foreign money never is."""
+    if india_csr is None and current_funder_type(funder_type) in ("csr_company", "csr_foundation") \
+            and money_origin != "foreign":
+        return True
+    return india_csr
+
+
 class Tags(BaseModel):
     """Taxonomy codes the research gave, already checked against the vocabulary; the writer resolves them."""
 
@@ -231,12 +285,15 @@ class FunderRecord(Provenance, Tags):
     name: str = Field(min_length=2)
     funder_type: FunderType | None = None
     website: str | None = None
-    section_135_bound: bool | None = None
+    india_csr: bool | None = None
+    money_origin: Literal["domestic", "foreign", "mixed", "unknown"] | None = None
+    money_origin_source: str | None = None
     parent_name: str | None = None
     """The company a foundation belongs to. Resolved to funders.parent_id by the
     caller, which reports it rather than inventing a row when it will not
     resolve: Axis Bank Foundation and Axis Bank Limited are two rows and a link,
     never one row, and a placeholder parent is a fact nobody sourced."""
+    external_ids: dict[ExternalIdKey, str] = Field(default_factory=dict)
     cin: str | None = None
     """Corporate funders only. Normalised here and refused on the finding, so a malformed CIN costs
     one field at save time rather than the whole funder at promotion."""
@@ -254,6 +311,11 @@ class FunderRecord(Provenance, Tags):
     @classmethod
     def _one_spelling(cls, v: str | None) -> str | None:
         return normalise_cin(v) if v else None
+
+    @field_validator("external_ids")
+    @classmethod
+    def _one_id_spelling(cls, v: dict[str, str]) -> dict[str, str]:
+        return normalise_external_ids(v)
 
     @field_validator("funder_type", mode="before")
     @classmethod
@@ -324,7 +386,14 @@ class FunderCsrYearRecord(Provenance):
         return v
 
 
-class FunderCsrSpendRecord(Provenance):
+class Original(BaseModel):
+    """A foreign amount as the source printed it; `amount` beside it is always INR."""
+
+    amount_original: float | None = Field(default=None, ge=0)
+    currency: Literal[fx.CURRENCIES] | None = None
+
+
+class FunderCsrSpendRecord(Provenance, Original):
     """One spend line: a project, or an aggregate of several. Never both, and never divided."""
 
     kind: Literal["funder_csr_spend"] = "funder_csr_spend"
@@ -384,7 +453,7 @@ class FunderLocationRecord(Provenance):
     _org = field_validator("funder_name")(lambda v: reject_if_aggregate(v))
 
 
-class FunderPartnerRecord(Provenance, Tiered):
+class FunderPartnerRecord(Provenance, Tiered, Original):
     """A named partner and, with an amount, a grant: what the partner received (INR). Without one, NOT proof
     that money changed hands. A multi-year grant is one line: the whole amount, with both dates."""
 
@@ -409,7 +478,7 @@ class FunderPartnerRecord(Provenance, Tiered):
     _org = field_validator("funder_name")(lambda v: reject_if_aggregate(v))
 
 
-class FunderProgrammeSpendRecord(Provenance):
+class FunderProgrammeSpendRecord(Provenance, Original):
     """The funder's own programme total for a year (D12)."""
 
     kind: Literal["funder_programme_spend"] = "funder_programme_spend"

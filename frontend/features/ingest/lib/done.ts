@@ -22,6 +22,14 @@ export function slugsOf(steps: TraceStep[]): string[] {
 
 export const isSaved = (c: ResearchCoverage) => c.stage === "saved" && c.entity !== null;
 
+/** What Scout's automatic save did, without record markers; a person's later save outranks a hold. */
+export function autoSaveLine(c: ResearchCoverage): string | null {
+  const a = c.auto_save;
+  if (!a) return null;
+  if (isSaved(c)) return a.outcome === "saved" ? "Saved automatically" : null;
+  return a.outcome === "held" ? `Held: ${a.reason.replace(/\s*\[(?:funder|org):\d+\]/g, "")}` : null;
+}
+
 /** The bar for one topic: what Sangam already had and kept, what changed, what is new. */
 export function topicBar(c: CoverageConcept): { kept: number; updated: number; added: number } {
   const updated = c.updated;

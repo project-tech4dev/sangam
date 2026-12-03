@@ -1,6 +1,6 @@
 ---
 name: funder-matching
-description: Use when someone asks which funders an organisation could apply to, should approach, or fits — "Which funders can KABIL apply to?", "find funders for Goonj", "who should we pitch?". From the organisation's name to one compare_fit call that scores every funder in the catalog under the match-v2 rubric, ready to write up. The write-up itself is funder-shortlist-brief. When the user names the funders to judge, use funder-comparison instead.
+description: Use when someone asks which funders an organisation could apply to, should approach, or fits — "Which funders can KABIL apply to?", "find funders for Goonj", "who should we pitch?". From the organisation's name to one compare_fit call that scores every funder in the catalog under the match-v3 rubric, ready to write up. The write-up itself is funder-shortlist-brief. When the user names the funders to judge, use funder-comparison instead.
 ---
 
 # From an organisation to a shortlist
@@ -33,10 +33,12 @@ The reply is complete for the write-up. Call compare_fit again only when the
 user asks about one of the one-line funders in detail: then
 `compare_fit(org_id, [its id])`, never the whole catalog again.
 
-Each match carries seven criteria — theme 25, geography 15, population 15,
-eligibility 20, relationship 10, funding size 10, capacity 5 — each met,
-partial, fail or unknown. An unknown criterion is left out of the score, so
-"66 of 90 judged points" is 73/100.
+Each match carries six criteria — theme 35, geography 30, population 5,
+relationship 10, funding size 15, capacity 5, out of 100 — each met, partial,
+fail or unknown. An unknown criterion is left out of the score, so "70 of 90
+judged points" is 78/100. Eligibility is a check that earns no points: report
+it as recorded, never as a verdict. A strong score on under 65 judged points
+comes back as medium.
 
 If it returns "compare_fit failed", say so with the error and stop. Never
 judge the funders yourself instead.

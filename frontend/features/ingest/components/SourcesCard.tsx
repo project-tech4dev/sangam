@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useInterrupt } from "@copilotkit/react-core/v2";
 import type { ImportAccess, VaultFile } from "../lib/access";
-import { EMPTY_SOURCES, nothingChosen, proposedSources, sourcesDecision, type SourcesChoice } from "../lib/sourcePick";
+import { DEFAULT_SOURCES, EMPTY_SOURCES, nothingChosen, proposedSources, sourcesDecision, withSheets, type SourcesChoice } from "../lib/sourcePick";
 import { PauseSignal } from "./PauseSignal";
 import { SourcePicker } from "./SourcePicker";
 
@@ -17,8 +17,14 @@ function Card({
   vaultFiles: VaultFile[];
   onDecide: (choice: SourcesChoice) => void;
 }) {
-  const [choice, setChoice] = useState<SourcesChoice>(EMPTY_SOURCES);
+  const [choice, setChoice] = useState<SourcesChoice>(DEFAULT_SOURCES);
   const [sent, setSent] = useState(false);
+  const sheetsTicked = useRef(false);
+  const tickSheets = useCallback((paths: string[]) => {
+    if (sheetsTicked.current) return;
+    sheetsTicked.current = true;
+    setChoice((c) => withSheets(c, paths));
+  }, []);
 
   function decide(next: SourcesChoice) {
     setSent(true);
@@ -30,7 +36,7 @@ function Card({
       <div className="import-head">
         <span className="card-kicker">Sangam needs your answer</span>
         <strong className="import-pick-title">Where should Sangam read from?</strong>
-        <span className="import-pick-text">Nothing is opened until you choose. Sangam reads only what you tick.</span>
+        <span className="import-pick-text">Sangam reads only what you have ticked.</span>
       </div>
 
       <SourcePicker
@@ -40,6 +46,7 @@ function Card({
         vaultFiles={vaultFiles}
         showOrg={access.orgs.length > 1}
         disabled={sent}
+        onSheetsListed={tickSheets}
       />
 
       <div className="import-pick-actions">

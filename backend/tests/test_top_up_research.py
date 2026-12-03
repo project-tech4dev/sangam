@@ -78,7 +78,9 @@ class TestSavingATopUp:
         saving.rules = [(n, a if n != "researched_on < current_date" else [[earlier(entity_kind="org")]])
                         for n, a in saving.rules]
         out, _ = await save_in_run(research(findings=[spend(fiscal_year=MIDDLE)], gaps=[]), STAFF, top_up=SLUG)
-        assert out.startswith("REFUSED, nothing saved: every field gets a finding or a gap")
+        assert "identity: no finding and no gap" in out
+        assert {"concept": "identity", "field": None, "fiscal_year": None, "reason": "not_reached",
+                "detail": "Not recorded by the researcher."} in inserted(saving)["gaps"]
 
     async def test_a_top_up_that_found_nothing_keeps_the_saved_status(self, saving):
         out, _ = await save_in_run(research(findings=[], gaps=[], status="not_found", stopped_reason=None), STAFF,
@@ -101,7 +103,7 @@ class TestSavingATopUp:
     async def test_a_full_research_builds_on_no_earlier_day(self, saving):
         # A redesign or a plain "research it again" answers every field itself, as before top-ups.
         out, _ = await save_in_run(research(findings=[spend(fiscal_year=MIDDLE)], gaps=[]), STAFF)
-        assert out.startswith("REFUSED, nothing saved: every field gets a finding or a gap"), out
+        assert "identity: no finding and no gap" in out, out
         assert saving.sql("researched_on < current_date") == []
 
     async def test_staff_findings_are_carried_into_the_top_up_row(self, saving):
@@ -120,8 +122,9 @@ class TestSavingATopUp:
         saving.rules = [(n, a if n != "researched_on < current_date"
                          else [[earlier(findings=[], gaps=every, years=[FIRST, MIDDLE])]]) for n, a in saving.rules]
         out, _ = await save_in_run(research(findings=[spend(fiscal_year=MIDDLE)], gaps=[]), STAFF, top_up=SLUG)
-        assert out.startswith("REFUSED, nothing saved: every field gets a finding or a gap"), out
         assert f"csr_spend {LAST}: no finding and no gap" in out and f"csr_spend {FIRST}" not in out
+        spend_gaps = {(g["fiscal_year"], g["reason"]) for g in inserted(saving)["gaps"] if g["concept"] == "csr_spend"}
+        assert (LAST, "not_reached") in spend_gaps and (FIRST, "not_reached") not in spend_gaps
 
 
 class TestGoals:

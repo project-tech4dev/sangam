@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Any
 
 from app.ingest.research.expectations import concepts_for, expected_fields, filled, recent_fiscal_years
 from app.ingest.research.finding_types import YEARLY
 from app.ingest.research.findings import EntityResearch
+from app.ingest.research.source_guards import is_private_source
 
 # Identity fields every complete save answers; a note or a timestamp is not a field of its own.
 _IDENTITY = {"identity", "org_identity"}
-_NOT_ASKED = {"as_of", "tag_note", "staff_count_note"}
+# An Indian funder has no foreign registry number, so its absence is not a hole.
+_NOT_ASKED = {"as_of", "tag_note", "staff_count_note", "external_ids"}
 # A comma counts only between digits, so "In 2023, across" reads the year alone.
 _NUMBER = re.compile(r"(?<![\w.])\d(?:\d|,(?=\d))*(?:\.\d+)?")
 _FISCAL = re.compile(r"\d{4}\s*[-–]\s*\d{2,4}")
@@ -21,7 +24,16 @@ _SHOWN = 15
 
 def stored(items: Any) -> list[SimpleNamespace]:
     """Saved findings or gaps (dicts) read the way the contract reads this run's models."""
-    return [SimpleNamespace(**{**dict.fromkeys(("concept", "fiscal_year", "field")), **i}) for i in items or []]
+    return [SimpleNamespace(**{**dict.fromkeys(("concept", "fiscal_year", "field")), **_current_names(i)})
+            for i in items or []]
+
+
+def _current_names(item: dict[str, Any]) -> dict[str, Any]:
+    """A brief saved before 0070 answers india_csr under its old name, as a value or as a gap's field."""
+    if "section_135_bound" in item:
+        item = {k: v for k, v in item.items() if k != "section_135_bound"} | {
+            "india_csr": item.get("india_csr", item["section_135_bound"])}
+    return item | {"field": "india_csr"} if item.get("field") == "section_135_bound" else item
 
 
 def spread(gaps: list[dict[str, Any]], years: list[str]) -> list[dict[str, Any]]:
@@ -33,28 +45,60 @@ def spread(gaps: list[dict[str, Any]], years: list[str]) -> list[dict[str, Any]]
     return out
 
 
-def holes(entity_kind: str, years: list[str], findings: list[Any], gaps: list[Any]) -> list[str]:
+# What a save writes for a field the researcher left with neither a finding nor a gap: it was not looked for.
+UNRECORDED = "Not recorded by the researcher."
+
+
+@dataclass(frozen=True)
+class Hole:
+    """A field with neither a finding nor a gap: the line the researcher reads, and the gap a save fills it with."""
+
+    line: str
+    concept: str
+    field: str | None = None
+    fiscal_year: str | None = None
+    program: str | None = None
+    # A yearly concept with nothing at all: one gap per year, since a gap for every year is never closed by one.
+    years: tuple[str, ...] = ()
+
+    def __str__(self) -> str:
+        return self.line
+
+    def gaps(self) -> list[dict[str, Any]]:
+        # A programme's themes gap names it, which is how unanswered() matches it to the programme.
+        detail = f"{self.program!r}: {UNRECORDED}" if self.program else UNRECORDED
+        return [{"concept": self.concept, "field": self.field, "fiscal_year": year, "reason": "not_reached",
+                 "detail": detail} for year in (self.years or (self.fiscal_year,))]
+
+
+def written_by_save(gap: dict[str, Any]) -> bool:
+    """A gap the save wrote for a field the researcher never looked at, not one a researcher recorded."""
+    return gap.get("reason") == "not_reached" and str(gap.get("detail") or "").endswith(UNRECORDED)
+
+
+def holes(entity_kind: str, years: list[str], findings: list[Any], gaps: list[Any]) -> list[Hole]:
     """Each field with neither a finding nor a gap, for any objects with the finding and gap attributes."""
-    missing: list[str] = []
+    missing: list[Hole] = []
     for concept in concepts_for(entity_kind):
         found = [f for f in findings if f.concept == concept]
         gapped = [g for g in gaps if g.concept == concept]
         if not found and not gapped:
-            missing.append(f"{concept}: no finding and no gap")
+            missing.append(Hole(f"{concept}: no finding and no gap", concept,
+                                years=tuple(years) if concept in YEARLY else ()))
             continue
         if concept in YEARLY and not any(g.fiscal_year is None and g.field is None for g in gapped):
             for year in years:
                 if not any(f.fiscal_year == year for f in found) and not any(g.fiscal_year == year for g in gapped):
-                    missing.append(f"{concept} {year}: no finding and no gap")
+                    missing.append(Hole(f"{concept} {year}: no finding and no gap", concept, fiscal_year=year))
         if concept in _IDENTITY and found:
             fields = [e.name for e in expected_fields(concept) if e.name not in _NOT_ASKED] + ["themes"]
             for name in fields:
                 if not any(filled(getattr(f, name, None)) for f in found) and not any(g.field == name for g in gapped):
-                    missing.append(f"{concept}.{name}: no value and no gap")
+                    missing.append(Hole(f"{concept}.{name}: no value and no gap", concept, field=name))
     return missing
 
 
-def unanswered(research: EntityResearch, held: list[dict[str, Any]] | None = None) -> list[str]:
+def unanswered(research: EntityResearch, held: list[dict[str, Any]] | None = None) -> list[Hole]:
     """What a save reporting findings leaves with neither a finding nor a gap; not_found and wrong_entity have none.
     `held` is what earlier days' research found, which answers a field as well as this run's finding."""
     if research.status not in ("complete", "partial") or research.entity_kind == "unknown":
@@ -63,10 +107,20 @@ def unanswered(research: EntityResearch, held: list[dict[str, Any]] | None = Non
     years = research.years or list(recent_fiscal_years())
     missing = holes(research.entity_kind, years, [*findings, *stored(held)], gaps)
     themes_gaps = [g.detail.lower() for g in gaps if g.concept == "program" and g.field == "themes"]
+    untagged: set[str] = set()  # the same programme from two sources is one hole
+    private = False
     for f in findings:
-        if f.concept == "program" and f.description and not f.themes \
-                and not any(f.name.lower() in d for d in themes_gaps):
-            missing.append(f"program {f.name!r}: a description and no theme, and no themes gap naming it")
+        if f.concept != "program" or not f.description or f.themes or f.name.lower() in untagged \
+                or any(f.name.lower() in d for d in themes_gaps):
+            continue
+        untagged.add(f.name.lower())
+        if is_private_source(f.source_url):
+            private = True  # never named: a gap prints in a brief every signed-in user can open
+            continue
+        missing.append(Hole(f"program {f.name!r}: a description and no theme, and no themes gap naming it",
+                            "program", field="themes", program=f.name))
+    if private:
+        missing.append(Hole("program from a private source: a description and no theme", "program", field="themes"))
     return missing
 
 

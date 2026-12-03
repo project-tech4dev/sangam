@@ -6,6 +6,7 @@ import json
 from uuid import UUID, uuid4
 
 import httpx
+from psycopg.errors import ForeignKeyViolation
 
 from app.api.routes import funder_matches
 from app.ask.tools import matching_tools
@@ -23,28 +24,32 @@ LIVELIHOODS = Themes(frozenset({"theme-shg-empowerment"}), frozenset(), frozense
 HEALTH = Themes(frozenset({"theme-mch-nutrition"}), frozenset(), frozenset({"domain-health"}))
 ORG = OrgProfile(id=9, name="KABIL", location_ids={3}, themes=LIVELIHOODS,
                  programs=[Program(12, "Women's collectives", LIVELIHOODS)])
-SHARED = FunderProfile(id=7, name="HDFC Bank Parivartan", funder_type="csr_company", section_135_bound=True,
+SHARED = FunderProfile(id=7, name="HDFC Bank Parivartan", funder_type="csr_company", india_csr=True,
                        location_ids={3},
                        themes=LIVELIHOODS)
-NOTHING = FunderProfile(id=8, name="Infosys Foundation", funder_type="csr_company", section_135_bound=True,
+NOTHING = FunderProfile(id=8, name="Infosys Foundation", funder_type="csr_company", india_csr=True,
                         location_ids={4},
                         themes=HEALTH)
 MEMBER = CurrentUser(id=uuid4(), is_staff=False, auth_user_id=uuid4())
 
 
 class TestRows:
-    def test_a_scored_row_carries_the_score_card_and_all_seven_criteria(self):
+    def test_a_scored_row_carries_the_score_card_and_all_six_criteria(self):
         [row] = service.rows([match(ORG, SHARED, PLACES)])
         assert row["score"] == row["detail"]["score"]["of_100"]
         assert [c["code"] for c in row["detail"]["criteria"]][:2] == ["theme", "geography"]
-        assert len(row["detail"]["criteria"]) == 7
+        assert len(row["detail"]["criteria"]) == 6
         assert {r["kind"] for r in row["card"]["reasons"]} <= {"fit", "gap"}
+        assert row["card"]["judged"] == row["detail"]["score"]["judged_max"]
+        assert row["card"]["checks"][0] == {"key": "12a", "state": "not_recorded"}
+        assert row["detail"]["checks"][0]["label"] == "12A"
 
     def test_an_unscored_row_has_one_card_line_and_no_criteria(self):
         [row] = service.rows([match(ORG, NOTHING, PLACES)])
         assert row["score"] is None
-        assert row["card"] == {"reasons": [{"kind": "gap", "criterion": "overlap",
-                                            "text": "No shared place or theme recorded"}]}
+        assert row["card"]["reasons"] == [{"kind": "gap", "criterion": "overlap",
+                                           "text": "No shared place or theme recorded"}]
+        assert row["card"]["judged"] is None
         assert row["detail"]["criteria"] == [] and row["detail"]["improve"] == []
 
     def test_the_rows_are_json(self):
@@ -116,7 +121,8 @@ RUN = {"run_id": UUID(int=2), "run_at": "2026-10-10T02:30:00Z", "rubric_version"
 
 def _row(id_, score, prev=None):
     return {"id": id_, "score": score, "prev_score": prev, "card": {"reasons": []}, "funder_id": id_,
-            "funder_slug": f"f{id_}", "funder_name": f"F{id_}", "funder_type": None}
+            "funder_slug": f"f{id_}", "funder_name": f"F{id_}", "funder_type": None,
+            "hidden": False, "hidden_by": None, "hidden_at": None}
 
 
 async def _get(monkeypatch, found, run=None, rows=(), path="/api/funder-matches?org=kabil"):
@@ -139,12 +145,26 @@ class TestListRoute:
         body = (await _get(monkeypatch, KABIL)).json()
         assert body["run"] is None and body["matches"] == [] and body["may_run"] is False
 
-    async def test_matches_keep_the_repository_order_with_tiers_and_the_previous_score(self, monkeypatch):
+    async def test_matches_order_by_tier_then_score_then_name_and_carry_the_previous_score(self, monkeypatch):
         body = (await _get(monkeypatch, KABIL, RUN, [_row(7, 80, 73), _row(8, None)])).json()
         assert [(m["score"], m["tier"], m["prev_score"]) for m in body["matches"]] == [
             (80, "strong", 73), (None, "not_scored", None)]
-        assert body["counts"] == {"strong": 1, "medium": 0, "weak": 0, "not_scored": 1}
+        assert body["counts"] == {"strong": 1, "medium": 0, "weak": 0, "not_scored": 1, "hidden": 0}
         assert body["run"]["earlier_runs"] == 1
+
+    async def test_the_judged_floor_demotes_a_strong_score_and_the_list_orders_by_tier_then_score(self, monkeypatch):
+        rows = [_row(1, 86), _row(2, 78), _row(3, 70)]
+        for r, judged in zip(rows, (50, 70, 80)):
+            r["card"] = {"reasons": [], "judged": judged, "checks": [{"key": "12a", "state": "held"}]}
+        body = (await _get(monkeypatch, KABIL, RUN, rows)).json()
+        assert [(m["score"], m["tier"], m["held_back"]) for m in body["matches"]] == [
+            (78, "strong", False), (86, "medium", True), (70, "medium", False)]
+        assert body["counts"] == {"strong": 1, "medium": 2, "weak": 0, "not_scored": 0, "hidden": 0}
+        assert body["matches"][0]["card"]["checks"] == [{"key": "12a", "state": "held"}]
+
+    async def test_a_v2_row_has_no_floor_and_no_checks(self, monkeypatch):
+        [m] = (await _get(monkeypatch, KABIL, RUN, [_row(1, 86)])).json()["matches"]
+        assert (m["card"]["judged"], m["card"]["checks"], m["tier"], m["held_back"]) == (None, [], "strong", False)
 
     async def test_an_org_the_caller_cannot_read_is_not_found(self, monkeypatch):
         assert (await _get(monkeypatch, None)).status_code == 404
@@ -155,3 +175,90 @@ class TestListRoute:
         assert res.status_code == 200 and res.asked == [None] and res.json()["org"]["slug"] == "kabil"
         none = await _get(monkeypatch, None, path="/api/funder-matches")
         assert none.status_code == 404 and none.json()["detail"] == "You are not a member of an organisation"
+
+
+STEWARD = {**KABIL, "may_run": True}
+
+
+async def _hide(monkeypatch, method, found):
+    calls = []
+
+    async def find_org(pool, slug):
+        return found
+
+    async def hide(pool, org_id, funder_id):
+        calls.append(("hide", org_id, funder_id))
+
+    async def restore(pool, org_id, funder_id):
+        calls.append(("restore", org_id, funder_id))
+
+    monkeypatch.setattr(repo, "find_org", find_org)
+    monkeypatch.setattr(repo, "hide", hide)
+    monkeypatch.setattr(repo, "restore", restore)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=make_app(funder_matches.router)),
+                                 base_url="http://test") as client:
+        res = await client.request(method, "/api/funder-matches/hidden/5?org=kabil")
+    res.calls = calls
+    return res
+
+
+class TestHideRoutes:
+    async def test_a_steward_hides_and_restores(self, monkeypatch):
+        put = await _hide(monkeypatch, "PUT", STEWARD)
+        assert put.status_code == 204 and put.calls == [("hide", 9, 5)]
+        delete = await _hide(monkeypatch, "DELETE", STEWARD)
+        assert delete.status_code == 204 and delete.calls == [("restore", 9, 5)]
+
+    async def test_a_member_is_refused_and_nothing_is_written(self, monkeypatch):
+        for method in ("PUT", "DELETE"):
+            res = await _hide(monkeypatch, method, KABIL)
+            assert res.status_code == 403 and res.calls == []
+
+    async def test_an_unknown_funder_is_not_found(self, monkeypatch):
+        async def hide(pool, org_id, funder_id):
+            raise ForeignKeyViolation()
+
+        async def find_org(pool, slug):
+            return STEWARD
+
+        monkeypatch.setattr(repo, "find_org", find_org)
+        monkeypatch.setattr(repo, "hide", hide)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=make_app(funder_matches.router)),
+                                     base_url="http://test") as client:
+            assert (await client.put("/api/funder-matches/hidden/5?org=kabil")).status_code == 404
+
+    async def test_an_org_the_caller_cannot_see_is_not_found(self, monkeypatch):
+        assert (await _hide(monkeypatch, "PUT", None)).status_code == 404
+
+    async def test_the_list_marks_a_hidden_match_and_counts_it_apart_from_the_tiers(self, monkeypatch):
+        hidden = {**_row(1, 90), "hidden": True, "hidden_by": "Asha", "hidden_at": "2026-11-30T05:00:00Z"}
+        body = (await _get(monkeypatch, KABIL, RUN, [hidden, _row(2, 80)])).json()
+        assert [(m["funder"]["id"], m["hidden"], m["hidden_by"]) for m in body["matches"]] == [
+            (1, True, "Asha"), (2, False, None)]
+        assert body["counts"] == {"strong": 1, "medium": 0, "weak": 0, "not_scored": 0, "hidden": 1}
+        assert body["matches"][0]["hidden_at"] == "2026-11-30T05:00:00Z"
+
+
+class _Rows:
+    def __init__(self, rows):
+        self.rows = rows
+
+    async def fetchall(self):
+        return self.rows
+
+
+class _Conn:
+    def __init__(self, rows):
+        self.rows = rows
+
+    async def execute(self, *_):
+        return _Rows(self.rows)
+
+
+class TestLatestRun:
+    async def test_the_score_change_skips_a_run_under_another_rubric(self):
+        runs = [{"run_id": UUID(int=3), "run_at": 3, "rubric_version": "match-v3", "funders_checked": 2},
+                {"run_id": UUID(int=2), "run_at": 2, "rubric_version": "match-v2", "funders_checked": 2},
+                {"run_id": UUID(int=1), "run_at": 1, "rubric_version": "match-v3", "funders_checked": 2}]
+        assert (await repo._latest_run(_Conn(runs), 9))["prev_run_id"] == UUID(int=1)
+        assert (await repo._latest_run(_Conn(runs[:2]), 9))["prev_run_id"] is None

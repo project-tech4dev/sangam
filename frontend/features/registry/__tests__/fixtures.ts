@@ -66,11 +66,12 @@ export const orgProfile = (over: Partial<OrgProfile> = {}): OrgProfile => ({
 export const funderIdentity = (over: Partial<FunderIdentity> = {}): FunderIdentity => ({
   id: 2, slug: "tata-trusts", name: "Tata Trusts", funder_type: null, website: null, funding_trend: null,
   legal_form: null, founded_year: null, registered_address: null, registered_location: null, parent: null, cin: null,
-  section_135_bound: null, intake_mode: null, funds_external: null, typical_duration_months: null,
+  india_csr: null, intake_mode: null, funds_external: null, typical_duration_months: null,
   grant_size_min: null, grant_size_max: null, aliases: [], source_name: null, source_url: null, contacts: [], ...over,
 });
 
 export const funderProfile = (over: Partial<FunderProfile> = {}): FunderProfile => ({
-  ...facts, funder: funderIdentity(), partners: page([]), spend: [], csr_years: [], footprint: [], stated: [],
-  eligibility: [], open_calls: [], ...over,
+  ...facts, funder: funderIdentity(), partners: page([]), spend: [], csr_years: [], india_money: [], filings: [],
+  projects: [], project_counts: { projects: 0, counted: 0, loans: 0, untyped: 0, share_unknown: 0 }, grantee_places: [],
+  footprint: [], stated: [], eligibility: [], open_calls: [], ...over,
 });

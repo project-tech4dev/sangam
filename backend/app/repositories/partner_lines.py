@@ -12,8 +12,9 @@ FY_IS_DATED = """(strpos(coalesce(a.notes, ''), 'fiscal_year is the year the sou
 BASE = f"""
 SELECT a.id, a.funder_id, f.slug AS funder_slug, f.name AS funder_name, a.fiscal_year,
        a.partner_name, o.id AS partner_org_id, o.slug AS partner_org_slug, o.name AS partner_org_name,
-       a.project_name, a.program_id, p.name AS program_name, a.amount, a.start_date, a.end_date,
+       a.project_name, a.program_id, p.name AS program_name, a.amount, a.amount_original, a.currency, a.start_date, a.end_date,
        a.relationship_status, a.notes, a.source_name, a.source_url, a.fetched_at,
+       coalesce(a.recipient_country, 'IN') AS recipient_country, a.duplicate_of,
        {FY_IS_DATED} AS fy_is_dated,
        COUNT(*) OVER () AS total
 FROM funder_activity a

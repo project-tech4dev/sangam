@@ -193,8 +193,18 @@ OURS: dict[str, frozenset[str]] = {
     "document": frozenset({"status"}),
     # `details` is our own catch-all, not something a call publishes.
     "rfp": frozenset({"details"}),
-    # funder_group is computed from funder_type; money_origin is set by hand until researchers look for it (#324 M4).
-    "identity": frozenset({"funder_group", "money_origin"}),
+    # funder_group is computed from funder_type.
+    "identity": frozenset({"funder_group"}),
+}
+
+# A column whose own value list would offer a researcher something the save refuses.
+RESEARCH_VALUES: dict[tuple[str, str], tuple[tuple[str, ...], str]] = {
+    ("identity", "money_origin"): (
+        ("domestic", "foreign", "mixed"),
+        ("only when a source says so, never inferred from where the funder or its parent is based; "
+         "otherwise record a gap, not a value. An Indian office of a foreign foundation, or a foreign-controlled "
+         "Indian company, is a gap too (docs/FCRA.md)"),
+    ),
 }
 
 
@@ -291,6 +301,15 @@ EXTRA: dict[str, tuple[Expected, ...]] = {
             type="text",
             note="when the source says this: a date (2025-04), a year (2025) or a fiscal year "
                  "(FY2024-25). NOT when you read it",
+            values=(),
+            required=False,
+        ),
+        # A jsonb column, so the derivation drops it; a foreign funder's registry numbers.
+        Expected(
+            name="external_ids",
+            type="jsonb",
+            note="a foreign funder's registry numbers by key: ein, uk_charity_no, oscr_no, rsin, iati_org_id, "
+                 "oecd_donor_code. Indian funders have none",
             values=(),
             required=False,
         ),
@@ -434,12 +453,13 @@ def expected_fields(concept: str) -> tuple[Expected, ...]:
             if name not in NAMED_AS:
                 continue
             name = NAMED_AS[name]
+        values, note = RESEARCH_VALUES.get((concept, name), (column.values, column.note))
         out.append(
             Expected(
                 name=name,
                 type="text" if name in NAMED_AS.values() else column.type,
-                note=column.note,
-                values=column.values,
+                note=note,
+                values=values,
                 required=name in required,
             )
         )

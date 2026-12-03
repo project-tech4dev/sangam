@@ -5,7 +5,7 @@
 **Grant intelligence for Indian civil-society organisations and the funders who back them.**
 
 [Live app](https://sangam-six-beta.vercel.app) ·
-[Docs](https://sangam-wiki.vercel.app) ·
+[Docs](https://wiki.asksangam.org) ·
 [Contributing](CONTRIBUTING.md) ·
 [Report a bug](https://github.com/project-tech4dev/sangam/issues/new/choose)
 
@@ -107,7 +107,7 @@ pgvector · Supabase · Neo4j and Graphiti (optional) · Langfuse · Vercel
 
 | Doc | What it covers |
 |---|---|
-| [Wiki](https://sangam-wiki.vercel.app) | Generated reference: tools, routes, tables, settings, each claim linked to source |
+| [Wiki](https://wiki.asksangam.org) | Generated reference: tools, routes, tables, settings, each claim linked to source |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | How every subsystem works and why |
 | [`docs/SQL_AGENT.md`](docs/SQL_AGENT.md) | The safe text-to-SQL design: catalog, validator, executor |
 | [`docs/INGEST.md`](docs/INGEST.md) | Sangam Scout end to end: sources, matching, what it refuses to do |

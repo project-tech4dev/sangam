@@ -19,8 +19,8 @@ function identityRows(f: FunderIdentity) {
     rows.push({ label: "Registered", value: [f.registered_address, f.registered_location].filter(Boolean).join(" · ") });
   }
   if (f.cin) rows.push({ label: "CIN", value: f.cin });
-  if (f.section_135_bound != null) {
-    rows.push({ label: "Section 135", value: f.section_135_bound ? "Bound by the CSR law" : "Not bound by the CSR law" });
+  if (f.india_csr != null) {
+    rows.push({ label: "India CSR funder", value: f.india_csr ? "Yes" : "No" });
   }
   if (f.intake_mode) rows.push({ label: "Takes partners by", value: humanise(f.intake_mode) });
   if (f.funds_external != null) {
