@@ -146,8 +146,8 @@ SELECT fiscal_year,
          AS amount_original
 FROM funder_activity a
 WHERE funder_id = %(id)s AND is_public AND amount IS NOT NULL AND duplicate_of IS NULL AND {FY_IS_DATED}
-  AND coalesce(recipient_country, 'IN') = 'IN' AND coalesce(flow_type, 'grant') = 'grant'
-  AND ((kind = 'partner' AND coalesce(amount_basis, 'india_only') IN ('india_only', 'india_share'))
+  AND (recipient_country IS NULL OR recipient_country = 'IN') AND (flow_type IS NULL OR flow_type = 'grant')
+  AND ((kind = 'partner' AND (amount_basis IS NULL OR amount_basis IN ('india_only', 'india_share')))
        OR (kind = 'spend' AND source_key = 'iati_d_portal' AND amount_basis IN ('india_only', 'india_share')))
 GROUP BY 1, 2
 ORDER BY 1 DESC, 2
@@ -190,7 +190,7 @@ LEFT JOIN locations l ON l.id = a.location_id
 LEFT JOIN locations lp ON lp.id = l.parent_id
 LEFT JOIN locations s ON s.id = a.state_location_id
 WHERE a.funder_id = %(id)s AND a.kind = 'partner' AND a.is_public AND a.duplicate_of IS NULL
-  AND coalesce(a.recipient_country, 'IN') = 'IN' AND (a.state_location_id IS NOT NULL OR a.location_id IS NOT NULL)
+  AND (a.recipient_country IS NULL OR a.recipient_country = 'IN') AND (a.state_location_id IS NOT NULL OR a.location_id IS NOT NULL)
   AND (a.source_key = 'irs990pf' OR NOT EXISTS (
          SELECT 1 FROM funder_activity i WHERE i.funder_id = a.funder_id AND i.fiscal_year = a.fiscal_year
             AND i.kind = 'partner' AND i.source_key = 'irs990pf' AND i.recipient_country = 'IN'
