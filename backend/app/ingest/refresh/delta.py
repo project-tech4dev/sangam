@@ -48,6 +48,11 @@ ENTITY_SQL = """
 """
 CARRY_SQL = "SELECT id, url FROM source_snapshots WHERE id = ANY(%s)"
 TODAY_SQL = "SELECT id FROM entity_research WHERE slug = %s AND researched_on = current_date"
+# Locked for the save: a Scout save to today's row while the model ran must be merged over, not overwritten.
+TODAY_LOCK_SQL = """
+    SELECT id, summary, findings, not_found, sources_read, gaps, supersedes, snapshot_ids
+      FROM entity_research WHERE slug = %s AND researched_on = current_date FOR UPDATE
+"""
 INSERT_SQL = """
     INSERT INTO entity_research (
         entity_name, canonical_name, entity_kind, slug, website, status, stopped_reason, summary, findings,
@@ -416,9 +421,11 @@ async def save_row(conn: Any, entity: dict[str, Any], applied: Applied, delta: D
                    held_years: dict[str, set[str]] | None = None) -> int | None:
     """Today's row, carrying the newest row's frame forward, or the newest row itself with the delta merged in when it
     is today's; None when today's row is another research (the race guard; _refresh asked before paying for a model)."""
-    today = await (await conn.execute(TODAY_SQL, (entity["slug"],))).fetchone()
+    today = await (await conn.execute(TODAY_LOCK_SQL, (entity["slug"],))).fetchone()
     if today is not None and today["id"] != entity.get("id"):
         return None
+    if today is not None:
+        entity = {**entity, **today}  # what is stored now, not what was read before the model ran
     found = {f.get("concept") for f in applied.findings}
     # A gap closes only when a saved finding fills it, its year and field included, not on the model's word alone.
     claimed = set(delta.gaps_closed) & set(context.gaps)

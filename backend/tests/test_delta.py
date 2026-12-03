@@ -441,6 +441,19 @@ class TestSaveRow:
         assert json.loads(p[6]) == [{"concept": "csr_year"}]
         assert json.loads(p[8]) == [*entity["supersedes"], brief.superseded(OLD, updated=True)]
 
+    async def test_a_save_to_todays_row_during_the_refresh_is_kept(self):
+        """The row is re-read under lock: a Scout save made while the model ran is merged over, not erased."""
+        late = {**OLD, "name": "Late team", "email": "late@x.org", "evidence": "Write to late@x.org.",
+                "source_url": "https://funder.example/late"}
+        entity = {**self.ENTITY, "id": 5, "findings": [OLD], "sources_read": [URL]}
+        stored = {"id": 5, "summary": "s", "findings": [OLD, late], "not_found": [], "sources_read": [URL, "https://late"],
+                  "gaps": [], "supersedes": [], "snapshot_ids": []}
+        conn = ScriptConn([("FOR UPDATE", stored), ("UPDATE entity_research", {"id": 5})])
+        await delta.save_row(conn, entity, delta.Applied(findings=[self.APPLY]), answer(), CONTEXT, [], [LEAD.url])
+        [(_sql, p)] = conn.sql("UPDATE entity_research")
+        assert late in json.loads(p[1]) and self.APPLY in json.loads(p[1])
+        assert p[3] == [URL, "https://late", LEAD.url]
+
     async def test_a_removed_fact_leaves_todays_row(self):
         entity = {**self.ENTITY, "id": 5, "findings": [OLD]}
         conn = ScriptConn([("researched_on = current_date", {"id": 5}), ("UPDATE entity_research", {"id": 5})])
