@@ -15,7 +15,6 @@ from pydantic import BaseModel
 from app.agentkit.models import resolve_model
 from app.core.config import get_settings
 from app.ingest.catalog import undo
-from app.repositories.matching import THEME_MIN_SHARE
 
 log = logging.getLogger(__name__)
 
@@ -48,7 +47,7 @@ UPDATE funder_activity SET theme_tag_id = %(theme)s, domain_tag_id = coalesce(do
 SET_NO_FIT = "UPDATE funder_activity SET classification_note = concat_ws('; ', classification_note, %(note)s::text) WHERE id = %(id)s"
 # A funder carries an inferred tag only when this share of its themed lines carries it: one grant in a thousand on
 # primary care is not a focus, and Funder Match reads these tags.
-MIN_SHARE = THEME_MIN_SHARE
+MIN_SHARE = 0.05
 LINE_THEMES = """
 SELECT a.funder_id, a.theme_tag_id AS tag, count(*) AS n
   FROM funder_activity a

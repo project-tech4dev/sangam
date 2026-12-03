@@ -90,7 +90,7 @@ async def test_no_choice_and_no_holder_adds_a_placeholder(monkeypatch):
 
 
 async def test_apply_writes_lines_clears_old_ones_and_refills_us_foundations(monkeypatch):
-    async def funder(_conn, p, chosen):
+    async def funder(_conn, p, chosen, _refs):
         return (chosen or 50), ("matched" if chosen else "added")
 
     monkeypatch.setattr(load, "_funder", funder)
@@ -153,7 +153,7 @@ async def test_main_second_pass_applies_the_decided_list(monkeypatch, tmp_path, 
     assert "lines written" in capsys.readouterr().out
 
 
-async def test_a_rerun_reuses_the_placeholder_of_a_publisher_with_no_iati_id():
-    pool = Pool({"source_name = %s AND registry_status = 'placeholder'": [{"id": 31}]})
-    assert await load._funder(pool.conn, publisher(None, "Some Ministry"), None) == (31, "matched")
+async def test_a_rerun_reuses_the_funder_that_holds_the_publishers_lines():
+    pool = Pool({"SELECT funder_id FROM funder_activity": [{"funder_id": 31}]})
+    assert await load._funder(pool.conn, publisher(None, "Some Ministry"), None, ["P-1"]) == (31, "matched")
     assert not pool.sent("INSERT INTO funders")

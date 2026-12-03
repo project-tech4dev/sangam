@@ -19,6 +19,7 @@ import argparse
 import asyncio
 import csv
 import json
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -122,7 +123,7 @@ def read_matches(path: Path, publishers: dict[str, Publisher]) -> dict[str, int 
     return decided
 
 
-async def _funder(conn: Any, p: Publisher, chosen: int | None) -> tuple[int, str]:
+async def _funder(conn: Any, p: Publisher, chosen: int | None, refs: Sequence[str] = ()) -> tuple[int, str]:
     """The funder for a publisher: the chosen one, with its IATI ID added, or a new placeholder."""
     if p.iati_org_id:
         holder = await (await conn.execute(
@@ -131,13 +132,12 @@ async def _funder(conn: Any, p: Publisher, chosen: int | None) -> tuple[int, str
             raise SystemExit(f"{p.name!r}: IATI ID {p.iati_org_id} is held by funder {holder['id']}, not {chosen}")
         if holder and chosen is None:
             chosen = holder["id"]  # a re-run: the funder this load created last time
-    elif chosen is None:
+    elif chosen is None and refs:
         earlier = await (await conn.execute(
-            "SELECT id FROM funders WHERE source_name = %s AND registry_status = 'placeholder' "
-            "AND lower(name) = lower(%s) AND NOT external_ids ? 'iati_org_id' ORDER BY id LIMIT 1",
-            (PUBLISHER_SOURCE_NAME, p.name))).fetchone()
+            "SELECT funder_id FROM funder_activity WHERE source_key = %s AND external_ref = ANY(%s) "
+            "ORDER BY funder_id LIMIT 1", (SOURCE_KEY, refs))).fetchone()
         if earlier:
-            chosen = earlier["id"]  # a re-run: the placeholder this load made for a publisher with no ID
+            chosen = earlier["funder_id"]  # a re-run: the funder that holds this publisher's lines from last time
     if chosen is not None:
         await conn.execute(
             "UPDATE funders SET funder_type = coalesce(funder_type, %s), "
@@ -163,8 +163,11 @@ async def apply(pool: Any, publishers: dict[str, Publisher], lines: list[Line], 
               "old IATI lines deleted": 0, "us_foundations": 0}
     async with pool.connection() as conn, conn.transaction():
         funder_ids = {}
+        refs: dict[str, list[str]] = {}
+        for ln in lines:
+            refs.setdefault(ln.publisher, []).append(ln.iati_id)
         for p in publishers.values():
-            funder_ids[p.key], what = await _funder(conn, p, decided[p.key])
+            funder_ids[p.key], what = await _funder(conn, p, decided[p.key], refs.get(p.key, []))
             counts[f"funders {what}"] += 1
         kept: list[int] = []
         async with conn.cursor() as cur:
