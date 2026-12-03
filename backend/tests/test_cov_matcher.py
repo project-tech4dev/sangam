@@ -53,7 +53,8 @@ async def test_a_name_never_joins_two_funders_with_different_eins(db):
     t = tag()
     held = await funder(db, f"Zz Gupta Family Foundation {t}", external_ids=Json({"ein": "54-2048512"}))
     other = await resolve_funder(db, f"The Zz Gupta Family Foundation {t}", external_ids={"ein": "36-4139351"})
-    assert other.entity_id is None and all(c["id"] != held for c in other.candidates)
+    # Never joined on its own, nor silently made a second funder: a person decides.
+    assert other.entity_id is None and other.candidates[0]["id"] == held
     same = await resolve_funder(db, f"Zz Gupta Family Foundation {t}", external_ids={"ein": "54-2048512"})
     assert (same.method, same.entity_id) == ("identifier", held)
     # A funder that holds no EIN still matches by name, as an IATI placeholder does.

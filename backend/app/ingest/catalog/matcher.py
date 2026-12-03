@@ -174,7 +174,8 @@ async def resolve_funder(
 
     A CIN hit must also look like the same organisation: filings attach to the parent (D7), so a
     foundation's research often carries its parent's CIN. Such a hit falls through to the name steps.
-    No step after the ids matches a funder registered under another number in the same registry.
+    No step after the ids resolves to a funder registered under another number in the same registry: such a funder
+    is only proposed, so a person decides (the Gates Foundation and its Trust file under two EINs).
     """
     ids = {key: value for key, value in (external_ids or {}).items() if value}
 
@@ -253,7 +254,6 @@ async def resolve_funder(
             "raw_score": round(float(r["score"]), 3),
         }
         for r in rows
-        if not await apart(r["id"])
     ]
     survivors = sorted(
         (c for c in candidates if c["score"] >= CORE_FLOOR), key=lambda c: -c["score"]
