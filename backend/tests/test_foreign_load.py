@@ -157,3 +157,5 @@ async def test_a_rerun_reuses_the_funder_that_holds_the_publishers_lines():
     pool = Pool({"SELECT DISTINCT f.id FROM funder_activity": [{"id": 31}]})
     assert await load._funder(pool.conn, publisher(None, "Some Ministry"), None, ["P-1"]) == (31, "matched")
     assert not pool.sent("INSERT INTO funders")
+    lookup = next(sql for sql, _ in pool.conn.writes if "SELECT DISTINCT f.id" in sql)
+    assert "lower(f.name) = lower(%s)" in lookup and "iati_org_id" not in lookup  # researched ones count too

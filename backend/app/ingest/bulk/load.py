@@ -136,7 +136,7 @@ async def _funder(conn: Any, p: Publisher, chosen: int | None, refs: Sequence[st
         earlier = await (await conn.execute(
             "SELECT DISTINCT f.id FROM funder_activity a JOIN funders f ON f.id = a.funder_id "
             "WHERE a.source_key = %s AND a.external_ref = ANY(%s) AND lower(f.name) = lower(%s) "
-            "AND NOT f.external_ids ? 'iati_org_id' ORDER BY f.id LIMIT 1", (SOURCE_KEY, refs, p.name))).fetchone()
+            "ORDER BY f.id LIMIT 1", (SOURCE_KEY, refs, p.name))).fetchone()
         if earlier:
             chosen = earlier["id"]  # a re-run: the same-name funder holding its lines, not one a person picked
     if chosen is not None:
