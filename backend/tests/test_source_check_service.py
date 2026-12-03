@@ -229,15 +229,15 @@ class TestUpdateRefused:
         state = SimpleNamespace(row={"id": 5, "slug": SLUG, "status": "complete", "entity_kind": "funder"},
                                 today=False)
         monkeypatch.setattr(delta, "load", lambda conn, slug: _value((state.row, [])))
-        monkeypatch.setattr(delta, "researched_today", lambda conn, slug: _value(state.today))
+        monkeypatch.setattr(delta, "today_is_another", lambda conn, entity: _value(state.today))
         return state
 
     async def test_an_update_that_can_be_saved_is_not_refused(self, entity):
         assert await service.update_refused(ScriptPool(ScriptConn()), SLUG) is None
 
-    async def test_researched_today_is_refused_up_front(self, entity):
+    async def test_today_saved_as_another_organisation_is_refused_up_front(self, entity):
         entity.today = True
-        assert "already researched today" in await service.update_refused(ScriptPool(ScriptConn()), SLUG)
+        assert "saved as another organisation" in await service.update_refused(ScriptPool(ScriptConn()), SLUG)
 
     async def test_no_research_or_research_that_found_nothing_is_refused(self, entity):
         entity.row = {**entity.row, "status": "not_found"}
@@ -252,7 +252,7 @@ class TestRefresh:
         state = SimpleNamespace(models=[], saved=[], reread=[], entity={"id": 5, "slug": SLUG, "entity_name": "Funder",
                                                                         "canonical_name": None, "summary": "s"})
         monkeypatch.setattr(delta, "load", lambda conn, slug: _value((state.entity, [])))
-        monkeypatch.setattr(delta, "researched_today", lambda conn, slug: _value(False))
+        monkeypatch.setattr(delta, "today_is_another", lambda conn, entity: _value(False))
 
         def resolve(spec):
             state.models.append(spec)
@@ -333,9 +333,9 @@ class TestRefresh:
         [(_sql, params)] = conn.sql("UPDATE source_checks")
         assert params == (service.READ_BY_UPDATE, RUN, [gap.url])
 
-    async def test_researched_today_asks_no_model(self, refresh, monkeypatch):
-        monkeypatch.setattr(delta, "researched_today", lambda conn, slug: _value(True))
-        assert await self.run() == (None, f"{SLUG}: no refresh: it was already researched today")
+    async def test_today_saved_as_another_organisation_asks_no_model(self, refresh, monkeypatch):
+        monkeypatch.setattr(delta, "today_is_another", lambda conn, entity: _value(True))
+        assert await self.run() == (None, f"{SLUG}: no refresh: today's research of it is another organisation")
         assert refresh.models == []
 
     async def test_no_row_to_carry_forward_asks_nothing(self, refresh):
