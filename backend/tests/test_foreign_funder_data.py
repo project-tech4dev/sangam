@@ -100,6 +100,7 @@ def test_only_a_grant_counts_as_money_in_india_and_a_year_of_iati_loans_leaves_r
     assert matching.INDIA_GRANTS in matching.ONE_SOURCE
     for sql in (profile_facts._INDIA_MONEY, profile_facts._PROJECT_COUNTS, profile_facts._PROJECTS):
         assert "IN ('grant', 'unknown')" not in sql
+    assert "fiscal_year is the year the source was read" in profile_facts._INDIA_MONEY
 
 
 def test_a_funders_inferred_themes_come_from_its_grants_not_its_loans():

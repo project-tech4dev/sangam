@@ -151,3 +151,9 @@ async def test_main_second_pass_applies_the_decided_list(monkeypatch, tmp_path, 
     monkeypatch.setattr(load, "read_matches", lambda *_a: {"XM-1": None})
     assert await load.main(Path("i"), Path("r"), tmp_path / "m.csv", write=True) == 0
     assert "lines written" in capsys.readouterr().out
+
+
+async def test_a_rerun_reuses_the_placeholder_of_a_publisher_with_no_iati_id():
+    pool = Pool({"source_name = %s AND registry_status = 'placeholder'": [{"id": 31}]})
+    assert await load._funder(pool.conn, publisher(None, "Some Ministry"), None) == (31, "matched")
+    assert not pool.sent("INSERT INTO funders")

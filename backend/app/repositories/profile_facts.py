@@ -10,6 +10,7 @@ from typing import Any
 
 from app.repositories.news_stories import SOCIAL
 from app.repositories.partner_groups import group_page
+from app.repositories.partner_lines import FY_IS_DATED
 from app.repositories.public_sql import (
     IDENTIFIERS,
     OPEN_CALL,
@@ -133,9 +134,9 @@ ORDER BY 3 NULLS LAST, a.fiscal_year, a.id
 
 # Money given in India, per year and source: grants (as filed with the IRS, or found by research) and IATI projects
 # that are India's alone or carry India's stated share. Loans, equity, projects of no stated type, worldwide totals and projects whose India
-# share is unknown are not counted, nor a research line that repeats a filed grant (duplicate_of). Sources are kept
-# apart: Gates files the same grants with the IRS and IATI.
-_INDIA_MONEY = """
+# share is unknown are not counted, nor a research line that repeats a filed grant (duplicate_of) or one with no real
+# year. Sources are kept apart: Gates files the same grants with the IRS and IATI.
+_INDIA_MONEY = f"""
 SELECT fiscal_year,
        CASE WHEN source_key = 'irs990pf' THEN 'irs' WHEN source_key = 'iati_d_portal' THEN 'iati' ELSE 'research' END
          AS source,
@@ -143,8 +144,8 @@ SELECT fiscal_year,
        CASE WHEN count(DISTINCT currency) = 1 AND bool_and(currency IS NOT NULL) THEN min(currency) END AS currency,
        CASE WHEN count(DISTINCT currency) = 1 AND bool_and(currency IS NOT NULL) THEN sum(amount_original) END
          AS amount_original
-FROM funder_activity
-WHERE funder_id = %(id)s AND is_public AND amount IS NOT NULL AND duplicate_of IS NULL
+FROM funder_activity a
+WHERE funder_id = %(id)s AND is_public AND amount IS NOT NULL AND duplicate_of IS NULL AND {FY_IS_DATED}
   AND coalesce(recipient_country, 'IN') = 'IN' AND coalesce(flow_type, 'grant') = 'grant'
   AND ((kind = 'partner' AND coalesce(amount_basis, 'india_only') IN ('india_only', 'india_share'))
        OR (kind = 'spend' AND source_key = 'iati_d_portal' AND amount_basis IN ('india_only', 'india_share')))

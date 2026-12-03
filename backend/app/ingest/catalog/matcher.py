@@ -151,9 +151,14 @@ def _same_organisation(name: str, held: str, aliases: list[str]) -> bool:
     return any(same(n) for n in (held, *aliases))
 
 
+# Registries that give one organisation one number. An IATI publisher can hold several org IDs, so it never splits.
+ONE_NUMBER_KEYS = frozenset({"ein", "uk_charity_no", "oscr_no", "rsin"})
+
+
 async def _registered_apart(conn: Any, funder_id: int, ids: dict[str, str]) -> bool:
-    """The funder holds another number in one of these registries: a different organisation with the same name, as
+    """The funder holds another number in a one-number registry: a different organisation with the same name, as
     three US foundations that each file as 'Gupta Family Foundation'."""
+    ids = {key: value for key, value in ids.items() if key in ONE_NUMBER_KEYS}
     if not ids:
         return False
     row = await (await conn.execute("SELECT external_ids FROM funders WHERE id = %s", (funder_id,))).fetchone()

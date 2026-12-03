@@ -131,6 +131,13 @@ async def _funder(conn: Any, p: Publisher, chosen: int | None) -> tuple[int, str
             raise SystemExit(f"{p.name!r}: IATI ID {p.iati_org_id} is held by funder {holder['id']}, not {chosen}")
         if holder and chosen is None:
             chosen = holder["id"]  # a re-run: the funder this load created last time
+    elif chosen is None:
+        earlier = await (await conn.execute(
+            "SELECT id FROM funders WHERE source_name = %s AND registry_status = 'placeholder' "
+            "AND lower(name) = lower(%s) AND NOT external_ids ? 'iati_org_id' ORDER BY id LIMIT 1",
+            (PUBLISHER_SOURCE_NAME, p.name))).fetchone()
+        if earlier:
+            chosen = earlier["id"]  # a re-run: the placeholder this load made for a publisher with no ID
     if chosen is not None:
         await conn.execute(
             "UPDATE funders SET funder_type = coalesce(funder_type, %s), "

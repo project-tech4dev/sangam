@@ -62,6 +62,13 @@ async def test_a_name_never_joins_two_funders_with_different_eins(db):
     assert (found.method, found.entity_id) == ("exact", bare)
 
 
+async def test_a_second_iati_org_id_does_not_split_a_funder(db):
+    t = tag()
+    held = await funder(db, f"Zz Legacy Ministry {t}", external_ids=Json({"iati_org_id": "XM-OLD-1"}))
+    found = await resolve_funder(db, f"Zz Legacy Ministry {t}", external_ids={"iati_org_id": "XM-NEW-1"})
+    assert (found.method, found.entity_id) == ("exact", held)
+
+
 async def test_a_name_two_funders_share_is_proposed_never_picked(db):
     t = tag()
     first = await funder(db, f"Zz Hewlett Family Foundation {t}", external_ids=Json({"ein": "11-1111111"}))

@@ -20,6 +20,8 @@ from app.matching.rules import (
 
 # Darpan's `sector` tags are left in place but never compared: the theme taxonomy replaced them.
 THEME_KINDS = ("domain", "theme", "sub_theme", "csr_sector")
+# A line's theme counts for a funder only at this share of its themed lines, as the inferred tags are kept.
+THEME_MIN_SHARE = 0.05
 # The eligibility document's sections a person must review; the statutory ones are the credential checks.
 BAR_SECTIONS = ("## Its own bar", "## Disqualifiers")
 
@@ -193,10 +195,21 @@ async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> li
         WHERE {where.format(col='ft.funder_id')}
         UNION
         SELECT a.funder_id, t.id, t.slug, t.label, t.kind
-        FROM funder_activity a, LATERAL (VALUES (a.domain_tag_id), (a.theme_tag_id), (a.csr_sector_id)) AS c(tag_id)
+        FROM funder_activity a, LATERAL (VALUES (a.domain_tag_id), (a.csr_sector_id)) AS c(tag_id)
         JOIN tags t ON t.id = c.tag_id
         WHERE coalesce(a.recipient_country, 'IN') = 'IN' AND coalesce(a.flow_type, 'grant') = 'grant'
-          AND {where.format(col='a.funder_id')}""", params):
+          AND {where.format(col='a.funder_id')}
+        UNION
+        SELECT s.funder_id, t.id, t.slug, t.label, t.kind
+        FROM (SELECT a.funder_id, a.theme_tag_id AS tag_id, count(*) AS n,
+                     sum(count(*)) OVER (PARTITION BY a.funder_id) AS themed
+              FROM funder_activity a
+              WHERE a.theme_tag_id IS NOT NULL AND coalesce(a.recipient_country, 'IN') = 'IN'
+                AND a.duplicate_of IS NULL AND coalesce(a.flow_type, 'grant') = 'grant'
+                AND {where.format(col='a.funder_id')}
+              GROUP BY 1, 2) s
+        JOIN tags t ON t.id = s.tag_id
+        WHERE s.n >= greatest(1, {THEME_MIN_SHARE} * s.themed)""", params):
         tag_rows[r["funder_id"]].append(r)
     labels = tax.labels()
     for fid, rows in tag_rows.items():
