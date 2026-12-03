@@ -148,6 +148,18 @@ async def _org(conn: Any, org_id: int, tax: Taxonomy) -> OrgProfile | None:
     return org
 
 
+# Money given in India: not a loan or an investment, not a worldwide total, not a line that repeats a filed grant
+# (0073; NULL on older lines, which are India's).
+INDIA_GRANTS = """coalesce(flow_type, 'grant') IN ('grant', 'unknown')
+          AND coalesce(amount_basis, 'india_only') IN ('india_only', 'india_share')
+          AND coalesce(recipient_country, 'IN') = 'IN' AND duplicate_of IS NULL"""
+# One source per funder and year: IATI's projects when it reported any, else what research found, never both.
+ONE_SOURCE = """(source_key = 'iati_d_portal' OR NOT EXISTS (
+          SELECT 1 FROM funder_activity i WHERE i.funder_id = funder_activity.funder_id
+             AND i.fiscal_year = funder_activity.fiscal_year AND i.kind = 'spend'
+             AND i.source_key = 'iati_d_portal' AND i.amount IS NOT NULL))"""
+
+
 async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> list[FunderProfile]:
     # NULL means every funder: one plan for both, so a shortlist costs the same six queries as one pair.
     ids = funder_ids
@@ -182,7 +194,7 @@ async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> li
         SELECT a.funder_id, t.id, t.slug, t.label, t.kind
         FROM funder_activity a, LATERAL (VALUES (a.domain_tag_id), (a.theme_tag_id), (a.csr_sector_id)) AS c(tag_id)
         JOIN tags t ON t.id = c.tag_id
-        WHERE {where.format(col='a.funder_id')}""", params):
+        WHERE coalesce(a.recipient_country, 'IN') = 'IN' AND {where.format(col='a.funder_id')}""", params):
         tag_rows[r["funder_id"]].append(r)
     labels = tax.labels()
     for fid, rows in tag_rows.items():
@@ -200,7 +212,8 @@ async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> li
     # What each spend line funds: a theme tag, else a clause; a domain-only line is not tagged.
     for r in await _rows(conn, f"""
         SELECT funder_id, amount, theme_tag_id, csr_sector_id FROM funder_activity
-        WHERE kind = 'spend' AND amount > 0 AND {where.format(col='funder_id')}""", params):
+        WHERE kind = 'spend' AND amount > 0 AND {INDIA_GRANTS} AND {ONE_SOURCE}
+          AND {where.format(col='funder_id')}""", params):
         f = funders.get(r["funder_id"])
         if f is None:
             continue
@@ -215,7 +228,7 @@ async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> li
     for r in await _rows(conn, f"""
         SELECT id, funder_id, fiscal_year FROM funder_activity
         WHERE kind IN ('spend', 'programme') AND amount IS NOT NULL AND fiscal_year IS NOT NULL
-          AND {where.format(col='funder_id')} ORDER BY id""", params):
+          AND {INDIA_GRANTS} AND {where.format(col='funder_id')} ORDER BY id""", params):
         if r["funder_id"] in funders:
             funders[r["funder_id"]].spend.append((r["id"], r["fiscal_year"]))
 

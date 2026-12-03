@@ -43,12 +43,15 @@ KEY = "funder_id, kind, fiscal_year, program_id, csr_sector_id, state_location_i
       "project_name, partner_name"
 UPSERT = f"""
 INSERT INTO funder_activity (funder_id, kind, fiscal_year, project_name, partner_name, amount, amount_original,
-  currency, is_ongoing, as_of, notes, source_key, source_name, source_url, fetched_at)
-VALUES (%s, 'spend', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+  currency, is_ongoing, as_of, notes, source_key, source_name, source_url, fetched_at, external_ref, flow_type,
+  amount_basis, india_share, recipient_country)
+VALUES (%s, 'spend', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'IN')
 ON CONFLICT ({KEY}) DO UPDATE SET
   amount = EXCLUDED.amount, amount_original = EXCLUDED.amount_original, currency = EXCLUDED.currency,
   is_ongoing = EXCLUDED.is_ongoing, as_of = EXCLUDED.as_of, notes = EXCLUDED.notes,
-  source_url = EXCLUDED.source_url, fetched_at = EXCLUDED.fetched_at
+  source_url = EXCLUDED.source_url, fetched_at = EXCLUDED.fetched_at, external_ref = EXCLUDED.external_ref,
+  flow_type = EXCLUDED.flow_type, amount_basis = EXCLUDED.amount_basis, india_share = EXCLUDED.india_share,
+  recipient_country = EXCLUDED.recipient_country
 WHERE funder_activity.source_key = '{SOURCE_KEY}'
 RETURNING id
 """
@@ -153,7 +156,8 @@ async def apply(pool: Any, publishers: dict[str, Publisher], lines: list[Line], 
             await cur.executemany(UPSERT, [
                 (funder_ids[ln.publisher], ln.fiscal_year, ln.project_name, ln.partner_name, ln.amount,
                  ln.amount_original, ln.currency, ln.is_ongoing, ln.as_of, ln.notes, SOURCE_KEY, SOURCE_NAME,
-                 ln.source_url, ln.fetched_at) for ln in lines
+                 ln.source_url, ln.fetched_at, ln.iati_id, ln.flow_type, ln.amount_basis, ln.india_share)
+                for ln in lines
             ], returning=True)
             while True:
                 if (r := await cur.fetchone()) is not None:

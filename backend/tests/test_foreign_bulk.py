@@ -41,6 +41,25 @@ class TestIndiaShare:
     def test_the_share_given_for_india(self):
         assert f.india_share("KE;IN;BD", "50;6;44") == pytest.approx(0.06)
 
+    @pytest.mark.parametrize(("codes", "pcts", "regions", "basis"), [
+        ("IN", "", "", ("india_only", None)),
+        ("IN", "100", "", ("india_only", None)),
+        ("IN", "", "100", ("share_unknown", None)),  # a region beside India: not all of it is India's
+        ("KE;IN", "75;25", "", ("india_share", 0.25)),
+        ("KE;IN", "", "", ("share_unknown", None)),
+        ("KE;IN", "75", "", ("share_unknown", None)),
+        ("KE;IN", "75;x", "", ("share_unknown", None)),
+    ])
+    def test_india_basis(self, codes, pcts, regions, basis):
+        assert f.india_basis(codes, pcts, regions) == basis
+
+    @pytest.mark.parametrize(("code", "flow"), [
+        ("110", "grant"), ("421", "loan"), ("510", "equity"), ("1100", "guarantee"), ("", "unknown"), ("4", "unknown"),
+        ("999", "unknown"),
+    ])
+    def test_flow_type(self, code, flow):
+        assert f.flow_type(code) == flow
+
     @pytest.mark.parametrize(("codes", "pcts"), [("IN", "100"), ("IN;KE", ""), ("IN;KE", "50"), ("KE;BD", "50;50"),
                                                  ("IN;KE", "x;50"), ("IN;KE", "100;0"), ("IN;KE", "0;100")])
     def test_no_usable_share_is_none(self, codes, pcts):
@@ -93,10 +112,14 @@ class TestProjectLine:
         assert ln.amount_original == 250_000
         assert "India share 25% of USD 1,000,000." in ln.notes
 
-    def test_several_countries_with_no_share_keep_the_whole_amount(self):
+    def test_several_countries_with_no_share_keep_no_amount(self):
         ln = f.project_line(activity(**{"recipient-country-code": "KE;IN;BD"}), "p", AT)
-        assert ln.amount_original == 1_000_000
-        assert "Covers 3 countries; no India share given" in ln.notes
+        assert (ln.amount, ln.amount_original, ln.currency, ln.amount_basis) == (None, None, None, "share_unknown")
+        assert "no amount is counted" in ln.notes and "Whole project: " in ln.notes
+
+    def test_india_alone_is_all_india(self):
+        ln = f.project_line(activity(), "p", AT)
+        assert (ln.amount_basis, ln.india_share, ln.flow_type) == ("india_only", None, "grant")
 
     def test_one_that_started_before_the_rates_is_filed_under_its_end_year(self):
         ln = f.project_line(activity(**{"start-actual": "2009-01-01", "end-planned": "2018-05-31"}), "p", AT)

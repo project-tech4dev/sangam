@@ -255,6 +255,27 @@ async def test_an_ngo_partner_line_never_overwrites_the_funders_amount(db):
     assert sorted(c.column for c in found) == ["amount", "source_url"]
 
 
+def _partner(name: str, amount: float) -> SimpleNamespace:
+    return rec(activity_kind="partner", fiscal_year="FY2023-24", project_name=None, partner_name=name,
+               partner_canonical=None, partner_kind=None, partner_csr1=None, outlay=None, amount=amount,
+               start_date=None, end_date=None, relationship_status=None, notes=None, source_type=None,
+               evidence_tier=None)
+
+
+async def test_a_research_line_says_so_and_never_rewrites_a_filed_grant(db):
+    fid = await funder(db, f"Zz Filer Ltd {tag()}")
+    await db.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name, amount, source_key, "
+                     "external_ref) VALUES (%s, 'partner', 'FY2023-24', 'Zz Filed', 100, 'irs990pf', 'x:1')", (fid,))
+    status, why = await writer_funder.write_partner(db, _partner("Zz Filed", 999.0), fid, program_id=None,
+                                                    document_id=None)
+    assert (status, why) == ("kept", {"reason": "the line is irs990pf's own"})
+    status, _ = await writer_funder.write_partner(db, _partner("Zz Found", 50.0), fid, program_id=None,
+                                                  document_id=None)
+    stored = {r["partner_name"]: (r["source_key"], float(r["amount"])) for r in await rows(
+        db, "SELECT partner_name, source_key, amount FROM funder_activity WHERE funder_id = %s", fid)}
+    assert status == "added" and stored == {"Zz Filed": ("irs990pf", 100.0), "Zz Found": ("research", 50.0)}
+
+
 async def test_tags_skip_an_invented_code_and_add_a_real_one_once(db):
     fid = await funder(db, f"Zz Tags Ltd {tag()}")
     tagged = SimpleNamespace(themes=["skilling", "not-a-code"], populations=[], lenses=[], tag_note="n")

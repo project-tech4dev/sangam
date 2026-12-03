@@ -37,6 +37,35 @@ ONGOING = {"2": True, "3": False, "4": False, "5": False}
 # the Government of India, so notes say which; the code list is iatistandard.org/en/iati-standard/203/codelists/financetype.
 FINANCE = {"1": "grant", "4": "loan", "5": "equity"}
 
+
+def flow_type(code: str) -> str:
+    """funder_activity.flow_type for an IATI finance-type code; a guarantee is 1100 in the 2.03 list."""
+    code = (code or "").strip()
+    if code == "1100":
+        return "guarantee"
+    return FINANCE.get(code[:1], "unknown") if len(code) in (3, 4) else "unknown"
+
+
+def india_basis(codes: str, percentages: str, region_percentages: str) -> tuple[str, float | None]:
+    """How much of a project is India's: ('india_only', None), ('india_share', fraction) or ('share_unknown', None).
+
+    India alone, with no region beside it, is all India's; otherwise only a stated percentage for India counts.
+    """
+    cs = [c.strip() for c in codes.split(";")]
+    if [c for c in cs if c] == ["IN"] and not region_percentages.strip():
+        return "india_only", None
+    ps = [p.strip() for p in percentages.split(";")] if percentages.strip() else []
+    if "IN" not in cs or len(ps) != len(cs):
+        return "share_unknown", None
+    try:
+        share = float(ps[cs.index("IN")]) / 100
+    except ValueError:
+        return "share_unknown", None
+    if share >= 1 and len([c for c in cs if c]) == 1 and not region_percentages.strip():
+        return "india_only", None
+    return ("india_share", share) if 0 < share < 1 else ("share_unknown", None)
+
+
 IRS_INDEX_URL = "https://apps.irs.gov/pub/epostcard/990/xml/{year}/index_{year}.csv"
 
 csv.field_size_limit(sys.maxsize)
@@ -61,7 +90,7 @@ class Line:
     project_name: str
     partner_name: str | None
     fiscal_year: str
-    amount: float
+    amount: float | None          # None when the project covers other countries and India's share is not given
     amount_original: float | None
     currency: str | None
     is_ongoing: bool | None
@@ -69,6 +98,9 @@ class Line:
     notes: str
     source_url: str
     fetched_at: datetime
+    flow_type: str = "unknown"
+    amount_basis: str = "india_only"
+    india_share: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -175,13 +207,15 @@ def project_line(row: dict[str, str], publisher: str, fetched_at: datetime) -> L
     else:
         notes.append("Finance type not given: may be a loan.")
     notes.append(f"Lifetime total {word}, as the funder reported it to IATI; not this year's spend.")
-    share = india_share(row["recipient-country-code"], row["recipient-country-percentage"])
-    if share is not None:
+    basis, share = india_basis(row["recipient-country-code"], row["recipient-country-percentage"],
+                               row.get("recipient-region-percentage", ""))
+    if basis == "india_share":
         notes.append(f"India share {share:.0%} of {_money(value, currency)}.")
         value *= share
-    elif ";" in row["recipient-country-code"]:
-        notes.append(f"Covers {row['recipient-country-code'].count(';') + 1} countries; no India share given, so the "
-                     "whole amount is shown.")
+    elif basis == "share_unknown":
+        countries = [c for c in row["recipient-country-code"].split(";") if c.strip()]
+        notes.append((f"Covers {len(countries)} countries" if countries else "No recipient country at project level")
+                     + f"; India's share is not given, so no amount is counted. Whole project: {_money(value, currency)}.")
     value = round(value, 2)
     partner_name, all_partners = partner(row.get("participating-org (Implementing)", ""))
     if all_partners:
@@ -190,12 +224,15 @@ def project_line(row: dict[str, str], publisher: str, fetched_at: datetime) -> L
         notes.append(f"Filed under the year it ended: it started {start}, before Sangam's rates begin.")
 
     inr, rate_note = fx.inr_for(value, currency, fy)  # has_rate checked the year, so never None here
-    if rate_note:
+    if rate_note and basis != "share_unknown":
         notes.append(f"{rate_note}.")
+    counted = basis != "share_unknown"
     return Line(
         publisher=publisher, iati_id=iati_id, project_name=row["title"].strip() or iati_id,
-        partner_name=partner_name, fiscal_year=fy, amount=inr,
-        amount_original=None if currency == "INR" else value, currency=None if currency == "INR" else currency,
+        partner_name=partner_name, fiscal_year=fy, amount=inr if counted else None,
+        amount_original=None if currency == "INR" or not counted else value,
+        currency=None if currency == "INR" or not counted else currency,
+        flow_type=flow_type(code), amount_basis=basis, india_share=round(share, 4) if basis == "india_share" else None,
         is_ongoing=ONGOING.get(row.get("activity-status-code", "")),
         as_of=f"{start} to {end}" if end else start, notes=" ".join(notes), source_url=d_portal(iati_id),
         fetched_at=fetched_at,

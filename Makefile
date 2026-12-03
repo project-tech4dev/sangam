@@ -1,4 +1,4 @@
-.PHONY: help up down logs wiki wiki-update wiki-fix wiki-preview seed locations-seed taxonomy-seed graph-seed match csr-funder-data pool-load pool-worker source-check calls-pull calls-match news-pull news-visibility news-seed smoke client-docs foreign-load staff-source db-clean db-reset db-backup db-upgrade \
+.PHONY: help up down logs wiki wiki-update wiki-fix wiki-preview seed locations-seed taxonomy-seed graph-seed match csr-funder-data foreign-funder-data pool-load pool-worker source-check calls-pull calls-match news-pull news-visibility news-seed smoke client-docs foreign-load staff-source db-clean db-reset db-backup db-upgrade \
         db-init-remote db-push-remote migrate migrate-status psql db-url checkpoint-sizes prune-checkpoints audit-review \
         dev-backend dev-frontend frontend-reinstall evals
 
@@ -138,6 +138,12 @@ csr-funder-data:  ## MCA CSR figures, activity themes, then Funder Match; STEPS=
 	$(COMPOSE) run --rm --no-deps $(if $(OUT),-v "$(abspath $(OUT)):/out") backend python -m app.ingest.funder_data.csr \
 		$(if $(STEPS),--steps $(STEPS)) $(if $(FUNDER),--funder $(FUNDER)) $(if $(ORG),--org $(ORG)) \
 		$(if $(OUT),--out /out) $(if $(APPLY),--apply)
+
+foreign-funder-data:  ## Foreign funders' India grants, yearly filings, IATI basis, themes, Match: DATA="<folder>" STEPS=irs,iati,themes,match FUNDER=<id,id>; dry run unless APPLY=1
+	@test "$(ENV)" = local || { echo 'foreign-funder-data runs with ENV=local only until the production plan is agreed.'; exit 2; }
+	@test -n "$(DATA)" || { echo 'usage: make foreign-funder-data DATA="<folder>" [STEPS=...] [FUNDER=id,id] [APPLY=1]'; exit 2; }
+	$(COMPOSE) run --rm --no-deps -v "$$(cd "$(DATA)" && pwd):/data:ro" backend python -m app.ingest.funder_data.foreign \
+		--data /data $(if $(STEPS),--steps $(STEPS)) $(if $(FUNDER),--funder $(FUNDER)) $(if $(APPLY),--apply)
 
 pool-load:  ## Load FILE=<funder_pool_load.csv> into funder_pool; safe to rerun, never resets a row's progress
 	$(if $(FILE),,$(error FILE is required: make pool-load FILE=/path/to/funder_pool_load.csv))

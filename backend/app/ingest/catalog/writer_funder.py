@@ -231,7 +231,12 @@ FUNDER_ACTIVITY_UPDATABLE = ("domain_tag_id", "theme_tag_id", "classified_by", "
                              "partner_csr1", "partner_kind", "outlay", "amount", "project_count",
                              "is_ongoing", "notes", "source_url", "source_name", "fetched_at", "as_of",
                              "start_date", "end_date", "relationship_status", "partner_org_id",
-                             "source_type", "evidence", "amount_original", "currency")
+                             "source_type", "evidence", "amount_original", "currency", "source_key")
+
+# A line a bulk file wrote holds the filing's own figure, so research never rewrites it (0073); a line research adds
+# says research wrote it, as a bulk line names its file.
+OFFICIAL_SOURCES = ("irs990pf", "iati_d_portal")
+RESEARCH_SOURCE = "research"
 
 
 FUNDER_LOCATION_KEY = ("funder_id", "location_id")
@@ -288,10 +293,14 @@ async def _write_activity(
     where = " AND ".join(f"{c} IS NOT DISTINCT FROM %s" for c in key)
     row = await (
         await conn.execute(
-            f"SELECT classification_confirmed, amount, classified_by FROM funder_activity WHERE {where}",
+            f"SELECT classification_confirmed, amount, classified_by, source_key FROM funder_activity WHERE {where}",
             tuple(key.values()),
         )
     ).fetchone()
+    if row and row["source_key"] in OFFICIAL_SOURCES:
+        return "kept", {"reason": f"the line is {row['source_key']}'s own"}
+    if row is None:
+        proposed = {**proposed, "source_key": RESEARCH_SOURCE}
     if row and row["classification_confirmed"]:
         proposed = {c: v for c, v in proposed.items() if c not in CLASSIFICATION}
     # A proposed NULL never erases, so the row as it will stand is the stored one under the proposal.

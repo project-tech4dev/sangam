@@ -1,6 +1,6 @@
-import type { FootprintState, Metric, StatedPlace } from "@/lib/api";
+import type { FootprintState, GranteePlace, Metric, StatedPlace } from "@/lib/api";
 import { titleCase } from "@/lib/format";
-import { Card, Empty, humanise, num, PTag, shortSource, SourceLink } from "./shared";
+import { Card, count, Empty, humanise, inr, num, PTag, shortSource, SourceLink } from "./shared";
 
 /* The latest year's project places, which the hero and the Reach tab both describe. */
 export function latestFootprint(footprint: FootprintState[]) {
@@ -85,9 +85,9 @@ function MetricTables({ metrics }: { metrics: Metric[] }) {
 }
 
 export function FunderReach({
-  metrics, footprint, stated,
+  metrics, footprint, stated, granteePlaces = [],
 }: {
-  metrics: Metric[]; footprint: FootprintState[]; stated: StatedPlace[];
+  metrics: Metric[]; footprint: FootprintState[]; stated: StatedPlace[]; granteePlaces?: GranteePlace[];
 }) {
   const latest = latestFootprint(footprint);
   const source = latest.rows.find((r) => r.source_url);
@@ -141,6 +141,27 @@ export function FunderReach({
           </>
         )}
       </Card>
+
+      {granteePlaces.length > 0 && (
+        <Card kicker="Where its grantees are based">
+          <p className="profile-sm muted">From the address on each grant: where a grantee is registered, not where its work runs.</p>
+          <div className="profile-grid">
+            {granteePlaces.map((g) => (
+              <div key={g.state ?? "unknown"} className="profile-line">
+                <div className="profile-row">
+                  <strong>{g.state ?? "State not known"}</strong>
+                  <span className="muted profile-sm">
+                    {count(g.grants, "grant")}{g.amount != null ? ` · ${inr(g.amount)}` : ""}
+                  </span>
+                </div>
+                {g.district_names.length > 0 && (
+                  <span className="muted profile-sm">{g.district_names.map((d) => titleCase(d)).join(", ")}</span>
+                )}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       <Card kicker="Where it says it works">
         {stated.length === 0 ? <Empty>No stated geography recorded yet.</Empty> : stated.map((s) => (
