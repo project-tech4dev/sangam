@@ -300,6 +300,14 @@ def _keys(f: dict[str, Any]) -> set[str]:
     return {name_key(str(n).replace("&", " and ")) for n in [f.get("name"), *(f.get("aliases") or [])] if n}
 
 
+def subject_identity(findings: list[dict[str, Any]], subject: tuple[str | None, ...]) -> list[dict[str, Any]]:
+    """The identity findings of the researched name itself, as merged_identity picks them."""
+    ranked = [f for f in findings if f.get("concept") == "identity"]
+    names = [name_key(n.replace("&", " and ")) for n in subject if n]
+    chosen = next((k for k in names if any(k in _keys(f) for f in ranked)), None)
+    return [f for f in ranked if chosen in _keys(f)]
+
+
 def merged_identity(
     findings: list[dict[str, Any]], concept: str, report: dict[str, Any] | None = None,
     subject: tuple[str | None, ...] = (),

@@ -138,3 +138,13 @@ class TestWikipedia:
     def test_held_at_promotion_too_so_old_rows_are_caught(self):
         _, held = source_guards.hold_at_promote([spend(source_url=WIKI)], "funder")
         assert "Wikipedia" in held[0]
+
+
+def test_the_subject_identity_is_the_one_the_researched_name_matches():
+    from app.ingest.catalog.promote_records import subject_identity
+    foundation = {"concept": "identity", "name": "X Foundation", "aliases": ["X CSR"]}
+    parent = {"concept": "identity", "name": "X Ltd"}
+    other = {"concept": "metric", "name": "X Foundation"}
+    assert subject_identity([parent, foundation, other], (None, "X CSR")) == [foundation]
+    assert subject_identity([parent], ("X Foundation",)) == []
+    assert subject_identity([foundation], (None, None)) == []

@@ -40,6 +40,7 @@ from app.ingest.catalog.promote_records import (
     org_from,
     settle,
     settle_identity,
+    subject_identity,
     unsettled,
     write_record_tags,
 )
@@ -422,7 +423,13 @@ async def _promote(conn: Any, row: dict[str, Any], asking: Gate | None = None) -
     name = row.get("canonical_name") or row.get("entity_name") or ""
     sites = await own_domains(conn, "funder", name) if row.get("entity_kind") == "funder" else []
     findings = classed(findings, sites)
+    stated = findings
     findings = guarded(report, findings, source_guards.hold_at_promote(findings, row.get("entity_kind")))
+    # With the funder's own identity held, a parent's identity would stand in for it and take its years.
+    names = (row.get("canonical_name"), row.get("entity_name"))
+    if row.get("entity_kind") != "org" and subject_identity(stated, names) and not subject_identity(findings, names):
+        report["reasons"].append("identity: the funder's own identity is held, so none is built from a related one")
+        findings = [f for f in findings if f["concept"] != "identity"]
 
     # An NGO is not a funder, and the two kinds reach different tables through
     # different resolvers. Nothing below this line is shared but the report.
