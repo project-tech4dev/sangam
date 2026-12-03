@@ -101,6 +101,33 @@ class TestProfile:
         assert scan.place_id(PLACES, "Assam", "Nowhere") is None
 
 
+class TestRead:
+    async def test_the_search_keeps_only_web_pages(self, monkeypatch):
+        class Tavily:
+            def __init__(self, **kw):
+                pass
+
+            async def ainvoke(self, query):
+                return {"results": [{"url": URL}, {"url": "javascript:alert(1)"}, "junk"]}
+
+        monkeypatch.setattr(scan, "TavilySearch", Tavily)
+        assert await scan.search("Example", "k") == [{"url": URL}]
+
+    async def test_a_reply_that_fails_the_schema_is_kept_field_by_field(self):
+        raw = AIMessage("", tool_calls=[{"name": "Scan", "id": "r1", "args": {
+            "is_this_funder": True, "funder_type": "not-a-type", "canonical_name": "Example Foundation"}}])
+
+        class Model:
+            def with_structured_output(self, schema, **kw):
+                return SimpleNamespace(ainvoke=self.reply)
+
+            async def reply(self, messages):
+                return {"parsed": None, "raw": raw}
+
+        out = await scan.read(Model(), "Example", [{"url": URL, "raw_content": "text"}])
+        assert out.is_this_funder and out.canonical_name == "Example Foundation" and out.funder_type is None
+
+
 class TestLenient:
     def test_one_bad_place_drops_itself_not_the_read(self):
         out = scan.lenient({"is_this_funder": True, "funder_type": "private_foundation",
@@ -120,7 +147,7 @@ def _tool_env(monkeypatch, *, may_run=True, held=None, prior=None, today=0, read
     async def _load(pool, org_id, ids, **kw):
         return OrgProfile(id=9, name="KABIL", location_ids={11}, themes=TAX.themes([2])), [], PLACES
 
-    async def _recent(pool, slugs):
+    async def _recent(pool, slugs, reason):
         return prior
 
     async def _today(pool, reason):
@@ -134,7 +161,7 @@ def _tool_env(monkeypatch, *, may_run=True, held=None, prior=None, today=0, read
         return read or _scan()
 
     async def _save(pool, research, slug, user):
-        calls.saved.append(slug)
+        calls.saved.append((slug, research.status))
         return 1
 
     async def _taxonomy(pool, **kw):
@@ -167,12 +194,13 @@ class TestTool:
         out = await _run()
         assert "QUICK SCAN" in out and "judged on" in out and "source: funder.example.org" in out
         assert "[funder:0]" not in out
-        assert calls.saved == ["example-foundation"]
+        assert calls.saved == [("example-foundation", "partial")]
 
     async def test_a_recent_brief_is_reused_with_no_search(self, monkeypatch):
         found = scan.findings("Example", _scan(), {URL})
         calls = _tool_env(monkeypatch, prior={"findings": found, "canonical_name": "Example Foundation",
-                                              "entity_name": "Example", "researched_on": date(2026, 12, 1)})
+                                              "entity_name": "Example", "researched_on": date(2026, 12, 1),
+                                              "status": "partial"})
         out = await _run()
         assert calls.searched == 0 and not calls.saved and "01 Dec 2026" in out
 
@@ -185,12 +213,22 @@ class TestTool:
         ({"may_run": False}, "Example", "refused"),
         ({}, "https://evil.example", "refused"),
         ({"today": 5}, "Example", "used up"),
-        ({"read": _scan(is_this_funder=False)}, "Example", "different organisation"),
+        ({"prior": {"status": "wrong_entity"}}, "Example", "today found no usable facts"),
     ])
     async def test_it_refuses_without_searching(self, monkeypatch, env, name, says):
         calls = _tool_env(monkeypatch, **env)
         out = await _run(name)
-        assert says in out and not calls.saved
+        assert says in out and not calls.saved and calls.searched == 0
+
+    @pytest.mark.parametrize("read, status, says", [
+        (_scan(is_this_funder=False), "wrong_entity", "different organisation"),
+        (_scan(identity=None, grant_min=None, grant_max=None, places=[], eligibility=None), "not_found",
+         "found none of the facts"),
+    ])
+    async def test_a_search_that_finds_nothing_still_counts_toward_the_cap(self, monkeypatch, read, status, says):
+        calls = _tool_env(monkeypatch, read=read)
+        out = await _run("Example")
+        assert says in out and calls.saved == [("example", status)]
 
     async def test_it_never_raises(self, monkeypatch):
         _tool_env(monkeypatch)

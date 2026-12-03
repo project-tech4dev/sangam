@@ -25,17 +25,20 @@ async def held_funder(pool: AsyncConnectionPool, name: str) -> dict[str, Any] | 
     return {**row, "method": match.method} if row else None
 
 
-async def recent_brief(pool: AsyncConnectionPool, slugs: list[str]) -> dict[str, Any] | None:
+async def recent_brief(pool: AsyncConnectionPool, slugs: list[str], reason: str) -> dict[str, Any] | None:
+    """A recent brief with findings, or today's quick scan that found none, so a retry does not search again."""
     async with pool.connection() as conn:
         return await (await conn.execute(
-            """SELECT id, entity_name, canonical_name, findings, researched_on, stopped_reason
+            """SELECT id, entity_name, canonical_name, findings, researched_on, status
                  FROM entity_research
-                WHERE slug = ANY(%s) AND entity_kind = 'funder' AND status IN ('complete', 'partial')
-                  AND researched_on >= current_date - %s
-                ORDER BY researched_on DESC, id DESC LIMIT 1""", (slugs, REUSE_DAYS))).fetchone()
+                WHERE slug = ANY(%s) AND entity_kind = 'funder'
+                  AND ((status IN ('complete', 'partial') AND researched_on >= current_date - %s)
+                       OR (stopped_reason = %s AND researched_on = current_date))
+                ORDER BY researched_on DESC, id DESC LIMIT 1""", (slugs, REUSE_DAYS, reason))).fetchone()
 
 
 async def scans_today(pool: AsyncConnectionPool, reason: str) -> int:
+    """Every search today leaves a row, found or not, so this counts the searches the cap bounds."""
     async with pool.connection() as conn:
         row = await (await conn.execute(
             "SELECT count(*) AS n FROM entity_research WHERE researched_on = current_date AND stopped_reason = %s",

@@ -210,7 +210,10 @@ async def quick_scan_funder(funder_name: str, org_id: int) -> str:
         org, _, places = await matching.load(pool, org_id, [], timeout_ms=settings.sql_timeout_ms)
         if org is None:
             return f"quick_scan_funder failed: no organisation with id {org_id}"
-        prior = await quick_scan.recent_brief(pool, [scan.slug(funder_name)])
+        prior = await quick_scan.recent_brief(pool, [scan.slug(funder_name)], scan.QUICK_SCAN)
+        if prior and prior["status"] not in ("complete", "partial"):
+            return (f"quick_scan_funder: a quick scan of {funder_name!r} today found no usable facts. "
+                    "Ask the user for the funder's full name.")
         if prior:
             found, name = prior["findings"] or [], prior["canonical_name"] or prior["entity_name"]
             origin = f"a research brief saved on {prior['researched_on']:%d %b %Y}, reused with no new search"
@@ -220,16 +223,18 @@ async def quick_scan_funder(funder_name: str, org_id: int) -> str:
             if not settings.tavily_api_key:
                 return "quick_scan_funder failed: web search is not configured here."
             results = await scan.search(funder_name, settings.tavily_api_key)
-            if not results:
-                return f"quick_scan_funder: a web search for {funder_name!r} found nothing to read."
-            read = await scan.read(resolve_model(settings.utility_model), funder_name, results)
-            if not read.is_this_funder:
-                return (f"quick_scan_funder: the pages found are about a different organisation, not "
-                        f"{funder_name!r}. Ask the user for the funder's full name.")
             urls = [r["url"] for r in results]
-            found, name = scan.findings(funder_name, read, set(urls)), read.canonical_name or funder_name
+            read = await scan.read(resolve_model(settings.utility_model), funder_name, results) if results else None
+            found = scan.findings(funder_name, read, set(urls)) if read and read.is_this_funder else []
             if not found:
-                return f"quick_scan_funder: the pages found for {funder_name!r} state none of the facts a fit needs."
+                status = "wrong_entity" if read and not read.is_this_funder else "not_found"
+                if missed := scan.brief(funder_name, read, [], urls, status=status):
+                    await quick_scan.save_brief(pool, missed, scan.slug(funder_name), user)
+                if status == "wrong_entity":
+                    return (f"quick_scan_funder: the pages found are about a different organisation, not "
+                            f"{funder_name!r}. Ask the user for the funder's full name.")
+                return f"quick_scan_funder: a web search for {funder_name!r} found none of the facts a fit needs."
+            name = read.canonical_name or funder_name
             if research := scan.brief(funder_name, read, found, urls):
                 await quick_scan.save_brief(pool, research, scan.slug(name), user)
             origin = "one web search today, not yet checked by a person"

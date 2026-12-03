@@ -171,14 +171,17 @@ def findings(name: str, scan: Scan, sources: set[str]) -> list[dict[str, Any]]:
     return kept
 
 
-def brief(name: str, scan: Scan, found: list[dict[str, Any]], sources: list[str]) -> EntityResearch | None:
-    """A partial brief like a researcher's that stopped early: every concept not looked for is a not_reached gap."""
+def brief(name: str, scan: Scan | None, found: list[dict[str, Any]], sources: list[str],
+          status: str = "partial") -> EntityResearch | None:
+    """A partial brief like a researcher's that stopped early; a scan that found nothing is kept too, for the cap."""
+    shown = (scan and scan.canonical_name) or name
     try:
         research = EntityResearch(
-            entity_name=name, canonical_name=scan.canonical_name, entity_kind="funder", website=scan.website,
-            status="partial", stopped_reason=QUICK_SCAN, findings=found, sources_read=sources,
-            summary=f"A quick scan of {scan.canonical_name or name} from one web search, run from Ask.")
-        research.gaps.extend(Gap.model_validate(g) for h in unanswered(research) for g in h.gaps())
+            entity_name=name, canonical_name=scan and scan.canonical_name, entity_kind="funder",
+            website=scan and scan.website, status=status, stopped_reason=QUICK_SCAN, findings=found,
+            sources_read=sources, summary=f"A quick scan of {shown} from one web search, run from Ask.")
+        if status == "partial":
+            research.gaps.extend(Gap.model_validate(g) for h in unanswered(research) for g in h.gaps())
         return research
     except (ValidationError, ValueError) as exc:
         log.info("quick scan brief not kept: %s", exc)
