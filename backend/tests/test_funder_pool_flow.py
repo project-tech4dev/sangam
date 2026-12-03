@@ -129,7 +129,7 @@ class TestProcess:
         raise AssertionError("researched a funder that Sangam already has")
 
     async def test_a_funder_already_in_sangam_is_skipped(self, conn, monkeypatch):
-        async def resolve(c, name, cin=None, website=None):
+        async def resolve(c, name, cin=None, website=None, external_ids=None):
             assert website == "acme.org"
             return Match("website", entity_id=5)
 
@@ -137,6 +137,15 @@ class TestProcess:
         row = _row(signals={"website": "acme.org"})
         assert await job.process(FakePool(conn), row, self._no_research) == ("skipped", None)
         assert conn.ran("UPDATE funder_pool SET ingest_status")[0][0] == "skipped"
+
+    async def test_a_us_foundation_is_matched_by_its_ein(self, conn, monkeypatch):
+        async def resolve(c, name, cin=None, website=None, external_ids=None):
+            assert external_ids == {"ein": "54-2048512"}
+            return Match("identifier", entity_id=5)
+
+        monkeypatch.setattr(job, "resolve_funder", resolve)
+        row = _row(signals={"ein": "54-2048512"})
+        assert await job.process(FakePool(conn), row, self._no_research) == ("skipped", None)
 
     @pytest.mark.parametrize(("signals", "stub", "researched"), [
         ({"research_existing": True}, True, True),     # a placeholder this row was loaded to fill
@@ -150,7 +159,7 @@ class TestProcess:
                                             "status": "complete", "auto_save": {"outcome": "saved"},
                                             "resolved_funder_id": 5, "cin": None}]})
 
-        async def resolve(c, name, cin=None, website=None):
+        async def resolve(c, name, cin=None, website=None, external_ids=None):
             return Match("exact", entity_id=5)
 
         async def research(row):
@@ -161,7 +170,7 @@ class TestProcess:
         assert status == ("done" if researched else "skipped")
 
     async def test_a_close_name_goes_to_review_not_research(self, conn, monkeypatch):
-        async def resolve(c, name, cin=None, website=None):
+        async def resolve(c, name, cin=None, website=None, external_ids=None):
             return Match("trigram", score=0.8, candidates=[{"id": 3}])
 
         monkeypatch.setattr(job, "resolve_funder", resolve)
@@ -171,7 +180,7 @@ class TestProcess:
 
     @pytest.fixture
     def unmatched(self, monkeypatch):
-        async def resolve(c, name, cin=None, website=None):
+        async def resolve(c, name, cin=None, website=None, external_ids=None):
             return Match("none")
 
         async def no_holder(c, cin):
@@ -224,7 +233,7 @@ class TestProcess:
         assert status == "needs_review" and "[funder:4]" in error
 
     async def test_a_rejected_close_name_is_researched(self, conn, monkeypatch, unmatched):
-        async def resolve(c, name, cin=None, website=None):
+        async def resolve(c, name, cin=None, website=None, external_ids=None):
             return Match("trigram", score=0.8, candidates=[{"id": 3}])
 
         monkeypatch.setattr(job, "resolve_funder", resolve)
@@ -239,7 +248,7 @@ class TestProcess:
         assert not conn.ran("INSERT INTO resolution_queue")
 
     async def test_an_accepted_close_name_is_skipped_with_its_funder(self, conn, monkeypatch):
-        async def resolve(c, name, cin=None, website=None):
+        async def resolve(c, name, cin=None, website=None, external_ids=None):
             return Match("trigram", score=0.8, candidates=[{"id": 3}])
 
         monkeypatch.setattr(job, "resolve_funder", resolve)
@@ -248,7 +257,7 @@ class TestProcess:
         assert conn.ran("UPDATE funder_pool SET ingest_status")[0][1] == 3
 
     async def test_a_pending_close_name_is_not_queued_twice_but_waits(self, conn, monkeypatch):
-        async def resolve(c, name, cin=None, website=None):
+        async def resolve(c, name, cin=None, website=None, external_ids=None):
             return Match("trigram", score=0.8, candidates=[])
 
         monkeypatch.setattr(job, "resolve_funder", resolve)
@@ -309,7 +318,7 @@ class TestProcess:
         """A close name to funders 3 and 4; returns the verdicts the model gives, by funder id."""
         answers: dict[int, str] = {}
 
-        async def resolve(c, name, cin=None, website=None):
+        async def resolve(c, name, cin=None, website=None, external_ids=None):
             return Match("trigram", score=0.8, candidates=[{"id": 3}, {"id": 4}])
 
         async def stored(c, table, entity_id):

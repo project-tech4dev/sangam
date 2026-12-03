@@ -101,7 +101,9 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
     async with pool.connection() as conn:
         run_id = await queue.start_run(conn, row)
         website = (row["signals"] or {}).get("website")
-        match = await resolve_funder(conn, row["name"], cin=row["cin"], website=website)
+        ein = (row["signals"] or {}).get("ein")
+        match = await resolve_funder(conn, row["name"], cin=row["cin"], website=website,
+                                     external_ids={"ein": ein} if ein else None)
         if match.resolved and not await fills_stub(conn, row, match.entity_id):
             await record_item(conn, run_id, SOURCE, "funder", "matched", subject=row["name"], target_table="funders",
                               target_id=str(match.entity_id), match_method=method(match.method))

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from psycopg.types.json import Json
 
 from app.ingest.catalog.matcher import resolve_funder, resolve_org
 from tests.test_cov_promote import funder, org, tag
@@ -46,6 +47,19 @@ async def test_a_company_and_its_foundation_sharing_a_site_do_not_merge(db):
     await funder(db, f"Qq Sitey Industries {t}", website=f"https://qq-sitey-{t}.example.org")
     found = await resolve_funder(db, f"Zz Unrelated Welfare Trust {tag()}", website=f"https://qq-sitey-{t}.example.org")
     assert found.method != "website"
+
+
+async def test_a_name_never_joins_two_funders_with_different_eins(db):
+    t = tag()
+    held = await funder(db, f"Zz Gupta Family Foundation {t}", external_ids=Json({"ein": "54-2048512"}))
+    other = await resolve_funder(db, f"The Zz Gupta Family Foundation {t}", external_ids={"ein": "36-4139351"})
+    assert other.entity_id is None and all(c["id"] != held for c in other.candidates)
+    same = await resolve_funder(db, f"Zz Gupta Family Foundation {t}", external_ids={"ein": "54-2048512"})
+    assert (same.method, same.entity_id) == ("identifier", held)
+    # A funder that holds no EIN still matches by name, as an IATI placeholder does.
+    bare = await funder(db, f"Zz Hewlett Placeholder {t}", external_ids=Json({"iati_org_id": "US-EIN-941655673"}))
+    found = await resolve_funder(db, f"Zz Hewlett Placeholder {t}", external_ids={"ein": "94-1655673"})
+    assert (found.method, found.entity_id) == ("exact", bare)
 
 
 async def test_a_resembling_funder_is_proposed_not_resolved(db):
