@@ -10,6 +10,7 @@ from psycopg.errors import InsufficientPrivilege
 from psycopg.rows import dict_row
 
 from app.matching.rubric import RUBRIC_VERSION
+from app.repositories import funder_matches
 from app.repositories.funder_matches import insert_run
 from tests.conftest import DSN
 
@@ -112,3 +113,16 @@ async def test_make_match_saves_with_no_runner(world):
         """SELECT m.run_by FROM funder_matches m JOIN funder_match_details d ON d.match_id = m.id
             WHERE m.run_id = %s""", (run_id,))).fetchall()
     assert [r["run_by"] for r in saved] == [None, None, None]
+
+
+async def test_a_run_bigger_than_one_batch_keeps_every_detail_with_its_row(world, monkeypatch):
+    conn, org, _, funders = world
+    monkeypatch.setattr(funder_matches, "BATCH", 2)
+    run_id = uuid4()
+    await insert_run(_OwnerPool(conn), org, run_id, None, RUBRIC_VERSION, _rows(funders))
+    saved = await (await conn.execute(
+        """SELECT m.funder_id, d.detail->>'funder' AS detail_for, m.run_at
+             FROM funder_matches m JOIN funder_match_details d ON d.match_id = m.id
+            WHERE m.run_id = %s ORDER BY m.funder_id""", (run_id,))).fetchall()
+    assert [(r["funder_id"], int(r["detail_for"])) for r in saved] == [(f, f) for f in funders]
+    assert len({r["run_at"] for r in saved}) == 1
