@@ -309,20 +309,25 @@ def subject_identity(findings: list[dict[str, Any]], subject: tuple[str | None, 
 
 
 def linked_identities(findings: list[dict[str, Any]], subject: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The identity findings tied to `subject` by parent_name, above or below it at any depth."""
+    """The identity findings above `subject` (its parents) or below it (its arms) by parent_name, at any depth."""
     def parent(f: dict[str, Any]) -> str | None:
         return name_key(str(f["parent_name"]).replace("&", " and ")) if f.get("parent_name") else None
 
     others = [f for f in findings if f.get("concept") == "identity" and all(f is not m for m in subject)]
-    found: list[dict[str, Any]] = []
-    todo = list(subject)
-    while todo:
-        f = todo.pop()
-        new = [g for g in others if all(g is not x for x in found)
-               and (parent(f) in _keys(g) or (parent(g) is not None and parent(g) in _keys(f)))]
-        found += new
-        todo += new
-    return found
+
+    def reach(linked: Any) -> list[dict[str, Any]]:
+        found: list[dict[str, Any]] = []
+        todo = list(subject)
+        while todo:
+            f = todo.pop()
+            new = [g for g in others if all(g is not x for x in found) and linked(f, g)]
+            found += new
+            todo += new
+        return found
+
+    up = reach(lambda f, g: parent(f) is not None and parent(f) not in _keys(f) and parent(f) in _keys(g))
+    down = reach(lambda f, g: parent(g) is not None and parent(g) not in _keys(g) and parent(g) in _keys(f))
+    return up + [f for f in down if all(f is not x for x in up)]
 
 
 def merged_identity(

@@ -159,3 +159,5 @@ def test_only_identities_linked_by_parent_name_follow_a_held_subject():
     unrelated = {"concept": "identity", "name": "X Foundation Trust"}
     found = linked_identities([parent, grand, arm, unrelated], [held])
     assert {f["name"] for f in found} == {"X Ltd", "X Holdings", "X Foundation India"}
+    sibling = {"concept": "identity", "name": "X CSR Foundation", "parent_name": "X Ltd"}
+    assert linked_identities([parent, sibling], [held]) == [parent]
