@@ -1,4 +1,6 @@
-"""make source-check REFRESH=1: what changed becomes a delta, saved as today's research row for a person to review."""
+"""make source-check REFRESH=1: what changed becomes a delta, saved as today's research row for a person to review.
+
+A research saved earlier the same day takes the delta in: one day holds one row, as a same-day Scout top-up merges."""
 
 from __future__ import annotations
 
@@ -45,7 +47,12 @@ ENTITY_SQL = """
      LIMIT 1
 """
 CARRY_SQL = "SELECT id, url FROM source_snapshots WHERE id = ANY(%s)"
-TODAY_SQL = "SELECT 1 FROM entity_research WHERE slug = %s AND researched_on = current_date"
+TODAY_SQL = "SELECT id FROM entity_research WHERE slug = %s AND researched_on = current_date"
+# Locked for the save: a Scout save to today's row while the model ran must be merged over, not overwritten.
+TODAY_LOCK_SQL = """
+    SELECT id, summary, findings, not_found, sources_read, gaps, supersedes, snapshot_ids
+      FROM entity_research WHERE slug = %s AND researched_on = current_date FOR UPDATE
+"""
 INSERT_SQL = """
     INSERT INTO entity_research (
         entity_name, canonical_name, entity_kind, slug, website, status, stopped_reason, summary, findings,
@@ -53,6 +60,14 @@ INSERT_SQL = """
         researched_by, resolved_org_id, resolved_funder_id)
     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s::jsonb, %s, %s::jsonb, %s, %s,
             %s::jsonb, %s, %s, %s)
+    RETURNING id
+"""
+# Today's row takes the delta in place; its owner, kind and resolved entity stay its own.
+MERGE_SQL = """
+    UPDATE entity_research
+       SET summary = %s, findings = %s::jsonb, not_found = %s, sources_read = %s, fact_count = %s,
+           schema_version = %s, gaps = %s::jsonb, snapshot_ids = %s, supersedes = %s::jsonb, researched_at = now()
+     WHERE id = %s
     RETURNING id
 """
 
@@ -145,8 +160,10 @@ def cannot_refresh(entity: dict[str, Any]) -> str | None:
     return None
 
 
-async def researched_today(conn: Any, slug: str) -> bool:
-    return await (await conn.execute(TODAY_SQL, (slug,))).fetchone() is not None
+async def today_is_another(conn: Any, entity: dict[str, Any]) -> bool:
+    """Today's row is not the research the refresh builds on (a wrong_entity save), so the delta has nowhere to go."""
+    row = await (await conn.execute(TODAY_SQL, (entity["slug"],))).fetchone()
+    return row is not None and row["id"] != entity.get("id")
 
 
 def facts_by_url(rows: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
@@ -402,9 +419,13 @@ def apply(delta: Delta, srcs: list[Source], open_gaps: tuple[OpenGap, ...] = (),
 async def save_row(conn: Any, entity: dict[str, Any], applied: Applied, delta: Delta, context: Context,
                    snapshot_ids: list[int], sources_read: list[str],
                    held_years: dict[str, set[str]] | None = None) -> int | None:
-    """Today's row, carrying the newest row's frame forward; None when the entity was already researched today."""
-    if await researched_today(conn, entity["slug"]):  # the race guard; _refresh asked before paying for a model
+    """Today's row, carrying the newest row's frame forward, or the newest row itself with the delta merged in when it
+    is today's; None when today's row is another research (the race guard; _refresh asked before paying for a model)."""
+    today = await (await conn.execute(TODAY_LOCK_SQL, (entity["slug"],))).fetchone()
+    if today is not None and today["id"] != entity.get("id"):
         return None
+    if today is not None:
+        entity = {**entity, **today}  # what is stored now, not what was read before the model ran
     found = {f.get("concept") for f in applied.findings}
     # A gap closes only when a saved finding fills it, its year and field included, not on the model's word alone.
     claimed = set(delta.gaps_closed) & set(context.gaps)
@@ -425,6 +446,8 @@ async def save_row(conn: Any, entity: dict[str, Any], applied: Applied, delta: D
         if entity.get("snapshot_ids") else []
     snapshot_ids = [*snapshot_ids, *(r["id"] for r in kept
                                      if canonical_url(r["url"]) not in reread and r["id"] not in snapshot_ids)]
+    if today is not None:
+        return await _merge_today(conn, entity, applied, summary, found, gaps, snapshot_ids, sources_read)
     row = await (await conn.execute(INSERT_SQL, (
         entity["entity_name"], entity.get("canonical_name"), entity["entity_kind"], entity["slug"],
         entity.get("website"), entity.get("status") or "complete", reason, summary, json.dumps(findings),
@@ -435,6 +458,23 @@ async def save_row(conn: Any, entity: dict[str, Any], applied: Applied, delta: D
     ))).fetchone()
     return row["id"]
 
+
+async def _merge_today(conn: Any, entity: dict[str, Any], applied: Applied, summary: str, found: set[Any],
+                       gaps: list[dict[str, Any]], snapshot_ids: list[int], sources_read: list[str]) -> int:
+    """Today's findings with the delta laid over them as a later row would be: what it replaced or removed goes, the
+    rest stands. Private ones stay as they were, never offered to the delta."""
+    own = _list(entity.get("findings"))
+    private = [f for f in own if is_private_source(f.get("source_url"))]
+    public = [f for f in own if not is_private_source(f.get("source_url"))]
+    findings = [*brief.merge_findings([{"findings": public}, {"findings": applied.findings,
+                                                               "supersedes": applied.supersedes}]), *private]
+    row = await (await conn.execute(MERGE_SQL, (
+        summary, json.dumps(findings), [c for c in entity.get("not_found") or [] if c not in found],
+        list(dict.fromkeys([*(entity.get("sources_read") or []), *sources_read])), len(findings), SCHEMA_VERSION,
+        json.dumps(gaps), snapshot_ids, json.dumps([*_list(entity.get("supersedes")), *applied.supersedes]),
+        entity["id"],
+    ))).fetchone()
+    return row["id"]
 
 
 def _still_open(gap: dict[str, Any], claimed: set[str], findings: list[dict[str, Any]],
@@ -476,7 +516,7 @@ def describe(slug: str, applied: Applied, row_id: int | None, problems: list[str
     elif row_id:
         head = f"{slug}: refresh saved as entity_research #{row_id} ({counts}); it waits in Review & save"
     else:
-        head = f"{slug}: refresh not saved: it was already researched today ({counts})"
+        head = f"{slug}: refresh not saved: today's research of it is another organisation ({counts})"
     lines = [head]
     lines += [f"  reviewer: {p}" for p in problems]
     lines += [f"  refused: {r}" for r in applied.refused]

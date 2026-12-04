@@ -415,10 +415,52 @@ class TestSaveRow:
         assert params == ([77, 78], 5) and "snapshot_ids" in sql
         await delta.note_reread(ScriptConn(), 5, [])  # nothing read, nothing written
 
-    async def test_a_row_already_saved_today_is_left_alone(self):
-        conn = ScriptConn([("researched_on = current_date", {"?column?": 1})])
-        assert await delta.save_row(conn, self.ENTITY, delta.Applied(), answer(), CONTEXT, [], []) is None
-        assert conn.sql("INSERT INTO entity_research") == []
+    async def test_another_row_saved_today_is_left_alone(self):
+        conn = ScriptConn([("researched_on = current_date", {"id": 7})])
+        assert await delta.save_row(conn, {**self.ENTITY, "id": 5}, delta.Applied(), answer(), CONTEXT, [], []) is None
+        assert conn.sql("INSERT INTO entity_research") == [] and conn.sql("UPDATE entity_research") == []
+
+    async def test_todays_row_takes_the_delta_in_and_keeps_what_it_did_not_touch(self):
+        """Researched earlier today, the NGO's row keeps its findings; the delta's replace, remove or add to them."""
+        kept = {**OLD, "name": "Programmes team", "email": "a@x.org", "evidence": "Write to a@x.org.",
+                "source_url": "https://funder.example/contact"}
+        private = {**OLD, "source_url": staff_sources.source_url("grants.xlsx")}
+        entity = {**self.ENTITY, "id": 5, "findings": [OLD, kept, private], "sources_read": [URL, "https://a"],
+                  "supersedes": [{"key": ["x"], "source_url": "https://old"}]}
+        conn = ScriptConn([("researched_on = current_date", {"id": 5}), ("UPDATE entity_research", {"id": 5})])
+        applied = delta.Applied(findings=[self.APPLY], supersedes=[brief.superseded(OLD, updated=True)])
+        row_id = await delta.save_row(conn, entity, applied, answer(gaps_closed=["rfp.how_to_apply"]), CONTEXT,
+                                      [55], [URL, LEAD.url])
+        assert row_id == 5 and conn.sql("INSERT INTO entity_research") == []
+        [(sql, p)] = conn.sql("UPDATE entity_research")
+        assert "researched_at = now()" in sql and p[-1] == 5
+        findings = json.loads(p[1])
+        assert OLD not in findings and self.APPLY in findings and kept in findings and private in findings
+        assert p[4] == len(findings) == 3
+        assert p[3] == [URL, "https://a", LEAD.url]  # what it read before, then what the refresh added
+        assert json.loads(p[6]) == [{"concept": "csr_year"}]
+        assert json.loads(p[8]) == [*entity["supersedes"], brief.superseded(OLD, updated=True)]
+
+    async def test_a_save_to_todays_row_during_the_refresh_is_kept(self):
+        """The row is re-read under lock: a Scout save made while the model ran is merged over, not erased."""
+        late = {**OLD, "name": "Late team", "email": "late@x.org", "evidence": "Write to late@x.org.",
+                "source_url": "https://funder.example/late"}
+        entity = {**self.ENTITY, "id": 5, "findings": [OLD], "sources_read": [URL]}
+        stored = {"id": 5, "summary": "s", "findings": [OLD, late], "not_found": [], "sources_read": [URL, "https://late"],
+                  "gaps": [], "supersedes": [], "snapshot_ids": []}
+        conn = ScriptConn([("FOR UPDATE", stored), ("UPDATE entity_research", {"id": 5})])
+        await delta.save_row(conn, entity, delta.Applied(findings=[self.APPLY]), answer(), CONTEXT, [], [LEAD.url])
+        [(_sql, p)] = conn.sql("UPDATE entity_research")
+        assert late in json.loads(p[1]) and self.APPLY in json.loads(p[1])
+        assert p[3] == [URL, "https://late", LEAD.url]
+
+    async def test_a_removed_fact_leaves_todays_row(self):
+        entity = {**self.ENTITY, "id": 5, "findings": [OLD]}
+        conn = ScriptConn([("researched_on = current_date", {"id": 5}), ("UPDATE entity_research", {"id": 5})])
+        await delta.save_row(conn, entity, delta.Applied(supersedes=[brief.superseded(OLD)]), answer(), CONTEXT,
+                             [], [URL])
+        [(_sql, p)] = conn.sql("UPDATE entity_research")
+        assert json.loads(p[1]) == [] and p[4] == 0
 
     async def test_load_reads_the_newest_row_and_every_row(self, monkeypatch):
         async def rows_for(conn, slug):
@@ -431,7 +473,7 @@ class TestSaveRow:
 
 @pytest.mark.parametrize(("row_id", "head"), [
     (91, f"{SLUG}: refresh saved as entity_research #91 (1 kept · 0 updated · 0 removed · 1 added); it waits"),
-    (None, f"{SLUG}: refresh not saved: it was already researched today"),
+    (None, f"{SLUG}: refresh not saved: today's research of it is another organisation"),
 ])
 def test_describe(row_id, head):
     out = delta.describe(SLUG, delta.Applied(kept=1, added=1, refused=["add x: its sentence is not on y"]),
