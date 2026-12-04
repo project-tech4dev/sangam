@@ -114,7 +114,7 @@ class TestReadPage:
     async def test_the_tool_passes_the_drafts_slug_and_works_without_one(self, monkeypatch):
         seen = []
 
-        async def read(url, subject):
+        async def read(url, subject=None, *run):
             seen.append(subject)
             return "text"
 

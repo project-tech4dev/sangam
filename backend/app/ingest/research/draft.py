@@ -36,6 +36,9 @@ class Draft:
     record: dict[str, Any] | None = None
     # The saved research this run tops up, from research_goals: only its pages answer ALREADY READ.
     slug: str | None = None
+    # Hosts that answered 403 and URLs that timed out in this run: not asked again by it.
+    refused_hosts: set[str] = field(default_factory=set)
+    timed_out_urls: set[str] = field(default_factory=set)
 
 
 # One per launched researcher; ChosenSources opens it beside snapshots.collecting().

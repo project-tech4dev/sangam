@@ -170,6 +170,24 @@ def _note_timeout(got: Fetched) -> None:
         _TIMEOUTS.setdefault(_host(got.url), []).append(time.monotonic())
 
 
+def _run_refusal(url: str, refused_hosts: set[str] | None, timed_out: set[str] | None) -> str | None:
+    """Why this run will not ask again: a 403 closes the host for the run, a timeout only its URL."""
+    if refused_hosts is not None and (host := _host(url)) in refused_hosts:
+        return (f"ERROR: {host} refused this run (HTTP 403), so {url} was not requested. Don't retry it; "
+                "look for another copy (a filing, a search excerpt, the Internet Archive) or record a blocked gap.")
+    if timed_out is not None and url in timed_out:
+        return (f"ERROR: {url} already timed out in this run, so it was not requested again. Look for another "
+                "copy or record a blocked gap.")
+    return None
+
+
+def _note_run(got: Fetched, refused_hosts: set[str] | None, timed_out: set[str] | None) -> None:
+    if got.status == 403 and refused_hosts is not None:
+        refused_hosts.add(_host(got.final_url or got.url))  # the host that answered, after any redirect
+    if got.timed_out and timed_out is not None:
+        timed_out.add(got.url)
+
+
 def _slow_reply(url: str, host: str) -> str:
     return (f"ERROR: {host} timed out {SLOW_AFTER} times in the last hour, so {url} was not requested. "
             "Find the fact on another source, or record a gap that names this one.")
@@ -211,12 +229,17 @@ async def _gone_reply(url: str, status: int) -> str:
     return f"{reply}\n\n{links}" if links else reply
 
 
-async def read_page_text(url: str, subject: str | None = None) -> str:
-    """`subject` is the slug of the saved research a Scout top-up builds on; a page it read is not sent again."""
+async def read_page_text(url: str, subject: str | None = None, refused_hosts: set[str] | None = None,
+                         timed_out: set[str] | None = None) -> str:
+    """`subject` is the slug of the saved research a Scout top-up builds on; a page it read is not sent again.
+    `refused_hosts` and `timed_out` are the run's own, filled here so it does not ask a refusing source twice."""
+    if refused := _run_refusal(canonical_url(url), refused_hosts, timed_out):
+        return refused
     if host := slow_host(canonical_url(url)):
         return _slow_reply(canonical_url(url), host)
     page = await fetch_page(url, links=True)
     _note_timeout(page)
+    _note_run(page, refused_hosts, timed_out)
     url = page.url
     if page.refused:
         return page.refused
@@ -308,17 +331,22 @@ async def download(url: str, filename: str | None, directory: Path | None = None
     except _Stop as stop:
         return Fetched(url, refused=stop.reply)
     except httpx.HTTPStatusError as exc:
-        return Fetched(url, status=exc.response.status_code, error=f"{type(exc).__name__}: {exc}")
+        return Fetched(url, final_url=str(exc.response.url), status=exc.response.status_code,
+                       error=f"{type(exc).__name__}: {exc}")
     except httpx.HTTPError as exc:
         return Fetched(url, error=f"{type(exc).__name__}: {exc}", timed_out=isinstance(exc, httpx.TimeoutException))
     return Fetched(url, final_url=final_url, status=200, content_type=content_type, path=destination, size=size)
 
 
-async def fetch_document_file(url: str, filename: str | None, subject: str | None = None) -> str:
+async def fetch_document_file(url: str, filename: str | None, subject: str | None = None,
+                              refused_hosts: set[str] | None = None, timed_out: set[str] | None = None) -> str:
+    if refused := _run_refusal(canonical_url(url), refused_hosts, timed_out):
+        return refused
     if host := slow_host(canonical_url(url)):
         return _slow_reply(canonical_url(url), host)
     got = await download(url, filename)
     _note_timeout(got)
+    _note_run(got, refused_hosts, timed_out)
     url = got.url
     if got.refused:
         return got.refused

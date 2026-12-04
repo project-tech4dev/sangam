@@ -58,12 +58,18 @@ class Coverage:
         return [c for line in self.lines for c in line.cells]
 
 
+# When only field-level gaps explain a cell, the strongest reason wins rather than the first recorded.
+_FIELD_GAP_ORDER = ("blocked", "not_stated", "not_reached")
+
+
 def _gap_for(gaps: list[dict[str, Any]], concept: str, year: str | None) -> dict[str, Any] | None:
-    # A field-level gap describes a found concept, so it never explains a missing cell.
-    for g in gaps:
-        if g.get("concept") == concept and not g.get("field") and g.get("fiscal_year") in (year, None):
-            return g
-    return None
+    """Called only for a cell with no findings: a concept-level gap first, else its field-level gaps."""
+    mine = [g for g in gaps if g.get("concept") == concept and g.get("fiscal_year") in (year, None)]
+    whole = next((g for g in mine if not g.get("field")), None)
+    if whole:
+        return whole
+    fields = [g for g in mine if g.get("reason") in _FIELD_GAP_ORDER]
+    return min(fields, key=lambda g: _FIELD_GAP_ORDER.index(g["reason"]), default=None)
 
 
 def _held_count(held: list[str], concept: str) -> int:

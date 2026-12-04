@@ -35,7 +35,7 @@ class TestCompute:
         assert lines["csr_year"].extra_years == ["FY2019-20"]
         assert {x.status for x in lines["csr_spend"].cells} == {"not_attempted"}
         assert lines["csr_spend"].cells[0].detail == "ran out"
-        assert lines["identity"].cells[0].status == "not_attempted"  # a field gap never explains a missing cell
+        assert lines["identity"].cells[0].status == "not_stated"  # nothing found, so its field gap explains it
         assert lines["rfp"].cells[0].status == "not_written" and lines["rfp"].cells[0].detail == "no catalog writer"
         assert lines["partner"].held == 2
         assert lines["program"].untagged == ["Swasthya"] and lines["program"].programmes == 2
@@ -47,6 +47,24 @@ class TestCompute:
         assert c.kind == "unknown" and c.entity == "x" and not c.write_checked
         assert by_concept(c)["contact"].cells[0].status == "not_stated"
         assert len(c.lines) == len(cov.CONCEPTS)
+
+    def test_field_gaps_explain_a_concept_with_no_findings(self):
+        row = {"entity_kind": "funder", "findings": [], "gaps": [
+            {"concept": "csr_spend", "field": "amount", "reason": "not_stated", "detail": "silent"},
+            {"concept": "csr_spend", "field": "partner_name", "reason": "blocked", "detail": "edelweissarc.in 403"},
+            {"concept": "csr_year", "fiscal_year": "FY2023-24", "field": "total_spent", "reason": "blocked",
+             "detail": "403"},
+        ]}
+        lines = by_concept(cov.compute(row, years=["FY2024-25", "FY2023-24"]))
+        assert {(c.status, c.detail) for c in lines["csr_spend"].cells} == {("blocked", "edelweissarc.in 403")}
+        assert [c.status for c in lines["csr_year"].cells] == ["not_attempted", "blocked"]
+
+    def test_a_concept_level_gap_beats_a_field_gap(self):
+        row = {"entity_kind": "funder", "findings": [], "gaps": [
+            {"concept": "rfp", "field": "deadline", "reason": "blocked", "detail": "403"},
+            {"concept": "rfp", "reason": "not_stated", "detail": "no open call"},
+        ]}
+        assert by_concept(cov.compute(row, years=["FY2024-25"]))["rfp"].cells[0].status == "not_stated"
 
     def test_default_years(self):
         assert cov.compute({"entity_kind": "org"}).years == sorted(cov.recent_fiscal_years(), reverse=True)
