@@ -78,6 +78,38 @@ async def test_a_save_is_logged_and_undone(db, monkeypatch):
     assert await undo.delete_research(db, SLUG) == 1
 
 
+async def test_a_pool_row_waiting_on_the_research_is_done_by_the_save_and_waits_again_after_undo(db, monkeypatch):
+    staff = await _staff(db)
+    await _research(db)
+    await db.execute(
+        "INSERT INTO funder_pool (pool_funder_id, category, name, ingest_status, research_slug) "
+        "VALUES ('zz-undo-test', 'indian_csr', 'Zz Undo Test Foundation', 'not_saved', %s)", (SLUG,))
+    pool_row = "SELECT ingest_status, funder_id FROM funder_pool WHERE pool_funder_id = 'zz-undo-test'"
+    promo = await _save(db, monkeypatch, staff)
+    saved = await (await db.execute(pool_row)).fetchone()
+    assert saved["ingest_status"] == "done" and saved["funder_id"]
+    await undo.undo(db, promo["id"], staff.user_id)
+    assert await (await db.execute(pool_row)).fetchone() == {"ingest_status": "not_saved", "funder_id": None}
+
+
+async def test_undoing_a_save_that_merged_into_a_funder_puts_its_pool_row_back(db):
+    staff = await _staff(db)
+    funder = await (await db.execute("SELECT id, website FROM funders ORDER BY id LIMIT 1")).fetchone()
+    if funder is None:
+        pytest.skip("no funder seeded")
+    await db.execute(
+        "INSERT INTO funder_pool (pool_funder_id, category, name, ingest_status, funder_id, research_slug) "
+        "VALUES ('zz-undo-merge', 'indian_csr', 'Zz Undo Merge Foundation', 'done', %s, 'zz-undo-merge')",
+        (funder["id"],))
+    promotion = await undo.start(db, None, "zz-undo-merge", staff.user_id)
+    await db.execute("UPDATE funders SET website = 'https://merged.example.org' WHERE id = %s", (funder["id"],))
+    assert await undo.finish(db, promotion)
+    await undo.undo(db, promotion, staff.user_id)
+    row = await (await db.execute(
+        "SELECT ingest_status, funder_id FROM funder_pool WHERE pool_funder_id = 'zz-undo-merge'")).fetchone()
+    assert row == {"ingest_status": "not_saved", "funder_id": None}
+
+
 async def test_a_row_changed_since_refuses_the_whole_undo(db, monkeypatch):
     staff = await _staff(db)
     await _research(db)
