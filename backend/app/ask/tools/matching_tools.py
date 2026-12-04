@@ -248,7 +248,7 @@ async def quick_scan_funder(funder_name: str, org_id: int) -> str:
             name = read.canonical_name or funder_name
             if research := scan.brief(funder_name, read, found, urls):
                 await quick_scan.save_brief(pool, research, scan.slug(name), user)
-            origin = "one web search today, not yet checked by a person"
+            origin = "two web searches today, not yet checked by a person"
         tax = await matching.taxonomy(pool, timeout_ms=settings.sql_timeout_ms)
         funder, unplaced = scan.profile(name, found, tax, places)
         scored = NO_ROW.sub("", render(compare(org, [funder], places, shortlist=False), shortlist=False))

@@ -269,6 +269,8 @@ def profile(name: str, found: list[dict[str, Any]], tax: Any, places: Places) ->
 
 def place_id(places: Places, state: str, district: str | None) -> int | None:
     """A state, or a district within it, already in the locations table; a scan never adds a place."""
+    if state.strip().lower() == "india" and not district:
+        return next((loc.id for loc in places.by_id.values() if loc.kind == "country" and loc.name == "India"), None)
     canonical = canonical_state(state)
     state_id = next((loc.id for loc in places.by_id.values()
                      if loc.kind == "state" and canonical and loc.name.lower() == canonical.lower()), None)

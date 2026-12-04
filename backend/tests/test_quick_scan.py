@@ -130,6 +130,7 @@ class TestProfile:
         assert scan.place_id(PLACES, "assam", None) == 10
         assert scan.place_id(PLACES, "Assam", "Kamrup District") == 11
         assert scan.place_id(PLACES, "Assam", "Nowhere") is None
+        assert scan.place_id(PLACES, "India", None) == 1
 
 
 class TestRead:
