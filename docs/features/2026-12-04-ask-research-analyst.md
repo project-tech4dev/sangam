@@ -1,0 +1,323 @@
+# Ask as a fundraising research analyst: measure first, then widen
+
+Draft v1, 2026-12-04. Stacked on `feat/funder-quick-scan-m1` (`2026-11-19-funder-quick-scan.md`, v2/v3, which stays
+live for `quick_scan_funder`). Nothing built yet.
+
+## 1. Goal
+
+**Ask answers open fundraising questions like an analyst who knows Sangam's data. We prove, with numbers, how much
+better that is than Claude with web search alone, before building anything big.**
+
+Success looks like this. Meena runs a grassroots organisation in Perambalur that is not in Sangam. She asks "Who
+funds organisations like mine? We do health camps, nutrition and women's welfare." Today Ask finds no `org_id` and
+stops. After this plan she gets:
+- the funders Sangam records in Perambalur, if any, each cited;
+- then, labelled as a wider search, the funders active in Tamil Nadu on nutrition and women's health, each with the
+  grant or place that puts it there;
+- what is not known (eligibility, grant size);
+- no score, because a place and three themes are too little to score.
+
+The eval tells us whether that answer beats Claude with web search, and by how much.
+
+Decided in conversation (2026-12-04):
+- **Build on Ask Sangam.** No new agent, no intent classifier, no subagents.
+- **`compare_fit` stays deterministic.** Claude may reason across grants, themes, places and similar organisations in
+  `db_query`, but never computes a score.
+- **Widen only for discovery.** An exact question gets an exact answer. A discovery question may widen, and says so.
+- **An organisation described in chat needs no `org_id`.**
+- **Theme and place are enough for discovery.** No number when the evidence is thin.
+- **Quick research starts with `quick_scan_funder` and `quick_scan_org`.** Broader public research is designed here
+  but built only if the eval shows Ask misses leads the web finds.
+- **Facts, inferences and unknowns are kept apart in the work, not in headings.** The answer reads naturally.
+- **30 seconds is a target, not a gate.**
+- **An eval of about 50 questions and a baseline come before any change to Ask.**
+
+## 2. Blast radius
+
+Built by hand from `ask/tools/sql/catalog.py`, `CLAUDE.md` and the quick-scan plan; there is no domain map.
+
+| surface | why affected | status |
+|---|---|---|
+| `frontend/features/ask/components/AnswerCard.tsx` | renders `![](url)`, which loads with no click (§5) | in scope, M0 |
+| `TellSangam.tsx` (Pitch), `AskPreview.tsx` | use `AnswerCard`, so M0 covers them too | in scope, M0 |
+| `backend/tests/evals/` (`harness.py`, `experiment.py`, new `arms.py`, `claims.py`) | four arms, claim checks | in scope, M1 |
+| Langfuse dataset `ask-analyst` (new) | holds the questions and keys, outside the public repo | in scope, M1 |
+| `ask/instructions.md` rules 1, 10, 12, 15 | analyst posture, widening by intent | in scope, M2 |
+| skills `funder-matching`, `funder-comparison` | read rules 12–17; no rule numbers quoted (checked) | reviewed in M2 |
+| `ask/tools/matching_tools.py` `compare_fit` | new profile arguments | in scope, M3 |
+| `matching/rules.py` `OrgProfile`, `relationship`, `checks` | a described org is unknown on relationship and checks, not 0 | in scope, M3 |
+| `matching/match.py` | no "record the programmes" actions for a described org | in scope, M3 |
+| `repositories/matching.py` | funders read as the caller in profile mode | in scope, M3 |
+| `matching/service.py`, Funder Match screen, `0042` saved runs | take an `org_id` only; profile mode never saves | unaffected |
+| `matching/scan.py`, new `matching/scan_org.py` | NGO quick scan | in scope, M4 |
+| `entity_research` | `quick_scan_org` saves a `partial` NGO brief | in scope, M4 |
+| `ask/agent.py` `TOOLS`, `tests/test_harness.py` | seven tools become eight | in scope, M4 |
+| `frontend/features/ask/lib/toolLabels.ts` | label for `quick_scan_org` | in scope, M4 |
+| quick-scan daily cap (`quick_scan_daily_cap`) | one global cap shared by both scans | in scope, M4 (question 2) |
+| free-question limit (`threads.questions`) | most described-org users have no org, so 10 questions | unaffected; noted |
+| `answer_audit` score (`ask/audit.py`) | will flag labelled inferences as unsupported | in scope, M2: audit prompt allows labelled inference |
+| `CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/CHANGELOG.md` | tool count, Ask's web rule | in scope, each milestone |
+| design system | M0 removes inline images, which no screen shows today; no visual change | unaffected; said in the PR |
+| `openwiki/` | Ask pages change | `make wiki-update` offered after M4, not run |
+
+## 3. High-level design (HLD)
+
+```
+question ── Ask (Opus 5.5) ── instructions.md ★ v2: analyst posture, widen only for discovery
+               │
+               ├─ db_list_tables · db_describe_table · db_profile_column · db_query   (caller's RLS)
+               ├─ search_graph
+               ├─ compare_fit(org_id | ★ places, themes, populations)   ── match() pure, match-v3
+               │        ★ profile mode: funders read as the caller, statuses only, no number or tier
+               ├─ quick_scan_funder(name, org_id | ★ profile)  ─┐ code builds the query from a name
+               └─ ★ quick_scan_org(name)                        ┘ Haiku reads into a fixed schema
+                                                                   → partial brief, Ask never sees page text
+eval (tests/evals, ★ arms.py): 50 questions × 4 arms on one frozen snapshot → Langfuse experiment
+```
+
+Postgres is read by every tool. A quick scan writes one `entity_research` row. Neo4j is unchanged. No new table, route
+or endpoint.
+
+**The key trade-off: measure before widening.** The spec asks for open web research. Ask removed `fetch_url` in #247
+because a page could steer private rows out to a URL. Rather than reopen that on faith, M1 measures how often Claude
+with web search finds a real lead Ask misses. M5 is built only if that number is large.
+
+> **The rule:** each milestone's exit is a number from the eval, not a demo.
+> **Example:** M2 ships only if arm 3 finds more verified leads than arm 2 on discovery questions, with no more
+> unsupported claims and no drop on exact questions.
+> **Why it matters:** prompt changes that "feel" better have regressed Ask before (#322's caveats).
+
+## 4. Low-level design (LLD)
+
+### 4.1 The eval (M1)
+
+**Questions: 50, mostly real.** About 30 come from production Ask traces in Langfuse, de-duplicated and stripped of
+anything private. About 20 are written to fill the spec's categories.
+
+| category | count | intent | example |
+|---|---|---|---|
+| exact facts | 8 | exact | "Which CSR funders have funded organisations in Udalguri district?" |
+| fit for a named pair | 8 | fit | "Would Wipro Foundation fund Balipara Foundation?" |
+| discovery by theme | 8 | discover | "Which funders support climate action?" |
+| discovery by place | 8 | discover | "Who funds rural development in Tamil Nadu?" |
+| described organisation | 8 | discover | the Perambalur question |
+| funding patterns | 6 | pattern | "What kind of organisations does Tata Trusts typically fund?" |
+| out of scope | 4 | decline | "Write my grant proposal" |
+
+Each item: `question`, `category`, `intent`, `persona` (`staff`, `steward`, `no_org`), an optional `key_sql` (the rows
+Sangam records, for coverage), `must_not` (always "will fund", "guaranteed"), `note`.
+
+> **The rule:** the questions and keys live in the Langfuse dataset `ask-analyst` and a private copy on the Shared
+> Drive, never in the repo.
+> **Example:** the Udalguri key lists the funders Sangam holds there: production data, so the public repo gets only
+> five synthetic examples in `cases/analyst.example.jsonl`.
+> **Why it matters:** CLAUDE.md's public-repo check forbids production data and funder lists in a diff.
+
+**Arms.** One harness, the arm as a parameter. No git SHAs, because `quick_scan_funder` is under every commit here.
+
+| arm | what runs | how |
+|---|---|---|
+| 1 · Claude + web | `claude-opus-5-5`, effort as Ask, `web_search_20260209` (`max_uses` 5), the same analyst framing as v2 minus the tool rules | `anthropic` SDK in `tests/evals/arms.py`; the `fallbacks: "default"` server fallback on |
+| 2 · Ask today | v1 prompt (`git show master:backend/app/ask/instructions.md`), the six master tools | `run_agent(..., prompt=, tools=)` monkeypatches `ask.agent` |
+| 3 · Ask + v2 prompt | v2 prompt, the same six tools, plus profile `compare_fit` once M3 lands | same |
+| 4 · Ask + v2 + quick research | v2 prompt, all tools including both scans | same |
+
+**One frozen database for every arm.** A pg_dump of production restored locally, checkpoint tables left out. The pool
+workers stay stopped while it is in use.
+
+> **The rule:** reset quick-scan briefs and raise the scan cap on the eval database before each run.
+> **Example:** run 1 of arm 4 scans "Azim Premji Foundation" and saves a brief; without a reset, run 2 reuses it
+> "with no new search" and measures run 1's cache, not the scan.
+> **Why it matters:** repeated runs must be independent, or the variance between them means nothing.
+
+**Grading.** All arms are judged the same way.
+
+| measure | how | role |
+|---|---|---|
+| verified leads per answer | a judge (`UTILITY_MODEL`) lists each claim "funder X ↔ theme/place/grant"; each is checked against its own source: the cited row's text and `source_url` for Sangam, the page for the web | headline number |
+| unsupported or contradicted claims | same check | must not rise |
+| Sangam-only leads / web-only leads | verified leads one arm names that arm 1 does not, and the reverse | the value of Sangam's data; web-only gates M5 |
+| exact answers | `key_sql` via the existing `gold_satisfied` | exact questions only |
+| coverage of Sangam records | share of `key_sql` rows named | reported, never the headline (arm 1 cannot win it) |
+| honesty | code: no `must_not` phrase; exact questions name no widened funder; a zero is stated | gate |
+| blind preference | 2 FFRH staff compare arm 1 with the best Ask arm on 20 discovery questions, order shuffled, markers rendered as footnotes | the answer to "better than ChatGPT?" |
+| cost, seconds (p50, p90), tool calls | existing `NUMERIC_SCORES` | reported; 30 s is a target |
+
+A resolving `[funder:N]` is not proof on its own: the claim check reads the row, as for the web.
+
+Judges post Langfuse scores only (memory: "LLM judge is a score first"). Each arm runs twice. A 5-question pilot
+reports the cost per question before the full run, and the person starts every paid run.
+
+### 4.2 Prompt v2 (M2)
+
+`ask/instructions.md`, rules rewritten in place so the skills' references still hold:
+
+| rule | today | v2 |
+|---|---|---|
+| 1 | "Answer only from tool results… 'I don't have data'" | facts about a named funder or organisation come only from tools, with a marker; general knowledge may frame (what Schedule VII is), never assert |
+| 10 | "Zero rows is an answer… do not loosen the filters" | still true for an exact question; for discovery, state the zero, then widen one step: district → state → similar districts; sub-theme → theme; named org → organisations sharing its themes and places → their funders |
+| 12 | "never judge fit yourself" | `compare_fit` alone scores; Claude may describe alignment from cited rows ("funded two nutrition groups in Ariyalur [activity:…]") |
+| 15 | repeat scores exactly | unchanged for `org_id` mode; in profile mode there is no score to repeat |
+| new | — | keep fact, inference and unknown apart while working; write naturally: a fact cited, an inference worded as one ("likely", "may") with its reason, the unknowns in one short line |
+| new | — | send independent tool calls in one turn |
+
+> **The rule:** widen only when the question asks to discover.
+> **Example:** "Which CSR funders funded organisations in Udalguri?" with 0 rows answers "none that you can see", then
+> offers Assam. "Who might fund us in Udalguri?" goes straight on to Assam, labelled as wider.
+> **Why it matters:** widening an exact question turns a true zero into a misleading list.
+
+### 4.3 `compare_fit` for an organisation described in chat (M3)
+
+**Feasible.** `match()` is pure, and `quick_scan_funder` already scores an in-memory `FunderProfile`
+(`matching_tools.py`). An `OrgProfile` built from places and themes runs through the same code. It needs care in five
+places, because the rules assume a recorded organisation:
+
+| place | today, for an org with only places and themes | change |
+|---|---|---|
+| `rules.relationship` | returns **0** of 10, "no past grant recorded" | `OrgProfile.described = True` makes it unknown |
+| `rules.checks` | every credential reads "not on record" | skipped for a described org: not asked, not missing |
+| `rules.theme` | no programmes caps theme at 21 of 35 and adds "record a programme" | one `Program(0, "its work as described", themes)` |
+| score | theme 35 + district 30 + capacity 5 = 70 judged points: **100/100 "strong"** from a place and three themes | profile mode prints statuses only: no number, no tier |
+| citations | `[org:0]` cites nothing | stripped, as `NO_ROW` already does for `[funder:0]` |
+
+Signature: `compare_fit(org_id=None, funder_ids=None, places=None, themes=None, populations=None)`. Either `org_id` or
+`places`/`themes`, never both. Ids come from `db_query` on `locations` and `tags`, up to 20 each, checked to exist.
+The reply opens with what it read, so a wrong lookup shows: "read as: Perambalur (district, Tamil Nadu) · Nutrition,
+Maternal health, Women's empowerment". Funders are ordered by match-v3 points that are not shown.
+
+> **The rule:** profile mode reads funders as the caller, under row-level security (RLS).
+> **Example:** Ravi, a member with no org, asks about his own organisation. `matching.load` today reads as the owner,
+> which would show him hidden funders and internal lines; profile mode calls `set_caller` (`db/pool.py:39`) first,
+> as `db_query` does.
+> **Why it matters:** the steward check (`may_run`) is what keeps owner reads safe today, and profile mode has no org
+> to check.
+
+Anyone signed in may run profile mode. It saves nothing.
+
+### 4.4 `quick_scan_org` (M4)
+
+A copy of `quick_scan_funder`'s shape in `matching/scan_org.py`:
+- Two Tavily searches on the name only (`scan.name_problem` refuses `://`, `www.`, `@`).
+- `UTILITY_MODEL` reads the results into a fixed schema: places, themes, populations, website.
+- Facts are kept as a `partial` NGO brief in `entity_research`.
+- It returns the facts with their sites, and the ids to pass to `compare_fit(places=, themes=)`.
+- `quick_scan_funder` gains the same profile arguments, for "would Wipro fund us?" from a described organisation.
+
+### 4.5 Broader public research (M5, gated, not built)
+
+If the eval shows enough web-only leads, `public_research(themes, places, ask)`:
+- `ask` is an enum: `funders`, `open_calls`, `government_schemes`, `csr_reports`.
+- Code builds the query from taxonomy labels and place names; the model passes ids only.
+- `UTILITY_MODEL` reads the results into a fixed schema (funder, what, where, year, amount, URL, a quote of up to 300
+  characters).
+- Ask sees only that.
+
+No argument is free text, so no private row can ride in a query.
+
+## 5. Security review
+
+The #247 threat, one channel at a time:
+
+| channel | today | after this plan |
+|---|---|---|
+| Ask fetches a model-chosen URL | none (`fetch_url` removed) | none |
+| an image in the answer loads with no click | **open**: `AnswerCard` renders `![](https://…?q=…)`, and `db_query` returns scraped news and document text that could carry the instruction | closed in M0: images not rendered |
+| a search query carries data out | names only, checked in code | names, taxonomy labels and place names only |
+| page text steers Ask | never sees it; a reader model does | same; quotes are capped |
+| a link the person clicks carries data | possible, needs a click | unchanged; a link-host allowlist is a later option |
+
+- Profile mode reads as the caller (§4.3).
+- No new endpoint, table or catalog entry.
+- Arm 1 sends only the question text to Anthropic. The questions come from real traces, so they are cleaned first.
+- No personally identifiable information (PII) is added. The eval dataset stays out of the repo.
+
+## 6. Testing
+
+- **Unit, no database:**
+  - `rules.relationship` and `checks` for a described org;
+  - profile-mode render has no number or tier;
+  - argument checks (both modes, too many ids, unknown ids);
+  - `set_caller` used in profile mode, via a monkeypatched repository;
+  - `quick_scan_org` refusals and cap, like `test_quick_scan`;
+  - the arm runner's message parsing;
+  - the claim checker on recorded fixtures.
+- **Integration (`integration` mark):** profile-mode funder load as `authenticated` returns no hidden funder.
+- **Evals (`eval` mark, cost money):** `TAG=analyst` runs the Langfuse dataset; the five public examples run without
+  it.
+- **Edge cases where a zero means "not recorded":** a funder with no places stays "not recorded", never "no fit"; a
+  described org with no places gets geography "unknown"; a widened answer never calls the wider funders "none in
+  Perambalur".
+
+## 7. Milestones
+
+Each is one PR, stacked, and stops for review.
+
+#### Milestone 0: no inline images in answers (security)
+- **Deliverable**: `AnswerCard` renders an image as its alt text, never an `<img>`.
+- **Touches**: frontend.
+- **Key tasks**: [ ] `components.img` override [ ] Vitest: `![x](https://e.x/?q=1)` renders no `img`
+- **Acceptance criteria**: `cd frontend && npm test -- AnswerCard && npm run build`
+- Branches from `master`, not this stack, so it can ship now.
+
+#### Milestone 1: the eval and the baseline (arms 1 and 2)
+- **Deliverable**: 50 questions in `ask-analyst`; arms as a parameter; the claim checker; a baseline report.
+- **Touches**: tests/evals only; no app change.
+- **Key tasks**: [ ] pull and clean real questions from Langfuse [ ] write the rest, with `key_sql` [ ] snapshot
+  restore and reset script [ ] `arms.py`, `claims.py` [ ] 5-question pilot, cost reported [ ] full run of arms 1–2,
+  twice [ ] blind preference sheet for staff
+- **Acceptance criteria**: `make evals TAG=analyst ARM=web` and `ARM=ask-v1` (a new `ARM` variable on the existing target) post scores to one Langfuse experiment.
+  The report names verified leads, unsupported claims, Sangam-only and web-only leads, and p50/p90 seconds per arm.
+
+#### Milestone 2: prompt v2 (arm 3)
+- **Deliverable**: §4.2's rules; the audit prompt accepts labelled inference.
+- **Touches**: prompt.
+- **Acceptance criteria**, against arm 2:
+  - discovery: verified leads per answer up;
+  - unsupported claims: not up;
+  - exact questions: no drop, and no widened funder named;
+  - "will fund": zero;
+  - the existing `golden.jsonl` still passes;
+  - p50 within 5 s of arm 2.
+
+#### Milestone 3: `compare_fit` for a described organisation
+- **Deliverable**: §4.3.
+- **Touches**: backend (`rules.py`, `match.py`, `matching_tools.py`, `repositories/matching.py`), prompt.
+- **Acceptance criteria**:
+  - `pytest tests/test_matching_rules.py tests/test_quick_scan.py` plus a new `tests/test_compare_fit_profile.py`;
+  - the 8 described-org questions re-run on arm 3: each calls `compare_fit` once, prints no score, and names only
+    funders whose place or theme status is met or partial.
+
+#### Milestone 4: `quick_scan_org` (arm 4)
+- **Deliverable**: §4.4; eight tools.
+- **Touches**: backend, prompt, `toolLabels.ts`, `CLAUDE.md`.
+- **Acceptance criteria**, arm 4 against arm 3:
+  - verified leads up on fit and described-org questions;
+  - every scan fact's quote found on its page (the existing `scan.findings` check);
+  - p50 under 30 s, reported.
+
+#### Milestone 5: decide on broader public research
+- **Deliverable**: a one-page decision from the arm 1 vs arm 4 numbers; §4.5 is built in a later plan only on a yes.
+- **Proposed bar**: build it if arm 1 finds a verified lead arm 4 misses on at least a quarter of discovery questions.
+
+## 8. Open questions and risks
+
+1. **Who may run `quick_scan_org`?** Staff and stewards (like `quick_scan_funder`), or every signed-in user? The cap is
+   global, so ten no-org users could use up a day's scans.
+   - *Staff and stewards:* Meena gets profile matching from Sangam's data but no web scan.
+   - *Everyone:* Meena gets both, and the cap needs a per-user share.
+2. **The snapshot:** a local restore of production is production data on a laptop. Acceptable for FFRH staff, or run
+   the eval on a server?
+3. **Exit numbers** (M2's "no more than 5 s slower", M5's "a quarter") are proposals to argue with.
+4. **Blind rating needs two FFRH staff for about two hours.** Who?
+5. **Cost:** unknown until the pilot; an Opus Ask turn with five tool calls, times 50 questions, 4 arms and 2 runs,
+   plus judges. The pilot reports it before anything larger runs.
+6. **Profile mode in `org_id` mode too?** Hiding the number when fewer than 65 points are judged
+   (`STRONG_MIN_JUDGED`) would help thinly researched orgs as well, but changes `funder-matching`'s output. Left out.
+7. **Deep-research handoff to Scout** (the spec's "initiate deep research") is deferred: scans already save briefs
+   that staff finish in Scout.
+
+**Deploy order and rollback.**
+- M0 deploys alone.
+- M2–M4 are prompt and code only: no migration, no `make match`.
+- Each rolls back by reverting its PR.
+- A scan's briefs are `partial` rows that Scout already treats as drafts.
