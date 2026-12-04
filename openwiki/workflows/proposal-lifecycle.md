@@ -78,6 +78,8 @@ sources:
     resource: repo://frontend/features/ask/lib/comingSoon.ts
   - id: openwiki-source-14705a3866e29a5d7c9df8ee
     resource: repo://frontend/features/ask/views/funder-match/MatchCard.tsx
+  - id: openwiki-source-e5e8d90d6aaf511d1d880bfb
+    resource: repo://frontend/features/ask/views/funder-match/MatchRow.tsx
   - id: openwiki-source-46b81f1c20a0d436a481779f
     resource: repo://frontend/features/ask/views/FunderMatchView.tsx
   - id: openwiki-source-a6acd51674a7bb40ec0a9785
@@ -92,10 +94,10 @@ sources:
     resource: repo://frontend/features/ask/views/rfp-watch/CallCard.tsx
   - id: openwiki-source-d9a884d0a22ed50f19bac516
     resource: repo://frontend/features/ask/views/RfpWatchView.tsx
-generated: { by: "openwiki/0.7.2", at: "2026-11-05T19:29:31.538Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-11-10T13:16:49.280Z
+    at: 2026-12-04T09:10:24.969Z
 ---
 
 # One proposal, end to end
@@ -159,16 +161,16 @@ Whether people can reach proposals at all is a front-end switch, not a backend o
 | Sidebar (`Sidebar.tsx`, "Use Cases" list) | Item flagged `soon` | Normal "Proposals" and "RFP Watch" items; Proposals shows the count of the caller's proposals from `useProposals()` |
 | Main area, Proposals (`AskWorkspace.tsx`) | `ComingSoonView` with a description | `ProposalsView`, remounted on a new key whenever Funder Match opens a specific proposal or a funder's list |
 | Main area, RFP Watch (`AskWorkspace.tsx`) | `ComingSoonView` with a description | `RfpWatchView`, given the caller's orgs, `onAsk` (opens a new chat seeded with a question) and `onFunderMatch` (switches to the Funder Match view) |
-| Funder Match card (`MatchCard.tsx`) | A disabled "Start a proposal" button with a "Coming soon" tag | `ProposalAction`: Start a proposal, Continue or View proposal, "Start another", or "Proposals (n)" |
+| Funder Match card (`MatchCard.tsx`) | A disabled "Start a proposal brief" button with a "Coming soon" tag | `ProposalAction`: "Open proposal →" when the org already has a proposal for this funder, otherwise "Start a proposal brief" (only for people who may run the match) |
 | Funder Match filters (`FunderMatchView.tsx`) | No "Proposal" filter | A "Proposal" filter: any status, "Has a proposal", "No proposal yet" |
 
 To turn a feature off again, add its name back to the set; to turn one on, delete it. Because the Proposals and RFP Watch branches in `AskWorkspace.tsx` each test the set separately, the two features can be switched independently.
 
-The switch hides screens only. The `/proposals` routes enforce their own access rules (see below), so the check for who may start or edit is still done by the server. Inside `ProposalAction`, the `mayStart` flag decides whether the person sees the start buttons or only "View proposal →", so a member who cannot start still sees proposals already begun for that funder.
+The switch hides screens only. The `/proposals` routes enforce their own access rules (see below), so the check for who may start or edit is still done by the server. Inside `ProposalAction`, a proposal that already exists for the funder always shows "Open proposal →" (straight to it when there is one, to that funder's list when there are several). Only when there is none does the `mayRun` flag decide whether the person sees the start button at all, so a member who cannot start still sees proposals already begun for that funder, and the funder's row in the list carries a "Proposal" tag (`MatchRow.tsx`).
 
 ## 0. Starting from a Funder Match card
 
-The button lives on the card in `frontend/features/ask/views/funder-match/MatchCard.tsx` (a live button only while `"proposals"` is not in `COMING_SOON`, which is the current state). It first asks for a name (default "<funder> proposal") and then calls `startProposal` in `proposals/api.ts`, which sends `POST /api/proposals` with the org slug, the funder id and a name. The route (`create_proposal`) refuses in this order:
+The button, labelled "Start a proposal brief", lives on the card in `frontend/features/ask/views/funder-match/MatchCard.tsx` (a live button only while `"proposals"` is not in `COMING_SOON`, which is the current state, and only when the person may run the match and no proposal exists yet for that funder). It first asks for a name (default "<funder> proposal") and then calls `startProposal` in `proposals/api.ts`, which sends `POST /api/proposals` with the org slug, the funder id and a title. The route (`create_proposal`) refuses in this order:
 
 | Condition | Response |
 |---|---|
@@ -178,7 +180,7 @@ The button lives on the card in `frontend/features/ask/views/funder-match/MatchC
 
 If it passes, `new_work` builds the initial `work` document at `stage: 1`:
 
-- **Requirements** come from `gates.build` over the saved match detail, so they say what the match judged (see [Funder Match](../architecture/funder-match.md)). They are 12A, 80G and audited accounts, plus **CSR Form 1** when the funder is a Section 135 type or `section_135_bound`. CSR Form 1 is the only `hard` requirement. Each line the funder lists as "The funder's own bar" becomes an extra, non-hard `bar{n}` requirement that Sangam does not check.
+- **Requirements** come from `gates.build` over the saved match detail, so they say what the match judged (see [Funder Match](../architecture/funder-match.md)). They are 12A, 80G and audited accounts, plus **CSR Form 1** when the funder's `india_csr` is true, or is unknown and the funder type could be a CSR giver (`CSR_POSSIBLE`), plus **FCRA registration** when the saved match carries an `fcra` check (the match checks FCRA only for foreign or mixed money). CSR Form 1 and FCRA are the only requirements that can be `hard`, and CSR Form 1 is hard only when `india_csr` is surely true, so a No on an unknown funder does not stop the proposal. Each line the funder lists as "The funder's own bar" becomes an extra, non-hard `bar{n}` requirement that Sangam does not check.
 - `earlier_phase` is true when the match's relationship criterion has points. It adds the F4 "Earlier phase results" section.
 - `template` is pre-filled from the newest `proposal_template` document Sangam holds for that funder, if any.
 - `style` starts as `rubric.default_style(org name)`. `sections`, `facts`, `questions`, `log` and `versions` start empty.
