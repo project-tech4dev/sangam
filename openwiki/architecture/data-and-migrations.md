@@ -1,8 +1,8 @@
 ---
 type: architecture concept
 title: Data and Migrations
-description: How Sangam's Postgres schema is organised by table group (including RFP Watch's rfps tables, server-side proposals, document links and the deleted_documents log), why a baseline plus forward-only migrations (latest 0056) define it, how `make migrate` also brings LangGraph's checkpoint tables to the expected version, how the SQL catalog drift check and the checkpointer version check gate backend boot, how shared public SQL fragments hide private sources, how the Registry and other lists page on the server (`fetch_page`, `FacetedPage`, `registry_page_sql`), where documents live in storage buckets (including the org-vault type list and soft-delete trash), and how provenance columns keep the optional Neo4j graph rebuildable.
-tags: [database, postgres, migrations, provenance, storage, neo4j, schema]
+description: How Sangam's Postgres schema is organised by table group (RFP Watch, proposals, document links and the deleted_documents log, source snapshots and checks, the funder pool, funder types, India CSR, foreign money, US foundations and funder filings), why a baseline plus forward-only migrations (latest 0073, with two pairs of shared numbers, 0044 and 0067) define it, how `make migrate` also brings LangGraph's checkpoint tables to the expected version, how the SQL catalog drift check and the checkpointer version check gate backend boot, how shared public SQL fragments hide private sources, how the Registry and other lists page on the server, where documents live in storage buckets, and how provenance columns keep the optional Neo4j graph rebuildable.
+tags: [database, postgres, migrations, provenance, storage, neo4j, schema, funder-pool, source-checks, foreign-money]
 sources:
   - id: openwiki-source-45827b3e47c07055c8ad6543
     resource: repo://backend/app/api/deps.py
@@ -14,6 +14,8 @@ sources:
     resource: repo://backend/app/api/routes/registry.py
   - id: openwiki-source-bb520e58d272c5fe6ee64d79
     resource: repo://backend/app/api/routes/rfps.py
+  - id: openwiki-source-1da3337d024735e7251b8486
+    resource: repo://backend/app/api/routes/source_checks.py
   - id: openwiki-source-ae97ea8be42d4cb7691d779d
     resource: repo://backend/app/ask/tools/sql_tools.py
   - id: openwiki-source-f87376c232395da9df1de706
@@ -34,10 +36,20 @@ sources:
     resource: repo://backend/app/db/pool.py
   - id: openwiki-source-1d8678f87564f9d42020ba27
     resource: repo://backend/app/db/replicate.py
+  - id: openwiki-source-76531686685b214afdff60b7
+    resource: repo://backend/app/ingest/bulk/load.py
   - id: openwiki-source-005aaff315c996a45f8735d6
     resource: repo://backend/app/ingest/calls/run.py
+  - id: openwiki-source-57fcfa63d8e0c07bf82a0ba0
+    resource: repo://backend/app/ingest/funder_data/foreign.py
   - id: openwiki-source-9a78159bc32f1e4e6ca68b3f
     resource: repo://backend/app/ingest/news/run.py
+  - id: openwiki-source-87b5e94e59fb8fae2eeca5ee
+    resource: repo://backend/app/ingest/reading/snapshots.py
+  - id: openwiki-source-294450018f64cf78f4a02c96
+    resource: repo://backend/app/ingest/refresh/save.py
+  - id: openwiki-source-af043db8d96ae8860a308bbc
+    resource: repo://backend/app/ingest/refresh/service.py
   - id: openwiki-source-c009f6ca7dc356309d11555d
     resource: repo://backend/app/ingest/research/expectations.py
   - id: openwiki-source-7c81dc34ef98ea2bb422d08d
@@ -52,6 +64,8 @@ sources:
     resource: repo://backend/app/repositories/documents.py
   - id: openwiki-source-a7e905ea6574e0a7f28478ab
     resource: repo://backend/app/repositories/facets.py
+  - id: openwiki-source-92830c579a4b35108978ae40
+    resource: repo://backend/app/repositories/funder_matches.py
   - id: openwiki-source-a68ab3b1d774c1be72fdfbca
     resource: repo://backend/app/repositories/news_stories.py
   - id: openwiki-source-ba18d0cbe843f3b2c07ce30c
@@ -140,6 +154,42 @@ sources:
     resource: repo://db/migrations/0055_org_vault_pptx.sql
   - id: openwiki-source-f7343e7810aa811970783067
     resource: repo://db/migrations/0056_documents_path_in_org.sql
+  - id: openwiki-source-0cad0c372cdc2ed5d912c2ae
+    resource: repo://db/migrations/0057_entity_research_resolved_indexes.sql
+  - id: openwiki-source-db97f9ee6663bdce6218c828
+    resource: repo://db/migrations/0058_source_snapshots.sql
+  - id: openwiki-source-a7998d397ed82918f1362ebf
+    resource: repo://db/migrations/0059_source_checks.sql
+  - id: openwiki-source-4d78510ac9551ba1acec19da
+    resource: repo://db/migrations/0060_research_supersedes.sql
+  - id: openwiki-source-4ab3fe671e935762306043fc
+    resource: repo://db/migrations/0061_thread_questions.sql
+  - id: openwiki-source-28851a64ac73e4d767290380
+    resource: repo://db/migrations/0062_source_check_runs.sql
+  - id: openwiki-source-482ba02108336c7d3254345c
+    resource: repo://db/migrations/0063_source_checks_gap.sql
+  - id: openwiki-source-1cd15f53dc1d091e85e02209
+    resource: repo://db/migrations/0064_funder_types.sql
+  - id: openwiki-source-e76e6517b35f9f6f33646a49
+    resource: repo://db/migrations/0065_funder_pool.sql
+  - id: openwiki-source-7c5ca400210fa7689e91010a
+    resource: repo://db/migrations/0066_entity_research_auto_save.sql
+  - id: openwiki-source-3fcfa5ed1e1de827faefb3d9
+    resource: repo://db/migrations/0067_funder_match_hidden.sql
+  - id: openwiki-source-c461fc4a94e90bccec10fe02
+    resource: repo://db/migrations/0067_funder_pool_max_parallel.sql
+  - id: openwiki-source-4e0831b8f1a85a416b108341
+    resource: repo://db/migrations/0068_funder_pool_requeue_answered.sql
+  - id: openwiki-source-f8a51de8528fc37cd40c5315
+    resource: repo://db/migrations/0069_funder_pool_worker_user.sql
+  - id: openwiki-source-8fbf94f8b29f0974f917b01c
+    resource: repo://db/migrations/0070_india_csr.sql
+  - id: openwiki-source-0e929d4c43ec74acd36f7eae
+    resource: repo://db/migrations/0071_foreign_money.sql
+  - id: openwiki-source-9929bf59530cc36f2d3d59b4
+    resource: repo://db/migrations/0072_us_foundations.sql
+  - id: openwiki-source-4126cf768824b7c54e37ba79
+    resource: repo://db/migrations/0073_funder_filings.sql
   - id: openwiki-source-82b4a7ca109f9768db60ccbf
     resource: repo://db/migrations/README.md
   - id: openwiki-source-093cd3e20819d97ab4faddda
@@ -154,17 +204,17 @@ sources:
     resource: repo://Makefile
   - id: openwiki-source-60b751726aee2d4aae078a12
     resource: repo://seed/graph_seed.py
-generated: { by: "openwiki/0.7.2", at: "2026-11-11T11:11:22.403Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-11-11T11:11:22.403Z
+    at: 2026-12-04T09:10:24.969Z
 ---
 
 # Data and Migrations
 
 Postgres is Sangam's system of record. Everything researched, imported, scored or saved ends up as rows there, and every other store is either derived from it (the Neo4j graph) or holds bytes that rows point at (Supabase Storage). This page covers the shape of the schema, how it changes, what stops the backend from booting against a mismatched schema, and how provenance ties facts back to sources.
 
-Related pages: [Auth, roles and RLS](auth-roles-rls.md) (the policies and grants those migrations create), [RFP Watch](rfp-watch.md) (the feature that owns the `rfps` table group), [Proposal Copilot](proposal-copilot.md) (the feature that owns `proposals.work`), [Ask Sangam](ask-sangam.md) (the SQL tool whose catalog is checked at boot), [Sangam Import / Scout](sangam-import-scout.md) (the main writer of catalog rows and documents), and the how-to [Writing a migration](../workflows/writing-a-migration.md).
+Related pages: [Auth, roles and RLS](auth-roles-rls.md) (the policies and grants those migrations create), [RFP Watch](rfp-watch.md) (the feature that owns the `rfps` table group), [Proposal Copilot](proposal-copilot.md) (the feature that owns `proposals.work`), [Ask Sangam](ask-sangam.md) (the SQL tool whose catalog is checked at boot), [Sangam Import / Scout](sangam-import-scout.md) (the main writer of catalog rows and documents), [Funder pool](funder-pool.md) (the queue behind `0065`), [Funder data pipelines](funder-data-pipelines.md) (the loaders that fill the India CSR, foreign-money and filings tables), [Source checks and refresh](source-checks-and-refresh.md) (the readers and writers of `source_snapshots`, `source_checks` and `source_check_runs`), and the how-to [Writing a migration](../workflows/writing-a-migration.md).
 
 ## Baseline plus forward-only migrations
 
@@ -194,9 +244,33 @@ The baseline is deliberately not rewritten as a "migration 0000", so a fresh ins
 
 Nothing applies migrations behind your back, with one local exception. `make up` runs `make migrate ENV=local` first, but only when `ENV=local` and the bundled `postgres` service exists, because the backend cannot boot against an unmigrated database (see the boot checks below: the SQL catalog and the checkpointer version). `make seed` likewise depends on `migrate` locally. Against a managed database (`ENV=staging`) migrating is an explicit, separate decision, normally after a backup; `make up ENV=staging` only prints a reminder.
 
-### Two files numbered `0044`
+### Shared numbers: two files each for `0044` and `0067`
 
-The directory holds 57 `.sql` files (the latest is `0056_documents_path_in_org.sql`) and **two are numbered `0044`**: `0044_news.sql` (the Media & Signals tables) and `0044_one_read_policy_and_fk_indexes.sql` (folds duplicate `users`/`org_members` read policies and adds three FK indexes). Both landed in parallel branches; staging had already applied `0044_news`, and because the runner keys on the full file name (not the number), both were kept rather than renumbered. Order between them is alphabetical (`0044_news` before `0044_one_read…`). Do not "fix" this by renaming either file, as that would make the runner treat the renamed file as new and re-run it. `0045_drop_news_mentions.sql`, `0046_import_columns.sql`, `0047_document_links.sql`, `0048_proposal_work.sql`, `0049_rfp_match_saved.sql`, `0050_proposal_stage_shift.sql` (a data migration: proposals at step 3 or later move up one in `work` and `summary`, because "Make a case" became the new step 3), `0051_documents_delete.sql` and `0052_proposals_delete.sql` (both add DELETE policies, described below) follow, then `0053_deleted_documents.sql` (the delete log), `0054_org_vault_mime_types.sql` and `0055_org_vault_pptx.sql` (the `org-vault` bucket's type list, see Storage buckets) and `0056_documents_path_in_org.sql` (a tighter `documents_insert`).
+The directory holds 75 `.sql` files (the latest is `0073_funder_filings.sql`) and **two numbers are used twice**.
+
+- `0044_news.sql` (the Media & Signals tables) and `0044_one_read_policy_and_fk_indexes.sql` (folds duplicate `users`/`org_members` read policies and adds three FK indexes). Both landed in parallel branches; staging had already applied `0044_news`.
+- `0067_funder_match_hidden.sql` (the team-wide "hide this funder" table for Funder Match) and `0067_funder_pool_max_parallel.sql` (a new default for the funder pool's `max_parallel`). They are unrelated, and the pool one was written on a branch that was still unmerged when the Funder Match one took `0067` (the Funder Match plan notes `0066_` was held by another unmerged branch, and says to renumber if that changes before merge). Neither was renumbered.
+
+**What governs numbering.** Nothing enforces uniqueness of the number: the runner keys on the full file stem and applies files in sorted filename order, so within a shared number the order is alphabetical (`0044_news` before `0044_one_read…`; `0067_funder_match_hidden` before `0067_funder_pool_max_parallel`). The migrations README sets the `NNNN_short_name.sql` convention, and no test checks it, including `backend/tests/test_migration_integrity.py`, which checks data (see Tests that matter), not file names. Two files sharing a number must therefore be independent of each other, and nobody should "fix" a duplicate by renaming a file: that would make the runner treat the renamed file as new and re-run it on a database that already applied it.
+
+**Migrations since `0056`**, by what they change (the groups are described under Table groups):
+
+| Migration | Change |
+|---|---|
+| `0057_entity_research_resolved_indexes` | Partial indexes on `entity_research.resolved_org_id` and `resolved_funder_id`, so the Registry's per-page research counts find rows through an index. |
+| `0058_source_snapshots` | `source_snapshots`, plus `entity_research.snapshot_ids`. |
+| `0059_source_checks`, `0062_source_check_runs`, `0063_source_checks_gap` | `source_checks`, then `source_check_runs` and the per-source diff columns, then the `gap` status. |
+| `0060_research_supersedes`, `0066_entity_research_auto_save` | `entity_research.supersedes` (facts a refresh removes) and `auto_save` (what Scout's automatic save did). |
+| `0061_thread_questions` | `threads.questions`, a never-negative counter behind the free-question limit. |
+| `0064_funder_types` | Nine funder types with a CHECK, `funder_group` roll-up and `money_origin`. |
+| `0065_funder_pool`, `0067_funder_pool_max_parallel`, `0068_funder_pool_requeue_answered`, `0069_funder_pool_worker_user` | The funder pool queue and its switches, then three follow-ups. |
+| `0067_funder_match_hidden` | `funder_match_hidden`. |
+| `0070_india_csr` | `funders.section_135_bound` becomes `india_csr`. |
+| `0071_foreign_money` | `funders.external_ids`, and `funder_activity.amount_original`/`currency`. |
+| `0072_us_foundations` | The `us_foundations` lookup. |
+| `0073_funder_filings` | `funder_filings` and the money-line columns on `funder_activity`. |
+
+Between `0044` and `0056`: `0045_drop_news_mentions.sql`, `0046_import_columns.sql`, `0047_document_links.sql`, `0048_proposal_work.sql`, `0049_rfp_match_saved.sql`, `0050_proposal_stage_shift.sql` (a data migration: proposals at step 3 or later move up one in `work` and `summary`, because "Make a case" became the new step 3), `0051_documents_delete.sql` and `0052_proposals_delete.sql` (both add DELETE policies, described below), then `0053_deleted_documents.sql` (the delete log), `0054_org_vault_mime_types.sql` and `0055_org_vault_pptx.sql` (the `org-vault` bucket's type list, see Storage buckets) and `0056_documents_path_in_org.sql` (a tighter `documents_insert`).
 
 ### Conventions worth knowing
 
@@ -204,7 +278,9 @@ The directory holds 57 `.sql` files (the latest is `0056_documents_path_in_org.s
 - `org_identifiers` is granted **by column** (`0033`), so a new column there needs an explicit `GRANT SELECT (col) … TO anon, authenticated` to be readable.
 - Storage-related migrations are guarded: `0020`, `0032`, `0054` and `0055` skip their bucket work when there is no `storage` schema (the local Postgres container is not Supabase), recording themselves as applied so the ledgers still match.
 - A migration that adds a table also needs it listed in `docs/CHANGELOG.md` and `docs/ARCHITECTURE.md` §7 in the same PR.
-- `make db-clean` (`db/scripts/truncate_all.sql`) truncates every public table with `RESTART IDENTITY CASCADE` but keeps `schema_migrations` (dropping it would make `make migrate` replay everything), then re-inserts the local dev user and marks it staff, because every local request resolves to it; `app.db.replicate` copies one database's rows into another with an **identical** schema (see below).
+- **A column added to a table Import saves into must also be added to the undo log.** `catalog_writes` keeps old and new row JSON, and undo compares a live row's `to_jsonb(row)` with the last row a save logged, so a new or renamed column on `funders` or `funder_activity` breaks undo for rows already logged. `0064`, `0070`, `0071` and `0073` therefore rewrite every logged `funders` or `funder_activity` row in the same file (new keys at their defaults, the `section_135_bound` rename, the funder type mapping), and `0073` also labels research-written `funder_activity` lines `source_key = 'research'` in the table and the log together. `test_migration_integrity.py` replays `0070` to prove it.
+- **Temporary helper functions share one session.** The runner applies every pending file on one connection, so a `pg_temp` function from one file is still there for the next; `0070` names its helpers differently from `0064`'s for that reason.
+- `make db-clean` (`db/scripts/truncate_all.sql`) truncates every public table with `RESTART IDENTITY CASCADE` but keeps `schema_migrations` (dropping it would make `make migrate` replay everything), then re-inserts the local dev user and marks it staff, because every local request resolves to it, and the funder pool worker's user (its comment calls it `0067`; the migration that creates it is `0069`); `app.db.replicate` copies one database's rows into another with an **identical** schema (see below).
 
 ## Table groups
 
@@ -218,6 +294,11 @@ erDiagram
     funders ||--o{ funder_activity : "spend footprint partner programme"
     orgs ||--o{ funder_activity : "partner_org_id"
     documents ||--o{ funder_activity : "document_id evidence"
+    funders ||--o{ funder_filings : "yearly filing totals"
+    funders ||--o{ funder_pool : "queued then researched as"
+    source_snapshots ||--o{ source_checks : "baseline and new version"
+    source_check_runs ||--o{ source_checks : "run_id, no foreign key"
+    funders ||--o{ funder_match_hidden : "hidden by an org"
     documents ||--o{ chunks : "text and embeddings"
     documents ||--o{ document_links : "backs"
     orgs ||--o{ proposals : "writes"
@@ -234,16 +315,22 @@ Caption: a simplified slice of the entity relationships; every fact table also c
 | Group | Tables (as of the latest migration) |
 |---|---|
 | CSOs | `orgs`, `org_identifiers` (carries a status, validity dates and an evidence tier), `org_locations`, `org_tags`, `org_financials`, `metrics`, `programs`, `program_tags`, `contacts` |
-| Funders | `funders`, `funder_activity` (one row per filing line, `kind` = spend / footprint / partner / programme; a grant is a partner line), `funder_csr_years`, `funder_locations`, `funder_tags` |
+| Funders | `funders` (`funder_type` from nine values, the generated `funder_group`, `money_origin`, `india_csr`, `external_ids`), `funder_activity` (one row per filing line, `kind` = spend / footprint / partner / programme; a grant is a partner line), `funder_csr_years`, `funder_locations`, `funder_tags` |
+| India CSR | `funders.india_csr` (`0070`) and `funder_csr_years`, the statutory CSR obligation and spend per fiscal year |
+| Foreign money | `funders.money_origin` and `external_ids` (`0064`, `0071`), `funder_activity`'s original-currency and India-basis columns (`0071`, `0073`) and `funder_filings` (`0073`) |
+| US foundations | `us_foundations` (`0072`), a public lookup of every US organisation that e-filed a Form 990-PF |
+| Filings | `funder_filings` (`0073`): a funder's yearly totals as an official filing states them, one row per funder, fiscal year and regime |
+| Funder pool | `funder_pool`, `funder_ingest_settings`, the `funder_pool_status` view (`0065`) |
 | Taxonomy and geography | `tags` (every vocabulary by `kind`), `tag_links`, `locations` (LGD codes), `location_designations` |
 | Documents | `documents` (`doc_type` is free text, with reserved and proposal-related values described below), `chunks` (pgvector embeddings plus a generated `tsvector`), `document_links`, `extraction_log`, `deleted_documents` (`0053`, the log of every deleted `documents` row; staff read it, see below) |
-| Import | `entity_research`, `vault_research`, `ingest_runs`, `ingest_run_items`, `resolution_queue`, `ingest_source_proposals`, `promotions`, `catalog_writes` |
+| Import | `entity_research` (since `0057`, `0058`, `0060` and `0066` also `snapshot_ids`, `supersedes`, `auto_save` and two partial indexes), `vault_research`, `ingest_runs`, `ingest_run_items`, `resolution_queue`, `ingest_source_proposals`, `promotions`, `catalog_writes` |
+| Source snapshots and checks | `source_snapshots` (`0058`), `source_checks` (`0059`, widened by `0062`, `0063`), `source_check_runs` (`0062`) |
 | Scores | `rubrics`, `rubric_criteria`, `fit_scores`, `fit_score_items`, `score_adjustments`, `reference_figures` |
 | RFPs | `rfps` (a funder's call, with `status` open / closed / removed, `deadline`, amount range and provenance), `rfp_tags` and `rfp_locations` (link tables), and `rfp_matches` (one row per org and call; `status` is `flagged`, `saved`, `reviewed` or `dismissed`, widened to include `saved` by `0049`) |
-| Match | `funder_matches`, `funder_match_details` (saved runs, private to an org) |
+| Match | `funder_matches`, `funder_match_details` (saved runs, private to an org) and `funder_match_hidden` (`0067`, funders an org's team has hidden from its list) |
 | Proposals | `proposals` (an org's proposal to one funder; `work` and `summary` jsonb added in `0048`); a funder's form is a `documents` row of type `proposal_template`, since `0031` dropped `proposal_templates` and `template_items` and re-pointed `proposals.template_id` at `documents` |
 | News | `news_stories`, `news_links`, `news_link_scores`, `news_story_entities`, `news_story_locations`, `news_story_tags`, `news_watch` (from `0044_news`; `news_mentions` was dropped in `0045`) |
-| Access | `users`, `org_members`, `threads` |
+| Access | `users`, `org_members`, `threads` (`questions` counter from `0061`) |
 | Infrastructure | `schema_migrations`, `graph_ingest_log`, and LangGraph's `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` |
 
 A few notes on specific groups:
@@ -257,6 +344,17 @@ A few notes on specific groups:
 - **Who may delete (`0051`, `0052`).** `0052` grants `DELETE` on `proposals` to `authenticated` with a `proposals_delete` policy for `app.my_match_org_ids()` or staff (the same people who edit), plus a `documents_delete_draft` policy that lets those people delete a private, org-owned `proposal_draft` row. `0051` grants `DELETE` on `documents` with `documents_delete`, staff only and only for a private, org-owned `vault_upload`; it backs `DELETE /api/documents/{id}`. `repositories/documents.delete_vault_upload` deletes the row first (so every foreign key is checked before the file goes), refuses with `DocumentInUse` if `chunks`, `extraction_log`, `document_links` or a proposal's `draft_document_id` still point at it, and rolls the row back if Storage cannot move the file to the trash (`FileNotRemoved`); if the file is gone but the row cannot be committed it raises `RowNotRemoved` and a repeat delete finishes the job.
 - **Soft delete (`0053`).** `deleted_documents` keeps every deleted `documents` row so a mistake can be undone without a hand-made backup: `document_id`, `org_id`, the whole old row as `old_row` jsonb, `deleted_by` (`app.user_id()`) and `deleted_at`, plus nullable `restored_by`/`restored_at` for a restore. An `AFTER DELETE ... FOR EACH ROW` trigger `log_document_delete` on `documents` writes it through `app.log_document_delete()`, which is `SECURITY DEFINER` (the delete runs as the caller, who has no grant on the log) and revoked from `PUBLIC`. Being a trigger, it covers every delete path, and it rolls back with a refused delete, so a refused delete logs nothing. The table has RLS on and one staff-only `SELECT` policy, with no grant to `authenticated`; it is read through the owner pool, and the SQL catalog lists it in `KNOWN_EXCLUDED` because it holds private uploads. The files follow the rows: the vault and proposal deletes call `storage.trash`, which moves the object to `trash/<key>` inside the same bucket, outside every org's folder so nothing serves it. This page found no restore code in the backend; the restore columns are there for a staff-run restore. `backend/tests/test_deleted_documents.py` checks the log.
 - **Proposal-related document types.** `documents.doc_type` is free text, not a CHECK enum. `proposal_template` (a funder's application form, one of `RESERVED_DOC_TYPES` in `backend/app/ingest/research/expectations.py` that Import research may not write; `funder_form` picks the newest by `fetched_at`) and `proposal_draft` are the two proposal types. `insert_draft` stores a saved proposal version's Word file as a private (`is_public = false`) `proposal_draft` document in the org's Doc Vault, with `is_ai_generated = true`, `source_name = 'Sangam Pitch'` and status `received`. The other reserved values are `funder_eligibility` and `source_dataset`.
+- **Source snapshots (`0058`).** `source_snapshots` holds every distinct version of a page or report Scout has read, so a later check can tell whether it changed: one row per `(url, text_hash)`, where `text_hash` is a hash of the normalised text and is named apart from `documents.content_hash`, which hashes bytes. `kind` is `page` or `document`; `archive_key` is the object in `source-archive`, null when Storage was off or the upload failed. `ingest/reading/snapshots.py` writes it with an upsert: re-reading an unchanged source bumps `last_seen_at` and keeps the first archived copy. It records nothing without an archived copy and nothing for a staff-sheet or Doc Vault URL, and a failure is logged, never raised, so bookkeeping cannot fail a read. `entity_research.snapshot_ids` lists the versions a research run read. When promotion renames an archived object to its catalog key, the storage moves are collected and applied to `source_snapshots.archive_key` once the promotion releases its connection (`note_moved`, `moved`), so a later check can still load the old text; the index on `archive_key` serves that.
+- **Source checks (`0059`, `0062`, `0063`).** A source check compares today's version of each source of an entity's saved research with its baseline snapshot. `source_checks` has one row per source per run (`run_id` is a shared uuid, not a foreign key), with `baseline_snapshot_id` and `new_snapshot_id` pointing at `source_snapshots` (`ON DELETE SET NULL`), the counts of findings intact, broken and unanchored, the judge's `jsonb` answer when it was asked, and `detail`. `0062` adds the changed and added paragraphs (`removed_text`, `added_text`) and an `evidence` verdict per fact, and widens `status` with `differs`, which a free run leaves on a page whose facts all still hold because it stops before the judge; `0063` adds `gap`, a page off the funder's own site that a full check read for one open gap. `source_check_runs` (`0062`) has one row per run started from the Scout screen or `make source-check`: `depth` (`free`, or `full` with the judge and the new-source search), the `decision` (`nothing to do`, `refresh`, `full pull`, `needs the judge`), who asked, and `refresh_row_id`, the partial update the run saved as an `entity_research` row waiting in Review & save. All three tables are staff-read only through RLS (`app.is_staff()`), with no `anon` grant and no write grant; runs and checks are written on the owner pool by `ingest/refresh`. They are in the SQL catalog's `KNOWN_EXCLUDED`. See [Source checks and refresh](source-checks-and-refresh.md).
+- **`entity_research` additions.** `0057` adds partial indexes on `resolved_org_id` and `resolved_funder_id` for the Registry's research counts; `0060` adds `supersedes` (`jsonb`, default `[]`, the `brief.fact_key` values a refresh removes, so merging older rows into the brief does not bring them back); `0066` adds `auto_save` (`{outcome: saved | held, reason, at}`, null when Scout's automatic save never ran).
+- **Funder pool (`0065`).** A queue, not a second `funders` table: once a candidate is researched, `funders` is the truth. `funder_pool` has one row per candidate (`pool_funder_id` unique; `funder_id` is set and `ON DELETE SET NULL` once it has a funder; `category`, rank, score, spend and `signals` from the export) and the worker's state: `ingest_status` (`pending`, `running`, `done`, `failed`, `skipped` or `needs_review`), `attempts`, `locked_at`/`locked_by`, `last_error` and `last_run_id` (to `ingest_runs`). An index on `(category, ingest_status, priority_override, rank_in_category)` is the claim order. `funder_ingest_settings` has one row per category (`indian_csr`, `western_funders`, `hni_family`, `government_india`, `bilateral_multilateral`) with `enabled` (every category starts off), `max_parallel` (0 to 20), `min_csr_spend_cr`, `daily_cap`, `max_attempts` and `lock_timeout_min`; the worker rereads it every minute, so it is the only switch. `funder_pool_status` is a view over a full join of `funders` and the pool that reports `in_sangam` for a funder never pooled; it is `security_invoker`, so the caller's RLS still applies, and it uses `funders.fetched_at` because funders have no `updated_at`. Staff read all three; the worker and the loader write as the owner. Three follow-ups: `0067_funder_pool_max_parallel` changes the column default from 2 to 5 and moves only seeded rows (`updated_by = 'migration'`) still at 2, keeping any value a person set; `0068` is a data fix that puts parked pool rows whose "close name in Sangam" question was already answered in Review back to `pending` (clearing `last_error` and giving back one attempt); `0069` inserts the worker's own `users` row (id `00000000-0000-0000-0000-000000000002`, a `.invalid` address) so its automatic saves record who made them. It is not staff in RLS, and its `auth_user_id` is its own id, which no Supabase sign-up can be given. See [Funder pool](funder-pool.md).
+- **Funder types and money origin (`0064`).** `funders.funder_type` is held to nine values by `funders_funder_type_known`: `csr_company`, `csr_foundation`, `private_foundation`, `hni`, `intermediary`, `international_agency`, `bilateral_multilateral`, `government`, `other` (null while the type is not researched). `funder_group` is a stored generated column rolling them up into `corporate`, `hni`, `philanthropy`, `govt` or `other`. The migration maps old values mechanically (`corporate_csr` to `csr_company`, `corporate_foundation` to `csr_foundation`, the family-trust labels to `private_foundation`), sends anything else to `other`, and keeps a replaced label in `profile.source_funder_type` so no row fails the new CHECK. It then applies a reviewed list of slugs, marking them `profile.funder_type_reviewed` so a re-import does not replace the reviewed type; a slug this database lacks is skipped. `money_origin` (`domestic`, `foreign`, `mixed` or `unknown`, `NOT NULL`, default `unknown`, with its own CHECK) is set from the list only where the funder's own website shows where its money comes from.
+- **India CSR (`0070`).** `funders.section_135_bound` is renamed `india_csr`: true when the money counts as Section 135 CSR spend, so the NGO needs a CSR-1 registration; null is unknown. The backfill sets a foreign funder's null or false to false, a corporate funder's null to true and its false to null ("to be re-checked"), and leaves other types as they were. `funder_csr_years` (older) remains the per-year statutory obligation and spend.
+- **Foreign money (`0071`).** `funders.external_ids` is a `jsonb` object whose keys a CHECK limits to `ein`, `uk_charity_no`, `oscr_no`, `rsin`, `iati_org_id` and `oecd_donor_code`, with a unique index on `external_ids->>'ein'` so one EIN is one funder (`0073` adds the same for `iati_org_id`). `funder_activity.amount` stays rupees for every reader; `amount_original` and a three-letter `currency` (never `INR`, and both set or both null) keep what the source printed. Which currencies convert, and at what rate, is code (`core/fx.py`), not a CHECK.
+- **US foundations (`0072`).** `us_foundations` is a lookup of every US organisation that e-filed a Form 990-PF in the IRS index years, not funders: putting about 144 thousand rows in `funders` would bury the researched ones. Primary key `ein` (checked as `NN-NNNNNNN`, as `funders.external_ids` spells it), latest name, `latest_tax_period` (`YYYYMM`), every period filed, the latest filing's object id and the index file it came from, with a trigram index on `name`. It is public (`anon` and `authenticated` may read), and `make foreign-load` refills it whole (`TRUNCATE`, then `COPY`), so nothing else writes it. A funder joins it through `external_ids->>'ein'`. The catalog warns that it says only that an organisation files a 990-PF, never whether it funds India.
+- **Funder filings (`0073`).** `funder_filings` keeps a funder's yearly totals as an official filing states them (the IRS 990-PF now; IATI, the UK Charity Commission and annual reports are allowed `regime` values): primary key `(funder_id, fiscal_year, regime)` with `fiscal_year` in `FYyyyy-yy` by the period's end date, `total_grants` for every country, `grants_to_india`, `grants_other_countries`, `assets`, a `jsonb` `figures` object for one regime's own numbers, and the same provenance columns as other fact tables; it is public. It is kept apart from `funder_activity` because Funder Match adds up `spend` lines as money a funder gives in India, and a worldwide total there would be counted as Indian money. The same migration adds money-line columns to `funder_activity`: `external_ref` (the source's own id, unique with `source_key` where set), `flow_type`, `amount_basis` (`india_only`, `india_share`, `share_unknown`, `worldwide`), `india_share` (above 0, at most 1), `recipient_country` (ISO, `XX` when the source names none; null before `0073` means India), `recipient_address`, and `duplicate_of`, a self-reference to the official line this one repeats, shown and never counted. The spend CHECK becomes "a spend line has an amount or `amount_basis = 'share_unknown'`", so a project covering several countries without India's share keeps no amount rather than the whole one. `app/ingest/funder_data/foreign.py` (`make foreign-funder-data`, `ENV=local` only) fills the filings and these columns. `funder_filings` and `us_foundations` are both in the SQL catalog, with caveats against reading a worldwide total, or a mere filing, as India money.
+- **Hidden matches (`0067_funder_match_hidden`).** `funder_match_hidden` is one row per `(org_id, funder_id)`, so a rerun of Funder Match never undoes it and hiding is team-wide rather than per run. `hidden_by_name` is stored at hide time because a member cannot read a teammate's `users` row. `authenticated` has `SELECT`, `INSERT` and `DELETE` only: the org's people and staff read; admins, stewards (`app.my_match_org_ids()`) and staff insert, and insert must name the caller as `hidden_by`; the same people delete. `repositories/funder_matches.py` inserts, deletes and left-joins it; it is in `KNOWN_EXCLUDED`.
+- **Free-question counter (`0061`).** `threads.questions` counts turns asked in each chat; a person outside any organisation gets `FREE_QUESTIONS` (default 10) Ask questions in all. It carries a `>= 0` CHECK because `authenticated` may insert its own `threads` row through the Data API, and a negative count would cancel the limit.
 - **RLS everywhere.** `0027` enables row-level security on every public table, and later migrations add their tables' policies; the grants and policies are covered in [Auth, roles and RLS](auth-roles-rls.md).
 
 ## Connection pools and the runtime view of the schema
@@ -295,7 +393,7 @@ Semantics, which matter when you write a migration:
 - **Fails boot** when the catalog lists a table that does not exist, or a column the table lacks. So a migration that drops or renames a catalogued table or column must update `catalog.py` in the same change, and an unmigrated database fails fast (this is why `make up` migrates first).
 - **Also fails boot on privileges.** Chat queries run as the caller, so `verify_against_db` additionally checks `has_column_privilege`: any catalogued column that `authenticated` cannot `SELECT` is a problem, as is a table `anon` reads only in part (a whole table closed to `anon` is allowed), because that would break `SELECT *`. A migration that narrows grants, such as the column-level grant on `org_identifiers`, can therefore break boot until the catalog matches.
 - **Does not fail** for extra live tables or extra live columns. New tables are logged at INFO as "not readable by the SQL tool and not declared as excluded" until someone either adds them to the catalog or to `KNOWN_EXCLUDED`. That means a migration can ship without making the agent see the table; exposing it is a deliberate, separate step.
-- The catalog allowlists 37 tables. `KNOWN_EXCLUDED` names the 23 tables deliberately withheld (the four checkpoint tables, `users`, `threads`, `org_members`, `proposals`, the Import run and review tables `ingest_runs`, `ingest_run_items`, `ingest_source_proposals`, `entity_research` and `resolution_queue`, `vault_research`, `funder_matches` and `funder_match_details`, the Media pipeline state `news_link_scores` and `news_watch`, `promotions` and `catalog_writes`, `deleted_documents`, `schema_migrations`, `graph_ingest_log`). `backend/tests/test_sql_catalog.py` asserts that the most sensitive of these are not in `TABLE_NAMES` and are declared excluded, and that withheld columns such as `contacts.email` are absent even from the `*` expansion.
+- The catalog allowlists 39 tables, including the new `funder_filings` and `us_foundations` (the other group tables since `0056` are staff-only or private and stay out). `KNOWN_EXCLUDED` names 30 names deliberately withheld (the four checkpoint tables, `users`, `threads`, `org_members`, `proposals`, the Import run and review tables `ingest_runs`, `ingest_run_items`, `ingest_source_proposals`, `entity_research` and `resolution_queue`, `vault_research`, `funder_matches`, `funder_match_details` and `funder_match_hidden`, the funder pool's `funder_pool`, `funder_ingest_settings` and the `funder_pool_status` view, the Scout change-check state `source_snapshots`, `source_checks` and `source_check_runs`, the Media pipeline state `news_link_scores` and `news_watch`, `promotions` and `catalog_writes`, `deleted_documents`, `schema_migrations`, `graph_ingest_log`). `backend/tests/test_sql_catalog.py` asserts that the most sensitive of these (checkpoints, `users`, `threads`, `schema_migrations`, `graph_ingest_log`, and the news pipeline state) are not in `TABLE_NAMES` and are declared excluded, and that withheld columns such as `contacts.email` are absent even from the `*` expansion.
 - The catalog also validates itself at import (`_self_check`): every table needs columns and a primary key, and foreign keys must target catalogued tables and columns.
 - `backend/app/ingest/research/expectations.py` derives Import's researchable fields from the same catalog (`CONCEPTS` maps each research concept to a catalogued table, optionally restricted by a `row_filter` such as `funder_activity.kind`), so it stays in sync with the schema without a second list.
 
@@ -315,7 +413,7 @@ Not every reader of these columns is the SQL tool. The public Registry list and 
 
 - **Private sources are hidden in SQL.** Staff datasets and the Doc Vault cite a synthetic URL on the reserved domain `sangam.invalid` (`PRIVATE_SOURCE_DOMAIN` in `backend/app/ingest/research/source_guards.py`). `public_sql.is_private_url` is the SQL twin of Python's `is_private_source`: it extracts the host with a regex and tests it against that domain or a subdomain. `public_url` and `public_name` return `NULL` for such a row (a sheet's title names the sheet), and `public_text` drops a note or quote whole if it mentions the domain. Every URL a public query selects goes through these. The SQL form is deliberately a little stricter than the Python check for a scheme-less `x.sangam.invalid`.
 - **Shared predicates.** `OPEN_CALL` (`status = 'open'` and no deadline or one not yet past, using `current_date`), `PUBLIC_STORY` (`visibility = 'public'` and `is_news`), `STORY_CHANNEL` (social versus press by source type) and `story_counts`, `entity_tags` and `entity_sdgs` keep the Registry's filters and counts consistent. The `Asia/Kolkata` date in the RFP feed is a separate computation in `repositories/rfps.py`.
-- **Caller pool versus owner pool.** `registry_page_sql(pool, owner, filters, limit=, offset=)` (see Server-side paging below) reads the entity index, places, tags, programmes, partner counts, open calls, CSR years and story counts on the caller pool, so RLS decides which orgs and funders appear, and the shared fragments apply `is_public` (partner lines) and `visibility` (stories) themselves. Two reads go through the owner pool so the list reads the same for every viewer: which registration types an org has on file (`ON_FILE`: current, registered or provisional, public or not; read by `_add_registrations` for the page's orgs only, and by `_registered` for the Registrations filter) and `entity_research` counts (`research_counts`; the table is staff-only, and `GET /api/registry` shows only a run count and latest date for the page's rows). The route treats a failure of the research read as a hint to drop: it logs a warning and returns the page without counts. The shared `IDENTIFIERS` query is likewise written for the owner pool: a non-public registration is listed as on file with its number and detail nulled and `number_withheld` set. The registration read waits until the caller connection has been returned, because both pools are the same pool and holding two connections at once could wait on itself.
+- **Caller pool versus owner pool.** `registry_page_sql(pool, owner, filters, limit=, offset=)` (see Server-side paging below) reads the entity index, places, tags, programmes, partner counts, open calls, CSR years and story counts on the caller pool, so RLS decides which orgs and funders appear, and the shared fragments apply `is_public` (partner lines) and `visibility` (stories) themselves. Two reads go through the owner pool so the list reads the same for every viewer: which registration types an org has on file (`ON_FILE`: current, registered or provisional, public or not; read by `_add_registrations` for the page's orgs only, and by `_registered` for the Registrations filter) and `entity_research` counts (`research_counts`; the table is staff-only, and `GET /api/registry` shows only a run count and latest date for the page's rows). `research_counts` takes the page's `(kind, id, slug)` rows and runs the `public_sql.research_match` rule (a run resolved to the entity, or unresolved under its slug with a matching or `unknown` kind, and never a `wrong_entity` run) as three equality joins, so each finds its rows through the partial `resolved_org_id` and `resolved_funder_id` indexes from `0057` and the slug key rather than an `OR`; the profile page keeps the single-predicate form. The route treats a failure of the research read as a hint to drop: it logs a warning and returns the page without counts. The shared `IDENTIFIERS` query is likewise written for the owner pool: a non-public registration is listed as on file with its number and detail nulled and `number_withheld` set. The registration read waits until the caller connection has been returned, because both pools are the same pool and holding two connections at once could wait on itself.
 
 ## Server-side paging
 
@@ -363,7 +461,7 @@ Documents' bytes live in Supabase Storage, not Postgres; `documents.storage_path
 
 | Bucket | Created by | Holds | Key shape |
 |---|---|---|---|
-| `source-archive` | `0020` | Documents Import fetched, plus rendered briefs at `entities/<slug>.md`; 50 MB limit | at fetch `<sha256(url)[:12]>/<sha256(bytes)>-<name>`, after promotion `funders/<slug>/<year>-<name>` |
+| `source-archive` | `0020` | Documents Import fetched, plus rendered briefs at `entities/<slug>.md`; 50 MB limit | at fetch `<sha256(url)[:12]>/<sha256(bytes)>-<name>`, after promotion `funders/<slug>/<year>-<name>` (`orgs/<slug>/...` for an organisation) |
 | `org-vault` | `0020`, type list from `0054`/`0055` | What an organisation uploads to its Doc Vault, private by default; 50 MB limit; only the types below | `<org_id>/<uuid4>-<name>` (the leading `org_id` is what the storage RLS policy reads); deleted files wait at `trash/<org_id>/...` |
 | `staff-sources` | `0032` | Staff-uploaded workbooks, readable only by staff; 100 MB limit | `<registry key>/<sha256(file name)[:12]>.xlsx` |
 
@@ -374,7 +472,7 @@ Documents' bytes live in Supabase Storage, not Postgres; `documents.storage_path
 Behaviour to rely on:
 
 - **Buckets are one Supabase project; a suffix keeps a local backend apart.** `STORAGE_BUCKET_SUFFIX` (for example `-local`) is appended to every bucket name on the wire (`org-vault-local`, `source-archive-local`, `staff-sources-local`), while `documents.storage_path` rows keep the plain name. `Settings.bucket_suffix` ignores the suffix when `DATABASE_URL` is the Storage project's own database (staging and deployed rows name the plain buckets). With Storage on, no suffix and a database outside the Storage project, boot logs a warning (`_warn_on_shared_storage`) that files will land in the deployed buckets while the rows stay local. Local databases and cloud buckets can still disagree about which objects a row refers to.
-- **Two keys for the archive.** At fetch time no funder id exists, so the key is derived from the URL and content hash (a republished PDF adds a version rather than overwriting what a finding was read from). At promotion the object is moved to a readable per-entity key (`move`/`catalog_key`); an object still under a hash folder was downloaded but never cited. `app/ingest/reshelve.py` re-runs the rename if the scheme changes.
+- **Two keys for the archive.** At fetch time no funder id exists, so the key is derived from the URL and content hash (a republished PDF adds a version rather than overwriting what a finding was read from). At promotion the object is moved to a readable per-entity key (`move`/`catalog_key`); an object still under a hash folder was downloaded but never cited. `app/ingest/reshelve.py` re-runs the rename if the scheme changes. A rename also has to reach `source_snapshots.archive_key` (see Source snapshots above), or the change check could not load the old text.
 - **Storage is optional and non-fatal.** With `SUPABASE_URL` or `SUPABASE_SERVICE_KEY` unset every call is a no-op that logs once; helpers return `None`/`False`/empty on any HTTP failure instead of raising, so an outage never aborts research or promotion and callers store a null `storage_path`. The exception is `read`, which raises on Storage errors and returns `None` only for a missing object.
 - Uploads are checked against the bucket ceiling before the bytes go out; a duplicate key counts as success (Supabase reports it as HTTP 400 with a 409 body); `split` rejects empty, `.` or `..` path segments and unknown buckets so a stored path cannot be turned into a cross-bucket URL.
 - Vault uploads go browser to Storage via `signed_upload_url` (valid two hours), keeping large files off the backend; `content_hash` is computed server-side afterwards from the bytes read back, and `stat` confirms an object landed before a `documents` row claims it.
@@ -391,7 +489,7 @@ Postgres is authoritative; Neo4j (via Graphiti, `backend/app/integrations/graphi
 
 ## Tests that matter
 
-- `backend/tests/test_migration_integrity.py` (marked `integration`, skips when the compose Postgres on port 5433 is unreachable) checks that restored research data survived: at least 96 `documents`, 29 `graph_ingest_log` rows, stable seed-order ids for the first orgs and funders, an advanced `documents` identity sequence, and seeded v2 content. It is a guard on preserved data rather than a schema check.
+- `backend/tests/test_migration_integrity.py` (marked `integration`, skips when the compose Postgres on port 5433 is unreachable, `TEST_DATABASE_URL` overrides the DSN) runs against a migrated database and checks data, not file layout. Its original guard is that restored research data survived: at least 96 `documents`, 29 `graph_ingest_log` rows, stable seed-order ids for the first orgs and funders, an advanced `documents` identity sequence, and seeded v2 content. Since `0064` it also checks that every typed funder maps to one of the nine types and rolls up (`csr_company` to `corporate`, `private_foundation` to `philanthropy`, Tata Trusts keeping `family_trust_network` in `profile.source_funder_type`), that no funder has a null `money_origin`, and that the CHECKs reject an unknown type or origin. And it replays `0070` inside a transaction it rolls back, on rows written the way Import wrote them before the rename, proving the backfill values and that undo's rule (the live funder row equals the last row its save logged) still holds. It does not check migration numbering, so the duplicate `0044` and `0067` files pass.
 - `backend/tests/test_sql_catalog.py` guards what the catalog must not expose.
 - `backend/tests/test_paging.py` (no database) pins `fetch_page`; `backend/tests/test_registry_sql.py` (Postgres) pins the Registry's paged SQL. See Server-side paging.
 - `backend/tests/test_cov_db_migrate.py` pins the runner's behaviour with a fake connection (ordered apply, drift reported but not fatal, `--status` writes nothing, a failing file stops the run and skips the checkpointer step). `backend/tests/test_pool_limits.py` pins the pool's timeouts and health check, REST's single role-claims-timeout statement, that `set_caller` does not raise Ask's lower timeout, and that boot refuses a checkpointer schema `make migrate` has not set while issuing no DDL itself.

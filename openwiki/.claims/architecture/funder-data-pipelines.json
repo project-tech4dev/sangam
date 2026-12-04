@@ -1,0 +1,400 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:bdb4de3f4c76c9e4a2099c3430e2a7bcf35513bc9e528734550e4f97915faa3a",
+  "claims": [
+    {
+      "id": "claim_533a3b14d322402d9bc03bf844778004",
+      "statement": "make csr-funder-data runs csr.py's three steps (mca, themes, match) in order, writes nothing unless APPLY=1/--apply, skips the Funder Match step in a dry run, and per the changelog is run by hand with its schedule waiting on #513.",
+      "evidence": [
+        {
+          "resource": "repo://Makefile#L137-L140",
+          "version": "repo-lines-v1:sha256:e3508a73b2cb7fa91d19e1d9dc88c2a15f391aaa6d5a96bf273d8c4c5dc22207:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWVhNTU5YTczZmI2MWRlYjViNDQ0YjIxYmU3ZTRlOGQ3YWZmODI4YTFmZTdkY2FjOWZhNmY2MjNiZDVmNjM2MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzU0NDg1ZTk0YTkzYjBmMzk2N2M5YzEzYmMwOWQ2N2RmNTc5ZjcxYTgzYjgwYzI4ZjdjMDMyZmVjNDBmMWFhZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjZiNDljN2VjNTdhOWFlOGEyYWQ3YTQ2OWM3OWZkZDBlZTc0MjM0NmQzMjRiZTkxZTczMDAxOTI0ZGFmNWNmMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGUwMmE3OGVjM2FmZmIzMWRiMzdlMTJhZmU0ZjRjNWY1YTEzZTlhZTljYThhZGFkOGEwYTFlNzNiOTQ2NzI0OCJ9"
+        },
+        {
+          "resource": "repo://backend/app/ingest/funder_data/csr.py#L16-L63",
+          "version": "repo-lines-v1:sha256:67102d1b7f34567413c8facc6b8d32d32d80dace025aa12fcad76dc9a69c8182:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc2NGUzMmIwZmE0NTc3MDQxZWM3NTQ0YTIwNTI4OTZiMDA5Mjk2MjVjN2U3ZTBiZDUwYjk5NGE3ZjNjNTVmMjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJlMGVhOWJmMjU4NTdhNzZhZDFlNjBmYWEzZmQ0NjZmYzA5ZmFkNDJkYjg5NDZkMzNiMmY5MzYzNTljODdlZjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZmYTQ1MTIyNWNmMTVlZjFjNjc1Yzg4NTM3YThiZjk2YmI3MDgzYjFlZjQ2Mzc5ZDU1N2UzMDFhZjZmZWI1ZTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://docs/CHANGELOG.md#L176-L176",
+          "version": "repo-lines-v1:sha256:743fdb30399e13b98fa8257990804de9043972d72e2a2e2aff69c67a23f5f35a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzQzZmRiMzAzOTllMTNiOThmYTgyNTc5OTA4MDRkZTkwNDM5NzJkNzJlMmEyZTJhZmY2OWM2N2EyM2Y1ZjM1YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzQzZmRiMzAzOTllMTNiOThmYTgyNTc5OTA4MDRkZTkwNDM5NzJkNzJlMmEyZTJhZmY2OWM2N2EyM2Y1ZjM1YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjQ5MWUxNDVjYjUyMDE2NGZlN2QyMDIwZWI3MGEwMzBiN2JhZGZhNWIxNGUxZjVhYzZiYjZiMjE5Yzk1N2Q3ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODEwYzM1OTQ5OGJkOTJmNDA1ODM4MDNlMTI2M2NlZTU2Mzg3ZDNmZTc3ZTYxOTFmN2ZkODIxZWMyN2M1NDAzMCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_8c7e20628b0647c1be5d6a4cf7280d5a",
+      "statement": "mca.py loads CSRAnalytics workbook figures from the staff-sources storage bucket into funder_csr_years only for funders Sangam already holds, matching funder to company by normalised name and skipping a funder that matches several companies in a year, a foundation matched only to its parent, or a company claimed by several funders.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/funder_data/mca.py#L15-L107",
+          "version": "repo-lines-v1:sha256:3098bfb1098cd4ee6b57e537db8757d69c3173b5d688e2194de42d2037e49b0f:eyJzZWxlY3RlZExpbmVDb3VudCI6OTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA2NjIyMWFkOGFhNGE5M2Y4MDkwZGZjYjZlMGNjNzUwMDIyMDkxODcyMmVjY2Q2ZTE2NjJjMmU2M2M5MTBlNjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzZTRkNmU0NjNlNjZhMDhiYjY4ZmEzNzIzNWVkNzMxYTYxZjI3ZmE1OTU1MGU2ZmNlYzA4ZTYyY2Y2M2RiYzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3MmIxNzgxNTY2ZDFlYWY3NTYxMzYwMWFkZTNiYTQ0OGFmMmY3YjM0OTQyMzAzMDFkN2RmMGRmYTc5Yjc3MWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ3NGZhZmViY2M5MWQ4ZmU0ZDQ3ZjhlN2FlZjUxZTZkMzMwNTY3ZTA3NDcwOTgxYmQwMWQxMWFjYjJiYWRkYTcifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/funder_data/mca.py#L175-L198",
+          "version": "repo-lines-v1:sha256:5d8fb57b2266e147da19784bbd034a277ac590bf5806dd58b7676d29577bee37:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmZjAwYTY0MjEwODhhYTExYWJjMWMwNGI2ZjgwODQ3OGYyZmY4ZDRmY2Q2OTIzZTI2NGY0MTRlMDI0NjNiZTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc2M2E3NWM5N2E5Y2JhOWVkZGUzODUzZWFhMzFkZmQ2ODI2M2M5OTA4ZTU1Y2E0Mjg1YzBjNWUwN2Y5NmM0ZmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgzNDEyNjJjMGFiZDc2ZTZhNWVhOTU1Njg2ZmNiNGI2ZWE5NzlmNWJmZmZhNjMxYmYyOWE1Zjk5YWE4ZjU2MGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_944f5456068d4d27b95f1809347d94e4",
+      "statement": "For each MCA figure, decide() fills a gap, replaces a stored value within 2x or off by a power-of-ten unit, and holds anything else for a person; the upsert uses coalesce so a null never erases, keeps an existing row's source, records filled/replaced fields in notes, and a project spend above 1.05x a researched total is held.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/funder_data/mca.py#L110-L172",
+          "version": "repo-lines-v1:sha256:8c4d6e7008f2157c15bdd683a27ca4583f59c881aefcb9df42d6d8254fd1a689:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1M2RiYTIzNTFiMTM5ZGE0NTkwNmEzOGUzMTE0OTVjZDc2NDAzZThmMjI4MTgxYmU3ODI1MmUyMmY3M2EzNWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiMzY1N2I0NTVmNGJkOGRiMTg0MTE4ZGI3YWNjM2E2YjZiZTExYjRiYjRjODIyZGQ1YjQ2ZGE0NzMwNGRhNmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ0ZGVmOTk4MTAyNGI1NDk1ODFkOTdhZmEwNzkyNTBkZDkxYzg2ODExNjZlM2ZmMTgwMDU3YjNhNzE3YzNmZGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ4NGNmZDNlNGU2ODA5NDRiZmE2ODE5MGNhOTI2ODNmNWQ2OTExOGE2MWM2NTcyNmI2ZWY4YWNhOThmNzUzYWYifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/funder_data/mca.py#L35-L47",
+          "version": "repo-lines-v1:sha256:4182f0b37e041c8d7717a9b2914fdc164279b8c0f06c095b0399e62366987ef8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkNGE3NzEyOWYzNzNiZDdiNTI5MGFmNTg3OTUyOWQzNTRkNGU0YmYwZTZhYmY1NTM0NTUzZjJmZjBmZjY4ODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNkYWYxZWFlNTcwMGUyYzNiMmI2YjhhMDU1ZjU0ZWE5OGVjNGNlODRiNmMxMjFlNTE3NWU5MzdlNTRiZGI5ZTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUyNDZkNmQ0N2MzZGUxYmYxNTRhOWI1ZTZjNWZjM2NmMTNhNzMyMWI5NjdjMTFiYzRkNWZhMTFmYTdkNjUxZGYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b87e2618207747508ee257e7f314188c",
+      "statement": "The shared themes.py classifies unthemed India funder_activity lines with the RESEARCH_MODEL against a taxonomy read from the tags table, records a no-fit note so it is not asked again, and retags funders' inferred secondary funder_tags (tagged_by activity-classifier) keeping a tag only when it covers at least 5% of the funder's themed India grant lines.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/funder_data/themes.py#L148-L234",
+          "version": "repo-lines-v1:sha256:aab2f4b5680e90f7d3db58d1dd342ef7ef37081a65e04d4926885d2437278bc5:eyJzZWxlY3RlZExpbmVDb3VudCI6ODcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRmNDQyMDRmNTE0NWUzN2M0ZDMyY2RkOWEyOGY1ZWFiYTA4Y2RkYmExMDc2MWVkNThjNGU3ZDFiYzgwODExOTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAwYWQ5MmE1YmVhNzE1YThjMTA4MzQ2MDAyMDYzNDBjZTJmZDI2MWUwMDQwOTQ5OGE4MTExNDVlMDI5YjgyYjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU0YzA0YjI2ZDdlNTgwYzcyMDdlYTA2MWRmMjM4OTFkYjQyNDZjZWVjZTQzZTEzYzM4ZGQ3ODYyMWQxN2VjNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/funder_data/themes.py#L21-L72",
+          "version": "repo-lines-v1:sha256:5962c40d25e9a78c82945f54dd3ebc93c7f1570c3f92849e7a32dd265ed3e154:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwNWZhZjAzM2YwNWI3MjU0ZWFjZmUyM2M3MDg3MzQwODYwZGI1OTVlZjk2ZGFkMGU3NTg3NzJhNDhjYWExYjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQwNDRjMjdmYTFlOWUzZGFkZjliYTA1NWExN2E0MWFhNzMwZGFlM2ZmOWRmZjQxZmE3MzhhNDg4MzgzYTljYTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI0MmI0OGUzODc5NzMxMmVmNzI4MzUxM2MyMzdiYTEyYjQwNmQ1ODUyZGNmMTU4ZTJlNDNhYTZjYmIxNzc1ZWQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4c7e458542a84a60b69cb4ab08c5aad9",
+      "statement": "A whole-catalog themes dry run never calls the model (it only counts lines); a dry run asks the model only when --funder is given.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/funder_data/themes.py#L209-L216",
+          "version": "repo-lines-v1:sha256:a23ccdf20fc7d15ce299b75cc7800b5eca72e3e9d43c8f21a532825c21774bff:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTQ5OWExNjU3MGJkZDM3NzdlNmE0YzQxMTBiMzczODRjMDljMzg3N2U4MTFjODA1MmEwZTMwMzlhNWZhY2EzMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWI0OTdlODNkODI0MmZkOTMyNTNjYzkyODI5N2FmOGRmOGMzZWUzYTJjNDcxYWU0N2ViYmYyZjViM2UzNTEwMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmJlNDhhZDE0YjBjM2Q3OGE4NDg4ZDY2ZTllMmI5ZTMzODRmYTg1ZWVjZjUzZjQzNDVmZWFmOGMwODQwZmM3NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGNjYzI1MjU2M2IzOTJkMjg5Y2I3NTRkMTc0ZmNlODU4NDI5MDZmNzIyOTExNmM3ZGZmNjc1NjFiZjFmYjY5ZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_432c287dfaab47b6bdb65b6cc8b19fba",
+      "statement": "The bulk loaders open an undo promotion (undo.start/finish, logged in catalog_writes) around each applying step in csr and foreign-funder-data, and every write is plain fixed SQL rather than the Import writer; foreign-load does not open a promotion, and theme-tag deletes are not logged.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/bulk/load.py#L161-L199",
+          "version": "repo-lines-v1:sha256:2a22c17709b9d541955b86fe596600ff74b854c4b37309a7d25163f6575fe0fb:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyN2EyMDIxZjQzMTBkNjYyMGU2Y2E3MTZhNmQ2YjhmMjE1N2RlNDAyMjJmYmMxM2U0Mjk2N2QzMDU4ZWZkOWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5YmE5NWNiNDQ1NTEwODQ4YmVhYTMzNGQ5Y2VhODQyNjI0M2IwYmJlMGQ5MThiOGIxNjIxNzJjYTgwMTg2NzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5Y2FhMmVjMDc1OGIxZmMxYjY4NmI0NTFhNzFjNmNmM2JhNjhhNjhlOTQ4ZDg3ZjI4MDIwY2Q0YzY5YWFiOWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjViOTU0NDQ0YjFmMjAxYmM2YjI5NWJhNDFiOGZhNjkwZGViMGM1MjFiNGNiZDY1YTU0MzEwZTM3ZTNhODk0ZDIifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/catalog/undo.py#L9-L41",
+          "version": "repo-lines-v1:sha256:6dd2733b14e811e92c9ab2bd848e8f7497f13695abfa6d6cc5877c0f1817ecee:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4MDNiYjRhOWI4ZGQ4M2I1N2U1YWNmNDY5NjM1NjU0ZjdkZmE5ZjhjMmNjYTkyMjU4NDI2ZjFjZTY5MWRjMzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzOGVmM2E5NmFjYWI5NDZlNGZkNjQyMjcyODMxNThmMTQ3MDc0ZGQ5NjM3MzYwNmRjY2M4NWM1YWE2NmJmZmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRkM2VkNzlmMTQ1MzA2YWY3MWVkYzc3NzBkNTAzMGVjZTcxYjExZTYxMDIxMDZhM2RlOTE4YjE0MWNjZWI2MjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE2OTQyN2I1ZTgyMzdjMGVmMmNmNGQ0NGM5MjNmM2M1ZWM1NDZlNTY4Nzc2YzMzZGNmMGU0MDY2ZTUwNDE5N2IifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/funder_data/foreign.py#L391-L409",
+          "version": "repo-lines-v1:sha256:400e0ce063daf2624c41b1e1f4908379982c157f5c2359c986dacedaff6effbf:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5NmZiODg0YmQ4NjFhZDA0YTE1ZDUxN2E1ZDBmOWExOGM0OTc0NGNiYTMyNWNkZDMwOWUwN2ZjOTYzZTFjZDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc2NGViZWNmYWNjOGY2ZTlmMzg5NTMwZGIzODU5ZDE3NzhlZjNjNjE2YWM2YWVjMjE4MTQ3NzhmZWFhNWY0ZjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYyOWMxZGM3ZWYzOWJhMjhiNjVjYzM1NDNhZjQzZmI3OTY5MzJjOTU0NDEwZmU5NjEzN2E1NjU4MGNhYTU1ODgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY0OWQ5NTBlYWZiMDYxYzQxYjcyZjQ5ZDg1MzcyM2Q3ODQ2NTI2N2ZmNzA1NThlZTJlODlhMmI4Mjc4YmZkMzQifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/funder_data/mca.py#L191-L196",
+          "version": "repo-lines-v1:sha256:456307fd4cd4df078e952f749753edd6853bced2fc8121bead18eda328847e51:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTlmMmVmYjEwZDY5ZWQ3NTRjMTJlZjNjYTE0NzQ5ZjU0MmFmYjU5ODViYzg4OTMxZmVkNGUxM2IwYWQ5NzQ1YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjMwNDVjY2U5ZWJkNmE3NDhjMzEyODk5YTAyYmQ0NTE5NjJkOTFjNmZlMTI5ZjA4NTA4MWFlYjE2OTJmMTIwZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmI4MGZiMmY3OTcyZTMyMDIyZTJmNTMwY2FiOTNlZWYyZjgwMDM2ZGVmZjQ3MjAzMzg0NTJkZjZiMWE3NjBkZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjVjMzIwY2ExYWUxYWFjMmU0ZjZjZjlhOTZlNzQ3YTQ1MWQ4YTUwOGYyOTg2MzZhZDhlNmU0ODIwMjQ0MWI4YyJ9"
+        },
+        {
+          "resource": "repo://backend/app/ingest/funder_data/themes.py#L194-L206",
+          "version": "repo-lines-v1:sha256:891618ba254ba1ecb8bce28219afe0b06e0c3105a6c03307d574b6db9407e3ab:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmMzJiMmQxZWYwMzU3YzkwMzcwZTgzNmI5NDY2OThmODMzYWNkNWMwNTNiZTViODdkMDdjNjc4OGYzZDMwOWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3MDUzYjE1NmQ0MWU4ZTdjNjljYmIwYjZmODAwNDg2ODE1ZTU1ZmVhMGNmNmRjMWIzN2UxZTc5MDMwZjUxNTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI5N2FlODlkNzgzNjg4MzFiYjFiYTE2YmEwN2I2MWJiZGM3ZTRkNjhjNDU0ZjQwZmNiODdjYzU3M2FkY2JhMDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjczZDhmNGQwZWVkNTQ1YzY2YWIwYTJjMmI2NTBmOTlhY2Y1MTExZTMzMmUyNmNhYWJiOWFmNDhkMmNhMGRjZmMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_634797b264e1401f827d49d08f5d64a4",
+      "statement": "Bulk-written funder_activity lines carry source_key (irs990pf, iati_d_portal) and external_ref with a unique index on (source_key, external_ref), so re-runs update lines in place; a research save that hits a line whose key an official source holds returns 'kept' instead of rewriting it, and bulk loads in turn leave lines a researched line holds.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/bulk/load.py#L45-L58",
+          "version": "repo-lines-v1:sha256:b548193e15a4e6310d9cb7d582cd77d0d8335acbbd90f18e4c8f588cff0caae9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkNGE3NzEyOWYzNzNiZDdiNTI5MGFmNTg3OTUyOWQzNTRkNGU0YmYwZTZhYmY1NTM0NTUzZjJmZjBmZjY4ODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3MWVkN2FjN2IwYTQ2MTA3NzI2YWRmNGVjZTNmNjg2OGZjZDFjNGUyMDc4OGNjYzcwMWExYmNkYjg0ZjU4ODUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNhODA3MTE5MmIwZWQ4NjllOWYxNTg4OTZmYzE3YTYxZDk2ZGIyZDk4ODlmMjhhNGFmNzkyNzc3ZTdlMzdjYWMifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/catalog/writer.py#L103-L103",
+          "version": "repo-lines-v1:sha256:8ba04a871bebb609428c2293c34f17b8acbac65d9e4d499cea807312862f9106:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGJhMDRhODcxYmViYjYwOTQyOGMyMjkzYzM0ZjE3YjhhY2JhYzY1ZDllNGQ0OTljZWE4MDczMTI4NjJmOTEwNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGJhMDRhODcxYmViYjYwOTQyOGMyMjkzYzM0ZjE3YjhhY2JhYzY1ZDllNGQ0OTljZWE4MDczMTI4NjJmOTEwNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDAwZjMzZTUyOWU5Mzg5MGU5NTg4M2MxMTE2ODQxOTk0ZmQyMWE5MjA5N2E2MzA1YTJhZmZlNTA4ODFlZmNiNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWIwYjY1NzJjOWExMmFhZDM3ZWQ2OTZhOWZhNjBlODAyZWUwYmI0M2Y2ODYxMjc2NjYzZDQyN2JmODBkNWFjYiJ9"
+        },
+        {
+          "resource": "repo://backend/app/ingest/catalog/writer_funder.py#L289-L313",
+          "version": "repo-lines-v1:sha256:43de34c78a480326148ae2ed51e284057f0244c5fae3462ddd0fab40d4335e2b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1MmQ2NzY4YjllMmVhZTEyODcxYTg5MzIxZGY4MDgwNjYzODkwOTY5OTE0OThjMWI3MjI5NDkxNWUzYjEzMzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxZjAwOTI0MjIzOWVlMGUyNzU2MTY3MDk0ZjBhYmU1YWY1YTE5MmJlOTljNGRjYjhiYjY1M2NhY2U4NTA0NTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3MDE0OWUwNjlhZDY3ZWNjZjQ3MzY0NmZmMWM3NTAwNTBkMzI5ZDExMDAxOGRjNTc2Njg3OGVhZmExZDYwN2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImViZGQ4N2E4NjIwZDk5MGE1NmU5NjU1NWZmY2M5NzdhZmRlMjE3ZmI5OTRiZjZlZTZlYzI3MzY3MGQwNGNjODEifQ"
+        },
+        {
+          "resource": "repo://db/migrations/0073_funder_filings.sql#L25-L39",
+          "version": "repo-lines-v1:sha256:b26771967bd9d1057597d336d3ff26fb364e2c9f972e9eb89a0040ff5b3ee165:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlMjEyY2ZlOTE2ZWFjOWM0ZmExNGRlNWVmOTA0OWRiYzZlZjlkMjUyNzIzMTAxNjQzNDFiMGI5YTZmZDQyOTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEyMmUzYjQ1NmMxMjgzZTJmNDRjOWZkOTgxYmExZDViZTBmNjY2M2IwMWM2YzEyYjA5NzJjMGMwOWE5Y2MyNTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjczNzg4ZmYzM2M4YThlMTE5NGE4YTZhYWU5ODMzY2FjNjllNDg0Y2MwZGIzZDM4Y2I1YmE2M2ViN2YyNmM2Y2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVmMjcwOTU0YWRlY2NmZTUwZDZjOWIwY2RmMTkzMWY4YzJjN2NlMTJiNjlmOWQ2Y2NhMTdmMTQxN2Q5NzRlOWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2e07818aea09443b87387c9428a518fe",
+      "statement": "make foreign-load and make foreign-funder-data refuse to run unless ENV=local until a production plan is agreed, and the changelog lists both as unmerged; foreign-load runs from the host venv against the local database and foreign-funder-data mounts the DATA folder read-only into the backend container.",
+      "evidence": [
+        {
+          "resource": "repo://Makefile#L142-L146",
+          "version": "repo-lines-v1:sha256:f4a5b48f0fa3d7aeb494bcd1da3c983053bd8a0f1ec43c1cfdb0103f17180fbe:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjAzY2QwMmZiMGMzMjZhZmExNWUwY2VjNWVmNTYwNzgxYWQ0YTIyNDkyNDdiOGUwOTRjMzNhYjFkNDliNjkxYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWFkOTUwZTVlMWI5ZmNiZmY3MjBjM2Q4YjUxNDFkYmZkNzU0NDUwYTgwNzg5ODZhZTA4NzIyYTdlY2Y3OTQ1NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzg3YWFhNTMyZTQxM2EzOWNiMzFmODk0YjE1MWExMTQ3ZmMyNjViMWMyZTk4N2Q5ODcxOWQ5MjdmOGJiMzg1OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmRkM2ZiZWRkMThhZGVmNjc0YzAxYWJlMzQ4MmU3OGFkZGQwODI3ZTNkYTZhY2RjYmVmZmYyMGNkNzU3OWY0ZCJ9"
+        },
+        {
+          "resource": "repo://Makefile#L251-L257",
+          "version": "repo-lines-v1:sha256:d00f2da845f3337f138b3d7a05b89e16a582ea572eac01688d3846cc641145b3:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDU2ZWM5YzZlYjc0ZTdjYjIyMDkxYzJkMmMyMDU1OWE3YjVkZGE5OGQwOTAyZmMwZjc4YjgzZDBkYWQxM2YxYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDcwZGU1ZjhhOTE2OWFmOGU5NDgwYWY5ZDQ1OTg0NjIxYWQ5MmUzZjY1OTNhNGMwYWQyZDQ0ZjNjNDM4Njg3MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWZhOTM2M2MwOGQyMmYzZjBiMWM4YWYyYzAwMjllZmY0MmZjMGM5NDBmMjMyMmZjZDY0YmQ3Zjc5OTMzOGI3YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2UwNTdkZDE0OWI4YTM1Y2VlYWI2NGZhN2I2NWI2NjI5MGFlY2ZlYmNiODU3MWYyYWEzZGUxMDM2NzM4MGI3MyJ9"
+        },
+        {
+          "resource": "repo://docs/CHANGELOG.md#L154-L155",
+          "version": "repo-lines-v1:sha256:7d2fda1cd13ca53cd3eafca8ec071b367fbb34008261e34a5f615cc3545c19dc:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDZlZTBmOWQxZjUxMWUyODU4OTM3NThjMjZlMzljZjFhMzZiYTk5NzZhMWNmNzQxMGFlZTMzNzI3MzA4N2NjNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2M1ODYyNGY4MWFlMzgyMTdhM2FiMGRmMjhkZGJkZjBjYjMwMjc5ZTYwN2ZjYjIzMTdiYzQzNThkM2ZkYTljOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTkzYmYxN2FiMWEwMmJiYjkyZDU1ZjcwOGEwMzVhZTY3ZjI1NjUxYTU3MTgxNmE2MGNjNTg2OGNiOGI4MzU3ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzQ4NTdkNzc0NmZkNTMxZmMxNmU2ZDQyMGU0OTczNDNhYjczZGI1MzVhNWNlZjk1NGUzNjBiYjk0YWIwMWU0ZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_d313e29f462745cca10023c288562ff1",
+      "statement": "foreign-load is a two-pass load: without APPLY it resolves each IATI publisher with resolve_funder and writes a match CSV leaving close names blank; with APPLY it refuses a blank, unknown or missing row, then in one transaction matches or adds placeholder funders, upserts iati_d_portal spend lines, deletes IATI lines no longer in the files, and refills us_foundations from the IRS index.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/bulk/load.py#L1-L14",
+          "version": "repo-lines-v1:sha256:369a25ba566a53377b8431388df06ccc59952f23fc62c728d3a93aed2d452cca:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxZTVkY2RlZjk0NzI2NzNmMzMyNTMxZDc5ZjRkMDY4NTQ1MWIxMDM5OWY1MjE3ODMzM2E2MjM4NzQ1MDU1Y2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1YjZlODcwNmI0MzA0N2YyYTZkYjY3ZjEzMjYzODU5NTYwNGU2N2YzNjk2Njg3NmNlMDE1OGYwMDUzZTZiZDEifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/bulk/load.py#L202-L225",
+          "version": "repo-lines-v1:sha256:ddb51eaed15607bd3fb6db7f71c8a7a85692067197b27345b820a79e5f3408ac:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiN2JlZDE5ODlmODM4ZjAyZWExMWVjMGQ5M2UzMzNhNjg0NGNjZjBmZGFiNWQ0ODUwOGJkZDZmZTBhMjNmYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2MjMzYjNmZmVhMzJhMjNkZjUzMDY1MzQzNDhmMmRlZTc3NmE1YTZmNzRmYjUzMzE3NWRkYzUzOWE4ZmU0NjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5NjNkZmM5YzJiY2QwNDM2Y2NmMGFkOGExYmQwNDYwZGEzNDQ3ZjYyMzU1MDI1YmI4NDkzNjhiZjlmNzgzNmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNDEzNDBjYzIzOWExNTljZTliNjAyMmU5ZjYzMjI4MzJlMmVhZDc2Y2FlOWU0NzU0ZDIxMGViOGZiNmQ1ZTgifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/bulk/load.py#L72-L199",
+          "version": "repo-lines-v1:sha256:bee04c4f4dfcb87eb438b7c20804ee90c3aa54ad6cf703e4e0a297e60dd6f67e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTI4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxNjFjOTQ3MDhhOWU1NmMxODhlMzVkNDI1YTRlMWE0ZjdhZWViMGM5NzY0ZGNmZWI4MzAyNjU2ZmQ5NTliYzFlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJlOWJhOTVjYjQ0NTUxMDg0OGJlYWEzMzRkOWNlYTg0MjYyNDNiMGJiZTBkOTE4YjhiMTYyMTcyY2E4MDE4Njc5IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIyNGQ2ZTRkOWNiZmI5MTVhYjQ5NDMxNTczYjkwNDI0Zjc5NWEzY2EwMDJhYjc2Mjk3ZjVhYjZlZmZhZmJmYzA0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI1Yjk1NDQ0NGIxZjIwMWJjNmIyOTViYTQxYjhmYTY5MGRlYjBjNTIxYjRjYmQ2NWE1NDMxMGUzN2UzYTg5NGQyIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_3ea358d323af4c7a842fcfd7d80b696f",
+      "statement": "An IATI project becomes one spend line holding its lifetime total disbursed (else spent) under the fiscal year it started (or ended, if the start year has no rate); india_basis sets india_only, india_share (amount scaled) or share_unknown (no amount kept), and flow_type derives from the IATI finance-type code.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/bulk/foreign.py#L145-L239",
+          "version": "repo-lines-v1:sha256:ecc9c747d90279713aba59f21fa32b6f748ac868bf793e0985cda03cc4b6072b:eyJzZWxlY3RlZExpbmVDb3VudCI6OTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQwMGRjZWJmNTdhY2M5ZjhlNGZlMzU2MTUzZDk0YjVhNDEyMDEzOTA2NTZkODk4YjY0ZWNmNjE3YTkwZjI4YjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgzZGE5OGE5MDI2ZDI2ZThlY2U4ODI2OWRkMTcyNzJhZTExYTY4YTBjZmYyYzI2OWY3MTczODIyZTNjYTY5NWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM2MDU5OTA2MzRlMDQ0ZjE4YTJjYTI1Y2U1OTQ4NmU1ZTQzYzdkOGY4MzlhNjk2NWI4ZTlmMTQ3ZmMwNGUwZjMifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/bulk/foreign.py#L41-L66",
+          "version": "repo-lines-v1:sha256:2e1f2d28775cf698a57dc5237e9391489f77cb5592672c4fe647dd26472691d9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyMTI5YmI0NzczMWNmMGI3MjkzNDM0NmNiNzUwNTU3NzgxNDFlOWVkMzUxMTdmMmQ2MWU0ZmViZWNhYWJhOTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4ZmQ1OTBiYmI3YmJhN2I2NDk0ZmU3NDJjNjNhZGY1MDlhNDc2ZGI2Y2RlMmRjMTBhMzE4OTBkMWVkYzU4MGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNmMThkNzc3MDA4ZDMwMzQzNDZlZDNlNWE5MjE0OTIyN2JhYjJiZmVkODRhNmZlOWY3ZTE3MDgzZjUyMWY3NjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQyMzI0NjQ1NmIyZTUwZmVkMTVhYzYxOWRhMWM5YjVjODA3ZWQwOWQzOThjZDFmZmZmZThkZTgyMjQzNzYzMDAifQ"
+        },
+        {
+          "resource": "repo://db/migrations/0073_funder_filings.sql#L41-L44",
+          "version": "repo-lines-v1:sha256:8a1309feff31249a2118acb38c2eaf1e23b6065c5518aeb216e086e831f31318:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGJmN2I2MmVhMzA1ZmU5NTMxYzMxMDJiMzE0MGE2MmQ2ODZjOWM2ZDNlNzRmMzk5MTA2ODAxYTNmYzQ1YzRkYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjA3ZWYwMWY4N2RiNDA3NmE0NGIxODUzOGMwY2Y1YWY2YjUzZGE5MjQ5YjM3YWM3NzQwM2ViYzEwZmQ3Yjc0NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTQ2ZjMwMmQ4MGMwMjM0NDZhNDA1ZmYxYzcwMTBkM2U3YjkzZTQ5ZTNjM2U0ZGJlZTAyZTE3NjkzZWYxYjlmNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDcwOWZmYTBkZDI4NWRlZGIxOTk4ODFhMTQwOWE1OTNmYjhkZTNkYzNkMjJjOTMxZWI4MmJiOWQ4YWRkYzA1MCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ea54899dbae841a59ecac4935b06304c",
+      "statement": "foreign-funder-data's irs step joins funders by external_ids->>'ein', keeps the latest return per tax period (an amended return replaces its original), writes one funder_filings row per return with figures.by_country, and writes partner lines (source irs990pf) only for non-US grants, converting USD to INR via core/fx and leaving a grant out when no rate exists.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/funder_data/foreign.py#L145-L228",
+          "version": "repo-lines-v1:sha256:b86d794bdc09859e34f6ab6ffc05fc30ccdd16427d25030513abff4aca08ba3a:eyJzZWxlY3RlZExpbmVDb3VudCI6ODQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwNzUwNmFiZjMyNjY5YTk3M2JkZWYwYzUzOGE1MTcwYTFmOWRlOTg0YzEzMzkxZDIwNTliYTE4MTM0M2M2ODgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlMTU1MzcyMWQ2Y2YyZDBhYmQyMWY1N2U5M2I4NjBkNGNkZWY1ZWFhZDFlN2I1YzAyOTJkZDI4MjU0ZDhiYjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIyMjU0YjgwNmY2MTZkZTBhZWMyZGFhNzBhN2NmMTg0YzgyMGViZmI1MWJlZDc2NTY5NjM3YjA4MTUxMDNhYjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2M2VhNzE4YjZlNTdmMjNkYmViNjI5ZGY5YjE1OTY5ZjlmN2M0MWY5OGJhNzFiYWJjZTJjMGE2ZWU5MTliOTMifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/funder_data/foreign.py#L339-L410",
+          "version": "repo-lines-v1:sha256:88b2a2126dda16aee4a42a89a7caf0f2a73c08ecdcfff9b54cf0f1f4248cf274:eyJzZWxlY3RlZExpbmVDb3VudCI6NzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlMmI2MjhhNTY2MTJiNjBmYzgwMDYyN2Q0OTg4MTRkZDRkMDg0NGU2ZWQ4ZDc5YjMwYWNhZjU4ZjllNjE0ZGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1ZTFhMTczZDViMTRhMTM5MTdhYzA4ZDhlMTFiNjViNmQ5MGQ5NTRhZTI0NjRlYmI3ZDE2MzczZTE1NDc5OGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM4YWU2MGEwOWE3ODRiNDdlYTA4NTMxNmJmZjkyYzY4MDExZGQ2NzBkODlmMjhkYWY1ZGE5YmI2YWU0MWJjNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhkYTkzNjc1ZTEwNzhiOTc4NDYzMzE4ODE3MmI5Y2VkOGM1YjZkMzY5MjZlODg1MTZlNjJhMmY0MzViOWU2MjEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6dd5555e91ca4eecb0c5ed4d7001bd9a",
+      "statement": "The irs step's write transaction re-keys lines renumbered by an amendment (keeping ids), deletes stale lines of the years it read, upserts lines and filings, then marks research USD spend lines within 2% of a filing's total grants as amount_basis 'worldwide' so Match stops counting them.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/funder_data/foreign.py#L301-L336",
+          "version": "repo-lines-v1:sha256:d0b80ba776f4024be78343d7988ba4fb1a81052f75ee2f9b15af7f015502baf0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjYzI5Mzg5Nzk0ZWEwOTFmNzU1NDY2MTQ1MWI0NjgxYTJmYzVjZGNlOTM1Y2Q0N2RhYjM4YzEzMzgxNTFhOWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwNGY4ZTU0ZTZiNmE2ZTMxZjg0MWMzM2M4NmRjMmU3ZDFhZGRjMzdlZjBkYjMxOWRmNzQyMWM5NTNiODU4YWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ2ZDA3ZGUzNmRmZDdiOGMzODUyZDAwMTUzOGUxMjM1Y2Y1NzA3ZTFiZmY2NTgyZmY1NDAzMGNjZjY4ZTMzNGQifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/funder_data/foreign.py#L391-L410",
+          "version": "repo-lines-v1:sha256:c7ae67c3e1d2e92cbf9bab6adaa63e3d93ee2d2551bef49eaacb5f18f987cdfd:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5NmZiODg0YmQ4NjFhZDA0YTE1ZDUxN2E1ZDBmOWExOGM0OTc0NGNiYTMyNWNkZDMwOWUwN2ZjOTYzZTFjZDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1ZTFhMTczZDViMTRhMTM5MTdhYzA4ZDhlMTFiNjViNmQ5MGQ5NTRhZTI0NjRlYmI3ZDE2MzczZTE1NDc5OGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYyOWMxZGM3ZWYzOWJhMjhiNjVjYzM1NDNhZjQzZmI3OTY5MzJjOTU0NDEwZmU5NjEzN2E1NjU4MGNhYTU1ODgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhkYTkzNjc1ZTEwNzhiOTc4NDYzMzE4ODE3MmI5Y2VkOGM1YjZkMzY5MjZlODg1MTZlNjJhMmY0MzViOWU2MjEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7ca51a82cfc0458eafd35796f23405a8",
+      "statement": "The dedupe step recomputes duplicate_of each run, pointing a non-IRS grant line at the filed IRS grant it repeats (same funder, years at most one apart, same dollars or rupees within 5%, a like name unless only one dollar grant fits, each filed grant claimed once); such lines are shown but never counted.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/funder_data/foreign.py#L424-L486",
+          "version": "repo-lines-v1:sha256:52158e356122c011c2fad36c4a4d9f905734e06a461d60a840c0b5fdd290a47c:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhM2ZkODUxZTk3NWE5NGVkMTcxYWM2YzMxZGFiOWUyNWUwYWRlZDZiMWEzYTdjZWRlZDAwY2Y4Mzc0MjJiNjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1ZTFhMTczZDViMTRhMTM5MTdhYzA4ZDhlMTFiNjViNmQ5MGQ5NTRhZTI0NjRlYmI3ZDE2MzczZTE1NDc5OGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM4YWU2MGEwOWE3ODRiNDdlYTA4NTMxNmJmZjkyYzY4MDExZGQ2NzBkODlmMjhkYWY1ZGE5YmI2YWU0MWJjNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU3OTMyYTUyMGM5OWM5YWUxYTI2NDY5MjE2NThiMDEzMTgxNWRiODVmNTBhMjRjNTEwZjdhOTgwMGY1Y2QxNmQifQ"
+        },
+        {
+          "resource": "repo://db/migrations/0073_funder_filings.sql#L33-L36",
+          "version": "repo-lines-v1:sha256:b68705732f1c8f51d3d610da2d3cf4dc96fb03695c839a5803ad1f165d6b1aa2:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTBkMGU4MjQyNTg4OWRmYTMyOWFiY2ZmYzQ5NGNmZTNiMDdmY2I1ZWQzZDEyNWNiN2IwMTgxM2E0MjM3OGVlZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2ZkNjU1Y2U2MmVjMDE5ZWFmYzY0YzU5Njk3YTNmYmM3Mzc3NjJmOTE1NzQxNDgyYjVkZTZiNDRlMzkzYWQ4MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTM2ZTFmNTgzMWIyNzllZDMwNGE4Zjk1ZmFlOGY5NzE4YjUxOWJmYjdkODEzNGIzNzBiYWJjMzVkZGQxYmIxMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWM2ZjExZmJmYmFjNzY5MzM5ODc4MzkwYzE3YWE2YTc5NjAxNGIyN2E0MWE3MzgyNjI1ZTBjZjU3NjAyNTE1YyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_0e00ebe0326b4758a5fa12b74efd2a23",
+      "statement": "The foreign-funder-data iati step only updates existing iati_d_portal lines with flow type, India basis, share and amounts (the lines come from foreign-load), and its match step runs only in an applied run without --funder.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/funder_data/foreign.py#L489-L524",
+          "version": "repo-lines-v1:sha256:9cc325c31ff00e5331c2b7afeaf669d52308bef3a1d944152a2dce27cde1a66b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxN2M0OTc2NzFlYzhlM2JmMTViZmE5MjdkZDYyYTc1MmFjNmVmMTcyODQ1NWY3NWQyNzc3ZThlMThhODNlMWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1ZTFhMTczZDViMTRhMTM5MTdhYzA4ZDhlMTFiNjViNmQ5MGQ5NTRhZTI0NjRlYmI3ZDE2MzczZTE1NDc5OGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY0OWQ5NTBlYWZiMDYxYzQxYjcyZjQ5ZDg1MzcyM2Q3ODQ2NTI2N2ZmNzA1NThlZTJlODlhMmI4Mjc4YmZkMzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY1Yjg1NGE4MDYxNmY5N2ZkYjA5YmZhODQwZGMxY2NkNGZiN2I3MDgxYjIyZmI0NDhhMzg1YTYwOWY4MTA4MzQifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/funder_data/foreign.py#L534-L559",
+          "version": "repo-lines-v1:sha256:f93261f54c45a6801dd66c8c0d42421340a917ecee784148f0a359e3cd3c31a3:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMzNDZmMWIwYjFjMThlNjYwZmFkYzFiOGM2Mzg4NTZiYjRiOTQzYmU0N2IyOTdmMDIzOGE5Yzg0NjVmMDIyOWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzNzJkZTE5MzY1OGRmNDhmZWM1MmM4NzcyMzFjMzY2MTJlNGE1NGZlMmQ3NjkwM2FmODZhZTQzOWY0YmQ5MmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJkMzQyNDgzMDMxZmZkMDRiN2U4NGRhNzcwYzFkMDE4Yjk0MjEzNmUwYjNlNGFlMmRhNDYyNmYxMTRlMGQ0ZDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNDEzNDBjYzIzOWExNTljZTliNjAyMmU5ZjYzMjI4MzJlMmVhZDc2Y2FlOWU0NzU0ZDIxMGViOGZiNmQ1ZTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c99a1b48091e4bf596638e820cefef39",
+      "statement": "The foreign money model stores amount in INR with amount_original and currency as a both-or-neither pair, adds flow_type, amount_basis, india_share, recipient_country (NULL meaning India) and recipient_address, allows a share_unknown spend line with no amount, and keeps a funder's official yearly totals in a separate funder_filings table so a worldwide total is never summed as India money.",
+      "evidence": [
+        {
+          "resource": "repo://db/migrations/0071_foreign_money.sql#L12-L19",
+          "version": "repo-lines-v1:sha256:9744dc4fa2da35f39eecf444b576d8998ebb97f3a39dcb84286361aa1b878e28:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWJhMzAwYzc5YTJkMDVkN2Q3NWQ4MGYyOTdhM2YwOTE3NjY2YWYwZDgxMGIzMjMzM2RhNGQ5ODQ1MDE0OGQ1ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTFkYjBmMzRlZGQyYjM5NTRiZWRkM2U5ZTc5YzVhODNlNDVlNTI1ODkxODRjNGJkNDhmYjViMGYyOWNjYzdmNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmEzOTIyMDg0ODlhNTIxZmFkYzdhZjkyYjVlNTBhYzFiZDViMjBmZjk2NGIzMzZkMzVhYTVkYThkYzkzNmViMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDJlMjBiNmMzYWYyZTIzMWJjNjY0YmM3ZTA2YjUxNjA2ZWM5OTI4MTBhYjZkOWE3MjU3NTE5OGFiZmIwOTM3MiJ9"
+        },
+        {
+          "resource": "repo://db/migrations/0073_funder_filings.sql#L1-L44",
+          "version": "repo-lines-v1:sha256:60988653a59379c31c3ce2a0c7176297c9b5a00a220e9df5914a2444dd19784a:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4MDljMDc3ZWIwODNhM2E4ZWMyZTUyNWQxM2U5YWQ5ZGM1MTE2MzYwZjlkZDJkYmUwYmJkMTZmMGQzOWUwODYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwN2VmMDFmODdkYjQwNzZhNDRiMTg1MzhjMGNmNWFmNmI1M2RhOTI0OWIzN2FjNzc0MDNlYmMxMGZkN2I3NDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ3MDlmZmEwZGQyODVkZWRiMTk5ODgxYTE0MDlhNTkzZmI4ZGUzZGMzZDIyYzkzMWViODJiYjlkOGFkZGMwNTAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_63f07694e7e54c15ab08613494a9e3fa",
+      "statement": "funders.external_ids is a key-checked jsonb object (ein, uk_charity_no, oscr_no, rsin, iati_org_id, oecd_donor_code) with unique indexes on ein and iati_org_id, and us_foundations is a public lookup of every IRS 990-PF e-filer refilled whole by make foreign-load, not part of funders.",
+      "evidence": [
+        {
+          "resource": "repo://db/migrations/0071_foreign_money.sql#L4-L10",
+          "version": "repo-lines-v1:sha256:efe74bfc795d8abbfbdab4cf4b2f86d6816fd5702e9b04f01d4e35b74d9f1a92:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmRlYWQzNDhhZWFkNmE3NWM3MWZkZTcyM2JkNDM3ZTJlNzVkNDNmZjYxNzZlZjFjOGY2NWM1YjAzZWFlOGM3NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmQ5MmJjZGM0MDhmYjZjYmEyYzE0YTRkMTkwNDQ0ZWNlMjM1MzA4YmI1Yjk4MTVjMDQyMmRhZGEzNmU1OGFmYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTNmMTVhMTdkNGY3NzQwZTg0YTE4YjU4N2VhYWE5OTRkN2E4MmExODI2MGRmNTAyMjUyYzQ1ZWQ0OWI3Nzg5ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDk0ZjQ3OWQ3NWZhZDY3YjM4MTlmNjMxYmI0MzMwYjU2ZGQ2ZWE1Y2RjNjI4NGFlNTk3M2Y3ZmQ0NTBmN2RjYyJ9"
+        },
+        {
+          "resource": "repo://db/migrations/0072_us_foundations.sql#L1-L20",
+          "version": "repo-lines-v1:sha256:1cdf5bcd46b511d2ebbfef4cd053164e62f5d14aac5e443597050e29379e1e35:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQwNGMwMGMxN2YxZTM3MGU5ZDRkMTljMTY1MTJkZjNhZDFiYWY2ZGRiZDQ3NjhiY2M3NmM4OTgzMzUwOGEzZjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1YjIwZjAxMmE0OTg2NDU1YzNmYjViYzYwNzYzNjk5MTkxMjIwM2IzYzNhNzNhOGE4ZDQ1YTQ2ZjBhMDU4NDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://db/migrations/0073_funder_filings.sql#L69-L71",
+          "version": "repo-lines-v1:sha256:7eef10052a8ff012aaebb5453a20846e04691963f1a1c08e1b22019e268ddf4d:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmNjM2VmZGM4YWY4ZTQ3ZjcwYjE0ZDUyOGFlNjBlOTU4ZWMzOGY3MTRhN2M2YjE1N2Q3N2E4MGNmZWFjZjUzMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmE0NzZlMGJkM2ZkYzNmMzI4MmIwNmRkMjY0NDdlY2NkNzUzNzQzZmI1ZmNkNWRmYmJkNmM3MzhjNDYwYWE1NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzUxYTlhN2QyODliZTRmOWM4MjljNWE2ZjhhMjQzNzdkM2ZjNDkwMTY2M2Q0YTEwMDBhYTYzNWQ4M2JiYWNlZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjdjZTg3MmI5NmZjZWJhODBiYTBhMDdhNjdmYjg4ZDA3YjRlY2ZkMDA1YTZkYmM0MzkyMjg1YWM1M2QzNWZjOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_a37ce41125bb40488390b589d972ca7f",
+      "statement": "core/fx.py converts to INR at fixed yearly RBI financial-year averages for USD, GBP, EUR and JPY (FY2015-16 to FY2025-26) and crosses every other ECB currency through the euro using core/fx_ecb.py; inr_for returns None when there is no rate so callers hold the amount, and only CY/TY-marked periods map to fiscal years.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/core/fx.py#L1-L64",
+          "version": "repo-lines-v1:sha256:4b45de2c63979f8717dbc0e6fc99771baada946f40fa3e93ff6f66806fb75365:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjYjVjMzU0MmJiMGYyZTVhMTc2NWQ2ZDRmNTY0ODljYWMxMjZiZWEwODEyNTllMWQ0MmNjZjQ2ZDVjOTcxYzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjN2QyNzZmOWRhN2JhNmU3OGEzOGI1MzcxYmI3YTNlNGMxNDkxZDNlNTg4N2VlZDJiZmZmZDBkY2YyYjE5NGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/app/core/fx_ecb.py#L1-L10",
+          "version": "repo-lines-v1:sha256:e475f4d609d993880af9f2e6f0222f9070eefc801bf3aab9184f2e6a97cfbf03:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkMDY0ZTA0MTllMDYwZDUwOThmNjMxODQ4YTUzMmVlNmNjMmQxZTNhMjNiZDQyODVmZWU2YmI3ZWY0NGVlNTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlNDc2NzI2MWM1OWI1YmIxNTkzYzhkNDhiMjA5NDM4YTY1NmEwOGQ1MzM2YWRjNmE5MGVhNWM0MjA1MWM4N2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ2YTkxY2Y1YTFmZTc2ODI3OGFjMjY1YzBhMTMwMTIxZDIxNWFjNDUxMGNkOGJiYWNiYzc1YmM3YWYwZmRmMmYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2288a3095bf34f86a7514bf32d3f76a5",
+      "statement": "core/fx_ecb.py is generated by scripts/fx_ecb_rates.py from ECB's eurofxref-hist.zip as April-March means of daily rates for FY2015 to FY2025, omitting a currency-year quoted on fewer than 95% of the year's days and excluding RBI's own currencies.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/core/fx_ecb.py#L1-L5",
+          "version": "repo-lines-v1:sha256:16cc17452143516b2b0e2a0a1161d928e80b446a08aa5ae8338978526849b9bb:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmQwNjRlMDQxOWUwNjBkNTA5OGY2MzE4NDhhNTMyZWU2Y2MyZDFlM2EyM2JkNDI4NWZlZTZiYjdlZjQ0ZWU1NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTMwM2VjZGQ0YTRkMTBmMTljNzNmZDQyZmQxMjQzN2ZkMzM1NGE4MjY4MTYwNWRhNTI1NWE5N2EzOTA2OGRiYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjVlMmUyZGM0MzRjNmViZWI0YTBhNGIzYzE0ZWZmMjY4NDdkMjQzNjM4MDQ0OTY0MWMwOGQ5NjY0MjgxOTI3MCJ9"
+        },
+        {
+          "resource": "repo://scripts/fx_ecb_rates.py#L1-L84",
+          "version": "repo-lines-v1:sha256:0e88cddd30c171e9dea5ea0bf16adcb1eebbecfacb9d5ad8859582aed981b249:eyJzZWxlY3RlZExpbmVDb3VudCI6ODQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyM2VhZjc2MGFkYmMxOWRiMDlkNmJiN2U5ZjMwYzRiNzk1Zjc5YWQ3NmVjMzAyM2U5ZjdlMWIyY2I3YjdkMzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE4ZTk5MjMyY2QzYTMwOWY1MGNiZDZmNjYyMTI3ZWVhYWZjZTFmNzM2MjkyZGVmYjExM2Q5ODFhMjBjN2Q4NTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3582fb7d114a4ce8ad6d76f197b60e29",
+      "statement": "funders.funder_type is CHECKed to nine values with a generated funder_group roll-up and money_origin CHECKed to domestic, foreign, mixed or unknown (default unknown); india_csr (renamed from section_135_bound by 0070) is true for Section 135 CSR money with NULL meaning unknown, and a funder type is not the CSR law.",
+      "evidence": [
+        {
+          "resource": "repo://db/migrations/0064_funder_types.sql#L27-L37",
+          "version": "repo-lines-v1:sha256:54e8646d2f0ea8331115530c634d3624cbd07e524f504bca89c0dcfc5f2fc674:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1N2ZlNGUyMjcxYzQ0ZTFkMDg2YzU3ZGQzMDgzM2FiY2RiYmY0NjUzMTg2NjE3Nzc1MmQ0NTA5N2MzYjU2ZDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI5MjRkODEyNmFiMmY2MGM1OGViMGRhMjVlMmUzMTMyODBkNjI4OTZjNjUzMDIxOGE5MGJhNDIxY2M1OWI3MjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZjMmVkYmYzNzI0ODQ2MzI1MjE4ZjdmZDBiNDE5YmJiMzRlMTQ4ZDcwMDI4ODExOTdjZTYwMGE3ZWQxMTY5MGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY5MjVmMGYyZDQ1ZGMzMTVmOWJjZDg3MDdiYzQxYmE1ZjRlZjM4OGM3NTQ3NWIwYmY1M2M1NTY0NDdiMDVjYTUifQ"
+        },
+        {
+          "resource": "repo://db/migrations/0064_funder_types.sql#L94-L98",
+          "version": "repo-lines-v1:sha256:6117a5c237c0a98b452f12a30081437fb92fbfa9c46f7e6751d6c93dd20dc3e0:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDQyYTQxYzZmNGQzNTE0MjNmZDkzMDA2MTRlNmFjZmFiNGZmODdiMDc1Yzc1NjExMWM1OGFjOTZiYWY0N2E0OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGExMjg1MzlhMjg0YTc0N2MzNjk5ZjZlYzIwMGZjYmY2MWYyYjc2MDZiODJjNTJmMTg2YTJkN2FmZjcwNWM2ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODk0MjEzMGMyZjQ1ZDk4YjMwYzIyZGRlNzQyOTJmOWQwN2Q4OTc0NmU2YzljNDhiMWFiNTRkYzI5YzZhODFhMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjEsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiJ9"
+        },
+        {
+          "resource": "repo://db/migrations/0070_india_csr.sql#L1-L14",
+          "version": "repo-lines-v1:sha256:c64b4bfeafa781c15afbf77dfa300b51a256abc03c59c4eb7e4b8e08f25984ed:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjMjU2NTNhNTFlOWM1MjdlODVhYTZjYWI2Y2YzYjM3YWFjN2Y1Nzg4OTVjZWFlNzQzY2M1MDc3YTJmMmQ5ODEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkZThlNTc2YWM1MzlhYzNlZjM0ZDU4N2EzNmFkZTU5NjFhOTJmNjRjNzNkODdjN2Y5Nzg2MGE0N2Q1MzEyYjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5MWFlOTI3MjkzZTFjNjZlZWViMDRkMTA1ZTZhMzUzN2YwYTQxOTBjMzA2ODI5MWQ4OGRmZDk0OTUzODZkYzEifQ"
+        },
+        {
+          "resource": "repo://docs/FUNDER_TYPES.md",
+          "version": "repo-file-v1:sha256:562a6ec085f2c0f47d9e8ae71c6cfe3bf8b006e8dd67c124b48190b245fb39cf"
+        }
+      ]
+    },
+    {
+      "id": "claim_691b102305cb43fea8e53c2cbca1a19c",
+      "statement": "money_origin is never inferred from where a funder is based, is recorded only with a cited source (profile.money_origin_source), a research gap never reverts a known value to unknown, and the FCRA rule is marked provisional pending legal review with open questions; unknown yields a not-judged line in Funder Match and FCRA is a check, never a score or disqualifier.",
+      "evidence": [
+        {
+          "resource": "repo://docs/FCRA.md",
+          "version": "repo-file-v1:sha256:096401d57bb765691f623ec917223a2edf74ef738a506acbbcf9a67631db874b"
+        }
+      ]
+    },
+    {
+      "id": "claim_bd56b4bc935f438aa8c7986cc309426a",
+      "statement": "docs/FUNDER_TYPES.md still says the money_origin legal rule is still to be written even though docs/FCRA.md exists as a provisional rule, so the two docs disagree on the rule's status.",
+      "evidence": [
+        {
+          "resource": "repo://docs/FCRA.md",
+          "version": "repo-file-v1:sha256:096401d57bb765691f623ec917223a2edf74ef738a506acbbcf9a67631db874b"
+        },
+        {
+          "resource": "repo://docs/FUNDER_TYPES.md",
+          "version": "repo-file-v1:sha256:562a6ec085f2c0f47d9e8ae71c6cfe3bf8b006e8dd67c124b48190b245fb39cf"
+        }
+      ]
+    },
+    {
+      "id": "claim_ff1c411afdac41c0a74f4e7e1c9423dd",
+      "statement": "Placeholder funders created by foreign-load get india_csr false, money_origin unknown and registry_status placeholder, and an existing chosen funder gets funder_type only if it has none plus the IATI org id in external_ids.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/bulk/load.py#L126-L158",
+          "version": "repo-lines-v1:sha256:ce44544cfdba0b428f58aaabce968737c3debca8cff9a127bb7f270324e4cf69:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxZWU2YmVjNmIzMTZlMTIyNDNhZjQwYzljYWNmODk3YTVmYTI4ZjEwYzczMWE3MTFiN2U0NTllYmQ4YjYwMTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI3OGU5ZGIyM2I3YWFlYjgwOTI4MGE0MTQ2MGYxOWY3NTU0NTQyNDRiNWY1ZDQ1YjdmM2U1Y2EzYjljYzVmNTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU2MjU0OGI1MDdiMTZlM2VlNGQ4NGYxZTUwMjBiMWVhMzdjMzBmZDdhYTZmMDcyZGJkOTNkMzZjMTc2ZWZlY2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE2MTFhNTFmNzEzOWMzNzg0N2YyNzNjMWFkMTYxYjE3NzYzYTAyMTU4MjM5Yzk1ZGY5ZjE3NGZlMzlkNDViN2MifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_237537cb11274211b06981a2054fef0f",
+      "statement": "The funder profile's Money to India card is built by profile_facts._INDIA_MONEY, which sums public grant lines per fiscal year and source (irs, iati, research), excluding duplicates, loans, worldwide and share-unknown lines; FunderIndiaMoney shows a Counted column that takes one source a year in the order IRS, IATI, research, never their sum.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/repositories/profile_facts.py#L135-L154",
+          "version": "repo-lines-v1:sha256:80db66f1b6750e30be28496ac319ea8fe7f402322998521bffd117ab275c8f87:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhYTQ2M2I2YTM0MjExNTNiZTQ5ZDZjNDFhOTgzNTAyZTA2NjhiNmQwNjQ0Y2ZkZTlhNDZjYzNlY2FkOWU3Y2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZhZjA2ZWFhNjZhODNiOTM1ODQ1N2RmNGFmZWU5ZTdkZDRjZWY2OWI5YmM5MWE0YzcxM2U3MWM1MTRiMjUxMDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU4ZWQxYTNlMjJmZGU1OTYxYjg2OWEyZDc3ZmZmYjZiNzBlOWIwYzkxNGJkZWNjNTU3NGVlZmYwNjUxYzcxMTUifQ"
+        },
+        {
+          "resource": "repo://frontend/features/registry/profile/FunderIndiaMoney.tsx#L21-L33",
+          "version": "repo-lines-v1:sha256:95e5d6efeca7a7eb14faca38e5ef4c3e3fbe24f837fef4d3b70d5968bee82185:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxMGM1NDZhZDViY2VmOWM4MzQyODM3NWQ0YjI1YWQ0MDhmNGYxZDJkODdmNDZkODU5MzQ2OWY3MTY2ZDg3ZDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJiN2E2ZjA1MTgwN2QyMmVlYjVhNWNhMGM3MWI3ZDM3NDBiNTc5ZmE0MjRhOWRjNjA2MjE5YTViNjRmZjQwZjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgxYzUzY2VmNTQ4NDkxMzBlMWU2MTQwYzQwNzk1MWVlNDMwMTNkM2VhNzA0YTYzYWI0MjJlNTE2MWU0MmZkODgifQ"
+        },
+        {
+          "resource": "repo://frontend/features/registry/profile/FunderIndiaMoney.tsx#L67-L119",
+          "version": "repo-lines-v1:sha256:a2fe11c9c236b4d46143d56a21edff5e08a6fcedbbc025c6deffb993d1b8dc39:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwMWNlZmE0Y2NjMmFlMDk5MjE0NTRjMzQ4ZGZkY2Y5NWNhZGM5M2EwZWRhZDdjMzA1ZWRhMzJkYzNiMDU3NWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc2OGI3NThmYmYxMWY3NDUzMTAxMTk3NDAzMWZjZDk3OWU0MjE2YWMyODU1ZGRjN2U0MzA3OGQ4OGU1NDhlMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBlNDRlYzY2OWQ1ZGZlNmJiYWFkZTdlMDZkOWFjMTZiYmY0YmZkNTc2Zjk3MzNlMTkwMzc5YzMzZTNmODk3MjEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9458280db1f54ef4b5f07a06e2a8ef37",
+      "statement": "The funder profile's Giving tab also shows giving by country from the latest 990-PF figures.by_country, the 25 largest IATI projects with counts of loans, untyped and share-unknown projects, and hides CSR-by-year and programme-spend cards when india_csr is false and they are empty.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/repositories/profile_facts.py#L156-L181",
+          "version": "repo-lines-v1:sha256:2a97f31870e47831e548bafe8fd20d2ea8221c0c163b476f68f0475567111a77:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyOGIxNGEwNWM0M2M5MjAxMDRjM2Q0Mzg3MDRmYWEyZTNlYzlmMDc1NTY4ZDZlZGE4MzE2M2MxZTg3OWEwYzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJmOWI0MmU1OGI4ZWFjMmQ0NjUyODg0M2MwOTUwYzQzOWM4NjBiZGFlMTgzMTNmZDEwYTczNDZiOGZjN2VlOWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdmYjM1OTY5MDc3OTgzMmFjZjI2N2ZmMDMwZDI1NDhmMjA4MTVkNDIxNzIwMzNlMzYxZGY0M2FkZDMzMDhmNGUifQ"
+        },
+        {
+          "resource": "repo://frontend/features/registry/profile/FunderGiving.tsx#L68-L113",
+          "version": "repo-lines-v1:sha256:844f38ceab525fd5f31c39003ee15bf88744626302e700c4d8a1ea4086dec40c:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI5M2NlMmE5OTJhOTRmMDc2ZTI3NmEzNWZkZDk1MmEwOGJhNjk4MWFhZTBhNGE5OWNjNGJmYzQ2MjhhNDIxYWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzZjkzNzM1OGQyMmVkMGE5ZGFlNmRmNDBiNjY4NjljYzlhMGRiZjVjMGQwMzE4ZTIyNWIxMWZkYjk1YTdmZDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5NGZjMGMxNzNkMWVjM2ZjNTAxZDdkZmE5Mjg1NTAxYzUyN2NmYjQ3MTI1ODNkYTNjYzM2MTgwNTY2YjRiZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlhMzQ2OWM3NWMwMWUyZmJhN2FhZTJiZmZiZjM5ZjljZTcxM2Y0OTMyMDkwMDYyNDk0MGZmYmE0NDkyYWQ4ZmYifQ"
+        },
+        {
+          "resource": "repo://frontend/features/registry/profile/FunderIndiaMoney.tsx#L121-L205",
+          "version": "repo-lines-v1:sha256:a782bbac4d23e46d664392cfae23fba0eb81ea611875af92db510eab2dacb126:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzYWRiY2UwZGRmYzY4Njk4MmMwNDUzMjI2ZTlmNTFkY2YzOWM3ZWFlYWIyYjJjMmEzYmFhZDc5YTA0Njc3YjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5NGZjMGMxNzNkMWVjM2ZjNTAxZDdkZmE5Mjg1NTAxYzUyN2NmYjQ3MTI1ODNkYTNjYzM2MTgwNTY2YjRiZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_096051ae05084f7f875783befd8ba117",
+      "statement": "Funder Match counts only India grants (grant or untyped flow, india_only/india_share/null basis, India or null recipient country, duplicate_of null) and one source per funder and year, preferring IATI when it counts any and otherwise research.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/repositories/matching.py#L151-L161",
+          "version": "repo-lines-v1:sha256:0ba34a89f365df5ee2d99598acdfe0cf83d104976c153fa1ccdbdb1d609e9d95:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1MDY2M2MwNmE1YmIxODFkYjE4NTBlYjVmNzNiYzM3ZDhlMzM1YTAwOWY5MDlhZGM4MTliMWJjYmRhMDQ2ZDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI3MmQ2MzZiMmQ3MWU3NjNlMGJlZmUyYmFiMjFjZmJiM2RjY2QwMTE3OThjNTAyODYxZGYwY2UzOTgwOWEzMTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI1YWE4YjUzNGU5ZDI3MzZiMTZhNDYyN2I2ZDNiMDBhZTg4ZDk3YmM2ZDZlNjczNzY0ODBiYTdmMmU3MjIzZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEyYzhiYTRmZThjYTFkZmI1Y2M2ZWI0MWRiYTYxOWZiNGE1ODRkNTE0NjJkM2Y3ZGVmMzU1NGZmOWZhZTRkMGYifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.2",
+    "at": "2026-12-04T09:10:24.969Z"
+  }
+}

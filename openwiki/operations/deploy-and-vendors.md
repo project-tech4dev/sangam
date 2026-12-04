@@ -1,8 +1,8 @@
 ---
 type: operations reference
 title: Deploy and vendors
-description: Operating facts for Sangam's delivery and vendors - the CI workflow, Dependency review check, Codecov and Dependabot-driven bumps (none of which deploy), versus the hand-run Deploy workflow, plus the two Vercel projects, Supabase, Tavily, Langfuse and Neo4j Aura and what each does when unconfigured or down.
-tags: [operations, vercel, supabase, deployment, ci, codecov, dependabot, dependency-review, tavily, langfuse, neo4j, storage]
+description: Operating facts for Sangam's delivery and vendors - the CI workflow, Dependency review check, Codecov and Dependabot-driven bumps (none of which deploy), versus the hand-run Deploy workflow, plus the two Vercel projects, the self-hosted single-EC2 AWS alternative, Supabase, model providers, Tavily, Langfuse and Neo4j Aura and what each does when unconfigured or down.
+tags: [operations, vercel, aws, ec2, caddy, supabase, deployment, ci, codecov, dependabot, dependency-review, tavily, langfuse, neo4j, storage, model-providers]
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
@@ -10,8 +10,12 @@ sources:
     resource: repo://.github/workflows/ci.yml
   - id: openwiki-source-cffc175ad16f1cf0f4a9e43f
     resource: repo://.github/workflows/dependency-review.yml
+  - id: openwiki-source-f76316a8c6c7a938c0585cd4
+    resource: repo://.github/workflows/deploy-aws.yml
   - id: openwiki-source-6766b7a0c14857435d2077c9
     resource: repo://.github/workflows/deploy.yml
+  - id: openwiki-source-cca12af1e5c1e67e98d95ef0
+    resource: repo://backend/app/agentkit/models.py
   - id: openwiki-source-ca736c25c2a1bb0e95531706
     resource: repo://backend/app/api/routes/documents.py
   - id: openwiki-source-6dcfc1451bcbf8009d0484a9
@@ -32,8 +36,14 @@ sources:
     resource: repo://backend/app/ingest/calls/run.py
   - id: openwiki-source-9a78159bc32f1e4e6ca68b3f
     resource: repo://backend/app/ingest/news/run.py
+  - id: openwiki-source-743bfe424fe58517ff750c74
+    resource: repo://backend/app/ingest/pool/worker.py
   - id: openwiki-source-602238f4e5bb2de7ed53155c
     resource: repo://backend/app/ingest/reading/access.py
+  - id: openwiki-source-3ff01b6e5aef20180dad167e
+    resource: repo://backend/app/ingest/reading/fetch.py
+  - id: openwiki-source-8f34ddc736c8447b4a9f10e6
+    resource: repo://backend/app/ingest/refresh/change_check.py
   - id: openwiki-source-51e6adf4243b3601b40e5803
     resource: repo://backend/app/ingest/tools/research_tools.py
   - id: openwiki-source-465a2de3f088ab05c5629202
@@ -56,25 +66,35 @@ sources:
     resource: repo://codecov.yml
   - id: openwiki-source-f317ee207e1653d2033c81a4
     resource: repo://CONTRIBUTING.md
+  - id: openwiki-source-f02e5a0f02377dc73a92b67a
+    resource: repo://deploy/aws/caddy/Caddyfile
+  - id: openwiki-source-574f4616da8d6afc781535a5
+    resource: repo://deploy/aws/compose.yaml
+  - id: openwiki-source-ea52170285fb95e5ee02fc40
+    resource: repo://deploy/aws/deploy.sh
   - id: openwiki-source-e8e61d605125cac4d909755e
     resource: repo://docs/ARCHITECTURE.md
   - id: openwiki-source-88fdf568b0f25b1d21f041da
     resource: repo://docs/CHANGELOG.md
+  - id: openwiki-source-58800f91b2c5ba1fd510c413
+    resource: repo://docs/DEPLOY_AWS.md
   - id: openwiki-source-e2b923750735c644bf0f22f5
     resource: repo://frontend/app/api/copilotkit/%5B%5B...slug%5D%5D/route.ts
+  - id: openwiki-source-a67a61b15a799417aa411956
+    resource: repo://frontend/next.config.ts
   - id: openwiki-source-1047363cf615000e4c9bb694
     resource: repo://frontend/package.json
   - id: openwiki-source-a0ebc66d448ae6aa5723800b
     resource: repo://frontend/vercel.json
-generated: { by: "openwiki/0.7.2", at: "2026-11-10T13:16:49.280Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-11-10T13:16:49.280Z
+    at: 2026-12-04T09:10:24.969Z
 ---
 
 # Deploy and Vendors
 
-Docker is for local development only. A deployed Sangam is two Vercel projects plus managed services, and each vendor has a few non-obvious constraints. This page collects them, and separates the GitHub automation that only *checks* code (CI, Dependency review, Codecov, Dependabot bumps) from the one workflow that *deploys* it. For environment variables and per-environment differences see [Environments](./environments.md); for the manual deploy procedure see [Deploying by Hand](../workflows/deploying-by-hand.md); for how the backend is assembled see [Platform](../architecture/platform.md).
+Docker compose at the repository root is for local development. A deployed Sangam is either two Vercel projects (the primary path) or one self-hosted EC2 instance (the AWS alternative, which has its own compose file), in both cases backed by managed services, and each vendor has a few non-obvious constraints. This page collects them, and separates the GitHub automation that only *checks* code (CI, Dependency review, Codecov, Dependabot bumps) from the one workflow that *deploys* it. For environment variables and per-environment differences see [Environments](./environments.md); for the manual deploy procedure see [Deploying by Hand](../workflows/deploying-by-hand.md); for how the backend is assembled see [Platform](../architecture/platform.md).
 
 ## Checks versus deploys
 
@@ -86,6 +106,7 @@ Nothing deploys automatically, and nothing that runs automatically deploys.
 | `dependency-review.yml` (**Dependency review**) | every pull request | fails a PR whose lockfile changes add a package with a high or critical advisory | No |
 | Codecov | uploads from the two backend CI test jobs and the frontend job | merges coverage and sets PR status checks | No |
 | `deploy.yml` (**Deploy**) | `workflow_dispatch` only (Actions → Deploy → Run workflow) | `vercel deploy --prod` per project | Yes, by hand |
+| `deploy-aws.yml` (**Deploy (AWS)**) | `workflow_dispatch` only | builds images, pushes to GHCR, has the instance pull them | Not in use ("Phase 2"); the AWS path today is `deploy/aws/deploy.sh` run on the instance |
 
 Migrations are not part of any of these: they are run by hand with `make migrate`.
 
@@ -158,6 +179,35 @@ If the CopilotKit proxy is ever removed (see [Frontend](../architecture/frontend
 
 `backend/vercel.json` defines a cron that calls `GET /health` every five minutes (`*/5 * * * *`). `/health` returns `{"status": "ok"}` plus, once the pool is open, a `pool` block of counts only (`pool_max`, `pool_size`, `pool_available`, `requests_waiting`, `requests_errors`, `connections_errors`) so you can see whether requests are queuing for a connection; it is one of the open paths that skip authentication. A request to a cold instance runs the lifespan (opens the Postgres pool, verifies the SQL catalog, opens the checkpointer and optional graph), so the cron keeps roughly one instance warm. It does nothing for concurrent bursts, which still start new instances. Agents themselves are built lazily on the first request that needs one, so a REST cold start does not pay for the agent stack.
 
+## AWS: one self-hosted EC2 instance
+
+`docs/DEPLOY_AWS.md` describes a self-hosted alternative to the Vercel deploy. Postgres, Storage and sign-in stay on Supabase; the instance (Ubuntu 24.04, `t3.large`, 30 GiB, in ap-south-1 beside Supabase) runs a Docker compose stack from `deploy/aws/compose.yaml`. Nothing deploys on a push here either: someone with the server key runs the script on the instance.
+
+```mermaid
+flowchart LR
+  B[Browser] --> CF["Cloudflare DNS (DNS only)"]
+  CF --> CA["Caddy :80/:443 (Let's Encrypt)"]
+  CA -- "APP_DOMAIN" --> FE["frontend :3000"]
+  CA -- "API_DOMAIN" --> BE["backend :8000"]
+  FE -- "AGENT_URL http://backend:8000/agent" --> BE
+  BE --> SB[("Supabase: Postgres, Storage, Auth")]
+  PW["pool-worker (same backend image)"] --> SB
+```
+
+- **Services.** `backend` and `pool-worker` share one image (`ghcr.io/project-tech4dev/sangam-backend`); the worker runs `python -m app.ingest.pool.worker`, has no port, and claims nothing until a funder category is enabled. Its memory is capped by `POOL_WORKER_MEM_LIMIT` (2g default, about 1 GB per `POOL_MAX_JOBS`). `frontend` is the standalone Next.js build (`NEXT_OUTPUT=standalone` is set only in `frontend/Dockerfile`, so Vercel and local builds are unchanged) and reaches the backend through `AGENT_URL`. `caddy` terminates TLS and reverse-proxies the two hosts, read from `APP_DOMAIN` and `API_DOMAIN` so no domain is written in the public repo. Backend and frontend have health checks, and the frontend waits for a healthy backend.
+- **Secrets and build args.** Everything lives in the instance's git-ignored `deploy/aws/.env`: the backend gets every variable, the frontend build gets the three `NEXT_PUBLIC_*` values as build args (compose refuses to build if one is missing; a change needs a rebuild), and Caddy gets the domains. Do not put `DEV_AUTH`, `STAGING_DB_*`/`LOCAL_DB_*`, or a `NEO4J_URI` the instance cannot reach in it (an unreachable configured graph fails startup). On the same Supabase project `STORAGE_BUCKET_SUFFIX` stays empty so the deploy uses the deployed buckets. Compose expands `$` in values, so quote or double any `$`.
+- **`deploy/aws/deploy.sh [ref]`** (default `origin/master`; `MIGRATE=0` skips migrations):
+  1. takes a non-blocking `flock` so only one deploy runs, and refuses a checkout with local changes or a missing `.env`;
+  2. fetches and checks out the ref detached, and tags images with the short commit sha (`TAG`);
+  3. `docker compose build --pull` while the old containers keep serving, then runs `python -m app.db.migrate` in a one-off backend container (the compose file mounts `db/` read-only for the runner); it never seeds;
+  4. `docker compose up -d --remove-orphans`, reloads Caddy, then polls both health checks for up to 150 s;
+  5. only when both are healthy does it retag the commit images `:latest`, append to `deployed.txt` and prune images older than a week; otherwise it prints the last 100 log lines, fails, and `:latest` still names the last good deploy.
+- **Rollback** is deploying an older sha (`./deploy.sh <sha>`); migrations are additive and are not rolled back, so use `MIGRATE=0` when the older commit has fewer.
+- **Differences from Vercel.** No 1800 s ceiling (a long Import runs to the end unless a deploy restarts the backend, which gets a 30 s stop grace against a 15-20 minute Import), no cold starts, no autoscaling and no keep-warm cron. The Cloudflare records must be **DNS only**: Caddy answers Let's Encrypt itself and Cloudflare's proxy cuts responses at about 100 s, which would end a long Import stream. Sign-in needs the new origin in Supabase's redirect URLs (`https://app.<domain>/**`); Google's own redirect URI stays Supabase's `/auth/v1/callback`. If Vercel stays up on the same database, keep both deploys' `DB_POOL_MAX_SIZE` together under the 60-connection limit.
+- **Phase 2.** `.github/workflows/deploy-aws.yml` would build both images on GitHub, push them to GHCR and have the instance pull them over SSH, but its header says it is not in use pending review points (master only, pinned actions, `packages: read`).
+
+For the step-by-step setup (security group, Elastic IP, swap, DNS, `.env` contents) follow `docs/DEPLOY_AWS.md`; [Deploying by Hand](../workflows/deploying-by-hand.md) covers the Vercel procedure.
+
 ## Supabase
 
 One Supabase project supplies Postgres, Storage and Auth, in ap-south-1 (Mumbai).
@@ -186,9 +236,9 @@ Buckets (private, created by `db/migrations/0020_storage_buckets.sql`; the staff
 
 | Bucket | Holds | Key shape |
 |---|---|---|
-| `source-archive` | documents research downloaded, kept so a fact survives its source URL dying; also rendered briefs at `entities/<slug>.md` | at fetch `<sha256(url)[:12]>/<sha256(bytes)>-<name>`; after promotion `funders/<slug>/<year>-<name>` |
+| `source-archive` | documents research downloaded, kept so a fact survives its source URL dying; also rendered briefs at `entities/<slug>.md` (rewritten in place with `replace=True`) | at fetch `<sha256(url)[:12]>/<sha256(bytes)>-<name>`; after promotion `<funders\|orgs>/<slug>/<year>-<name>` (`catalog_key`, with a suffix to break a same-year, same-name collision) |
 | `org-vault` | what an organisation uploads about itself | `<org_id>/<uuid4>-<name>`; the leading `org_id` is what the RLS policy reads |
-| `staff-sources` | staff-only workbooks, up to 100 MB | uploaded by script or dashboard |
+| `staff-sources` | staff-only workbooks, up to 100 MB | uploaded by `scripts/upload_staff_source.py` or the dashboard |
 
 Rows store `documents.storage_path` as `<bucket>/<key>` (`qualify`), using the plain bucket names. When `STORAGE_BUCKET_SUFFIX` is set (for example `-local`), the suffix is appended only when talking to Storage, so a backend on a different database can use separate buckets; it is ignored when `DATABASE_URL` is the Storage project's own database. If Storage is on, no suffix is set and the database is a different project, the lifespan logs a warning that files will land in the deployed buckets while rows stay local. `owned_split` additionally refuses a vault path whose leading folder is not the row's org id, and a staff-sources path on an org's or public row.
 
@@ -199,7 +249,8 @@ Behaviour worth knowing:
 - **Size and time limits.** Archive uploads over 50 MB are refused before sending; requests time out at 120 s. Signed download URLs last 10 minutes by default (briefs 1 hour); signed upload URLs are fixed by Supabase at 2 hours.
 - **Why signed upload URLs.** Vercel Functions cap request bodies at a few MB, and annual reports are larger, so the backend authorises the caller and mints a URL; the browser sends the bytes directly to Storage. Because the backend never sees the bytes at that moment, vault keys use a uuid, not a content hash; `content_hash` is computed afterwards from bytes read back. `stat` confirms an upload landed before a `documents` row claims it did.
 - **Trash instead of delete.** Deleting a vault document moves its object under `trash/` (`trash`), which no org's folder covers so nothing serves it; a key already gone counts, and on any other failure the keys already moved are moved back. `remove` is the hard delete.
-- **Path safety.** `split` returns `None` for any path not in a known bucket or containing empty/`.`/`..` segments, so only objects the app wrote can be turned into URLs.
+- **Path safety.** `split` returns `None` for any path not in a known bucket or containing empty/`.`/`..` segments (the HTTP client would normalise dot segments away and so cross buckets), so only objects the app wrote can be turned into URLs. `owned_split` is the stricter variant used where a row's owner is known.
+- **Content-addressed names.** The fetch-time key carries the full content sha256, which promotion reads back (`hash_from_key`) into `documents.content_hash` before `catalog_key` renames the object. Anything still under a hash folder was fetched and never cited by a finding. The Doc Vault accepts only the extensions in `VAULT_TYPES` (pdf, docx, xlsx, pptx, csv, md, txt, png, jpg, jpeg, webp).
 - `docs/features/2026-09-30-supabase-storage.md` still says "planned, nothing built"; it is a design record. The code and migrations exist.
 
 ## Outbound fetch guard (egress)
@@ -209,17 +260,27 @@ Behaviour worth knowing:
 Where it is applied:
 
 - `guarded_client` is used directly by the robots.txt fetch in `ingest/reading/access.py` and the grant-calls pull's `read_page` in `ingest/calls/pull.py` (which first calls `check_url` on the canonical URL, then fetches through `guarded_client`). A hop it refuses raises `EgressRefused`, whose `REFUSED: ...` reply is returned to the caller.
-- Import's reading tools (`read_page`, `fetch_document`) and `search_public_sources` live in `ingest/tools/research_tools.py` and do not use `guarded_client`. They call `check_url` (`ingest/reading/access.py`), which rejects non-http(s) URLs and URLs carrying credentials, runs `private_address_refusal`, and then applies the source registry and robots.txt rules. Their own client (`_client`) re-runs `check_url` on every redirect hop, and a read that began on a path-scoped source may not be redirected off that source's allowed paths. Search results are labelled `READABLE` or `HELD` by the same check.
-- Ask Sangam has no web tool, so it has no outbound fetch path; `app/ask/tools` holds only SQL, graph and matching tools, and `app/ask/tools/web.py` no longer exists. The Tavily factory `make_web_search` now lives in `ingest/tools/research_tools.py` and does no URL guarding itself.
+- Import's tools `read_page` and `fetch_document` are declared in `ingest/tools/research_tools.py` but are thin wrappers over `read_page_text` and `fetch_document_file` in `ingest/reading/fetch.py`; neither uses `guarded_client`. Both first call `check_url` (`ingest/reading/access.py`), which rejects non-http(s) URLs and URLs carrying credentials, runs `private_address_refusal`, and then applies the source registry and robots.txt rules (it never raises: a URL it cannot check is not read). Their own client (`fetch._client`) uses the `TRUST` context and re-runs `check_url` on every redirect hop, and a read that began on a path-scoped source may not be redirected off that source's allowed paths. A downloaded document is capped at 60 MB and archived to Storage best-effort so a fact outlives its URL.
+- `search_public_sources` in `research_tools.py` fetches nothing itself: it asks Tavily, then labels each result `READABLE` or `HELD` by running `check_url` on the hits concurrently.
+- Ask Sangam has no web tool, so it has no outbound fetch path; `app/ask/tools` holds only SQL, graph and matching tools, and `app/ask/tools/web.py` no longer exists. The Tavily factory `make_web_search` lives in `ingest/tools/research_tools.py` and does no URL guarding itself.
 - Proposal secondary research (`app/proposals/brief.py`) is the exception that fetches nothing itself: one model call uses Anthropic's server-side `web_search` and `web_fetch` tools (15 searches and 5 fetches at most), which run outside `check_url`; the brief only cites and never reaches the proposal text.
 
 Refusals are final answers to the agent (`REFUSED: ...`), not obstacles to retry around.
+
+## Model providers
+
+`ANTHROPIC_API_KEY` is the one required key: the defaults are all Anthropic. Models are chosen per tier as `provider:model_name` specs in `MODEL` (Ask Sangam and the Import supervisor), `RESEARCH_MODEL` (entity-researchers, most of an import's tokens) and `UTILITY_MODEL` (fixed-shape work such as article extraction), plus optional single-purpose specs (`SQL_AUDIT_MODEL`, `SOURCE_CHECK_JUDGE_MODEL`, `SOURCE_CHECK_GAP_MODEL`, `RESEARCH_JUDGE_MODEL`, `IDENTITY_MODEL`). `resolve_model` in `backend/app/agentkit/models.py` accepts the providers `anthropic`, `openai`, `google_genai` and `compat`, and raises on a spec without a colon or with another provider.
+
+- `compat:<model>` calls any OpenAI-compatible endpoint through `COMPAT_BASE_URL` and `COMPAT_API_KEY`, kept separate so `OPENAI_API_KEY` stays the graph's. It runs alone: `Settings` refuses to boot unless every tier (including the audit, judge and identity tiers that are set) is on `compat:`, and it also refuses `compat:` tiers without both the URL and key. `SQL_AUDIT_MODEL` may be `off`.
+- Blank judge/gap/identity settings follow a tier rather than needing their own: `SOURCE_CHECK_*` and `RESEARCH_JUDGE_MODEL` follow `UTILITY_MODEL`, `IDENTITY_MODEL` follows `RESEARCH_MODEL`; `off` disables the judge and identity checks.
+- `OPENAI_API_KEY` is only for Graphiti's extraction and embeddings (Anthropic has no embedding models) and gates the graph; `GOOGLE_API_KEY` serves `google_genai`.
+- The SQL audit is a real extra model call per SQL turn, and its verdict is a Langfuse score, so it only does anything when Langfuse is on.
 
 ## Tavily
 
 `TAVILY_API_KEY` is optional and used in two places:
 
-- Import's `search_public_sources` (via `langchain_tavily`). With no key it returns `SEARCH UNAVAILABLE` and tells the agent to ask the user for a URL. A failed search returns a text error rather than ending the run, and each result is labelled `READABLE` or `HELD` by `check_url`, the same source-access check (see above). The Tavily client itself comes from `make_web_search` in the same module (`ingest/tools/research_tools.py`).
+- Import's `search_public_sources` (via `langchain_tavily`'s `TavilySearch`, built per call by `make_web_search` in `ingest/tools/research_tools.py`, with `max_results` clamped to 3-10 as a constructor argument). With no key it returns `SEARCH UNAVAILABLE` and tells the agent to ask the user for a URL. A failed or malformed search (including Tavily answering with a bare string) returns a text error rather than ending the run, and each result is labelled `READABLE` or `HELD` by `check_url`, the same source-access check (see above).
 - The Media & Signals collector (`adapters/tavily_news.py`) posts to `https://api.tavily.com/search` with `topic: news`, `search_depth: advanced`, up to 20 results, retrying three times 3 s apart. Total failure raises `SearchFailed` so the subject's watermark does not advance; Facebook URLs are dropped. Cost is budgeted per search (`news_search_cost_usd`). See [Media and Signals](../architecture/media-and-signals.md).
 
 ## Langfuse
@@ -227,20 +288,20 @@ Refusals are final answers to the agent (`REFUSED: ...`), not obstacles to retry
 Tracing (`backend/app/integrations/tracing.py`) turns on only when both `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set; the host defaults to `https://cloud.langfuse.com`.
 
 - **Deployed traces are labelled automatically.** The environment falls back from `LANGFUSE_TRACING_ENVIRONMENT` to Vercel's `VERCEL_ENV`, and the release from `LANGFUSE_RELEASE` to `VERCEL_GIT_COMMIT_SHA`.
-- **Masking and clipping.** Payloads are clipped to 4000 characters; `LANGFUSE_MASK_TOOL_RESULTS=1` redacts query result rows (SQL and counts stay). The mask must be attached when the first client is built, so `configure_langfuse()` runs before agents are built; if a client already exists without the mask, tracing is refused rather than leaking rows.
-- **Configured on first agent use, not at process boot.** `configure_langfuse()` is called from `_build_agents` in `backend/app/core/lifespan.py`, which runs lazily on the first request that needs an agent (and the news and grant-calls runs configure it for themselves, since a CLI pull has no lifespan), so a cold REST-only instance never touches Langfuse. The "Langfuse tracing enabled/disabled/NOT tracing" log lines and the LangSmith status line therefore appear when agents are first built, not in the "Sangam backend ready" line.
+- **Masking and clipping.** Payloads are clipped to 4000 characters; `LANGFUSE_MASK_TOOL_RESULTS=1` redacts query result rows (SQL and counts stay). The mask must be attached when the first client is built, so `configure_langfuse()` runs before agents are built; if a client already exists without the mask, tracing is refused rather than leaking rows. A span filter also drops hooks that record nothing and the Anthropic SDK's duplicate copy of each call.
+- **Configured on first agent use, not at process boot.** `configure_langfuse()` is called from `_build_agents` in `backend/app/core/lifespan.py`, which runs lazily on the first request that needs an agent (and the CLI-style jobs configure it for themselves, since they have no lifespan: the news and grant-calls runs, the funder pool worker, and the source-check and refresh jobs), so a cold REST-only instance never touches Langfuse. The result is cached per public key and host, because building the client costs a blocking `auth_check` round trip. The "Langfuse tracing enabled/disabled/NOT tracing" log lines and the LangSmith status line therefore appear when agents are first built, not in the "Sangam backend ready" line.
 - **Fails loudly but never fatally.** When it configures, it calls `auth_check()`; wrong keys or host would otherwise be dropped silently with a background 401, so it logs an error and disables tracing. Any other failure continues untraced.
-- **Serverless flush.** A Vercel function freezes after answering, so each agent run, news run and grant-calls run flushes traces in a `finally` (`SessionScopedAGUIAgent.run`, `flush_traces`). On shutdown the lifespan also does a best-effort `shutdown()` of the client, but only if Langfuse is enabled and agents were built.
+- **Serverless flush.** A Vercel function freezes after answering, so each agent run and each news, grant-calls, pool-worker, source-check and refresh run flushes traces (`SessionScopedAGUIAgent.run`, `flush_traces`), the CLI-style jobs in a `finally`. On shutdown the lifespan also does a best-effort client `shutdown()`, but only if Langfuse is enabled and agents were built.
 - AG-UI thread ids map to Langfuse sessions so a multi-turn chat is one session. FastAPI's own spans are off.
 - LangSmith is independent and switched on by environment variables alone (`LANGSMITH_TRACING`, `LANGSMITH_API_KEY`); the boot log states which is missing.
 
 ## Neo4j Aura
 
-The Graphiti knowledge graph is optional. It activates only when `NEO4J_URI` **and** `OPENAI_API_KEY` are set (Graphiti's extraction and embeddings use OpenAI). Locally that is the bundled `neo4j:5-community` container (`bolt://neo4j:7687`); deployed it is a hosted Neo4j Aura instance, or the graph is omitted. `open_graph` imports `graphiti_core` lazily, builds indices at startup and logs a reason when disabled, so the app boots without it. Nothing may live only in the graph: it is rebuilt from Postgres by `make graph-seed`.
+The Graphiti knowledge graph is optional. It activates only when `NEO4J_URI` **and** `OPENAI_API_KEY` are set (Graphiti's extraction and embeddings use OpenAI). Locally that is the bundled `neo4j:5-community` container (`bolt://neo4j:7687`); deployed it is a hosted Neo4j Aura instance, or the graph is omitted. `open_graph` imports `graphiti_core` lazily, builds indices at startup and logs a reason when disabled, so the app boots without it. The exception is a graph that is configured but unreachable: `build_indices_and_constraints` is not guarded, so startup fails (the AWS guide's troubleshooting names a stray `NEO4J_URI` as a cause of "not healthy"). Nothing may live only in the graph: it is rebuilt from Postgres by `make graph-seed`.
 
 ## Checking a deployment
 
-- `GET /health` on the backend returns 200 with a `pool` block of connection counts, and `x-vercel-id` starts `bom1`.
+- `GET /health` on the backend returns 200 with a `pool` block of connection counts, and on Vercel `x-vercel-id` starts `bom1`. On AWS, `curl -sI https://app.<domain>/` should be 200 and `deploy.sh` ends with `healthy at <sha>`; `tail deployed.txt` shows what is running.
 - The boot log line ("Sangam backend ready") reports process age, connect time, model, research concurrency, pool size and gate slots. Whether Langfuse/LangSmith are on is logged later, when agents are first built ("Agents built on first use"); the graph's state is logged by `open_graph`.
 - Frontend and backend `maxDuration` are both 1800.
 - Backend env has `DATABASE_URL` (session pooler), `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `ALLOWED_ORIGINS`; `DEV_AUTH` is unset.

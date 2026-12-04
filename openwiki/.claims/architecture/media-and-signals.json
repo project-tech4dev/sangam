@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:afad1fec49541b073b6be4726e54d0f5a51d0782b8264a3f86cd14c756cc83c4",
+  "pageVersion": "sha256:75d6b5a3b20902d2f6f88aad5c997eab9cc73938263f6d00230fa34295777402",
   "claims": [
     {
       "id": "claim_01345909426749c9a9ea637374f7feca",
       "statement": "A news pull is started either by Scout's staff-only run_import_now with sources naming tavily_news (checked before funder_calls and the catalog adapters; it calls _news_pull: select, create_run, execute_run with Deps.from_settings, and records refused items for other named sources) or by `make news-pull`, which runs app.ingest.news.run and uses the same plan_for, create_run and execute_run. The plan is shared by plan_import (via _news_plan_line), GET /ingest/news-runs/plan and the CLI through pipeline.plan_for.",
       "evidence": [
         {
-          "resource": "repo://Makefile#L143-L147",
+          "resource": "repo://Makefile#L166-L170",
           "version": "repo-lines-v1:sha256:ebaa8a264274f47c3e0d72ede051a4b606e593ff38d02acf898734abc8552a5f:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTUwMWUwYmFiMjJhZjg0YjRhM2M2NWViZTg1YzZiYTYxZjA3MjYwNmRlNjE3Y2I2MzAzZDE3ODgwMjlhYjAzOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODE5ZGRkMmZjZjIwNjUzMWZiYmExM2Q0YWE0NDQ5MTk4MDhlMWFmOTAzZDIwNjdjN2ViNjQ4MWQ2Mjc1ODkyYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjA5MWM0NDQwM2IxNzBjZDlkNGJlN2MxYzkyYTI1ZmMxZTJhYzlmM2Y2M2MyNjdlYjVlOTVmYTVmNTYyNjA4OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjE1NmJlNmE2MDEyNWYzNTgyYmI2YTBjNjlmZjYzNzgyZGVjMzNmYmNjYjNhMjNhNzI4ZDE0NTUyYmVmMzNlNyJ9"
         },
         {
@@ -103,16 +103,16 @@
       "statement": "Classification is one structured model call per (link, subject) at PROMPT_VERSION signals-v2, run on the utility (Haiku) model; pairs already scored at that version, duplicate URLs, profile/directory/job pages and items dated before the floor are skipped. A per-run cap (news_max_classify, 2000) refuses the overflow and holds those watermarks, and each verdict is saved as it lands so a killed run keeps its work.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/config.py#L13-L30",
-          "version": "repo-lines-v1:sha256:b9f7913581ea69725719b4937c18e0b4340e05d0d188ecab8204e8e5fd295635:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjODYzMzFjOTBiNzhjZGI5MTdmZDViZDY5ZmMwNzE0ZDVhNWZlODQ2MGQ4NzYyNzllMTVmZjQyZmZjNzIzNWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1MjgxMGFkNTVmZjBmZWExZmI5NGYwMGQxNTQyNWU1MmVlYWQ1MzZmODYzYThmMWI1YmRiMzM5NjY2NjM3YTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQzZDE3MWRlNzU0MzFhMDIxYTBkOTRmYTc2ZmFiZjBkNzEzOWM4OThjMWEwYjQ0YjQzY2E2MDkwM2ZhMWI4NDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRjOGNkZDllOTMzNjFmNWZiNzMzNTIzYTBjNzliMzMxYjFjMjQ0ZTg3ZjI4OGNmNWIzMzdlNzRiY2U4YzI2YjgifQ"
+          "resource": "repo://backend/app/core/config.py#L25-L27",
+          "version": "repo-lines-v1:sha256:7a58b93d681c294e6b113d701feec7cf592b07858b42637ab67d56b2d3e5239e:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDQwMzVlY2FlYzBhYWRiZDYxYmM0M2FlMjRiNzk0ODBhNzBhNDM0ZGQwMTExODNlNjgwZmM2OTUxYWYxNmQyYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDI3NmQ5ODcwODNhNzYyOWNmMGNmZjRjZTk1NTJiNDZkZGE4MzMxZGJlNTg4NGEzZGM1NzVjMDliZTQzNmIxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODhkZDgwMzI3MmY4ZjVlYTA1ODdmYjE0OTY2OTgyYzVhYmNjZjk1MTY2ZjE5MDFiNzllMmI1OGFmYTIyMWRmMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTRlZjFkZDRmZjIyOTM2MWM2MjkxMDJkY2M0ODRiZmJiMDI5OGYyM2EwNjExNmU3NTM1MjY5YmNmNjRlMTgzNCJ9"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L66-L88",
-          "version": "repo-lines-v1:sha256:4ddcdc12bdd36f1ec5ac80d87f579420aafcc4b09292b90cca4ed124db3e5868:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlNDg4MTdhZjQ3ZGI3YjUzNzJkNDkzZTRjOGMwMDQzMjQyNWI3ZTQzYjk3Y2I1NmE1ODBhZTQyNTkwNzlhZTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJmYTZiNmY3YWFiYTgxNjU3Y2QwYjFjZWJkZTgyMmFmZWRhZWU4MzcxOTNiYzg4MjBmODQxOTljYTM3ZjJkZTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUxNmEzZjkyNGJmZGQ4NDc1MjAzZmI2MTVjNmI2MmJiYWNjZGJkOGNjYjA1YmEwYzY2OWIxNDFmYWUxYmIyZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJlMWNlNzE2NWRjYmZkZWMxMDZjY2Q4YzFiYjIzY2Q2MzliMTdiOWY2ODBmMDNiY2UwYTYxZWVjNmEyMjVlYzIifQ"
+          "resource": "repo://backend/app/core/config.py#L80-L83",
+          "version": "repo-lines-v1:sha256:261d5829c990d386e16b3efa11dd49b4c99ae8b7c9ec35b7a3cac85cfc95726d:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTdhNDU0MjQzMTUzZGFlODRjYzAzNTliZTkwMzdjYjVkMThmYjc3Zjk2MGRkNjRjZjYxNDQyMTEzYWUxN2FjZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzkwMzhhNTEwMjk4MWFlNjJjMzczM2RhMzRkZWVmMTVlM2EzOTIxNDRiNzcxYzZlODE4MDBlMDZlNjNmYjBmYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWIyZjliNzM2ODIzZDBhMzVlMjZhNWY4NWUxMTA4NGYyNDk3YWQwNGQ4ZTMzNDM2Njk3NGIzOWVhOTQ3Y2JmZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWNhMjhkMDdhOWRjZTkxNTBlMjYwZjdiNDU2Y2JmM2UyZmEwZTc3YjgzNTgxYzFhZDBiY2M4N2Y4Zjc1N2JjYiJ9"
         },
         {
           "resource": "repo://backend/app/ingest/news/classify.py#L15-L123",
-          "version": "repo-lines-v1:sha256:c705a6e84b93fa58ef5d237c8d1b0623371be1f7d37b50df95fe5b572ce7345c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJmNmZjNmJiZmJiMzg5OThlMGNmMTg1YWY2N2I3MGM1MmE5MTVmMjZjZjM5ODA5ZDlmNGZhY2JlMzhiNWUwOTI0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhNjU5N2EwNzQ2OGI1MDU2ZGNhOWM5MzdhZDMwZWRmZWQ0Y2VlNzNkYjFmNzE3MGU1MTkwNzZiM2U5OWExOTcxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmYTAyNzhkNmFlMzliODVjYmE4MzBmOTBkMWMxMTQwMzk4OGE1MDRlNTY1OWFlMGMyYjljNDgwMjg3Nzc5MTAwIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+          "version": "repo-lines-v1:sha256:b8f2b0d1ee5aa95c7328242ba57235fb073d827a5968e058f2d5ccc56cc96c5c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJmNmZjNmJiZmJiMzg5OThlMGNmMTg1YWY2N2I3MGM1MmE5MTVmMjZjZjM5ODA5ZDlmNGZhY2JlMzhiNWUwOTI0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI3YTgwMzFkNDRlZjI5YWFmMjlhODk2OTU2NzE1MWEzYzU1ZTNjODJkNjc4NzczZjVhMjNhYjRkYWE2MWVkYTExIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmYTAyNzhkNmFlMzliODVjYmE4MzBmOTBkMWMxMTQwMzk4OGE1MDRlNTY1OWFlMGMyYjljNDgwMjg3Nzc5MTAwIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         },
         {
           "resource": "repo://backend/app/ingest/news/pipeline.py#L346-L412",
@@ -125,8 +125,8 @@
       "statement": "Model tiers by stage: Scout supervisor and Ask use MODEL (Opus), per-link entity/topic classification and headline writing use UTILITY_MODEL (Haiku), story grouping uses RESEARCH_MODEL (Sonnet) with json_schema structured output because forced tool calls are unsupported on that tier, and the verifier agent uses RESEARCH_MODEL with a fallback to MODEL.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/config.py#L16-L27",
-          "version": "repo-lines-v1:sha256:a4f5276ff7bd0153ef8b85f7046cebc9adc767017cfecd96f17021dc044d1e9a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxMDNhNmU4NWQwMTNjNzg1MjNkZTMxMDZlZGU5MDgyODM1NjNlMDAwMmVmNmU4ZmU2YWU0YzQyOTAyZjIxMTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVhODYwZWVmN2IxN2QxYWJiNDUyZGZkMWZiODU5MDk3NTM1M2JjNjgxNGMzYzVhZDdlN2QyNGYxMzkxYmQ1NzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2ZTJiMGJiZWNjNzE3NTBlMzcwN2VlM2JmMDFlMGEzN2FjMzFlYzVmNGMyMzhiNThkZTM3ZDE1ODhkYjQ4ZGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRjZjRjNTRjNWNiNDVlNDg4NTkzOTRmMmJkOTRjNzMzMGZjZmZkZDQxMjhlYmUwZjU1NDZiNjZhNDc1MGQ5NjkifQ"
+          "resource": "repo://backend/app/core/config.py#L16-L30",
+          "version": "repo-lines-v1:sha256:d90b7df3eddd12e69a68a9ffaefdaa83dd5cc686931d6a529df961399aeec658:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxMDNhNmU4NWQwMTNjNzg1MjNkZTMxMDZlZGU5MDgyODM1NjNlMDAwMmVmNmU4ZmU2YWU0YzQyOTAyZjIxMTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0YzBjNDcyZTRiZDhlOThmYWIyZjRhMzg0ZTY3ZWUwZWM4YmQwNmJjZTI3YTIxMTdmOTlmZGFjNWMxMmQxYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2ZTJiMGJiZWNjNzE3NTBlMzcwN2VlM2JmMDFlMGEzN2FjMzFlYzVmNGMyMzhiNThkZTM3ZDE1ODhkYjQ4ZGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRjZjRjNTRjNWNiNDVlNDg4NTkzOTRmMmJkOTRjNzMzMGZjZmZkZDQxMjhlYmUwZjU1NDZiNjZhNDc1MGQ5NjkifQ"
         },
         {
           "resource": "repo://backend/app/ingest/news/group.py#L85-L96",
@@ -147,7 +147,7 @@
       "statement": "The verifier is off while NEWS_VERIFY_MAX=0 (the default): Deps.from_settings only builds it when news_verify_max > 0, and _Checks.settle returns the first read unchanged when no verifier exists. The plan line shows 'up to N checks' and their cost only when checks are non-zero.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/config.py#L82-L88",
+          "resource": "repo://backend/app/core/config.py#L85-L91",
           "version": "repo-lines-v1:sha256:d593a38c266ba344522dc4c758f8f8b1364527343111407deff1770e38e39233:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODRhMGFhZTc1NmE5ZjBiYzE2MTI0NDBmNDBlYjc5YWRjN2Q0ZTUwN2NkZTQ5Y2JmYzI3N2U3ZWU0OWM0YTFlMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmZhNmI2ZjdhYWJhODE2NTdjZDBiMWNlYmRlODIyYWZlZGFlZTgzNzE5M2JjODgyMGY4NDE5OWNhMzdmMmRlNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTliY2RjNGJmMTE2MmQxYTA4NGNlY2ZmYzU3MWQ1MWFhZmEzNWUwYTNhYjFiZmE5OTczMzZjM2E1ZjJkZjQ2YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjQ5OWQyNmI2NjhiNWMzZDgwNzk3NDIyZjAzZmE5MDNjMTRkZGU5ODE1NGM5NGZlOTg0Y2MyZjA2MzBiNzg3OCJ9"
         },
         {
@@ -191,7 +191,7 @@
       "statement": "The verifier is a read-only deep agent (read_page, search_public_sources, read_file floor; no subagents, no checkpointer) limited by ReadingLimit (3 page reads) and call_limit (8 calls), returning a slim Check merged onto the first read with verified=True. A check may raise match, confidence or flip on_target only if read_page actually returned the page named in evidence_url; otherwise the first read's values stand and the evidence is annotated, so injected page text cannot lift a score unread.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/config.py#L86-L87",
+          "resource": "repo://backend/app/core/config.py#L89-L90",
           "version": "repo-lines-v1:sha256:ee0c3e6c3ba9b3a2c4b9187a3d1bd79c334cdc3416e39c9fc551d4d61fdca820:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGU1MzBmMzBhMjIxMzliZjEyMmNmOTZlNmQxMmVmZGI5ZDIyNTNkYjkwN2NkNWE0ZWY3MTJhY2NjMjFmMjExYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTIxMTNhNTMwOGQzNzljZjc1Njk4MTljNTQxYjI5Y2UxOTM3ZTRkMDgwMDc4NDViMzNhYTVkNDI5ZjUxYTgwNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWQ0OTAzYzk1NjU5ODI2MzExZGY3YzIyNDIyNWY1ZDZlZWJmMDYyOTZmNGI0NDMyYTgxODNkOTFkOWIxYTIxOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmJhOGYyZTYwY2ExODc1NWUwMjE5NWFiZDVmNWM0NGE4YjViMWE5OTM0YTdjODNkZGExZDIxNmJkMDI4MjkyNiJ9"
         },
         {
@@ -227,7 +227,7 @@
       "statement": "Visibility bars are applied in code from Settings: an entity link is public at match>=0.7 and confidence>=0.9 (0.9/0.95 for negative stance) when the story is news, listed at 0.6/0.8, otherwise hidden; an undated non-news item is hidden. A topic story is listed only if match>=news_topic_match (0.75), news, dated and not international, and stays listed once listed. upsert_entity_link only overwrites when the new (match, confidence) is at least the old one and keeps staff-hidden links hidden; recompute_visibility (make news-visibility) rewrites visibility from stored scores but leaves staff-hidden rows.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/config.py#L68-L74",
+          "resource": "repo://backend/app/core/config.py#L71-L77",
           "version": "repo-lines-v1:sha256:0a645e00f250468dde2afb5180f1a2f792cd943c83797c232075d7ed40b1b3e6:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTcxZmU5ZGQ0MDgzMmY1NDg3ZGY5OThhZDJiNjcxODkzMDM2MDYxZDg1MzRhNDhmM2UzYTgxN2ViM2UzNzEwMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzJiMTVhNTEzMGRkMDFiMzJlNWFjMzE2OGU1YWFhOTYxYTdhOTA4Y2NjOTcwZTYwZjJiOGQ3Y2E1NTcwMmJjMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2MxM2Q3ZWIzZjNhZmVmZWQ2MDRiMTgzY2UzNTQ5MDNkY2I1NzU0OWU4NTAyZDQxNzhlODg1ZGRhNjQ2N2FhZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzEwMGFjMDEzMWQ1NDI4MTAyYzU3NzY5M2E3OTZlOGY5NmFkMWIwNGYzZTQ5ODNmMDlhZGVjZjA1NWI5YWE2MCJ9"
         },
         {
@@ -263,11 +263,11 @@
       "statement": "Ask's SQL catalog (backend/app/ask/tools/sql/catalog.py) exposes news_stories, news_links, news_story_entities, news_story_locations and news_story_tags (news ids cite [news:N]) while news_link_scores, news_watch, ingest_runs and ingest_run_items are in KNOWN_EXCLUDED, so verifier evidence and watermarks are not queryable from Ask; tests pin the five catalogued tables, the news cite and the news_link_scores/news_watch exclusion.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1005-L1047",
-          "version": "repo-lines-v1:sha256:657451b2862f3c4bff38c6bff92eecd8eed9e64ad0d4c60f800a444502acb663:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNjRkZmVkZjFlNTExMGY0NTkzZTIzZDczMmNmMGZlZmZjZDlhZjliZmQ5MDNiOWM5OGMyMjc5MmJmZjZjYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllOGVjMGI1NDVlM2E1ZDUwZWY5MDNkNGMwN2NiNjc4Nzk3YjNhYjg1MGI0ZjUzOTdhZWQzM2RkOGZiZDI0ZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlNDIzZTczMTUzNWQxNmY4Y2E2OWRlNDg4NjQ5ZDU5NjM4N2JiZTY1NGE4ZDg3NDZjN2Q4ZjM1YjgwNDM1MDEifQ"
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1068-L1122",
+          "version": "repo-lines-v1:sha256:45b7732dd6c54ffacb0c9c394bf65f6aff3e8c2b056237c346bc2bba1a20fb77:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNjRkZmVkZjFlNTExMGY0NTkzZTIzZDczMmNmMGZlZmZjZDlhZjliZmQ5MDNiOWM5OGMyMjc5MmJmZjZjYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllOGVjMGI1NDVlM2E1ZDUwZWY5MDNkNGMwN2NiNjc4Nzk3YjNhYjg1MGI0ZjUzOTdhZWQzM2RkOGZiZDI0ZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlNDIzZTczMTUzNWQxNmY4Y2E2OWRlNDg4NjQ5ZDU5NjM4N2JiZTY1NGE4ZDg3NDZjN2Q4ZjM1YjgwNDM1MDEifQ"
         },
         {
-          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L452-L540",
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L496-L584",
           "version": "repo-lines-v1:sha256:ec10c9e914bbe24dc3ff654053e2d0eb25a90c6f303108143c9a9c4ac3090b10:eyJzZWxlY3RlZExpbmVDb3VudCI6ODksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1Yjk4NGExYzUwYTUxYmIzNzNmZDZkMGFhNGQxMzQ3ZThiZTE2NjA0MWIzYmY0ZDQzNDQ0YTk1MDA3ZWFhZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMyNDk5MDg2OTAwNmQ5MWQwOGZhODAzMTkzNzc5MjcwZjc1MTg1NjM5ODlmMWFiNDIxZTlmZTdhZWU0MGUwNzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZmNzNhODRhNmEyMjMxMzU0ZjVkY2RjNzNiYThkYjJmN2MxZTU1MjU5NjhmZjU5YjRiOGI4NTE4MDlhM2JiNTkifQ"
         },
         {
@@ -325,8 +325,8 @@
           "version": "repo-lines-v1:sha256:db525c59b9f25fe38d1778144ac14ca3a91008aaf1ed7a8ccc8d90931cc4522c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTI1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI1YzMyNGEyNmE5M2UwZWFhYTU3OTEyM2I0YzkwMjQ5NmMwNTQxMTA1MzA1M2U5ZWM2NjU2OTQxMTcwNDVhZjkxIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkZmY3ZmRiNmU5Y2MzOTIyODg5ZTQwMjhlNTcxYTAxZjllMmYzZjI2YTkyN2RkZWRhMDA1Nzk0ZDI2MDJkNTVhIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         },
         {
-          "resource": "repo://frontend/features/registry/profile/FunderProfileTabs.tsx#L21-L46",
-          "version": "repo-lines-v1:sha256:964e15347d038b14e0c15001f435d13e30ec7af6da73d5c9b7e9b816266c29c4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxMzMzZGY3ZTUyZTE3M2Y1ZmYwZDU1MmMzMjAwZDgwOTljNTM2NzQ4MzEyYmM4MGFlZDdhYjQzZjU4MDNlYmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNhZmQwNWI5MzlhNmVhNTE5YzNiNWU2MTQ1ODQxMzkyZGYwZDM2YzhiYWE4YjRjNGM0ZGQ2OTRhZGI5Y2M1YmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://frontend/features/registry/profile/FunderProfileTabs.tsx#L21-L50",
+          "version": "repo-lines-v1:sha256:c2dc26608ff5a95be9353a6cefb8f9be24610ec1305a65d7e2a1131df2989459:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxMzMzZGY3ZTUyZTE3M2Y1ZmYwZDU1MmMzMjAwZDgwOTljNTM2NzQ4MzEyYmM4MGFlZDdhYjQzZjU4MDNlYmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNhZmQwNWI5MzlhNmVhNTE5YzNiNWU2MTQ1ODQxMzkyZGYwZDM2YzhiYWE4YjRjNGM0ZGQ2OTRhZGI5Y2M1YmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
           "resource": "repo://frontend/features/registry/profile/NewsSocial.tsx#L28-L134",
@@ -395,10 +395,38 @@
           "version": "repo-lines-v1:sha256:4d1e7521cbd28385675e537a1d7bea9e5d7d1aca6490a7c9af2a4fe3b315ff0b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1OWJmMTNjZjc1OTllOWNjMmI3NzZiZjc5ZDA0MDIxN2I4MjFiMDA5NzM5NGRlMDVlZGIwOTg2YWE0NGE0MjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1ZjQ3Y2M1Mjg4YzY0YjhmOTE1NmEyYzI0MGU0Yjc2YjdhZTIyNjI0YTE0NDk2ZWY1NmU2ZGI1ZDg5ZTc4YTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU4NDU4NzkyZmJmMDIzZWM0YTg3NDAxYmViMjAwMzA5OTEyNzc3OGZiZjA1MDJlNzM3YTg2NTdjMjRjODYwMTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
+    },
+    {
+      "id": "claim_b2f126bb081a4c0c8c7a2724b8a3689e",
+      "statement": "Default model tiers in Settings are MODEL=anthropic:claude-opus-5-5, RESEARCH_MODEL=anthropic:claude-sonnet-5-5 and UTILITY_MODEL=anthropic:claude-haiku-5-5; the news pipeline resolves the utility model for entity/topic classification and headlines and the research model for story grouping.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/core/config.py#L16-L27",
+          "version": "repo-lines-v1:sha256:5eb78d3ee24e483f1cbce7e60bb032f4ac4d9f07ca44403dc1243365ba6b6d1b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxMDNhNmU4NWQwMTNjNzg1MjNkZTMxMDZlZGU5MDgyODM1NjNlMDAwMmVmNmU4ZmU2YWU0YzQyOTAyZjIxMTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAyNzZkOTg3MDgzYTc2MjljZjBjZmY0Y2U5NTUyYjQ2ZGRhODMzMWRiZTU4ODRhM2RjNTc1YzA5YmU0MzZiMTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2ZTJiMGJiZWNjNzE3NTBlMzcwN2VlM2JmMDFlMGEzN2FjMzFlYzVmNGMyMzhiNThkZTM3ZDE1ODhkYjQ4ZGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE0ZWYxZGQ0ZmYyMjkzNjFjNjI5MTAyZGNjNDg0YmZiYjAyOThmMjNhMDYxMTZlNzUzNTI2OWJjZjY0ZTE4MzQifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/news/pipeline.py#L81-L93",
+          "version": "repo-lines-v1:sha256:baab0c1bb09f276959c3dc1f417838c900577de27c2ac3b80e8404969f919fac:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyMGI0NTNmNWUwYzkyZDVmNmMyNTFhNWVhMTk2MGQ3MmYzYmQwNzk1NmFlODU3ZGEyMGUzMWE4OGM1NTk2OWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1ZGI3ODdmNjhlZmU2MWY0NWRhNmZiYWMwNDdhYjMyYmExNjQyZjgyNjM5NWE5NDU4ZTQ2ODhmNjFlNWJkMGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM5ZThmNzE2MTAxMmU1OTk5OTljNTM5YTRiOGQyMmU1NjMzYWUxODczMDYzMmY0ZDhhNzE3MmQ4ZTkyZGMxNTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjMWYwMmZkN2VjMWQ0NjJjMGNiODE4Yjk0OGZmZTRmNzE1YjJjMmM0MzI2MzBjMjMyZGZlMzRkNDI3NDNmYTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_48a4f3d5937841e193f0c467f76d532a",
+      "statement": "The SQL catalog's news tables carry Ask-facing guidance: news_stories defects warn that a topic story names no organisation and that news reaches back at most 90 days, hidden entity links and hidden topic stories should be left out, match and confidence are to be described as High/Medium/Low rather than quoted, and news_links.url is aliased as that table's provenance link.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1043-L1047",
+          "version": "repo-lines-v1:sha256:40b74afbf3b25812560396968b8c2a77101a1654cc14f9ba58b0758fb6841f52:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWE3YzRmYjY2YWQyZWFkZTBmZGRjZmJmMTcwNTMwZjY5MjJlODdhNTBhYjNjMjE5NmU1MmYyOGM4ZjM3YzYxZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmFmYmEwNTI3YzM5NTNjNGI2ZTBlNWI1NzM5YmE4MzYxMmY4MDUzYmNkYzk0NjY3MzAxOTNjZDFkNTkwYjQwOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDYyZTNiMDk5ZTNmMDBlNGFkZWU4YmVjN2EwY2I1Y2RjNzMwYTJjYTg0OGZmMjQ2NGZlNzAwMTFhZjRiZTBmZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzAxYWVkNzhmNDM4OWZmOWUwZWQ3NTc5ZGEwYTZjYWNlNzkwMTYyNmQ4NjJkOGQ0OWY4ZjdhMTFjNjM5NzFiYyJ9"
+        },
+        {
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L496-L564",
+          "version": "repo-lines-v1:sha256:29c4fd2665cf7cc042fe42c84f23cd1da074a3458b762b7e95cd2cdd823c4b90:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1Yjk4NGExYzUwYTUxYmIzNzNmZDZkMGFhNGQxMzQ3ZThiZTE2NjA0MWIzYmY0ZDQzNDQ0YTk1MDA3ZWFhZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMyNDk5MDg2OTAwNmQ5MWQwOGZhODAzMTkzNzc5MjcwZjc1MTg1NjM5ODlmMWFiNDIxZTlmZTdhZWU0MGUwNzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY1MjNkYzRjZWQ5Yjk4NTA4YzkxZTljNDcxZTVjN2MwOGNlNGQ3M2ZhNTAzNzhhNTkxNjJlZWZkNTRiMTcwYmYifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.2",
-    "at": "2026-11-10T13:16:49.280Z"
+    "at": "2026-12-04T09:10:24.969Z"
   }
 }

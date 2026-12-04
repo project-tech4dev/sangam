@@ -1,0 +1,396 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:f9bf734469a24e6a82db42623e8801a6d24388488d0034ff68b0537a57a4002e",
+  "claims": [
+    {
+      "id": "claim_513d6bb2710c40f19711f88c9dc1e243",
+      "statement": "A change check is claimed under a Postgres advisory lock (key 4105 plus hashtext of the slug) that checks for an unfinished source_check_runs row younger than 30 minutes before inserting the run row, so two simultaneous presses cannot both start a paid run. A run that died with its request stops blocking after 30 minutes.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/refresh/service.py#L151-L190",
+          "version": "repo-lines-v1:sha256:5083bcc1bc7b411bb9280d1464acfef3f2a6a980fc06c3ec7e73017c68de5e5c:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2NTE3NzBkZTM0NTdiNGQ2NWM3OGMzMjQ1ZTAwZWE2YTE1OGI1OWQwNDg0ZmM1YmY1YWU3OTg1MzkwNjU0YWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRmNmIyZjFiMmM4N2RmY2IyZmFiMDdhMTU5ZWFkOGRiOTA5ODQ2OTAzYjJhZjViMTU3YWRmZjU5ZTY3NjEyMTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQwOTVjMDA0NjBiYzA4NjgwNGVjOTg4NjYwM2ViZWJmOTk4ODdmOGM1MThjYjkwZjliMDJlMzMzZWE2MzBkNGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFkMWNmMDM5Yjc0ZTA5N2ExYjgwYTA2ZmNhMzc0NmQwNDRkNTYzZTY1YzIzMWRiYjMyOWNhZWYzYTQ5YWVlYTYifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/refresh/service.py#L38-L55",
+          "version": "repo-lines-v1:sha256:b899d1be2c2648305fd8ec85357fb7da5bcd3a786082112d3acb276502ee3909:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyNmYyNTYzZDg5MGYwZjgyMWQ2YzE2YTZiOTQ3YzgzZTk2YzM5OTgxMGI0ZGYyY2RkYmQ0NGZjODM1NzFkNDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU1YzFjNDYyZTJhMzlkNzQ3NTlmNWUxYjEyNmY3NjgzYTJiNzMwMTE4ZTE4ZjUxMjJiMDhjZWRlZWI2NTBlMjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk2ZDM2ZTFmOWE1ZTM5MDA0YzAzZDgyODBiNGE5YThhMzY0MGZhM2ZmZThlNTQ0OTVjNjJlNzQ1ZDk5MTk4MTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1e24276d00704e5d80aee671c5fc6053",
+      "statement": "The change check is a staged pipeline in service.stages: fetch each baseline source (3 at a time), compare fingerprints (unchanged or differs), paragraph-diff against the archived text, evidence-check each saved fact, then branch by depth. Free depth uses free_decision with no model. A redesign skips judge and search. Full depth runs the judge, discovery and gap search, then decision.decide. All three entry points (the route, make source-check WRITE=1 and the check_changes supervisor tool) converge on service.run.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/refresh/change_check.py",
+          "version": "repo-file-v1:sha256:4868458494947139538433b927223581a53a613b613e4a395cecf4b6c08bca53"
+        },
+        {
+          "resource": "repo://backend/app/ingest/refresh/service.py#L140-L149",
+          "version": "repo-lines-v1:sha256:49a3bd3a363ac1f11d937f63bbca474cc00d3f2d114dc83e4aab56239a7ef0ef:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliYmI3MDBlNTZjOTZlYTQ2MzI1YWFhNDllYzAxNzcwMzc2MzIyYWE2MGM5NTE5MDU5MDNjZTYxMjgwN2YzMzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmNjY4ZDM2NGQxNDE4ZTBiMzZhMjI0MDk4ZjJjZjAwZDMxZGE5Y2M5M2M1ZGZiNmU2NzMzYzFkYmI2MDc4M2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNjOTcxNTdmZTAzNWVjMDkwMzRlYjFlNzJiMmJhY2MyOWIyN2MxZmM3MjA2NjM1MWZjYjllNjdmYzg0Mjc3NmEifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/refresh/service.py#L220-L282",
+          "version": "repo-lines-v1:sha256:e0c7a95ee3e2024afa5bf8944673440f9f8d425a6b427debe35f5d0761157bfe:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEzMGRjMDk4MWNmZWNhYThhNjY0NTNlMTc2NWE5YzgxMzkxYmIxODc0YzgyNTRmYjdjZTkwZjM2NTZmYjEwNjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwZWE0NGYyMTk4YjhmNmE2ODM3ZGY0ODg0NTlhZTE2OWJkZjI3OTk0Mzk3M2RlNDY0OTBkNjAyYWI3N2UyODIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI0NjJhZWFlMTY3NDk0MzA1ZTcxZjcwODliY2JkYWI3ZjBjYTU1YTIyNjIzMTI0ZmJlOTQzNzM3ZTdkNGQ3YTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNkODNjOWM5NDRlYzg5NTAzNTQyNzU2ZDg2NmFiMDAyYmUxZGIyNWYxNjNjNGQ3YTE2OThiNzk2ZWYxMTMyODgifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/tools/catalog_tools.py#L557-L610",
+          "version": "repo-lines-v1:sha256:356075525bc1f33a9072506df704b482ff9001a1bccd63d279d0dd1dfbf899fa:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEzNGU1OWQ3ZWFkY2E4YTkyOWEyNWZhNjBiYjU0ZmY2YjhhZmIwZmFkOTQwOTljZDFjODg5OGRjZDViZTk2OGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1OWIwZGM0YWEzNzBkN2Y3NWRkZjk4ZjQ4ZWMxOTlkN2E0NGZiZDkwN2YxYjczZDcxZDY5ZWE2MTZmZGIwMjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ2MzVlM2VhOWIwY2Y2NTA1Y2I0ODFkZDcwZTQ3MWE3MDY5MDE3MTg3MDNmY2ZmMDE2OWQ5Njg5ZjJiODJhZjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVkZmMxYmFmNzhlNTg3NzlhZTExNjllNTYwZWJkOWJjYzgzOTAxNzA3NDEzNTI2OWIxNjFmYTVjZjFkMTIyZWQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_bb9caaf44a5c45e9830961f91618e90e",
+      "statement": "The baseline for an entity is, per URL, the snapshot from the newest non-wrong_entity research row that read it, so narrow re-runs keep older URLs. Research rows saved before snapshots (snapshot_ids NULL) are only counted as unrecorded and are not checked. With no baseline the run raises NoBaseline before writing anything.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/refresh/baseline.py",
+          "version": "repo-file-v1:sha256:45ef4991f2eeff7f6552c6dc586d4e97d68708388a70541010101e99c462c164"
+        },
+        {
+          "resource": "repo://backend/app/ingest/refresh/service.py#L151-L160",
+          "version": "repo-lines-v1:sha256:f1e28784c756e81dc191c6203242504d2edcac23623f893faef38b4fd536af42:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2NTE3NzBkZTM0NTdiNGQ2NWM3OGMzMjQ1ZTAwZWE2YTE1OGI1OWQwNDg0ZmM1YmY1YWU3OTg1MzkwNjU0YWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlODdmMWY5MjA1NzNhMWY4Zjk0MTQ2ZDZlMDhiMzQ5NmRmODhlZWM4Y2M5MzVkZTQyYTJjOTZkM2MyYzVjMGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQwOTVjMDA0NjBiYzA4NjgwNGVjOTg4NjYwM2ViZWJmOTk4ODdmOGM1MThjYjkwZjliMDJlMzMzZWE2MzBkNGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk1OTYzNGZiZDFkNDc5NjY1MWY2YTQ1Mzk5MTJmZjI5ZDQyYzU3NzVmN2ZkNjA4NTcxMjRiNjMxMzc2MjA5YTYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_137ec1f0d5ab46b09d0f7b8305b06b5b",
+      "statement": "Fetch failures are never treated as changes. fetch_status.classify marks refusals, size-limit hits, errors, non-2xx other than 404/410, empty text and page/document kind mismatches as unverified. Only 404/410 or a redirect to the site root (unless the content still hashes to the baseline) is dead. Compare keeps a failed fetch's own status through later stages.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/refresh/compare.py#L28-L31",
+          "version": "repo-lines-v1:sha256:f9df0a622fa5651249191de274a43d106ea348723dbf4e8e3c9cbdadea51ee08:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTdkMGYzNDVlYTM2NWVmMTZjY2E0Yjk0OTE4YjUxYjQ3MjliM2EyNTg2YWQyNWMzOWUxNTYzNzhlZTEzOGE4NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzBlMmI1MWVjYjVmNTViOTg4Y2U1YWVlNTkyYzFiM2YxNTA4MzMwZjA4ZGIyMmJhZWUzYWQyNWE1NTIwZTZmYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmQxZDg1MTNhZTE0MmQ2OWE1ZjNhNjA0MTJhODAwYzQwMTkyYmRiYzZmZTE5Y2Q4YWVjNWQ1ZTgwNTQ0YjVjOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2NiMTkzMDgzZTU4OTg4YmNjOTRjNzkxOTRhOWEyYzYxNDQ2NTAyOGJhMWU2MmM4ODg0N2M0NDI1ZTcwNTQ4NiJ9"
+        },
+        {
+          "resource": "repo://backend/app/ingest/refresh/fetch_status.py#L66-L104",
+          "version": "repo-lines-v1:sha256:4c855ac8b0532ebaf977aac02cbc3493a794418835a71d12ef9392be6e67d3d5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiYTIwYzYwZThkZmI3MjA3NzU3OGYyYTkxMDZhN2ZmMmExMjlmMTUyMzRjYzE1ZTk5ZWM3YTQ2NGI1NzIzYjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyMzQxOTc1ZDllNDFjYTdlMWMxZGQ1YWFmOGRkMzRmZmNjZTkwMzdjM2FiYjkzYWEyZWI1MjhlZTVlYzc1YWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVkNDM4ZTgyZjA1NGNkZmNmZDkzM2MyNjk1ZDBiZjU1ZTFiMjM0ZDAxOWIyMzcyYjg2NTVlMGUwMmE4ZTRkNzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5OTY3NTg4Nzg0ODBkMzM3NjA2ZGM0NmJiZDQxZWEwMTkxN2UzYzAzNzNmZGExMTAxOGM1YzNiMmNjYmJiN2YifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0698854abbe7417484424ccd7b8710a6",
+      "statement": "Text fingerprints are sha256 of normalised text (NFC, zero-width and soft-hyphen characters removed, whitespace collapsed, case kept). source_snapshots holds one row per (url, text_hash), and re-reading an unchanged source only bumps last_seen_at and keeps the first archived copy. Snapshots are recorded only when an archived copy exists, never for staff-source or Doc Vault URLs, and recording never raises.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/reading/fingerprint.py",
+          "version": "repo-file-v1:sha256:63a38e4af4b61b017b21b408466cb64501626e4f04640d8ee1dac1d261a2b2ef"
+        },
+        {
+          "resource": "repo://backend/app/ingest/reading/snapshots.py#L19-L63",
+          "version": "repo-lines-v1:sha256:58b38188615d77e63a1feee7bfed9d6a7ef74d8ab724143307f276719925df6b:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkYTE0ZDEzODcyMWFkZDRlMTg0OTI1ZDhlYzAyYjk3MzliNmViZTExMmI3NmQzMDUyY2Y3NGE2NjFlYTcxZjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlN2M5NTdiY2I0NGZiNjczYzk4YjAwNTBhNzVkMzgwODJkYjgxZDkxOGRlMzEzYTNmMDdjMTIzNTMwNmQ3ZWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU1YzFjNDYyZTJhMzlkNzQ3NTlmNWUxYjEyNmY3NjgzYTJiNzMwMTE4ZTE4ZjUxMjJiMDhjZWRlZWI2NTBlMjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcwY2UzZjI0YWI0N2MyZjVhOWQzMzdmMzc3ZWQ4NTczZmE1NjU4NDA3NjQwMmYxYWYwNTRhM2RlZDYxOTQ2MmYifQ"
+        },
+        {
+          "resource": "repo://db/migrations/0058_source_snapshots.sql",
+          "version": "repo-file-v1:sha256:17e6a06790dd31818e50004efd362cb2ce38e0c146707440460f0e321f7abd1c"
+        }
+      ]
+    },
+    {
+      "id": "claim_67fb3b81237b49de9ea42fd0207fe426",
+      "statement": "The evidence stage matches each saved fact's evidence sentence against the old and new page text with rapidfuzz partial_ratio at 95, and additionally requires every word and number of the sentence to be present. Verdicts are intact, broken (on the old page but not the new, which forces changed without a model) and unanchored (not found on the old page, so the check cannot say).",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/refresh/evidence.py#L16-L90",
+          "version": "repo-lines-v1:sha256:54bf28a563b7549826c2d46da562ab79283d5e8b6f002954e0ebdc5df91191ff:eyJzZWxlY3RlZExpbmVDb3VudCI6NzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmZGQ3MmQ3OGEwMzZjZTdiYjliYjk3MWQ0MjUxMGI3ZGU2NWVjMjVkMjlmNjA4ZjcyMTcxYjQ2ZjVmNzRiMjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg2NzlkOGZhYTMxOGRkNzM5ODk3YWZlZDlkMDU3OGE2ZGM3YmU5NWY3MjVjMTMwZmI5OWEzODY4YjE2MjA5ZjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQxM2I0ODIyMjMwZWUzNjRlZGYzNTI3MDI4NzQ5ZWQxMjZjMjQ4NTkzMTg1N2YwNzE2MWYwNmM0Mzg5YjgzN2QifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d59b79eda8364953a9937fb43342d26a",
+      "statement": "The diff stage reads the baseline text back from the archive and compares by paragraph. A diff that is empty (only order or spacing) gives minor, and a missing archive copy gives changed. The redesign test needs at least 4 sources, and more than half must have lost most of their old paragraphs. It is evaluated after the diff, and a redesign yields full pull with the judge and search skipped.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/refresh/decision.py#L11-L41",
+          "version": "repo-lines-v1:sha256:3be24303fef67e51063bd6e73b337b8056c9d5525b02b559b4b6a1923d01e53d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3MWUzOGQ5ZDVlYjI3MGQ5ZjhkZGU1OWIzYzRlZDVhOTc1OWZiYzkxYTM2OTU0ZmMxZDY0NjgwNzhmOWJiM2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyNWFjMGMxZTBmODUxYTYyZjRlNGY5ZTdkZWVkNWJlM2E2YjllZDY1ZGIyNThiZWE3N2ZlNjgzNjg2MDdmZjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUxZDFiMWVkMjcwYzAyMmFiMjg2ZGRhYTY0NzNlMDk3YzA4MDg1ZmRlZGFhNTllYWVmZDNiNmUwNTdlNWYwZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRiNDcxYWVlMjZhNDVlYjVkOWJjMGE4YmY1ZmZjYmI4OTUyMGZlNzYxNGFmY2UxMDFhYzRmNTMxNjgyYTFkMmUifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/refresh/diff.py#L41-L70",
+          "version": "repo-lines-v1:sha256:d7bbaafb7ad84c435263bebd206cacc797240eda98c012fb6ccc07821363bb9d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ5MjE2ZGU2NTI2NzMwMWIwYjBkYzI1YjM3ZjEyZGEzOWI0ZTQ0MDgwOGZlMDMxYjQ0YjlmMjBlNGE4YzVjNjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU4MTYxOTc5MzM2MjBhZjM1N2NkZjhiZjY4Y2U1ZThmYzcyODJlNGRlNjcyYWIxZGViNGM4NTA5NDIzNTQyMmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQxNTdiOGRiNThhNzFkMWIxYjA4OTU0ZWQ2MDYwMmFiNTkwNDdjOWMyNmQ1NTk1MTM3OTBmMjcxNmVkMmQ4ZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQwZTNiNTdhZTU4ZjY5MTYyMjZmYmQ0ZThmOGNhYTQ4NjIwNzQ4MWNmMjM0YjlhNWFhZDU4NzkzYmY4Y2ViODEifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/refresh/service.py#L241-L251",
+          "version": "repo-lines-v1:sha256:959c541f885977030210d25df8271be3a82857f66ed317fb0137b5e0dccbf257:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjMWRkODE2ZjcxYWJkMTliZjk0M2Y4MDU5OWE4MmQ5YWUwOTllMjg5MWUyZGZlMmZjZjhkMWEyOGZiN2Y4YWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1YWEzY2I2OGM5OTIyNWYyMGY0NThhNmU2MzIyZTRjOTBiNDYwMDhlNGRiZTY1ZGQyMzJhMWM2MDY0YjliMzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlmZjc0NzdiZTBkZWNhNTM0ODM2YzExNGI3MDAxNzBkMzkxNGRlODI1MzA5MDI2OGY2NDc4MzZkNTIxNGNlZGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY1YThkYjlhNTIzZTdiYWVhZWRkM2EzNjZhYmRiYTUwMzliMWM4YzZhMzkyNzNkMTYzZGYyMWRhMmY2NzE1ZGQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_41f6c48420e6449d9ff85959c43204f8",
+      "statement": "The judge (cheap model, default utility_model) only sees pages still marked differs. Page text is treated as data in the prompt, and the answer is structured. meaningful gives changed, otherwise minor. A judge failure or empty answer marks the page changed rather than crashing. Invented new_facts that are not verbatim quotes of the added lines are dropped. The answer is kept as hints for the update.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/core/config.py#L184-L187",
+          "version": "repo-lines-v1:sha256:81d2a28283802f7051e540cd94de803ee3b36fb2959ce66563c966c49bbcd8ea:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDczMmVmMGRiYTViYjZjYWE3ZjI4NGIzODdkOWY4NGU4NTljMTg2M2ZiYTY2MTQzZjM3ODhjOWM4YTdhMGRmZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzMzMTgxZWYxNjA1YzA3MTM3MTE5OGE0YWIzNjZlOTI1ODY2Mjc5ZWZhZDNhZTY5ZDQ0MzZjNDIxMDFhNjUzZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDkxOTc4Mzk5MGRjMGQwYmI3ZDBjY2U0ZjhjYjBjMDk2MzQxNTBhOTkwYTM3ODRkYzQ5MzM1MDUxMjE0ZDEzMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzcxOTAzMjdiYjZjMWFkNjk0NTM2MDllYWFhZDUxZmY1ZTRmZTAyODA3NTYxMjRlYTRiNzIzZTQ3MTkxYjg5OSJ9"
+        },
+        {
+          "resource": "repo://backend/app/ingest/refresh/judge.py#L28-L131",
+          "version": "repo-lines-v1:sha256:4cdc69eb8c401e13bdc05b9b457672e8e2a16cab37a77b7e18fb8df2c983808f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiYmI5YzgxYzViZjhlMWZiMjFmMWQyZGEzMWNkNjhhMzUyMWFlYTJjMzVmYjM3YmEzMTI3ZGU4ZGFlYjhjY2U3IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxZjA2NzgyODk5ODNhZmRmMTRiMDljMGRkMzE5N2JjMGQzN2U0MjIzNTMzZGIyODliYzQ2NmVlZmUzOGY0ZTJiIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJkMTNiNDgyMjIzMGVlMzY0ZWRmMzUyNzAyODc0OWVkMTI2YzI0ODU5MzE4NTdmMDcxNjFmMDZjNDM4OWI4MzdkIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_c8f9565f61e64b1d8cacfa732eba2dbc",
+      "statement": "decision.decide returns full pull on redesign, otherwise refresh if there is any new source, any read gap source, or any changed or dead source, otherwise nothing to do. Unchanged, minor and unverified never trigger work. The free depth uses free_decision, which returns needs the judge when a page still differs with every fact intact.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/refresh/decision.py#L36-L47",
+          "version": "repo-lines-v1:sha256:79913e43b45db5b3d0bc3a732d10416ef6519b99e060027ddc5be299da74a47c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5OThlNGM2M2M4YTAzM2Y2OTY1Mjg3ZWE1MDA3ZWM0MWFiZmNjM2RkODUyOTAzZDViMmVlNDk2MDA3NjI3ZWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQwZGUxOTRhYTc0MmJkMzcyNTQ5MTIyZDU5ZTY5YjljZTU2YjczZDZmNTljMmVhOTZlZTBhODhlZjZkOWY2ZDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxYzM1MmZhNTI2NzZjYjJjY2MyZjlmMzk5ODk3ZWM5ZWU4YmM5NTY4YWM4NWJkNjJjNWEyNTllNjE0YTAzOWMifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/refresh/service.py#L140-L149",
+          "version": "repo-lines-v1:sha256:49a3bd3a363ac1f11d937f63bbca474cc00d3f2d114dc83e4aab56239a7ef0ef:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliYmI3MDBlNTZjOTZlYTQ2MzI1YWFhNDllYzAxNzcwMzc2MzIyYWE2MGM5NTE5MDU5MDNjZTYxMjgwN2YzMzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmNjY4ZDM2NGQxNDE4ZTBiMzZhMjI0MDk4ZjJjZjAwZDMxZGE5Y2M5M2M1ZGZiNmU2NzMzYzFkYmI2MDc4M2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNjOTcxNTdmZTAzNWVjMDkwMzRlYjFlNzJiMmJhY2MyOWIyN2MxZmM3MjA2NjM1MWZjYjllNjdmYzg0Mjc3NmEifQ"
+        },
+        {
+          "resource": "repo://db/migrations/0062_source_check_runs.sql#L1-L10",
+          "version": "repo-lines-v1:sha256:821fd6b6fb133d2ee6ad4d7c29eddfe3bbe28b4a36d4d2a5c3964f38771851af:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4MGNiMmM4YjgwYjNlNjdjMTM5N2EzOGM2MWQwZTdiNWFkOGMwZjlmMGZjYmZjY2E2NmMzYzllMGVjMGYxZWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdiZmNjZTA0MGY5ZDMyNTBkYjZjNjMxMWMwYjRkNmE2Mzc2OGNlMDFlYTc5NDI1Njc1OGZlODQ4ZjNhM2JkNjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwNDg5YWE1NDFjMzg1NGUwYmFjZGU4ZGZlYjY3MDdhYzU0ZDZmNmFkZDY1MWJlZGI1M2RlODhkMWExODllOGYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7973cad56fcd4d9d8a37d9e2accac4c1",
+      "statement": "Discovery runs three Tavily searches restricted to the funder's own domain, and the gap search runs one search per open not_stated or blocked gap (at most 5) excluding that domain. A model picks results in each (at most 5 for gaps). Candidates are fetched and dropped if dead, unverified, or fingerprint-identical to a source already read. Discovery survivors become new, and gap survivors become gap. Both are skipped without TAVILY_API_KEY or without a recorded website. A failed gap picker keeps nothing, while a failed discovery lead judge leaves leads for the next check.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/refresh/discover.py#L98-L194",
+          "version": "repo-lines-v1:sha256:b4c8aaacbb4f8897a371eb1c3301d5c557bb88e4f227c54f40c311f811a6b894:eyJzZWxlY3RlZExpbmVDb3VudCI6OTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRmYTFiMDhmMTA1YThmOGU2ODE1OWI4M2ZkMDRiMzJkMmQxYjQzNDBmNDE1Njg4NzQzNWExMDRiZDJiNmM3YjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlYTNjNmJmOTRmZjhkMmM4ZWQwZjlmMmE0MGRiNDhiNDY1NjYxNDhhODQ1ZDQyY2E3NWMxOGYyODVlNzliMWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY2NDYxMDY1ZDNiNzBmODFhNzQ1MWU5YmVjMGFlOWU2N2I4MGU0MDE1ZWJlYjM2ODMwZWJlOTYzNmUxNjEwNjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiNTIwY2U0MjQyMGYwNGFhZjlhYjc1YzQyY2UyZjdiMDFlYWFjZjcyOTNmYjAwNmUyMTk0YzVlYTM1MGZjMjgifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/refresh/gap_search.py#L22-L177",
+          "version": "repo-lines-v1:sha256:ebb82dca2256139814030ec5866b27152fab0497835e8a2f30271df8798bf4b7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTU2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI5YzE4MzAxZWE3MDkyODIyMjMwMzM1NjYwMTQyZmY3NzQ4YTQ1YWIyOWQwOGZkOThlOGVhNDdkYjUwNTZkZjE1IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1NDUyNmFmZDc4ZTJiYmRjNDdkMDg2ZjY5Yjk3YWY2MGU0OTIwM2QzYzQ5YTEwMDAzZjU0MTcxMjg5Zjk2MWU0IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlNWMxYzQ2MmUyYTM5ZDc0NzU5ZjVlMWIxMjZmNzY4M2EyYjczMDExOGUxOGY1MTIyYjA4Y2VkZWViNjUwZTIzIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJhOGE1MDVhNjcwODBjM2FmMjA0MDk1YmQzZGMxYzllMDYxOTk0YzZlNTA5YmQ5MTQ1MmY5NjIwN2RlMzZlNGUyIn0"
+        },
+        {
+          "resource": "repo://backend/app/ingest/refresh/service.py#L260-L280",
+          "version": "repo-lines-v1:sha256:3e03988fd2816ba9d5c776d055f559358b88790657c72ceed68fdb54aeaf5d33:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0MzQ3YzE0NDUzZTI2M2FiZjkxOThlOWIxOWJlMTU2OWViYzk5ZDYzNWQ2NmMxZTIyOGQ4ZWZkNDBhMjIzYWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY5MjNkYzEwNGZiYWIyNGFiMTg3NDIyZDM2MTgyNTAyMWUxZjI5ZmRkMmViOGMxZGIyMmU2NmNhYzBjMmQzZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU0MzhiZTljYTAzYWNhNDZhMjUzNDdlMjM0NjUwM2RmYTkwNWE3ZTc5NDFlNmU5Njg2NTk4NWJmNmU4NGQyOTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMxMGM2OTZjNzdkNDEyMDczYTg2NDE4YzRiODFkM2QzMzdkMGNhY2M3ZjJlNWFmZDhkZTcxNTIzODJjNmFhNjIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d0f8af1a39564ee6a78e5a2dd365691f",
+      "statement": "Saving a run archives every differing, new and gap source first, then writes in one transaction: a snapshot per archived version and one source_checks row per baseline source, new lead and gap lead. A failed archive leaves new_snapshot_id NULL, appends 'archive failed' to detail and does not fail the run, so a snapshot row never names a missing file.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/refresh/save.py#L35-L95",
+          "version": "repo-lines-v1:sha256:b093a6e793bf02fbf1e093fa6a1e579cf5914f8376497e8ab898775e11c0dda2:eyJzZWxlY3RlZExpbmVDb3VudCI6NjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4NjI5NDM3MGYwYTY5OGJmZDhmZWI2N2ZkZDFlNDdlNDNkMjY1NTVlNjk2YWRmNjkwZTMxYTJlZTgxNmI0OWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkZWFjZGZmMWE3MDdmYjFmODE2NzU3Y2E2MDdlMGFiYTYyZDQ3YTIyMGNmODMyOWVjZjU5N2Q2OTU0MDc5ZTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkyN2Y0YTUwNzk4MTgxNjBhNzIxZDlmNDU4ZDcwNGQzMzVhNTNlNjY0MGFkYjAwZTJmYzkyZmY3Yzg2NjNlM2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhZDcwYzg1YTUzMmMyM2JhZDk0MTBiNWU2MTk1YTk2OWE5YjBmN2MxMjc3MDIwNWExYzcyOGRmYzQwMGY4N2YifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/refresh/service.py#L198-L217",
+          "version": "repo-lines-v1:sha256:bfe10ab783330f1c2d3ad4354dd9c07bb36d7ab53bead48128cfb7453b96fd11:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFhYTI2NTlhNTQ5ZTRmNjc3YjdiMzEzYzg0Y2U1NTIzMWMwZTBkNGQyYzYxNDMyYTAxMGMzMjFkYWIyYjI3YzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNkMTgzNDgxODQ3NDZiNzExZjc2NzRlZTkwMjRmYjkxNjhjYjI0MjIyODVlYTJlZDAxMGNjMmVmYmNiNjU0ODMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZjMzY5MWVlOTU3N2RmMzcyNDVmYTFmYTZlMGU4YmYxMDViMTJlYmYwMTY1ZTM2Yjc3ODI2ZWQ1NjI1NWQ2ZmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM4ZTdkYzk1M2M1MmY0Mzg3Y2YyMzc5NTI5MzdlZjNjOWJkNjU2YWQ2MzJmNmJlN2YwZDNjZDcyMTJiNjcxMDIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4447c7b7e04c48dc865e60e1a87f6b4b",
+      "statement": "Failures are recorded on the run instead of raised. An exception after the run row exists sets source_check_runs.error (truncated to 500 characters) and the route still returns the run, and asyncio cancellation records error 'cancelled' under a shield and re-raises, so the run does not look running for 30 minutes. The route maps NoBaseline and Busy to 409.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/api/routes/source_checks.py#L57-L76",
+          "version": "repo-lines-v1:sha256:44305c97992c0d8248db1ddb53460f8e77e4b63240c8fef99afb20da4399188c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmOGI0NjE1NTczOGZhNjdkYjk3NDMwMDNhZDI3ZGRlNWQ2YTNlNDA3YzNjYTRmZmJhZDM2NTNjZWI3NGRlNWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1YTE0MmE2MjZiNWFjYjg2ODNiNzEzMjFjMDk3ODNiNmRlMjg2N2FiM2I3OWY5Nzc1YWQ0MzdlMDAzMzA3YWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRjYTVjYmRiNGI5Yzc3ZjZhMDk5ODI2OTFkNjE1ZWZlYzk4NjUwYjA1MGI0MTAyYmQ1Y2FjOWVhNDk5ZmNhMzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/refresh/service.py#L171-L196",
+          "version": "repo-lines-v1:sha256:f5e45f6b222d5c282eb8b8d79f4c546972bfe2c30ee33cd96eef8b54ed5ca494:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkYTVjNjZlMTdiMTQ1Mzk3ODM0YjhjODU0ZGM0MTkzZTIxMjUxODBhODk5NmExNGMzMTg4MzMyNmIyZWZiY2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlMzc2MTVjOWNkYzBhOTg2MWJkNDI5Yzg2MzE1ZTU1YmRhNGZjZWZiNzc4ODc4ODZjZjgxYzQ1OWU1MWUwZDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM3Yzg2ZTc3MzBlMzU4NmFiNmNlMzZjZDc2NzRlMDM5YmNkOTMyNGM1MWFlZDNlYmRjNDUxMjZmMGRhMGE2ZTQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1b934f3d37314f44abfd34c043b276b0",
+      "statement": "The route rejects refresh with a non-full depth (422) and, before any model is paid for, refuses an update with 409 when there is no research on file, the entity was already researched today (a day holds one research row), or the newest research is not_found or of unknown kind.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/api/routes/source_checks.py#L57-L72",
+          "version": "repo-lines-v1:sha256:91a71046880b6bade80d075ac09d961123694da09ea8e6b13ebf0ef3b2d4e331:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmOGI0NjE1NTczOGZhNjdkYjk3NDMwMDNhZDI3ZGRlNWQ2YTNlNDA3YzNjYTRmZmJhZDM2NTNjZWI3NGRlNWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2ZDU4MTA5Yjk0YWNjMDE2MGMzYTAyNDM4YjNlMTYwZDI4MDc4NWE5NmJhNWQ5MjI5MTM4NmM4NjNhM2RjODEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRjYTVjYmRiNGI5Yzc3ZjZhMDk5ODI2OTFkNjE1ZWZlYzk4NjUwYjA1MGI0MTAyYmQ1Y2FjOWVhNDk5ZmNhMzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFjNDEwMTdlN2NlZDYyZGQ5NmRlZTdjMGFkZTRlYTBmMWYyODcyMzZkYjNhYzk2MDJmYTVlZDljODMwYWM5ZjQifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/refresh/delta.py#L139-L149",
+          "version": "repo-lines-v1:sha256:d9f40e749eb7b6633b015de53bb9a4544209f5402e998804f15d429bbb854b9c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiODg5ZDE0NDc1NWVhNDI4MjI3MWE1NWE3Nzk4NGNjNDhlNjA3NTE0MjcxNDlmZDdmNWUyNzgxMDhlYzExOWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4ODdlNjRlZGJhZTFjN2M4NTgyNjBiNTQzZjNhMjVmMjg0MGZjZDViYjk0NzZkNjVkZDA0MGQyODZhZTViMjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM1NGVhMTlhMzMwMTY1MmY5NjAwODcyYmU4NjA4Yjg1NjhlNGUxNDRjMTg2ZTA2ZWIzODk4MDJkYTAxNmFhYzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiMzIzNjE4ZDBmNzJmNjNiZGY4ZjAyOGZhMDdkNzk1ZDMwYzA3MTE3MGUxYjlmNzEwNjcyYmU1MGQxMjg2YzkifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/refresh/service.py#L285-L295",
+          "version": "repo-lines-v1:sha256:7dac385fef76091edf5189316f4bb5f17f5c34ebd854ba34d1516a505584860b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyNzRkZmM2OTUwZWE1YjIxNGUxMWU4MTY4ZWY2ZTkyMjM0ZTg2NzkxMGMzYzM1Mzg5ODQ5Y2U4ODE2MTcxZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxNWI4YTZlMDQ1OTMyMDkyMTdlMWZlOWI5Nzc1MmZmZDhmZTE1NWU2NWE1YjljYjdmMDMyZDU0YzcwYmU4NDYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA1NmZiY2U5NTE2MzA5YmFiMTg1ODM2ZGY0NWJiZjc3YjdhZmJjOTE3MjA3YmE5ZGJhMDI2OGY5ODljYWQ0OTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVhYjk2ZjgwYTg1NTlmM2Y0NTk1NzQ0NjRlZDY2ZDYxNjY1YjlmN2FhYmJlZWY4OTM3ZWYyOWJiZTkyZjgxNTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c73498f11688434e874c558ddfdc5cc1",
+      "statement": "A refresh runs only for full depth with refresh requested and decision exactly refresh. It builds numbered facts for changed, dead, new and gap sources (fitted to a 150,000-character question), skips the model if only dead pages changed, and asks the research model for a keep/update/remove/add delta. A utility grader checks it once against a rubric and the delta is revised once if it fails, with a failed grader or revision never acting as a veto. The result is saved as a new entity_research row that waits in Review & save, linked from source_check_runs.refresh_row_id.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/refresh/delta.py#L162-L267",
+          "version": "repo-lines-v1:sha256:4d57f3e4803ef3d0fa79e7c141f514c1dbdd9d234b898a6628c8286fc414d650:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlY2IwZGIzZTgxMzliN2RiZmZkYzI1NmVlNTg1YWVkNDFhZDQ4ZTNmNDU2MWM4ZDZmODJiMzAwOTM4YmMxYThmIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIzNmFmMmRjY2ExZjEyOWQwZDIzYTBjNTg1YzliZDBjNzAzNGMxOTU3Y2VkODJmZjVkYzBjMTk2ZjI5MThlNzY5IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwYjQ2OGFkMGFiZDVkZjg2MjBiYjk0YmRmZmU4NWY0MjExMGVjZGE4YWY3NjRhNGQ1YzNiYTA2YmFhNWY3NzNmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIwMTdjZmNhMWEzZTI4OWMzNGIyYTA2OGVmNDQzMmY2MThkYjYzZjVhNGVhOTJjNDFjOWVhZThjZjFmMTc4MmEyIn0"
+        },
+        {
+          "resource": "repo://backend/app/ingest/refresh/service.py#L298-L341",
+          "version": "repo-lines-v1:sha256:445da2e960cb826c42ff7c66122c0d4d1a03d88e0f2447a06541c3486b3e4ea8:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1ZDkyNjQxZjE5ZmRjNGUyNDRlOGM5ODc3Y2ZmMGY5MTIyYzNjYzQyODE2MTI0MjQ2MWRkOGY0MGMyMjkxNjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2ZTU5MDFiMjYxNWE2NDcxZTQ3MjBiZjY5ZDI1OGE4ODRjN2Y0ZjJlODE3ZGE4OTlhODU4NGUwZjdiNDRjNzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY2NGY3MzczY2NlOWVjYjdmNDQzMWUyZTZjMDc3NzIzZmNlZTVmMTI2NWJiOWRlYTBhZjFkOTFlZjA4NjZkMmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6f32c7833d654ffd9ad7999b5e86db2d",
+      "statement": "delta.apply is the code-level gatekeeper over the model's delta. Findings must validate and pass research save guards, and their evidence must be quoted on the source (for changed pages, from the added lines only). A gap page may add only the fact filling its gap and never a fact the record already holds. Removals of facts from gone pages or whose sentence is still intact are refused. Broken facts left unsettled and over-long sources mark their pages stale, so their baseline does not move and the next check flags them again.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/refresh/delta.py#L302-L399",
+          "version": "repo-lines-v1:sha256:c2490b8e738725c2c2c2b79bb00b1e4212a251a7a3c81547b4c5978e60aa8b2c:eyJzZWxlY3RlZExpbmVDb3VudCI6OTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyN2E2YjA3ZTY5ZWQ2ZDg3YWNjNDA4MzQ3YzBmNTUyMmVlYWUwNDgwNmM0ODc2MjI1NTk2ODU3YTdhMDFkOTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0NTI2YWZkNzhlMmJiZGM0N2QwODZmNjliOTdhZjYwZTQ5MjAzZDNjNDlhMTAwMDNmNTQxNzEyODlmOTYxZTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE1OTI2NmQwMWYwZmRhMmUzNTI4ODhlMDVkMWM5ZjI5NjFmODIxYjhmNmFmNTdkNTE2MTkwZTJmZTgzNDA4ZGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0MjFjYmM5ZTFhOWY5OGVlNjhkZmJlYTVjZGYxNDkyMzgwZTAwNzJjYmI0N2ZmZjRkNDlkYjAxMjIzZjAxODgifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/refresh/service.py#L324-L338",
+          "version": "repo-lines-v1:sha256:279e4e627d4d55d212802b3de45b9a9043352347a4771df8457360c957465ece:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMTc2YTk2NzI4YTc5ZWEwYTMzYjY0ZDQyMTFlMDEwYWM0NmRjYTMwYTA1ZjgxZGI5ZDhhZTMwMWUwN2NiNmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNkNzE0NWNkMTliZjUwZGJjZTFmNWI3NmRlNWQzYWU5Yjg1ZDE1ZGQwZDEyN2U5MDU2NWMzODFmNWNkMGI1YTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlMGU4MzMzOTNhYzk4MDkwYzliYzQ0ZTJlYzU1OTIzZTFmNzU2ODdlNmVlZTNiMzViNTVmNmExMTM2ZTUxYmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJkMGM0MjI5NDM5NmZiMDljOWZjM2QwZmY3ZDUwMDkxMTU2ZDc1YWM5YTE5NmNjYTc1YjRkYThlZmMxZjE0ZjgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e66a191df61b4698b085e5b03afacb75",
+      "statement": "The refresh row (delta.save_row) carries the newest row's frame forward with the applied findings plus carried private findings, a supersedes list, and snapshot_ids. snapshot_ids are today's versions of re-read tracked sources plus earlier ids for pages not re-read, and gap pages are never added to the baseline. Gaps close only when a saved finding fills them. It re-checks researched_today as a race guard. If the delta changes nothing, no row is saved and note_reread appends today's snapshot ids to the newest row so the baseline moves.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/refresh/delta.py#L125-L137",
+          "version": "repo-lines-v1:sha256:c6081c09ae6f88920d719ef997153e44eca5894045ad724fdd1b4aafa50ddc1f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwYWRmNDM1ODQ2MWQ1MDhiNDgwMmQxZTExNmQ4YjIwMzNjYjMxNDVjOTY0YjU4OGUyZmViNTFmMWFmMDM1N2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE4MDA4MTdiMzRlYTlmOWVjOGNmYzI2N2JkNDdhZWVkM2EyZjM2NmY3YjgyYzA3NjZhZTRhODA0YzVkZDAxOTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNjMjQ3ZDk2NWI1ZDU4YWRiMTMwYWNhYjAyZDEwYjhhMTZhYThjNjdlZGZiNTA1YjhlZTNkNjI4MWZmZGE5ZGUifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/refresh/delta.py#L402-L436",
+          "version": "repo-lines-v1:sha256:bed529eb8b43adfb8c5ecc0d69436b076b2212b9af9f6dc0b0cf29b864cda704:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkZjhlMDg3MjhhMjQyZWJkZmE0ZmI5MzI4ZTQzMmI4ODg0OGU0YzhiMmRjM2E1ZTQwZTZkNGY1MTMyYjg3NjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwOTkyNjA2ZWY4Y2NlYTIzMWMwMzIwNzVkMWIxZmFkZDEyZDZkNTg5ZGZkNjY5OTA0Njg2MmE1NmJjMDhjMjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBiNDY4YWQwYWJkNWRmODYyMGJiOTRiZGZmZTg1ZjQyMTEwZWNkYThhZjc2NGE0ZDVjM2JhMDZiYWE1Zjc3M2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZhM2NmNTE5MjM1NGY3MTYxNWFjNTEwMzRiM2U5N2MyMGVkYTk5NjQzZmNhZjViYmU2ZDQxYWQ1OWJkMTIxNjcifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/refresh/service.py#L324-L341",
+          "version": "repo-lines-v1:sha256:6bfd996710a18159879601f0367f0e1e0f62e83804ef19243b14506a813b7185:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMTc2YTk2NzI4YTc5ZWEwYTMzYjY0ZDQyMTFlMDEwYWM0NmRjYTMwYTA1ZjgxZGI5ZDhhZTMwMWUwN2NiNmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2ZTU5MDFiMjYxNWE2NDcxZTQ3MjBiZjY5ZDI1OGE4ODRjN2Y0ZjJlODE3ZGE4OTlhODU4NGUwZjdiNDRjNzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlMGU4MzMzOTNhYzk4MDkwYzliYzQ0ZTJlYzU1OTIzZTFmNzU2ODdlNmVlZTNiMzViNTVmNmExMTM2ZTUxYmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c4b809c457b74ec6a866c28f4a876e43",
+      "statement": "entity_research.supersedes (migration 0060, jsonb default []) lists facts a refresh replaced or removed, each as {key, source_url, evidence, updated?} from brief.superseded using brief.fact_key. brief.merge_findings applies a row's supersedes to everything laid down before it, so a removed fact is not brought back by older rows. A removal ends only copies from the named source and sentence, so another source's copy stays and a stronger displaced copy can return. An update outranks stale copies from other sources. Entries saved without a sentence end every copy from that source.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/brief.py#L225-L305",
+          "version": "repo-lines-v1:sha256:0e23969754756e5b5a75ac9cfb120a224ffacff440b584fc1e863b08294aafd5:eyJzZWxlY3RlZExpbmVDb3VudCI6ODEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiMGVhZDczNjU0NGE4YWI5YWYwZjdmZmE4ZDMyYzI5YzYyNTM1ZjNlNzMzZjg0M2E0NTQ4MjgyNTViZDE0YjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhMmJlNTM5NzA1MDdiZDIxOTExNWRjNWUxNjZjZjg0ZTMzYjk1NjZhMDBiMDdjYzJkNzM5YjAxODFjNGVjZGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVlOTE2NjZmZjRiN2RhMmQ0OWM4NWNkNDBmOTNiNWU5YTA5NTdiNWJiMjMwMmE3YmRlMDVmZDkyNWVkOGNiMWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ0N2VhMmMzYjU3M2ZkNjdiYzI5YTViYmIyZDQ0ZjBmMTU2YTcwZGQzZjc0NThjNWU2NmQ4N2NkOGNhNmNlOTEifQ"
+        },
+        {
+          "resource": "repo://db/migrations/0060_research_supersedes.sql",
+          "version": "repo-file-v1:sha256:d7ad8abc8a040aaa24b82c8e3de2c4a21bc277a7cd591046b0a0ac572addb052"
+        }
+      ]
+    },
+    {
+      "id": "claim_2b155b8117df49afa813f773531c6a10",
+      "statement": "source_checks.status is constrained to unchanged, differs, minor, changed, unverified, dead, new and gap. Migration 0059 created the table with six statuses, 0062 added differs (a free check stops before the judge) plus the removed/added text and evidence columns and created source_check_runs, and 0063 added gap. All source-check tables are staff-read-only under RLS.",
+      "evidence": [
+        {
+          "resource": "repo://db/migrations/0059_source_checks.sql",
+          "version": "repo-file-v1:sha256:34a4ec2ea4eb5e77f301e1bc573360b165688b7802243e0707e34b190ad0dffc"
+        },
+        {
+          "resource": "repo://db/migrations/0062_source_check_runs.sql",
+          "version": "repo-file-v1:sha256:46e6dc1ab20e9e2dd673b29ecf659f51d6962834b8df915025ed8a5fc47660f0"
+        },
+        {
+          "resource": "repo://db/migrations/0063_source_checks_gap.sql",
+          "version": "repo-file-v1:sha256:552155cc6f197c74f2b6d826228b85cac0ca210f5ab19cbd30b626a1150ea4ea"
+        }
+      ]
+    },
+    {
+      "id": "claim_93a6eae8a628436ca21466b0da4118eb",
+      "statement": "Gap-page memory lives in source_checks. A gap URL counts as already read only if a saved research row cites it. When an update reads a gap page, ' · the update read it' is appended to its detail, and that mark makes later checks skip a gap page whose text hash has not changed.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/refresh/service.py#L324-L327",
+          "version": "repo-lines-v1:sha256:e6aa9df12379388887e2821f72f187aa5cdecdb90ca59d1d2c2efbfaf9bd6a1c:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTIxNzZhOTY3MjhhNzllYTBhMzNiNjRkNDIxMWUwMTBhYzQ2ZGNhMzBhMDVmODFkYjlkOGFlMzAxZTA3Y2I2ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzk5ODI4ZWQwOWRmNDA2ODhkOTE5ZmU5NDM0ZDdkZGY5MTZlZGUxOWIyNTRlOWU2N2IyODc5MTBjNDFhMzU4YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGUwZTgzMzM5M2FjOTgwOTBjOWJjNDRlMmVjNTU5MjNlMWY3NTY4N2U2ZWVlM2IzNWI1NWY2YTExMzZlNTFiZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTJmYzcyNzBiMDI4ZDFjNTA4Mjc4ODNlYjE0YzhmNTZiYTUyNTdiYzBlNTZlNjRhMjM5MTUzOTNkNWM3ZGQ2OCJ9"
+        },
+        {
+          "resource": "repo://backend/app/ingest/refresh/service.py#L85-L113",
+          "version": "repo-lines-v1:sha256:59fdf63e355c0f5246caa0aba260d70bb3416c6f997abd7964bcd93cffafc0bb:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU3MGU3ZGNkNTZkMWU1OGJjZTYwZDMxMzY4MTFiZWE2NjM0ZmJjNzAwMDUwNDQzYjAzYTk0YzUyNzUyNjc0YjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjNGEzYzU0NTgwNWM0YTg4YzhlOWU0OTAzMDY5N2FjNTEzY2MxOTcwM2M3Njk4OTA2YWIwOTgzYmM0MDc4YmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkzN2E5MDYwNzdkYmI4OWI3Nzk5ZDUxOWFjODNkYWY0ZmVmZGYyYWRiY2NjOThhY2Y2ZGQ2YTViMjY5ZmFhZjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcwY2UzZjI0YWI0N2MyZjVhOWQzMzdmMzc3ZWQ4NTczZmE1NjU4NDA3NjQwMmYxYWYwNTRhM2RlZDYxOTQ2MmYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3387ef4e549342f1824eb43fe9c4dfaf",
+      "statement": "The Scout API for source checks is staff-only on the owner pool: GET /ingest/tracked, GET /ingest/research/{slug}/baseline, GET /ingest/research/{slug}/checks, GET /ingest/checks/{run_id} and POST /ingest/research/{slug}/checks. list_tracked derives kind and id from the newest saved research row with a resolved funder or org. Run rows are ordered changed, dead, new, differs, minor, unverified, then the rest.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/api/routes/source_checks.py#L19-L55",
+          "version": "repo-lines-v1:sha256:8bfeffef4cc23c1d9dacbc1d5ef6a39a72d64143a3052c3eb2dcbd0c119ef50c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkOGQ2MzY0YmNkNGFiZjE0YTI4MzIyYTZlZTBhM2FjMGFhMmViODU2NjMxYWVjMzRmMDQyNGQ3ODBlZGNhNDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA0N2E2MTQ3YzJhZmRkNDYxY2I3ZTIzOTZkYjA5Zjk4MTM2ZmQxZmY4OTc4YWEzZWMwODdjNDE0NzhjOTdlYmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgwZDQ5MGM1NzgyMjg4MGIyZjliNTk1NzMwZTJhNjQ0NzU3NmM2MDQzZDBlYmQ4MmI0MzA2NjVjMTdmZWQ4N2IifQ"
+        },
+        {
+          "resource": "repo://backend/app/repositories/source_checks.py#L19-L57",
+          "version": "repo-lines-v1:sha256:31eb840d5853c9af5c25057826928d06a25a7d053265dcca39eae306c083b88a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExMGIyYzQ4MzNjNjM2M2MyNDQ1MDhiMmM1MjQ4NjRmYjRhZjUyODIyMDk3Y2YzNzcyNmM1ODJiNWFkNmI5ZWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM5ZTA0NGZkOWFiZWVhYzMxZTJlMDU5MmZkY2JiMzdjNTI4N2ZhMmE4MWE4NmRhN2RjNDMzYjI0ZjEyODNkYWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ1ZDVjY2QzMzlmYmY2YjdlZTdlNzM3MDViMmJmZDUzYzFmY2Q2MzRmZmVhZWQ0NzQ3NTg4MWU0YWFiMWEwMWUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3d954aec86574a538c3a9ada824ce9d3",
+      "statement": "The ChangeCheck screen at /import/check/[slug] loads the baseline and run history and maps the stored decision to the one next action: needs the judge to 'Ask the judge' (full depth), refresh to 'Update what changed' (full plus refresh), full pull to a link back to Scout research, and a saved update to Review & save. Paid actions confirm first, server refusals show as error text, and each source expands into stage-by-stage results with the removed and added paragraphs and per-fact verdicts.",
+      "evidence": [
+        {
+          "resource": "repo://frontend/features/ingest/components/ChangeCheck.tsx",
+          "version": "repo-file-v1:sha256:531b6ad0b76e9a52df18d15fc8050f1c4b780330679236b95fbf7c1f5e1191a1"
+        },
+        {
+          "resource": "repo://frontend/features/ingest/lib/changeCheck.ts#L61-L131",
+          "version": "repo-lines-v1:sha256:dd24288129d24b6c4a154aa172223b1d749faaafb8a0965bcee27dd2129a3dd4:eyJzZWxlY3RlZExpbmVDb3VudCI6NzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4ZTVhY2I3NTllYjkwZjU3YjUwNThlMDgyYzkzYjcwYzFlOGIxN2ZjZDFmZmE0ODUyYjhiMDQ0YzJmZDk3MzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2ZThiM2YzZWM0NjEzMzIxNmZhNDUwNzQ3ODgxMTFlZGZiMmZiOTIwODdlMGE1NTU3Y2UxZWRmOGNkNTI0NTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQyNTQ0YmIzOTU3ZDcxM2U5YjI4MGVhMThmODFiYzEzNDNmMzJiMzNiMDc4OTE3YWVhNGNmYWQ2NzVjOTRhZGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc3ZDA0OTNkMTVhY2I5MWNhMjg0MDNiNDI2MzMwMzgwODAyOWI5MjM3NGQ0YzhiZTFjZGQ2MGJkMDQzMzBhOGEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d9f3e93c24394417b667b58fe0e221fb",
+      "statement": "The Scout supervisor's check_changes tool (staff only) runs the free check through service.run for a known organisation, matched by name or slug, and returns a NEXT line. That line skips research when nothing changed and nothing is open, tops up unanswered fields or unreached gaps, names changed pages, or falls back to full research when there is a redesign or no baseline. gap rows are excluded from its counts.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/tools/catalog_tools.py#L557-L610",
+          "version": "repo-lines-v1:sha256:356075525bc1f33a9072506df704b482ff9001a1bccd63d279d0dd1dfbf899fa:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEzNGU1OWQ3ZWFkY2E4YTkyOWEyNWZhNjBiYjU0ZmY2YjhhZmIwZmFkOTQwOTljZDFjODg5OGRjZDViZTk2OGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1OWIwZGM0YWEzNzBkN2Y3NWRkZjk4ZjQ4ZWMxOTlkN2E0NGZiZDkwN2YxYjczZDcxZDY5ZWE2MTZmZGIwMjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ2MzVlM2VhOWIwY2Y2NTA1Y2I0ODFkZDcwZTQ3MWE3MDY5MDE3MTg3MDNmY2ZmMDE2OWQ5Njg5ZjJiODJhZjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVkZmMxYmFmNzhlNTg3NzlhZTExNjllNTYwZWJkOWJjYzgzOTAxNzA3NDEzNTI2OWIxNjFmYTVjZjFkMTIyZWQifQ"
+        },
+        {
+          "resource": "repo://docs/features/2026-11-27-incremental-discovery.md",
+          "version": "repo-file-v1:sha256:16a1732302e1e854d244125a27340eac340762c092dd13510b1be06b0fe8e607"
+        }
+      ]
+    },
+    {
+      "id": "claim_2e619846ab4b4557aa526291c0c571b7",
+      "statement": "During Scout top-ups, reading tools use saved_reading to detect that a page version was already read by the same slug's saved research and answer 'already read' instead of resending the text. The version is still recorded in the run's snapshot list.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/reading/fetch.py#L234-L246",
+          "version": "repo-lines-v1:sha256:2a62675e7a053fc47b179d8e7d9fb7d3e2758a22e93e06f1a99930764172ccc5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjZTI0NTkxZTA4MDczODk0OTcyOTVlMmM0NDc4OTQ1ZTQ2OTVlYzAyZTM4MjIzYTI5Mjg1YTY5M2E3OGU5M2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwYWZmOTA3ZjlkNTM0ZmM2NTdiZGRlMjU1YzdlNjlmZmE1ZjY1ZmQwNGRiZDg1YzlhNTI1ZWNlMjNiYzA5Y2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2NTI0Mjg1ZGVlMWZlMmRhMzY2NGQ5YzgzMWJhMmRhNWJkZTU1OTMzMjhhZjQ5YjZlOTA5NDAzY2IyZjM2ZDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY4MDgzODJjNTBkZjU0ZmEyODVkM2I0NDBjODEzOTI4ZmMyMDEwNmFmNmEyM2JhMjkwYzViODA2NmVkNjA1NWUifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/reading/snapshots.py#L66-L95",
+          "version": "repo-lines-v1:sha256:ee9c943188f6f5de5f1cff9147c6e8b8e3488042835c11810cf8146258efa5d1:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2OWExMzk3NWMyNTZlYzgzMjBlMjAxNjA4M2M5NmRmNjM3Y2EzZDM1YmViZGUyMzE0YmVlM2E0NzExYjU2Y2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmNTRjY2VjMTQyNmY1MWU3YTFlNjA1NGVhZTMwZjFkZTIxYjE1ZDgyNTk5OTY0NjNkZjE2YzQ3YTI3Y2VlNTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjczM2U4NDg3Yzg1ZGZkY2Y5ZmE3YjkzYzc0NmM5NDYyNWFlNDdlMTIwYzc5N2U3OTFlNzM3ZjllZDdmZmM3M2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhMzIzZTA2YmRjMGIxZTYyZDU1MjM3MTc5OTc1MWVmOTRkY2Y3YmZjMWIyYjI1MDFlMTE4ZjI4MTViYWMyYWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a6fe95fd92a543ba958c1ea36273c8bd",
+      "statement": "docs/CHANGELOG.md's Not finished table has no row for the change check, snapshots or refresh. The changelog entries describing the change-check screen, gap search, check_changes and the 0062 tables are marked (unmerged). The coding-steps plan has every checkbox unticked even though the code exists, so it is design intent, not status. The incremental-discovery doc flags an unindexed snapshot_ids lookup (GIN index suggested at about 10k funders), and no migration adds one.",
+      "evidence": [
+        {
+          "resource": "repo://db/migrations/0058_source_snapshots.sql#L19-L20",
+          "version": "repo-lines-v1:sha256:86b54e43b06a2424b7e458f4544bc9683f657a9a0fe62c5954505e65cdb9d097:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzhhMTM5MTc1NzhhMzA4YjU1ODcwNzEzMGM1NjhjY2FkY2Y0OGJmODViYzY4MzM4NDU5NGFmZDIxNTA3MjA3NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGUwOGY4ZjhiMzM0ZjNlYWNmODc0ZTE0NTI0ZmFiYmNkMjg2Y2QyZWM5MTJiMDlhN2I1ZGJkZjVjMTVmMjc1MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGRhNzMwODBmZmVmNDVjMjA3OTY5ZmIxMDljMTcxMDVkMzk5OGM3ZTU2NzQwYmU0ZTg3MTAwOGI2YjNiOWRmNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGYxNzc2M2I0YWY1MzY3NDIyMDFhYTkzM2RlYzg0N2M0MDhhNTcwYTY1N2UwNTYyNmRiNDk3ZTc3OTI2NzMyMiJ9"
+        },
+        {
+          "resource": "repo://docs/CHANGELOG.md#L334-L350",
+          "version": "repo-lines-v1:sha256:d5ab2d4b95683c8b14d64c93735c0e22d5521834d8a6d53ec962df5dfbe2da5b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzMjFiNDQyYWM0YTE2NTY1YjhlYjQ5MWEyNGNiNGM0Yzk3ZmY3MGY1OWVmODcyYWRmOGMwNjg0NGE4MGMyYmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3ZThiZDUwMDQ0NTk0ZTlkNmM3OGNmZjE3ZTE3ZDBjYWE5MDcxZTY1MGM2ZjAzZGJkNWI2ZGQ5Zjc4MjY1N2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAwMWYyZWMxNzU5M2MxMDU0ZWI0NjM2N2Q4NDUzZWYyNGExNzNjZTk2YjcxMTdkOTFmOWE2OGQ0NGZlZjhiMDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkzZjA3OGRiYjkxY2Q2MjZhZjdiMWFkYzkzNjcxNjQyZTZmMGZlYTBlY2Y5MmI3OTY0YWY0NDZlZWFmNWY1NWUifQ"
+        },
+        {
+          "resource": "repo://docs/features/2026-11-18-scout-change-check-coding-steps.md",
+          "version": "repo-file-v1:sha256:99624b9f697fe90e70b2988af9b810a4924b27376129e78596a93de88869d6b9"
+        },
+        {
+          "resource": "repo://docs/features/2026-11-27-incremental-discovery.md#L48-L49",
+          "version": "repo-lines-v1:sha256:14150f939430fea5550a33c26c5c0d958256abfb98f43c4d90568513e0ed0024:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEwZDIyYjRiOGE4NDQxODI5ZDY4YmNhOTE0MTRjOTdlN2ExZTM0YjQ1N2JhZjYzZWE4MTdiM2QyOGNkMTI2NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWE0NWYzY2YwN2MwMzRjNjZiZDVmYmY4OWMxNmZiMTk4OTBlMTYyZmNjZjBjZGJlZTA2OGE2YTY3Yzc4YWE2ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWM3NmEyNTE4ZmEzZTEwNzY4MjBlNzU0ZjM4NTlmYTE0ZjFmYzEzOTUyMzQyYWYxYTdmNmU1MzY5YTc4ZmEwMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjA4Mzc5YTYwNzRiNDZiNjc2YjY2NmJhZWRlZGZhMDQ2NzhkYzI3NWFmZGMwZDIwODllNTA0ZDUwNDZiNjQ1ZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_63ac586604e247e481614e30f8f00505",
+      "statement": "make source-check (change_check.py) prints stage by stage up to --until (baseline, fetch, hash, diff, evidence, judge, discover, gaps) and saves nothing. --write runs the full pipeline as a recorded run via service.run, and cannot be combined with --until. --refresh requires --write.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/refresh/change_check.py#L17-L80",
+          "version": "repo-lines-v1:sha256:5631a3c3ec94f1cd934032367dc5a8ef613cd40fd9eb34050d7e1b466df940ae:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyMDkwYTc3ZjdiYTk4NDRlODc3M2Q0M2I2NzM2ZjZmYzBjNDVmMDEyYTEwYjI1Nzg4YjZmZGNhNTUzNWFiYTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2NDJkNjVkYzNkNjA1MzI0ZDNkZGVjOWUyNWIwMGMwNTI0N2JiYWRiMzA5MTYxM2ExYWZjNzY5NTE4YmE3ODMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY3ZDk3ZTI1YTFhYzYwNDUzODQwODYwMWZhYmU3N2M4OGE1MWNjNDFhMmJlNjEyNTk5MjVlYWQ0MDA4ODE2ZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.2",
+    "at": "2026-12-04T09:10:24.969Z"
+  }
+}

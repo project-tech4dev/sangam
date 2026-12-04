@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-11-11T11:17:04.488Z",
+  "updatedAt": "2026-12-04T09:52:15.137Z",
   "command": "update",
-  "gitHead": "7ea7fedf399c03924e7394ad232409c99177ec1e",
+  "gitHead": "63f86ccf527a369829434f5beee4723167eea600",
   "model": "claude-sonnet-5-5",
   "status": "complete",
   "language": "en"
