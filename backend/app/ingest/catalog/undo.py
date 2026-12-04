@@ -62,6 +62,25 @@ def _same(table: str, row: dict[str, Any], write_id: int) -> tuple[sql.Composabl
     return where, params
 
 
+# The done pool row whose research this is: researched in its last run and named for it, never a parent's.
+OWN_POOL_ROW = """
+p.ingest_status = 'done' AND EXISTS (
+  SELECT 1 FROM entity_research r
+   WHERE r.slug = %(slug)s
+     AND funder_pool_name_keys(p.name) && (funder_pool_name_keys(r.entity_name) || funder_pool_name_keys(r.canonical_name))
+     AND (r.run_id = p.last_run_id
+          OR EXISTS (SELECT 1 FROM ingest_run_items i WHERE i.run_id = p.last_run_id
+                        AND i.target_table = 'entity_research' AND i.target_id = r.slug)))
+"""
+
+# Once no other save of the research stands, its pool row waits for Review again.
+POOL_UNSAVED = """
+UPDATE funder_pool p SET funder_id = NULL, last_error = 'held for Review: its save was undone', updated_at = now()
+ WHERE p.funder_id IS NOT NULL AND """ + OWN_POOL_ROW + """
+   AND NOT EXISTS (SELECT 1 FROM promotions WHERE slug = %(slug)s AND undone_at IS NULL AND id <> %(id)s)
+"""
+
+
 async def undo(conn: Any, promotion_id: int, user_id: Any) -> dict[str, Any]:
     """Reverse one save in one transaction, newest write first. Raises UndoRefused and changes nothing on a conflict."""
     promo = await (await conn.execute(
@@ -77,6 +96,7 @@ async def undo(conn: Any, promotion_id: int, user_id: Any) -> dict[str, Any]:
     )).fetchall()
     counts = {"removed": 0, "restored": 0}
     async with conn.transaction():
+        await conn.execute(POOL_UNSAVED, {"slug": promo["slug"], "id": promotion_id})
         for w in writes:
             table = w["table_name"]
             if table not in LOGGED:

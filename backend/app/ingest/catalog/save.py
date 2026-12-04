@@ -286,6 +286,17 @@ async def _under_floor(conn: Any, report: dict[str, Any], floor: float) -> str |
             f"{round(floor * 100)}% an automatic save needs.")
 
 
+# A Review save of a done pool row's own research names the funder it became, as an automatic save does.
+POOL_SAVED = """
+UPDATE funder_pool p SET funder_id = %(funder)s, last_error = NULL, updated_at = now() WHERE """ + undo.OWN_POOL_ROW
+
+
+async def mark_pool_saved(conn: Any, slug: str, report: dict[str, Any]) -> None:
+    entity = report.get("entity") or {}
+    if entity.get("kind") == "funder" and isinstance(entity.get("id"), int):
+        await conn.execute(POOL_SAVED, {"funder": entity["id"], "slug": slug})
+
+
 async def save_to_catalog(
     slug: str, caller: CallerScope, decisions: dict[str, str] | None = None, *, floor: float | None = None
 ) -> list[dict[str, Any]]:
@@ -313,6 +324,7 @@ async def save_to_catalog(
                         if floor is not None and (thin := await _under_floor(conn, report, floor)):
                             raise SaveRefused(thin)
                         await _record_save(conn, row, report)
+                        await mark_pool_saved(conn, row["slug"], report)
                         report["promotion_id"] = promotion if await undo.finish(conn, promotion) else None
                     break
                 except UniqueViolation:

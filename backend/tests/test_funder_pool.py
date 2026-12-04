@@ -124,7 +124,7 @@ class TestPick:
         assert job.pick(saved, "Acme Ltd")["slug"] == "l"
 
     def test_several_researched_and_none_named_picks_no_cin(self):
-        saved = [self._r("g", "Acme Group", cin="L9"), self._r("l", "Acme Limited")]
+        saved = [self._r("g", "Acme Group", cin="L9"), self._r("t", "Acme Trust")]
         picked = job.pick(saved, "Acme Ltd")
         assert picked["cin"] is None and job.verdict(picked)[0] == "needs_review"
 
@@ -185,3 +185,18 @@ class TestSeparateFilers:
         pool = self._Pool({7})
         verdict, _ = await job.same_or_not(pool, self._row(**row), self._match(7))
         assert verdict.decision == "UNSURE" and pool.asked == 0
+
+
+class TestNameKeys:
+    def test_a_bracketed_word_does_not_make_a_subsidiary_its_parent(self):
+        assert not job.name_keys("ABC (Holdings) Ltd") & job.name_keys("ABC Ltd")
+        assert not job.name_keys("X (India) Pvt Ltd") & job.name_keys("X Pvt Ltd")
+
+    @pytest.mark.parametrize(("a", "b"), [("J. K. Cement Limited (JKCL)", "J.K. CEMENT LTD"),
+                                          ("Tata Consultancy Services Ltd (TCS)", "Tata Consultancy Services Ltd"),
+                                          ("Steel Authority of India Limited (SAIL)", "Steel Authority of India Ltd"),
+                                          ("Oil and Natural Gas Corporation Ltd (ONGC)", "Oil & Natural Gas Corporation Limited"),
+                                          ("Bank of India (BOI)", "Bank of India"),
+                                          ("Jay Jay Mills (India) Pvt Ltd", "Jay Jay Mills India Private Limited")])
+    def test_an_abbreviation_or_a_plain_word_still_matches(self, a, b):
+        assert job.name_keys(a) & job.name_keys(b)

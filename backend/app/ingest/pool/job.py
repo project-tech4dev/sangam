@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -27,7 +28,7 @@ SELECT r.slug, r.entity_name, r.canonical_name, r.status, r.auto_save, r.resolve
 # When Scout's change check finds nothing new it runs no researcher; the funder's earlier research stands.
 EARLIER = """
 SELECT slug FROM entity_research
- WHERE lower(entity_name) = lower(%(name)s) OR lower(canonical_name) = lower(%(name)s)
+ WHERE funder_pool_name_keys(%(name)s) && (funder_pool_name_keys(entity_name) || funder_pool_name_keys(canonical_name))
  ORDER BY researched_at DESC LIMIT 1
 """
 
@@ -164,11 +165,15 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
         status, error = verdict(found)
         auto = (found.get("auto_save") or {}) if status == "done" else {}
         # A re-run of a funder an earlier attempt saved is held as "already in Sangam" and still names it.
-        funder_id = found.get("resolved_funder_id") if status == "done" else None
-        holder = await cin_holder(conn, found["cin"]) if found["cin"] and not funder_id else None
+        own = bool(named([found], row["name"]))
+        funder_id = found.get("resolved_funder_id") if status == "done" and own else None
+        cin = found["cin"] if own else None  # research saved under another name may hold its parent's CIN
+        if status == "done" and not own:
+            error = f"research saved as {found['entity_name']}; a person decides whether it is this funder"
+        holder = await cin_holder(conn, cin) if cin and not funder_id else None
         if holder:
-            status, error = "needs_review", f"CIN {found['cin']} is already on {holder['name']} [funder:{holder['id']}]"
-        elif auto.get("outcome") == "held":
+            status, error = "needs_review", f"CIN {cin} is already on {holder['name']} [funder:{holder['id']}]"
+        elif auto.get("outcome") == "held" and not error:
             error = f"held for Review: {auto.get('reason')}"
         if auto.get("outcome") == "saved" and funder_id:
             await record_item(conn, run_id, SOURCE, "funder", "added", subject=row["name"], target_table="funders",
@@ -177,7 +182,7 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
             await record_item(conn, run_id, SOURCE, "funder", "queued",
                               reason=error or "research saved; waits for Review", subject=row["name"],
                               target_table="entity_research", target_id=found["slug"], match_method="none")
-        await queue.finish(conn, row, status, funder_id=funder_id, cin=found["cin"], error=error)
+        await queue.finish(conn, row, status, funder_id=funder_id, cin=cin, error=error)
     return status, error
 
 
@@ -190,9 +195,32 @@ def verdict(saved: dict[str, Any]) -> tuple[str, str | None]:
     return "needs_review", f"research ended {saved['status']}"
 
 
+def name_key(name: str | None) -> str | None:
+    """funder_pool_name_key (0070): no parentheses, punctuation or case, '&' as 'and', Limited as Ltd, Private as Pvt."""
+    key = re.sub(r"\([^)]*\)", "", name or "").lower().replace("&", "and")
+    key = re.sub(r"\bprivate\b", "pvt", re.sub(r"\blimited\b", "ltd", key))
+    return re.sub(r"[^a-z0-9]", "", key) or None
+
+
+def abbreviates(name: str | None) -> bool:
+    """funder_pool_abbreviates (0070): the first bracket is the initials of the rest, with or without of/and/the/for."""
+    m = re.search(r"\(([^)]*)\)", name or "")
+    tag = re.sub(r"[^a-z0-9]", "", m.group(1).lower()) if m else ""
+    words = [w for w in re.split(r"[^a-z0-9]+", re.sub(r"\([^)]*\)", "", name or "").lower()) if w]
+    kept = [w for w in words if w not in ("of", "and", "the", "for")]
+    return len(tag) >= 2 and any("".join(w[0] for w in ws).startswith(tag) for ws in (words, kept))
+
+
+def name_keys(name: str | None) -> set[str]:
+    """funder_pool_name_keys (0070): a bracket's words dropped when it abbreviates the name, else kept as words."""
+    dropped = name_key(name) if abbreviates(name) else None
+    return {k for k in (dropped, name_key((name or "").replace("(", "").replace(")", ""))) if k}
+
+
 def named(saved: list[dict[str, Any]], name: str) -> list[dict[str, Any]]:
-    """The research whose entity or canonical name is this row's, case-folded."""
-    return [r for r in saved if name.casefold() in {(r["entity_name"] or "").casefold(), (r.get("canonical_name") or "").casefold()}]
+    """The research whose entity or canonical name is this row's, by name_keys."""
+    keys = name_keys(name)
+    return [r for r in saved if keys & (name_keys(r["entity_name"]) | name_keys(r.get("canonical_name")))]
 
 
 def pick(saved: list[dict[str, Any]], name: str) -> dict[str, Any]:

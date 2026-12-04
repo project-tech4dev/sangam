@@ -304,10 +304,10 @@ class TestProcess:
     async def test_a_parent_s_cin_is_never_stored_on_the_row(self, conn, unmatched):
         conn.replies["FROM entity_research r"] = [
             {"slug": "acme-group", "entity_name": "Acme Group", "status": "complete", "cin": "L9"},
-            {"slug": "acme-limited", "entity_name": "Acme Limited", "status": "partial", "cin": None}]
+            {"slug": "acme-trust", "entity_name": "Acme Trust", "status": "partial", "cin": None}]
 
         async def research(row):
-            return [{"slug": "acme-group", "saved": True}, {"slug": "acme-limited", "saved": True}]
+            return [{"slug": "acme-group", "saved": True}, {"slug": "acme-trust", "saved": True}]
 
         status, error = await job.process(FakePool(conn), _row(), research)
         assert status == "needs_review" and "none matching" in error
@@ -403,13 +403,32 @@ class TestProcess:
         conn.replies["FROM entity_research r"] = [
             {"slug": "acme-group", "entity_name": "Acme Group", "status": "complete", "cin": "L9",
              "auto_save": {"outcome": "saved"}, "resolved_funder_id": 9},
-            {"slug": "acme-limited", "entity_name": "Acme Limited", "status": "partial", "cin": None}]
+            {"slug": "acme-trust", "entity_name": "Acme Trust", "status": "partial", "cin": None}]
 
         async def research(row):
-            return [{"slug": "acme-group", "saved": True}, {"slug": "acme-limited", "saved": True}]
+            return [{"slug": "acme-group", "saved": True}, {"slug": "acme-trust", "saved": True}]
 
         assert (await job.process(FakePool(conn), _row(), research))[0] == "needs_review"
         assert conn.ran("UPDATE funder_pool SET ingest_status")[0][1] is None
+
+    async def test_a_parent_saved_as_the_only_research_is_never_linked_to_the_row(self, conn, unmatched):
+        conn.replies["FROM entity_research r"] = [
+            {"slug": "acme-group", "entity_name": "Acme Group", "status": "complete", "cin": "L9",
+             "auto_save": {"outcome": "saved"}, "resolved_funder_id": 9}]
+
+        async def research(row):
+            return [{"slug": "acme-group", "saved": True}]
+
+        status, error = await job.process(FakePool(conn), _row(), research)
+        assert status == "done" and error == "research saved as Acme Group; a person decides whether it is this funder"
+        assert conn.ran("UPDATE funder_pool SET ingest_status")[0][1:3] == (None, None)  # no funder, no parent's CIN
+        assert conn.ran("INSERT INTO ingest_run_items")[-1][3] == "queued"
+
+    @pytest.mark.parametrize("row_name, research_name", [
+        ("JAY JAY MILLS INDIA PRIVATE LIMITED", "Jay Jay Mills (India) Private Limited"),
+        ("J.K. CEMENT LTD", "J. K. Cement Limited (JKCL)"), ("ACME PVT LTD", "Acme Private Limited")])
+    def test_a_name_with_or_without_its_brackets_is_the_row_s(self, row_name, research_name):
+        assert job.named([{"entity_name": research_name}], row_name)
 
     def test_research_that_did_not_find_the_funder_says_why(self):
         assert job.verdict({"status": "not_found"}) == ("needs_review", "research ended not_found")

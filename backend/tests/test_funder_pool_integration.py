@@ -9,7 +9,10 @@ import psycopg
 import pytest
 from psycopg.rows import dict_row
 
+from app.ingest.catalog import undo
+from app.ingest.catalog.save import mark_pool_saved
 from app.ingest.pool import job, queue
+from app.ingest.runner import record_item
 from app.repositories import ingest as ingest_repo
 
 DSN = os.environ.get("TEST_DATABASE_URL", "postgresql://sangam:sangam@localhost:5433/sangam")
@@ -173,5 +176,135 @@ async def test_a_filer_is_one_with_a_latest_year_mca_return_or_a_funder_the_pool
         every = list(ids.values())
         rows = await (await conn.execute(job.RECENT_FILERS, (every, every))).fetchall()
         assert {r["funder_id"] for r in rows} == {ids["latest"], ids["pool_done"]}
+
+    await _run(check)
+
+
+async def _researched(conn, slug: str, status: str = "done") -> dict:
+    """Pool row A, finished with status, its run recording slug; own-research is A's, its-parent is not."""
+    for slug_, name in [("own-research", "a."), ("its-parent", "Parent Ltd")]:
+        await conn.execute("INSERT INTO entity_research (entity_name, slug, status, summary) "
+                           "VALUES (%s, %s, 'complete', 's')", (name, slug_))
+    row = next(r for r in await queue.claim(conn, CAT, "w1") if r["name"] == "A")
+    run_id = await queue.start_run(conn, row)
+    await record_item(conn, run_id, "funder_pool", "funder", "queued", subject=row["name"],
+                      target_table="entity_research", target_id=slug, match_method="none")
+    await queue.finish(conn, row, status, error="held for Review: thin")
+    return row
+
+
+async def _funder(conn) -> int:
+    return (await (await conn.execute("INSERT INTO funders (slug, name) VALUES ('pool-test-funder', 'P') "
+                                      "RETURNING id")).fetchone())["id"]
+
+
+async def _pool_row(conn, row_id: int) -> dict:
+    return await (await conn.execute("SELECT ingest_status, funder_id, last_error FROM funder_pool WHERE id = %s",
+                                     (row_id,))).fetchone()
+
+
+@pytest.mark.parametrize("recorded, saved_slug, kind, status, linked", [
+    ("own-research", "own-research", "funder", "done", True),
+    ("own-research", "its-parent", "funder", "done", False),
+    ("its-parent", "its-parent", "funder", "done", False),  # the only research the worker found was a parent's
+    ("own-research", "own-research", "org", "done", False),
+    ("own-research", "own-research", "funder", "needs_review", False)])
+async def test_saving_a_pool_row_s_own_research_names_its_funder(recorded, saved_slug, kind, status, linked):
+    async def check(conn):
+        row = await _researched(conn, recorded, status)
+        funder = await _funder(conn)
+        await mark_pool_saved(conn, saved_slug, {"entity": {"kind": kind, "id": funder}})
+        want = {"ingest_status": status, "funder_id": funder, "last_error": None} if linked else \
+            {"ingest_status": status, "funder_id": None, "last_error": "held for Review: thin"}
+        assert await _pool_row(conn, row["id"]) == want
+
+    await _run(check)
+
+
+async def test_undoing_the_save_that_added_the_funder_clears_it_from_the_row():
+    async def check(conn):
+        row = await _researched(conn, "own-research")
+        promo = await (await conn.execute("INSERT INTO promotions (slug) VALUES ('own-research') RETURNING id"))\
+            .fetchone()
+        await conn.execute("SELECT set_config('sangam.promotion_id', %s, true)", (str(promo["id"]),))
+        funder = await _funder(conn)
+        await conn.execute("SELECT set_config('sangam.promotion_id', '', true)")
+        await mark_pool_saved(conn, "own-research", {"entity": {"kind": "funder", "id": funder}})
+        await undo.undo(conn, promo["id"], None)
+        assert (await _pool_row(conn, row["id"]))["funder_id"] is None
+
+    await _run(check)
+
+
+async def test_undoing_a_save_that_merged_into_a_funder_clears_it_once_no_save_stands():
+    async def check(conn):
+        row = await _researched(conn, "own-research")
+        funder = await _funder(conn)
+        first, second = [(await (await conn.execute(
+            "INSERT INTO promotions (slug) VALUES ('own-research') RETURNING id")).fetchone())["id"] for _ in "ab"]
+        await mark_pool_saved(conn, "own-research", {"entity": {"kind": "funder", "id": funder}})
+        await undo.undo(conn, second, None)
+        assert (await _pool_row(conn, row["id"]))["funder_id"] == funder
+        await undo.undo(conn, first, None)
+        assert (await _pool_row(conn, row["id"]))["funder_id"] is None
+
+    await _run(check)
+
+
+async def test_undoing_an_automatic_save_clears_the_funder_it_put_on_the_row():
+    async def check(conn):
+        await conn.execute("INSERT INTO entity_research (entity_name, slug, status, summary) "
+                           "VALUES ('A', 'own-research', 'complete', 's')")
+        row = next(r for r in await queue.claim(conn, CAT, "w1") if r["name"] == "A")
+        run_id = await queue.start_run(conn, row)
+        await conn.execute("UPDATE entity_research SET run_id = %s WHERE slug = 'own-research'", (run_id,))
+        promo = await (await conn.execute("INSERT INTO promotions (slug) VALUES ('own-research') RETURNING id"))\
+            .fetchone()
+        funder = await _funder(conn)
+        await record_item(conn, run_id, "funder_pool", "funder", "added", subject=row["name"],
+                          target_table="funders", target_id=str(funder), match_method="none")
+        await queue.finish(conn, row, "done", funder_id=funder)
+        await undo.undo(conn, promo["id"], None)
+        assert await _pool_row(conn, row["id"]) == {"ingest_status": "done", "funder_id": None,
+                                                    "last_error": "held for Review: its save was undone"}
+
+    await _run(check)
+
+
+@pytest.mark.parametrize("name", ["J. K. Cement Ltd (JKCL)", "Tata & Sons", "(only)", "", None, "Ünï Ltd",
+                                  "Microsoft Corporation (India) Private Limited", "Unlimited Privateers"])
+async def test_the_python_name_key_is_the_sql_one(name):
+    async def check(conn):
+        sql = (await (await conn.execute("SELECT funder_pool_name_key(%s) AS k", (name,))).fetchone())["k"]
+        assert job.name_key(name) == sql
+
+    await _run(check)
+
+
+def test_limited_and_private_are_ltd_and_pvt():
+    assert job.name_key("MICROSOFT CORPORATION (INDIA) PVT LTD") == \
+        job.name_key("Microsoft Corporation (India) Private Limited")
+
+
+@pytest.mark.parametrize("name", ["J. K. Cement Ltd (JKCL)", "Jay Jay Mills (India) Pvt Ltd", "(only)", "", None,
+                                  "ABC (Holdings) Ltd", "Tata Consultancy Services Ltd (TCS)", "X (A) Ltd",
+                                  "Steel Authority of India Limited (SAIL)", "Bank of India (BOI)"])
+async def test_the_python_name_keys_are_the_sql_ones(name):
+    async def check(conn):
+        sql = (await (await conn.execute("SELECT funder_pool_name_keys(%s) AS k", (name,))).fetchone())["k"]
+        assert job.name_keys(name) == set(sql)
+
+    await _run(check)
+
+
+@pytest.mark.parametrize("name", ["ACME PVT LTD", "ACME (INDIA) PRIVATE LIMITED"])
+async def test_earlier_research_is_found_by_name_key(name):
+    async def check(conn):
+        await conn.execute("INSERT INTO entity_research (entity_name, slug, status, summary) "
+                           "VALUES ('Acme India Private Limited', 'acme-earlier', 'complete', 's')")
+        if "INDIA" not in name:
+            await conn.execute("UPDATE entity_research SET entity_name = 'Acme Private Limited' "
+                               "WHERE slug = 'acme-earlier'")
+        assert (await (await conn.execute(job.EARLIER, {"name": name})).fetchone())["slug"] == "acme-earlier"
 
     await _run(check)
