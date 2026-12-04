@@ -83,6 +83,12 @@ async def undo(conn: Any, promotion_id: int, user_id: Any) -> dict[str, Any]:
                 raise UndoRefused(f"{table} is not a catalog table")
             where, params = _same(table, w["new_row"], w["id"])
             if w["action"] == "insert":
+                if table == "funders":  # a pool row this save finished waits for a save again
+                    await conn.execute(
+                        "UPDATE funder_pool SET ingest_status = 'not_saved', funder_id = NULL, "
+                        "last_error = 'the save that made its funder was undone', updated_at = now() "
+                        "WHERE funder_id = %s AND ingest_status = 'done'",
+                        (w["new_row"]["id"],))
                 if table in _RESOLVED:
                     await conn.execute(
                         sql.SQL("UPDATE entity_research SET {c} = NULL WHERE {c} = %s").format(

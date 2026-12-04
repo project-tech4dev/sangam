@@ -308,6 +308,25 @@ class TestSavedState:
         assert not pool.conn.calls
 
 
+    async def test_a_funder_save_finishes_the_pool_row_its_research_left_waiting(self, monkeypatch, pool):
+        monkeypatch.setattr(catalog_tools.coverage, "saved_record", lambda prior, report, after: None)
+        monkeypatch.setattr(catalog_save, "_rows_now", _no_rows)
+        await catalog_save._record_save(pool.conn, {"id": 31, "slug": "acme"}, {"entity": {"kind": "funder", "id": 9}})
+        [(_sql, params)] = pool.conn.sql("UPDATE funder_pool")
+        assert params == (9, "acme")
+
+    async def test_an_org_save_or_an_unwritten_funder_leaves_the_pool_alone(self, monkeypatch, pool):
+        monkeypatch.setattr(catalog_tools.coverage, "saved_record", lambda prior, report, after: None)
+        monkeypatch.setattr(catalog_save, "_rows_now", _no_rows)
+        row = {"id": 31, "slug": "acme"}
+        await catalog_save._record_save(pool.conn, row, {"entity": {"kind": "org", "id": 9}})
+        await catalog_save._record_save(pool.conn, row, {"entity": {"kind": "funder", "id": UNWRITTEN}})
+        assert not pool.conn.sql("UPDATE funder_pool")
+
+
+async def _no_rows(conn, kind, entity_id):
+    return None
+
 class TestRecordSaveAfterARerun:
     async def test_a_resave_that_writes_nothing_new_still_marks_the_rerun_saved(self, monkeypatch, pool):
         monkeypatch.setattr(catalog_tools.coverage, "saved_record", lambda prior, report, after: None)

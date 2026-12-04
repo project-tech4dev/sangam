@@ -161,6 +161,10 @@ async def _record_save(conn: Any, row: dict[str, Any], report: dict[str, Any]) -
     """Keep what this save wrote on the research row. Afterwards a plan reads every row as `same`,
     so this is the only record of what the profile held before."""
     entity = report.get("entity")
+    if entity and entity["kind"] == "funder" and entity["id"] not in (None, UNWRITTEN):  # a pool row waiting on this research is done now
+        await conn.execute(
+            "UPDATE funder_pool SET ingest_status = 'done', funder_id = %s, last_error = NULL, updated_at = now() "
+            "WHERE research_slug = %s AND ingest_status = 'not_saved'", (entity["id"], row["slug"]))
     after = await _rows_now(conn, entity["kind"], entity["id"]) if entity else None
     saved = coverage.saved_record(row.get("saved"), report, after)
     if saved is None:

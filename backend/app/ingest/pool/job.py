@@ -168,6 +168,11 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
         holder = await cin_holder(conn, found["cin"]) if found["cin"] and not funder_id else None
         if holder:
             status, error = "needs_review", f"CIN {found['cin']} is already on {holder['name']} [funder:{holder['id']}]"
+        elif status == "done" and not funder_id:  # done always names its funder; this waits for a person's save
+            status = "not_saved"
+            error = (f"held for Review: {auto.get('reason')}" if auto.get("outcome") == "held"
+                     else f"saved, but not as a funder: {auto.get('reason')}" if auto.get("outcome") == "saved"
+                     else "research saved; not saved to Sangam")
         elif auto.get("outcome") == "held":
             error = f"held for Review: {auto.get('reason')}"
         if auto.get("outcome") == "saved" and funder_id:
@@ -177,7 +182,8 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
             await record_item(conn, run_id, SOURCE, "funder", "queued",
                               reason=error or "research saved; waits for Review", subject=row["name"],
                               target_table="entity_research", target_id=found["slug"], match_method="none")
-        await queue.finish(conn, row, status, funder_id=funder_id, cin=found["cin"], error=error)
+        await queue.finish(conn, row, status, funder_id=funder_id, cin=found["cin"], error=error,
+                           research_slug=found["slug"] if status in ("done", "not_saved") else None)
     return status, error
 
 

@@ -69,16 +69,17 @@ async def start_run(conn: Any, row: dict[str, Any]) -> int:
 
 
 async def finish(conn: Any, row: dict[str, Any], status: str, *, funder_id: int | None = None,
-                 cin: str | None = None, error: str | None = None, refund: bool = False) -> None:
-    """End this claim and its run, unless lock recovery took it back. funder_id and cin only fill in, never clear;
-    refund gives the attempt back, since a shutdown is not a failure."""
-    completed = status in ("done", "skipped")
+                 cin: str | None = None, error: str | None = None, refund: bool = False,
+                 research_slug: str | None = None) -> None:
+    """End this claim and its run, unless lock recovery took it back. funder_id, cin and research_slug only fill in,
+    never clear; refund gives the attempt back, since a shutdown is not a failure."""
+    completed = status in ("done", "not_saved", "skipped")
     ended = await (await conn.execute(
         "UPDATE funder_pool SET ingest_status = %s, funder_id = coalesce(%s, funder_id), cin = coalesce(%s, cin), "
-        "last_error = %s, last_completed_at = CASE WHEN %s THEN now() ELSE last_completed_at END, "
+        "last_error = %s, research_slug = coalesce(%s, research_slug), last_completed_at = CASE WHEN %s THEN now() ELSE last_completed_at END, "
         "attempts = attempts - %s, locked_at = NULL, locked_by = NULL, updated_at = now() "
         "WHERE id = %s AND locked_by = %s AND attempts = %s RETURNING last_run_id",
-        (status, funder_id, cin, error, completed, int(refund), row["id"], row["locked_by"], row["attempts"]),
+        (status, funder_id, cin, error, research_slug, completed, int(refund), row["id"], row["locked_by"], row["attempts"]),
     )).fetchone()
     if not ended:
         return

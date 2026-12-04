@@ -92,7 +92,8 @@ class TestQueue:
         assert await queue.start_run(conn, _row()) == 7
         assert conn.ran("SET last_run_id")[0] == (7, 1)
 
-    @pytest.mark.parametrize(("status", "run_status"), [("done", "finished"), ("failed", "failed"),
+    @pytest.mark.parametrize(("status", "run_status"), [("done", "finished"), ("not_saved", "finished"),
+                                                         ("failed", "failed"),
                                                          ("pending", "failed"), ("needs_review", "finished")])
     async def test_finish_ends_the_run_with_the_row(self, status, run_status):
         conn = FakeConn({"RETURNING last_run_id": [{"last_run_id": 9}]})
@@ -107,7 +108,7 @@ class TestQueue:
     async def test_finish_refunds_an_attempt_on_request(self):
         conn = FakeConn({"RETURNING last_run_id": [{"last_run_id": 9}]})
         await queue.finish(conn, _row(), "pending", refund=True)
-        assert conn.ran("attempts = attempts - %s")[0][5] == 1
+        assert conn.ran("attempts = attempts - %s")[0][6] == 1
 
     @pytest.mark.parametrize(("attempts", "limit", "expected"), [(1, 3, "pending"), (3, 3, "failed")])
     async def test_fail_retries_until_the_attempts_are_used(self, attempts, limit, expected):
@@ -196,9 +197,10 @@ class TestProcess:
         async def research(row):
             return [{"slug": "acme-ltd"}]
 
-        assert await job.process(FakePool(conn), _row(), research) == ("done", None)
+        assert await job.process(FakePool(conn), _row(), research) == ("not_saved", "research saved; not saved to Sangam")
         assert conn.ran("SET run_id")[0] == (7, ["acme-ltd"])
         assert conn.ran("UPDATE funder_pool SET ingest_status")[0][2] == "L1"
+        assert conn.ran("UPDATE funder_pool SET ingest_status")[0][4] == "acme-ltd"  # a save from Review finds the row
 
     async def test_no_researcher_falls_back_to_the_earlier_research(self, conn, unmatched):
         conn.replies["SELECT slug FROM entity_research"] = [{"slug": "acme-old"}]
@@ -208,7 +210,7 @@ class TestProcess:
         async def research(row):
             return []
 
-        assert (await job.process(FakePool(conn), _row(), research))[0] == "done"
+        assert (await job.process(FakePool(conn), _row(), research))[0] == "not_saved"
         assert conn.ran("SET run_id")[0] == (7, ["acme-old"])
 
     async def test_research_that_saved_nothing_raises(self, conn, unmatched):
@@ -244,7 +246,7 @@ class TestProcess:
         async def research(row):
             return [{"slug": "acme-ltd", "saved": True}]
 
-        assert await job.process(FakePool(conn), _row(), research) == ("done", None)
+        assert await job.process(FakePool(conn), _row(), research) == ("not_saved", "research saved; not saved to Sangam")
         assert not conn.ran("INSERT INTO resolution_queue")
 
     async def test_an_accepted_close_name_is_skipped_with_its_funder(self, conn, monkeypatch):
@@ -290,7 +292,7 @@ class TestProcess:
         async def research(row):
             return [{"slug": "acme-ltd", "saved": True}, {"slug": "acme-group", "saved": False}]
 
-        assert (await job.process(FakePool(conn), _row(), research))[0] == "done"
+        assert (await job.process(FakePool(conn), _row(), research))[0] == "not_saved"
 
     async def test_a_researcher_relaunched_after_a_failed_save_is_not_a_failure(self, conn, unmatched):
         conn.replies["FROM entity_research r"] = [
@@ -299,7 +301,7 @@ class TestProcess:
         async def research(row):
             return [{"slug": "acme-limited", "saved": False}, {"slug": "acme-limited", "saved": True}]
 
-        assert (await job.process(FakePool(conn), _row(), research))[0] == "done"
+        assert (await job.process(FakePool(conn), _row(), research))[0] == "not_saved"
 
     async def test_a_parent_s_cin_is_never_stored_on_the_row(self, conn, unmatched):
         conn.replies["FROM entity_research r"] = [
@@ -346,7 +348,7 @@ class TestProcess:
         async def research(row):
             return [{"slug": "acme-ltd", "saved": True}]
 
-        assert await job.process(FakePool(conn), _row(cin="L1"), research) == ("done", None)
+        assert await job.process(FakePool(conn), _row(cin="L1"), research) == ("not_saved", "research saved; not saved to Sangam")
         assert conn.ran("INSERT INTO resolution_queue")[0][2:4] == ("rejected", None)
 
     async def test_a_close_name_the_model_is_unsure_of_waits_for_a_person(self, conn, close):
@@ -368,7 +370,8 @@ class TestProcess:
         async def research(row):
             return [{"slug": "acme-ltd", "saved": True}]
 
-        await job.process(FakePool(conn), _row(), research)
+        assert await job.process(FakePool(conn), _row(), research) == (
+            "done", "held for Review: already in Sangam as Acme Ltd [funder:9].")
         assert conn.ran("UPDATE funder_pool SET ingest_status")[0][1] == 9
 
     async def test_research_saved_automatically_links_the_new_funder(self, conn, monkeypatch, unmatched):
@@ -396,8 +399,20 @@ class TestProcess:
             return [{"slug": "acme-ltd", "saved": True}]
 
         status, error = await job.process(FakePool(conn), _row(), research)
-        assert status == "done" and error == "held for Review: 23% complete (3 of 13 topics)."
+        assert status == "not_saved" and error == "held for Review: 23% complete (3 of 13 topics)."
         assert conn.ran("UPDATE funder_pool SET ingest_status")[0][1] is None
+
+    async def test_research_saved_as_an_organisation_is_not_saved_as_a_funder(self, conn, unmatched):
+        conn.replies["FROM entity_research r"] = [
+            {"slug": "acme-ltd", "entity_name": "Acme Ltd", "status": "complete", "cin": None,
+             "auto_save": {"outcome": "saved", "reason": "saved as Acme Ltd [org:5]."}}]
+
+        async def research(row):
+            return [{"slug": "acme-ltd", "saved": True}]
+
+        status, error = await job.process(FakePool(conn), _row(), research)
+        assert status == "not_saved" and error == "saved, but not as a funder: saved as Acme Ltd [org:5]."
+        assert conn.ran("INSERT INTO ingest_run_items")[-1][3] == "queued"
 
     async def test_a_parent_saved_automatically_is_never_linked_to_the_row(self, conn, unmatched):
         conn.replies["FROM entity_research r"] = [
@@ -409,7 +424,8 @@ class TestProcess:
             return [{"slug": "acme-group", "saved": True}, {"slug": "acme-limited", "saved": True}]
 
         assert (await job.process(FakePool(conn), _row(), research))[0] == "needs_review"
-        assert conn.ran("UPDATE funder_pool SET ingest_status")[0][1] is None
+        finished = conn.ran("UPDATE funder_pool SET ingest_status")[0]
+        assert finished[1] is None and finished[4] is None
 
     def test_research_that_did_not_find_the_funder_says_why(self):
         assert job.verdict({"status": "not_found"}) == ("needs_review", "research ended not_found")

@@ -261,9 +261,11 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   The whole process runs at most `POOL_MAX_JOBS` (default 2) at once, whatever the categories' `max_parallel` add up to:
   one job peaked near 940 MiB, so `POOL_WORKER_MEM_LIMIT` (default 2g) rises with it, about 1g a job. A category's
   `max_parallel` defaults to 5 (`0067`), so on one machine `POOL_MAX_JOBS` is normally the limit that binds.
-- **`done` means research saved; Scout's automatic save decides the rest.** The worker runs Scout as the pool worker's
-  user (`WORKER_USER_ID`, `0069`) and links the `entity_research` row to the row's `ingest_runs` entry. A new funder is
-  saved and its id goes on the row; one held is still `done`, with the hold reason in `last_error`, for Review. A funder
+- **`done` means saved as a funder, and always carries its `funder_id`; Scout's automatic save decides which.** The worker
+  runs Scout as the pool worker's user (`WORKER_USER_ID`, `0069`) and links the `entity_research` row to the row's
+  `ingest_runs` entry. A new funder is saved and its id goes on the row. Research held, or saved as something other than a
+  funder, is `not_saved` (`0074`), with the reason in `last_error`; saving it from Review makes the row `done` with that
+  funder (`catalog/save.py`, found by the row's `research_slug`), and undoing that save makes it `not_saved` again. A funder
   already in Sangam is `skipped`; a CIN already on another funder, or research that did not find the funder, is
   `needs_review`. Only a researcher that saved counts, and research for other entities with none named for the row
   never gives it a CIN or a funder.
