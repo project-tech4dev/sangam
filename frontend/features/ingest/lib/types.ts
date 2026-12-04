@@ -73,7 +73,7 @@ export type ResearchRecord = {
 export type CoverageCell = {
   year: string | null;
   /** "found", or why not. */
-  status: "found" | "not_attempted" | "not_stated" | "blocked" | "not_written";
+  status: "found" | "not_attempted" | "not_stated" | "blocked" | "not_written" | "claimed";
   detail: string;
 };
 
@@ -135,7 +135,7 @@ export type ReviewAnswer = {
   topic: string;
   year: string | null;
   facts: ReviewFact[];
-  tag: "confirmed" | "self_reported";
+  tag: "confirmed" | "self_reported" | "claimed";
   quote: string;
   source_url: string;
   source_name: string;

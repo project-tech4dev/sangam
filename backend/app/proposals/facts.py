@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import re
 from typing import Any
-from urllib.parse import urlparse
 
+from app.core.untrusted import is_wikipedia, untrusted
 from app.ingest.reading import vault
 from app.proposals import reliability, rubric
 
@@ -128,9 +128,10 @@ def off_page(fact: dict[str, Any], page: str | None) -> str | None:
         return f"{subject}: give its topic, one of {', '.join(PUBLIC_TOPICS)}"
     if not _YEAR.search(str(fact.get("as_of") or "")):
         return f"{subject}: give the year the figure is for, such as 2011 or 2019-21"
-    host = urlparse(str(url or "")).hostname or ""
-    if host == "wikipedia.org" or host.endswith(".wikipedia.org"):
+    if is_wikipedia(str(url or "")):
         return f"{subject}: Wikipedia is not a source; cite the dataset or report it draws on"
+    if untrusted(str(url or "")):
+        return f"{subject}: {url} is not a source; cite the report or filing it draws on"
     if page is None:
         return f"{subject}: {url} was not read in this run; read it with read_page before citing it"
     quote = norm(fact.get("evidence"))

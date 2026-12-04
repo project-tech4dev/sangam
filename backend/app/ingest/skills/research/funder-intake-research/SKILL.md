@@ -218,9 +218,10 @@ classification, not a tag. SDGs are ⚙, derived from the themes.
 - **Every value carries its exact source, including "not stated".** A URL or a staff workbook's cell
   marker. "Not stated" with a URL means the page was read and was silent; a field you never looked for is
   `not_reached`, not `not_stated`.
-- **Never cite an aggregator, a CSR tracker, LinkedIn or news coverage for a fact.** They point you to
-  the funder's page; only the funder's domain, a primary document it hosts, a filing or a recipient's own
-  record is the source.
+- **An aggregator, a CSR tracker, news coverage or Wikipedia is a lead, not an answer.** Sangam classes
+  every source from its URL: a value only they state is kept as claimed, never answers its field and is
+  never saved to the catalog. Follow it to the filing, the funder's own report or a recipient's own record;
+  if none states it, record a gap naming what you read. Wikipedia never supports a money field.
 - **Pull raw.** Field, value, source. No summary verdict, no comparison, no "strong fit".
 
 ## Where to look, in this order
@@ -232,6 +233,10 @@ you the funder's type and country, and those pick the list below (your task may 
 Every list has three classes, strongest first (#492): **filed or official records**, then **the funder's
 own publications**, then **aggregators and press as leads only** — never cited; find the same fact in
 the first two. A source a list names may still be refused: `read_page`'s answer is final.
+Code classes a source by its host: registered sources, Indian government sites and the funder's own site
+count as records or its own publication. A register or agency page elsewhere (the Dutch ANBI register, GIZ,
+World Bank, EU Funding and Tenders) counts as a third party, so find the same fact on the funder's own site or
+report, or record a gap.
 
 **Indian CSR (`csr_company`, `csr_foundation` with Indian money)**
 1. **Statutory CSR filings for the corporate entity**, under the filer's registered name, then the
