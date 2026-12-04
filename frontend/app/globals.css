@@ -728,6 +728,8 @@ textarea.input { resize: vertical; min-height: 64px; border-radius: var(--radius
    component: one stroke weight everywhere, and the colour follows the text around it. */
 .icon { width: 20px; height: 20px; stroke-width: 2; flex-shrink: 0; }
 .icon-sm { width: 16px; height: 16px; }
+/* Lucide has no brand marks: GitHub's official mark (public/brand/) drawn as a mask, so it takes the text colour. */
+.icon-brand-github { display: inline-block; background-color: currentColor; mask: url("/brand/github-mark.svg") center / contain no-repeat; }
 
 /* --- Ask workspace sidebar ---------------------------------------------------- */
 .ask-sidebar {
@@ -1438,6 +1440,8 @@ body:has(.import-shell) > footer { display: none; }
 .done-row-found { font-size: var(--fs-sm); color: var(--color-neutral-700); }
 .done-row-name { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: var(--fs-sm); }
 .done-row-name strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.done-row-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.done-row-note { font-size: var(--fs-xs); color: var(--color-neutral-700); text-wrap: pretty; }
 .done-cells { display: flex; gap: 2px; height: 16px; }
 .done-cells-topic { height: 12px; }
 .done-cell { flex: 1; border-radius: 2px; }

@@ -20,6 +20,8 @@ sources:
     resource: repo://backend/app/ingest/calls/pull.py
   - id: openwiki-source-005aaff315c996a45f8735d6
     resource: repo://backend/app/ingest/calls/run.py
+  - id: openwiki-source-907b6c478a494f6da09029da
+    resource: repo://backend/app/ingest/catalog/rows.py
   - id: openwiki-source-38cffcd1cd7e602e91b3f353
     resource: repo://backend/app/ingest/catalog/writer_funder.py
   - id: openwiki-source-d288bc2e951972169ef9f259
@@ -88,10 +90,10 @@ sources:
     resource: repo://frontend/lib/supabase/middleware.ts
   - id: openwiki-source-012f2c78e3b1446dfc35803f
     resource: repo://Makefile
-generated: { by: "openwiki/0.7.2", at: "2026-11-11T11:11:22.403Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-11-30T16:33:31.550Z
+    at: 2026-12-04T09:10:24.969Z
 ---
 
 # RFP Watch (open calls)
@@ -138,7 +140,7 @@ One pull from page discovery to the screen. Any step that cannot proceed for a f
 | Pick | `extract.pick_page` + `prompts/pick.md` | The model returns one candidate URL or null (annual reports, CSR policies, news and single-project pages are not calls pages); a URL it was not given is discarded. |
 | Read | `pull.read_page` | `check_url` (from `ingest/reading/access.py`: robots.txt and the source registry) first, then a fetch through `guarded_client` with the importer's user agent. PDFs are refused; HTML goes through `trafilatura`; under 200 characters of text counts as unreadable ("may need a browser to render"). A pinned feed is parsed as RSS items into plain lines. |
 | Extract | `extract.extract_calls` + `prompts/extract.md` | One structured-output call per page (first 30,000 characters). It lists calls with title, deadline, optional `url`, rupee band, states, domains, themes (codes from the fixed taxonomy; unknown codes are dropped) and eligibility lines. The prompt excludes procurement tenders, jobs, programme descriptions and always-open forms, asks for at most three themes, reads rupee bands only (no currency conversion), and says to use only what the page states (a month-only or missing date stays null, a passed date is still listed so the pull can report it). Titles under four characters are dropped. The version tag is `PROMPT_VERSION = "calls-v1"`. |
-| Write | `pull._write` → `writer_funder.write_rfp` | Deduplicates on `(funder_id, title, deadline)` and keeps provenance (`source_url`, `source_name`, `fetched_at`, `content_hash`, `extractor_version`). `write_rfp` attaches the first place (`rfp_locations`) and first theme (`rfp_tags`, primary, inferred); `_write` adds further places to `rfp_locations` and further themes to `rfp_tags` as secondary, inferred tags. Themes also add the call's `domain` tags, so a call with no theme still reaches orgs in its field. |
+| Write | `pull._write` → `writer_funder.write_rfp` | Deduplicates on `(funder_id, title, deadline)` and keeps provenance (`source_url`, `source_name`, `fetched_at`, `content_hash`, `extractor_version`). Rows are written as `open`, and on a match the call's link, status, rupee band, eligibility and provenance columns (`RFP_UPDATABLE`) are refreshed through the shared `upsert`; the pull passes no document. `write_rfp` attaches the first place (`rfp_locations`) and first theme (`rfp_tags`, primary, inferred); `_write` adds further places to `rfp_locations` and further themes to `rfp_tags` as secondary, inferred tags. Themes also add the call's `domain` tags, so a call with no theme still reaches orgs in its field. |
 
 Date handling follows the Indian calendar (`Asia/Kolkata`). A call with **no deadline** is only reported as "no date", and one whose deadline has **passed** is only reported as "past deadline"; neither is written. Only calls due today or later become `rfps` rows.
 

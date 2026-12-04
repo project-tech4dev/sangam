@@ -1,7 +1,7 @@
 ---
 type: architecture overview
 title: Platform
-description: How the Sangam FastAPI backend is assembled, checked and run after the agentkit/ask split. Covers the app factory and routers, Settings and the model tiers (including compat and judge models), the shared pool and checkpointer with its pruning, the lifespan with lazy agent loading, Langfuse tracing (traced_job, generation names, flush), the egress guard, the Vercel deploy topology, CI and Codecov, Makefile targets, the performance work behind it (including Ask's tool-result clearing and compare_fit sizing), and known regressions.
+description: How the Sangam FastAPI backend is assembled, checked and run after the agentkit/ask split. Covers the app factory and routers, Settings and the model tiers, the shared pool and checkpointer, the lifespan with lazy agent loading, Langfuse tracing, the egress guard, the Vercel deploy topology, CI and Codecov, Makefile targets, the performance work behind it (including Ask's tool-result clearing and compare_fit sizing), and known regressions.
 tags: [platform, fastapi, settings, model-tiers, lifespan, db-pool, checkpointer, langfuse, tracing, egress, vercel, performance, ci, codecov, makefile, middleware, agentkit]
 sources:
   - id: openwiki-source-164e2da859b5277df81c7d94
@@ -54,26 +54,16 @@ sources:
     resource: repo://backend/app/ingest/agent.py
   - id: openwiki-source-d6ae1b935f35d5f42105acc8
     resource: repo://backend/app/ingest/calls/pull.py
-  - id: openwiki-source-005aaff315c996a45f8735d6
-    resource: repo://backend/app/ingest/calls/run.py
   - id: openwiki-source-7d480e75db10aae51a0f227b
     resource: repo://backend/app/ingest/middleware.py
   - id: openwiki-source-d5862b7945cd467ce8723c8d
     resource: repo://backend/app/ingest/news/pipeline.py
-  - id: openwiki-source-9a78159bc32f1e4e6ca68b3f
-    resource: repo://backend/app/ingest/news/run.py
   - id: openwiki-source-d1c2c2d698ef77e881e1ff17
     resource: repo://backend/app/ingest/news/verify.py
-  - id: openwiki-source-743bfe424fe58517ff750c74
-    resource: repo://backend/app/ingest/pool/worker.py
   - id: openwiki-source-602238f4e5bb2de7ed53155c
     resource: repo://backend/app/ingest/reading/access.py
   - id: openwiki-source-3ff01b6e5aef20180dad167e
     resource: repo://backend/app/ingest/reading/fetch.py
-  - id: openwiki-source-8f34ddc736c8447b4a9f10e6
-    resource: repo://backend/app/ingest/refresh/change_check.py
-  - id: openwiki-source-af043db8d96ae8860a308bbc
-    resource: repo://backend/app/ingest/refresh/service.py
   - id: openwiki-source-77f44179d2b1ede3192f7afe
     resource: repo://backend/app/integrations/tracing.py
   - id: openwiki-source-55002f5b1d39cf35fd6d60e2
@@ -110,12 +100,10 @@ sources:
     resource: repo://frontend/vercel.json
   - id: openwiki-source-012f2c78e3b1446dfc35803f
     resource: repo://Makefile
-  - id: openwiki-source-3389819aa0f2ff0939e53590
-    resource: repo://scripts/sql/prune_subagent_checkpoints.sql
-generated: { by: "openwiki/0.7.2", at: "2026-11-30T16:33:31.550Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-11-30T16:33:31.550Z
+    at: 2026-12-04T09:10:24.969Z
 ---
 
 # Platform
@@ -140,39 +128,40 @@ The agents themselves are covered in [Ask Sangam](ask-sangam.md) and [Sangam Imp
 
 - **Logging and docs.** It configures logging and creates `FastAPI(title="Sangam API")` with the lifespan from `build_lifespan(settings)` and the `OPENAPI_TAGS` ordering. FastAPI's own OpenTelemetry tracing is disabled with `telemetry={"tracing": False}`. Langfuse drops HTTP spans, but as parents they would leave each agent run without a trace root.
 - **Middleware order.** `AuthMiddleware` is added first and `CORSMiddleware` second, so CORS wraps auth. Preflights are answered before auth runs, and auth's 401s still carry CORS headers. The allowed origins come from `Settings.origins` (comma-separated `allowed_origins`). `allowed_origin_regex` admits Vercel preview hostnames and is passed as `None` when blank, because an empty pattern would match every origin.
-- **Routes and error handling.** It mounts `api_router`, maps a Postgres `InsufficientPrivilege` error to `403 {"detail": "Not allowed"}`, and defines `GET /health`. `/health` is an open path and returns `{"status": "ok"}` plus a `pool` object of counts only (`pool_max`, `pool_size`, `pool_available`, `requests_waiting`, `requests_errors`, `connections_errors`), so a reader can see whether requests are queuing for a connection. The object is absent before the lifespan has published the pool.
+- **Routes and error handling.** It mounts `api_router`, maps a Postgres `InsufficientPrivilege` error to `403 {"detail": "Not allowed"}`, and defines `GET /health`. `/health` is an open path and returns `{"status": "ok"}` plus a `pool` object of counts only (`pool_max`, `pool_size`, `pool_available`, `requests_waiting`, `requests_errors`, `connections_errors`), so a reader can see whether requests are queuing for a connection. The `pool` object is absent before the lifespan has published the pool.
 
 `AuthMiddleware` is plain ASGI, not `BaseHTTPMiddleware`, because buffering would break chat streaming. It skips non-HTTP scopes and the open paths `/health`, `/docs`, `/docs/oauth2-redirect`, `/redoc` and `/openapi.json` (`_OPEN_PATHS` in `core/security.py`). For every other request it resolves the caller once (`resolve_principal`: with `SUPABASE_URL` unset everyone is the seeded dev user, except that `DEV_AUTH` also lets `Bearer dev:<email>@local.test` pick a seeded test user; with it set, no header is anonymous, a Supabase token is verified against the project's JWKS, and `Bearer dev` works only when `DEV_AUTH` is on), answers a bad token itself with a JSON 401/409, and stores the principal plus `db_role` (`anon` or `authenticated`) and `db_claims` on the request state.
 
 `get_caller_pool` in `db/pool.py` turns those into a `CallerPool` (anon with empty claims when the middleware did not run), which `PoolDep` hands to routers. Each `connection()` opens a transaction and in one round trip runs `set_config` for `role`, `request.jwt.claims` and `statement_timeout` (`db_statement_timeout_ms`, 15 s by default) with `SET LOCAL` semantics. So RLS applies, the settings end with the transaction even on error, and the connection returns to the shared pool as the owner (see [Auth, roles and RLS](auth-roles-rls.md)). Identity code and agent tools take the owner pool (`OwnerPoolDep`, `get_pool()`). Ask Sangam's SQL reads its caller from the `agent_caller` context variable, and its executor sets its own lower timeout after `set_caller`, which is why the REST timeout is not part of `set_caller`.
 
-`backend/app/api/router.py` is the single mount point. It builds one `APIRouter(prefix="/api")` and includes the per-resource routers: orgs, org_members, funders, profiles, registry, funder_matches, proposals, partner_lines, partner_groups, programs, rfps, contacts, scores, meta, news_stories, documents, ingest, source_checks, news_runs, me and threads. `OPENAPI_TAGS` fixes the order resources appear in the docs (not every router has a tag entry there). Routes outside `/api` are `/health` from the factory and the three AG-UI chat routes `/agent`, `/ingest` and `/proposal` (with their `{path}/health`) that the lifespan registers.
+`backend/app/api/router.py` is the single mount point. It builds one `APIRouter(prefix="/api")` and includes the per-resource routers: orgs, org_members, funders, profiles, registry, funder_matches, proposals, partner_lines, partner_groups, programs, rfps, contacts, scores, meta, news_stories, documents, ingest, source_checks, news_runs, me and threads. `OPENAPI_TAGS` fixes the order resources appear in the docs. Routes outside `/api` are `/health` from the factory and the three AG-UI chat routes `/agent`, `/ingest` and `/proposal` (with their `{path}/health`) that the lifespan registers.
 
 ## Settings and model tiers
 
 `backend/app/core/config.py` defines a pydantic-settings `Settings` class loaded from the environment and `.env` (unknown keys ignored). `get_settings()` is `lru_cache`d. It is the only place defaults are written.
 
-**Blank means default.** A `mode="before"` validator turns an empty or whitespace string into the field's declared default for the model specs (`model`, `research_model`, `utility_model`, `sql_audit_model`, `source_check_judge_model`, `source_check_gap_model`, `research_judge_model`) and for `max_parallel_research`, `research_page_limit`, `research_model_call_limit`, `ask_model_call_limit`, `free_questions`, `db_pool_max_size`, `db_pool_timeout_s`, `db_connect_timeout_s` and `db_statement_timeout_ms`. docker-compose forwards `${VAR:-}` as `""`, and a hand-edited `.env` line with nothing after `=` does the same. Without the validator an int field would refuse to parse and the container would not boot. `DEV_AUTH=""` is likewise read as off.
+**Blank means default.** A `mode="before"` validator turns an empty or whitespace string into the field's declared default for the eight model-spec settings (`model`, `research_model`, `utility_model`, `sql_audit_model`, `source_check_judge_model`, `source_check_gap_model`, `research_judge_model`, `identity_model`) and for `max_parallel_research`, `research_page_limit`, `research_model_call_limit`, `ask_model_call_limit`, `free_questions`, `scout_auto_save`, `auto_save_floor`, `db_pool_max_size`, `db_pool_timeout_s`, `db_connect_timeout_s` and `db_statement_timeout_ms`. docker-compose forwards `${VAR:-}` as `""`, and a hand-edited `.env` line with nothing after `=` does the same. Without the validator an int field would refuse to parse and the container would not boot. `DEV_AUTH=""` is likewise read as off.
 
 ### Model tiers
 
-There are three work tiers plus an audit model. Each is a `provider:model_name` spec resolved by `agentkit/models.py`'s `resolve_model`, which wraps LangChain's `init_chat_model` and accepts the providers `anthropic`, `openai`, `google_genai` and `compat` (anything else is a `ValueError`). A `compat:<model>` spec calls an OpenAI-compatible endpoint at `COMPAT_BASE_URL` with `COMPAT_API_KEY`, so `OPENAI_API_KEY` stays the graph's. Models whose name starts with `claude-haiku-5-5` get `output_config={"effort": "low"}`, since the utility tier's short, fixed-shape jobs need little thinking.
+There are three work tiers plus an audit model. Each is a `provider:model_name` spec resolved by `agentkit/models.py`'s `resolve_model`, which wraps LangChain's `init_chat_model` and accepts the providers `anthropic`, `openai`, `google_genai` and `compat` (anything else is a `ValueError`). A `compat:<model>` spec calls an OpenAI-compatible endpoint at `COMPAT_BASE_URL` with `COMPAT_API_KEY`, so `OPENAI_API_KEY` stays the knowledge graph's. For Anthropic specs, `resolve_model` passes `output_config={"effort": "low"}` to models whose name starts with `claude-haiku-5-5` (the `EFFORT` table), because that model otherwise thinks at medium effort and the utility tier's short, fixed-shape jobs need little.
 
 | Tier | Setting | Default | Used by |
 |---|---|---|---|
 | Strong | `MODEL` | `anthropic:claude-opus-5-5` | Ask Sangam's main agent (`ask/agent.py`), the Import supervisor (`ingest/agent.py`) and the proposal agent (`proposals/agent.py`). It is also the last fallback for every subagent and the model the researcher escalates to. |
-| Research | `RESEARCH_MODEL` | `anthropic:claude-sonnet-5-5` | The `entity-researcher` and `vault-reader` subagents, the news pipeline's grouping model, the optional news verifier, the proposal reader agents, and the change check's delta writer. Researchers run up to `MAX_PARALLEL_RESEARCH` at once, so this tier carries most of an import's tokens. |
-| Utility | `UTILITY_MODEL` | `anthropic:claude-haiku-5-5` | The `catalog-writer` and `workbook-reader` subagents, every agent's cheap summarizer, `run_import_now` extraction, `live_status`, the RFP call pull, the news classifiers and headlines, the change check's grader, and the proposal grader. |
-| Audit | `SQL_AUDIT_MODEL` | `anthropic:claude-haiku-5-5` | Ask's post-answer SQL audit, added as `answer_audit(...)` middleware only when the value is non-empty **and** Langfuse is enabled (the verdict is only a Langfuse score). |
-| Judges | `SOURCE_CHECK_JUDGE_MODEL`, `SOURCE_CHECK_GAP_MODEL`, `RESEARCH_JUDGE_MODEL` | blank = follow `UTILITY_MODEL` | The change check's relevance judge and gap picker, and Import's `ResearchJudge`, which scores a saved research row to Langfuse in the background (built only with Langfuse on). `RESEARCH_JUDGE_MODEL=off` disables it. |
+| Research | `RESEARCH_MODEL` | `anthropic:claude-sonnet-5-5` | The `entity-researcher` and `vault-reader` subagents, the news pipeline's grouping model, the optional news verifier, and the proposal reader agents. Researchers run up to `MAX_PARALLEL_RESEARCH` at once, so this tier carries most of an import's tokens. |
+| Utility | `UTILITY_MODEL` | `anthropic:claude-haiku-5-5` | The `catalog-writer` and `workbook-reader` subagents, every agent's cheap summarizer, `run_import_now` extraction, `live_status`, the RFP call pull, the news classifiers and headlines, and the proposal grader. |
+| Audit | `SQL_AUDIT_MODEL` | `anthropic:claude-haiku-5-5` | Ask's post-answer SQL audit, added as `answer_audit(...)` middleware only when the value is non-empty and Langfuse is enabled. |
+
+Four more specs are derived rather than fixed. `SOURCE_CHECK_JUDGE_MODEL`, `SOURCE_CHECK_GAP_MODEL` and `RESEARCH_JUDGE_MODEL` follow `UTILITY_MODEL` when blank, and `IDENTITY_MODEL` follows `RESEARCH_MODEL`. `off` disables the research judge and the identity model. The research judge only becomes middleware on the Import researcher when Langfuse is enabled, since it only scores traces.
 
 Details that matter when changing these:
 
 - Ask, the Import supervisor and the proposal agent share `MODEL`. There is no separate Ask model.
-- `SQL_AUDIT_MODEL=off` is normalised to an empty string, which disables the audit. It costs one extra model call per SQL turn, which is why it sits on the cheapest tier.
-- **`compat:` runs alone.** A settings validator refuses a mix: if any tier is `compat:`, every tier (and each judge) must be, except `SQL_AUDIT_MODEL`, which may be `off`; an all-`compat:` setup also needs `COMPAT_BASE_URL` and `COMPAT_API_KEY`. This keeps any model call from reaching Claude by accident; the graph still uses OpenAI.
-- To run a tier on the main model, set it to the same spec as `MODEL`. The researcher's escalate-after-failed-save middleware is only added when `research_spec != settings.model`.
-- Agents fall back across tiers through `fallback(primary, *candidates)` in `agentkit/middleware.py`, which adds one `ModelFallbackMiddleware` using the first candidate spec that differs from the primary, and nothing when all match. The writer and workbook-reader try research and then strong (so a utility spec equal to the research spec falls through to strong). The researcher and vault-reader fall back from research to `MODEL`, as do the proposal readers. The Import supervisor falls back from strong to research, and so do Ask's agent and the proposal agent (`MODEL` to `RESEARCH_MODEL`).
+- `SQL_AUDIT_MODEL=off` is normalised to an empty string, which disables the audit. It costs one extra model call per SQL turn, which is why it sits on the cheapest tier. Without Langfuse keys `build_agent` skips it as well, because its verdict is only a Langfuse score.
+- **A `compat:` tier takes every tier.** A model validator refuses a configuration where some tiers (including the source-check, research-judge and identity models, and `SQL_AUDIT_MODEL` unless it is off) are `compat:` and others are not, so no model call reaches Claude by accident. An all-`compat:` setup also requires `COMPAT_BASE_URL` and `COMPAT_API_KEY`.
+- To run a tier on the main model, set it to the same spec as `MODEL`. The researcher's escalate-after-failed-save middleware is only added when `research_spec != settings.model`; once two saves are refused for what they hold (`ESCALATE_AFTER = 2`) the rest of that run goes to the strong model.
+- Agents fall back across tiers through `fallback(primary, *candidates)` in `agentkit/middleware.py`, which adds one `ModelFallbackMiddleware` using the first candidate spec that differs from the primary, and nothing when all match. The writer and workbook-reader try research and then strong (so a utility spec equal to the research spec falls through to strong). The researcher and vault-reader fall back from research to `MODEL`. The Import supervisor falls back from strong to research, and so do Ask's agent and the proposal agent (`MODEL` to `RESEARCH_MODEL`). The proposal readers and the news verifier fall back from research to `MODEL`.
 - Deployed backends read their Vercel environment, and that beats the code defaults. Set or clear the model variables on `sangam-backend` before deploying (see [Deploy and vendors](../operations/deploy-and-vendors.md)).
 
 ### The shared harness profile
@@ -181,13 +170,14 @@ Details that matter when changing these:
 
 ### Shared middleware
 
-`agentkit/middleware.py` holds what every deep agent shares: `tool_errors()` (a tool that raises answers the model with its error type only, never the raw message), `clear_old_tool_results()`, `fallback()` and `cheap_summarizer()` (fixed token thresholds for every model, a trigger at 170k tokens keeping 20k, with the summary written by the utility model and a prompt extended with a `## SOURCES` section so a fact still names its full URL after summarising). Ask-only middleware lives in `ask/middleware.py`: `sql_retry_limiter` (5 failed SQL attempts per question, counting `db_query` and `db_profile_column` failures), `model_call_cap`, `CompareFitBudget` and `answer_audit`. Import's own (`SaveRefusal`, `RunSources`, `DropFilesOnExit`, `EscalateAfterFailedSave`, `CheckpointSize` and others) lives in `ingest/middleware.py`.
+`agentkit/middleware.py` holds what every deep agent shares: `tool_errors()` (a tool that raises answers the model with its error type only, never the raw message), `clear_old_tool_results()`, `fallback()` and `cheap_summarizer()` (fixed token thresholds for every model, with the summary written by the utility model and a prompt extended with a `## SOURCES` section so facts keep their full page URLs). Ask-only middleware lives in `ask/middleware.py`: `sql_retry_limiter` (5 failed SQL attempts per question, counting `db_query` and `db_profile_column` failures), `model_call_cap`, `CompareFitBudget` and `answer_audit`.
+
+**Fixed tool lists, tools never raise.** Each builder passes a fixed Python list of tools to `create_deep_agent` (Ask's `TOOLS` is six: `db_list_tables`, `db_describe_table`, `db_profile_column`, `db_query`, `search_graph`, `compare_fit`; Import and the proposal agent have their own lists, and every isolated subagent has its own). A tool body wraps its work in `try/except` and returns `"<tool> failed: ..."` as a string, because a raised exception would abort the whole run. `tool_errors()` is the backstop for one that forgets, and it exposes only the exception type since a raw message can carry SQL, paths or keys (`CLAUDE.md`).
 
 ### Other settings that shape the platform
 
 - **Database.** `database_url` holds both app data and LangGraph checkpoints. `db_pool_max_size` defaults to 10, sized for a Supabase project with 60 connections minus reserved ones across several deployed instances. `db_gate_slots` is `max(2, pool - 3)`. Concurrency gates sit under the pool, because the checkpointer writes on every graph step through the same pool and a gate equal to the pool size would starve it. `db_pool_timeout_s` (10 s) is how long a request waits for a free connection, `db_connect_timeout_s` (5 s) how long a new one may take to open.
-- **Free questions.** `free_questions` (10, `FREE_QUESTIONS`) is how many Ask questions a signed-in person outside every organisation may ask in all; `0` lifts the limit. The `/agent` access check meters it and answers 429 when it is spent.
-- **Agent limits.** `recursion_limit` is 200. Every middleware hook is its own graph node, so a single model-and-tool cycle costs several steps, and LangGraph's default of 25 is exceeded by a SQL turn. Each subagent gets its own budget of these steps. `ask_model_call_limit` (25, `ASK_MODEL_CALL_LIMIT`) caps the model calls one Ask question may make through `model_call_cap`, which ends a runaway turn long before `recursion_limit`. `max_parallel_research` is 8. `research_page_limit` and `research_model_call_limit` are optional hard stops.
+- **Agent limits.** `recursion_limit` is 200. Every middleware hook is its own graph node, so a single model-and-tool cycle costs several steps, and LangGraph's default of 25 is exceeded by a SQL turn. Each subagent gets its own budget of these steps. `ask_model_call_limit` (25, `ASK_MODEL_CALL_LIMIT`) caps the model calls one Ask question may make through `model_call_cap`, which ends a runaway turn long before `recursion_limit`. `max_parallel_research` is 8. `research_page_limit` and `research_model_call_limit` are optional hard stops. `free_questions` (10, `FREE_QUESTIONS`) meters Ask for a signed-in person outside every organisation (0 lifts the limit; see the chat access table).
 - **Feature switches derived from config.** `auth_enabled` is true when `supabase_url` is set; otherwise every request is the seeded dev user. `storage_enabled` needs both the Supabase URL and the service key. `graph_enabled` needs `neo4j_uri` and an OpenAI key. `langfuse_enabled` needs both Langfuse keys.
 - **SQL tool.** `sql_timeout_ms`, `sql_max_rows` and the audit model bound the text-to-SQL tool.
 - **News pipeline.** The `news_*` thresholds and costs live here, never in a screen. The verifier is off while `news_verify_max` is 0.
@@ -199,21 +189,15 @@ Details that matter when changing these:
 
 `open_checkpointer(pool)` no longer runs DDL. It reads `checkpoint_migrations` and raises `RuntimeError("... run make migrate")` when the database is not at the schema version this langgraph expects (`CHECKPOINT_VERSION`), because concurrent cold starts would race on `setup()`. `app.db.migrate` applies the checkpoint migrations (see [Data and migrations](data-and-migrations.md)).
 
-**Keeping checkpoints small.** Checkpoint rows are most of the database, so three mechanisms bound them:
-
-- Import's researcher, workbook-reader and vault-reader subagents are built with `checkpointer=False` (`_unsaved` in `ingest/agent.py`): their steps are not saved and a dead one restarts. Only the catalog-writer keeps the parent's checkpointer, because its approval card is an interrupt that resumes from one.
-- `thread_bytes(conn, thread_id)` in `db/checkpointer.py` totals a thread's blob and write bytes. Import's `CheckpointSize` middleware reads it as each turn ends (with a short pool wait, so a busy pool never holds a turn up) and scores `checkpoint_mb` to Langfuse; it is added only when Langfuse is enabled. `make checkpoint-sizes` prints the same figures by table, thread and channel (`THREAD=<id>` for one).
-- `make prune-checkpoints` runs `scripts/sql/prune_subagent_checkpoints.sql`: a dry run unless `APPLY=1`, optionally for one `THREAD=`. It deletes only the subagent namespaces (`checkpoint_ns <> ''`) of threads idle for 6 hours (`idle_hours` from the Makefile) whose latest top-level checkpoint has no pending writes (a pause or a run that died mid-step resumes from it), and skips a thread that moved on since it was picked. Top-level chains are never cut because messages and files are delta channels. Disk shrinks only after `pg_repack` or `VACUUM FULL`. `tests/test_prune_checkpoints.py` checks that a cleaned chat reopens the same.
-
 ## Egress guard
 
 `core/egress.py` keeps outbound fetches off the internal network. `private_address_refusal(url)` is async and returns a reason (or `None` and never raises) when the URL is not http(s), names `localhost`, is a single-label host, does not resolve, names an address that is not public (loopback, private, link-local, internal, multicast), or when the check itself cannot decide. It also catches numeric host forms such as `2130706433` or `0x7f.1`, and judges IPv6 addresses that embed an IPv4 one (mapped, 6to4, Teredo, NAT64) by the inner address.
 
-`guarded_client()` is an httpx client that runs that check on every request, including each redirect hop, before it is sent, and raises `EgressRefused`. It is used by the robots.txt fetch in `ingest/reading/access.py` and by the RFP call pull (`ingest/calls/pull.py`). The research reader's page and document fetches use their own `_client` in `ingest/reading/fetch.py` (the tools in `ingest/tools/research_tools.py` call into it): its request hook runs `check_url` on every hop, which includes `private_address_refusal` plus the registry's access rules and robots.txt, and keeps a read that starts on a path-scoped source on that source's allowed paths. Ask has no fetch tool at all, because `fetch_url` was removed (M4, #247).
+`guarded_client()` is an httpx client that runs that check on every request, including each redirect hop, before it is sent, and raises `EgressRefused`. It is used by the robots.txt fetch in `ingest/reading/access.py` and by the RFP call pull (`ingest/calls/pull.py`). The research reader's page and document fetches use their own `_client` in `ingest/reading/fetch.py`: its request hook runs `check_url` on every hop, which includes `private_address_refusal` plus a refusal of URLs carrying a user name or password and the registry's access rules and robots.txt, and keeps a read that starts on a path-scoped source on that source's allowed paths. Ask has no fetch tool at all, because `fetch_url` was removed (M4, #247).
 
 **TLS trust.** Both clients verify against `TRUST`, an `ssl` context built once at import from certifi's roots plus any certificates in `core/certs/intermediates.pem` (intermediates some government sites fail to send). Verification and hostname checking stay on. `trust()` loads the extra file only when it contains a `BEGIN CERTIFICATE` block, because `ssl` raises on a PEM with none.
 
-The bundle is **currently empty**, comments only: certifi 2026.10.18 dropped the emSign roots (compromised intermediate keys), so the one government site that relied on them, `censusindia.gov.in`, is refused rather than trusted. Adding a site means appending one PEM block whose root certifi already holds. `tests/test_egress_trust.py` pins the rules for any block that is added: it must be an intermediate (a CA whose issuer differs from its subject), stay in date for another year, chain to a root already in certifi, and not be an emSign certificate. It also checks that an empty bundle loads, that a bundle block really becomes trusted, that `TRUST` keeps `CERT_REQUIRED` with hostname checking, and that both `guarded_client()` and the research reader's `_client` (in `ingest/reading/fetch.py`) use that same `TRUST` context.
+The bundle is **currently empty**, comments only: certifi 2026.10.18 dropped the emSign roots (compromised intermediate keys), so the one government site that relied on them, `censusindia.gov.in`, is refused rather than trusted. Adding a site means appending one PEM block whose root certifi already holds. `tests/test_egress_trust.py` pins the rules for any block that is added: it must be an intermediate (a CA whose issuer differs from its subject), stay in date for another year, chain to a root already in certifi, and not be an emSign certificate. It also checks that an empty bundle loads, that a bundle block really becomes trusted, that `TRUST` keeps `CERT_REQUIRED` with hostname checking, and that both `guarded_client()` and the research reader's `_client` (now in `ingest/reading/fetch.py`) use that same `TRUST` context.
 
 ## Lifespan and lazy agent loading
 
@@ -239,8 +223,6 @@ On shutdown the lifespan flushes and shuts down Langfuse, but only if tracing is
 4. The Langfuse and LangSmith status is logged. A configured-but-failing backend logs a warning, because a silently disabled tracer looks the same as a working one.
 
 The build is synchronous on purpose, since imports and graph compiles are not safe to move off the event loop. The whole thing is logged as "Agents built on first use".
-
-**Entry points with no lifespan.** Anything that runs outside the API must do its own tracing setup, because `configure_langfuse` is otherwise only called by `_build_agents`. The funder pool worker (`ingest/pool/worker.py`), the news and RFP pull runners (`ingest/news/run.py`, `ingest/calls/run.py`) and the `make source-check` CLI each call `configure_langfuse(settings)` and `flush_traces()` themselves; the on-screen change check (`ingest/refresh/service.py`) calls `configure_langfuse` in a thread, since a check can arrive before the first chat turn and the first build makes a blocking `auth_check`. The worker and CLIs open their own pool with `make_pool`, and the worker publishes it as `db_pool.pool` for Scout's tools. In docker-compose the worker is the `pool-worker` service (profile `pool`, `make pool-worker`): the backend's image and environment with `POOL_MAX_JOBS` and `POOL_WORKER_MEM_LIMIT` (see [Funder pool](funder-pool.md)).
 
 ```mermaid
 sequenceDiagram
@@ -273,7 +255,7 @@ Caption: the first chat request on an instance builds all three agents under a l
 
 | Path | Dependencies | Effect |
 |---|---|---|
-| `/agent` | `ask_access` | Signed in; the thread is new or yours (someone else's is 404, staff included), and a person outside every organisation is metered by `FREE_QUESTIONS` (429 once spent). Also sets `agent_caller` so Ask's SQL runs as this caller (`anon`/`authenticated`) rather than the owner, and starts a fresh `caveats_given` set for the turn. |
+| `/agent` | `ask_access` | Signed in; the thread is new or yours (someone else's is 404, staff included). It is metered: a person outside every organisation who has used their `FREE_QUESTIONS` gets 429 (staff and org members are never limited). Also sets `agent_caller` so Ask's SQL runs as this caller (`anon`/`authenticated`) rather than the owner, and starts a fresh `caveats_given` set for the turn. |
 | `/ingest` | `require_scout`, `chat_access` | Staff or a steward of an org (403 otherwise), then the same thread-ownership check. Import keeps the owner pool because it writes the catalog. |
 | `/proposal` | `proposal_chat_access` | The thread id must parse as a proposal chat belonging to the caller, on an org the caller can read (else 404); a reader who cannot edit the proposal gets 403. It claims the thread with `use_case="proposal"` and sets `chat_proposal` from the thread, never from the model. |
 
@@ -292,10 +274,12 @@ The cost is a trade: the first request that needs an agent on a fresh instance p
 
 `backend/app/integrations/tracing.py` wires Langfuse (SDK v4) and a few AG-UI behaviours. Telemetry is built never to take the app or a turn down. Failures are logged and the app continues untraced.
 
-**Enabling.** Tracing is on only when both `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set. `configure_langfuse` builds the client once per public key and host (the answer is cached in `_CONFIGURED`, because building makes a blocking `auth_check` round trip) with the mask and a span filter, sets `OTEL_SERVICE_NAME` to `sangam-backend` unless already set, and takes the environment and release from `LANGFUSE_TRACING_ENVIRONMENT` or `VERCEL_ENV`, and `LANGFUSE_RELEASE` or `VERCEL_GIT_COMMIT_SHA`. It then verifies two things that would otherwise fail silently:
+**Enabling.** Tracing is on only when both `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set. `configure_langfuse` builds the client once per (public key, host) pair, memoising the outcome in `_CONFIGURED` because building it makes a blocking `auth_check` round trip. The client gets the mask and the `export_span` filter, `OTEL_SERVICE_NAME` defaults to `sangam-backend`, and the environment and release come from `LANGFUSE_TRACING_ENVIRONMENT` or `VERCEL_ENV`, and `LANGFUSE_RELEASE` or `VERCEL_GIT_COMMIT_SHA`. It then verifies two things that would otherwise fail silently:
 
 - **Mask check.** The client's `_mask` must be `mask_payload`. Langfuse shares resources per public key and the first construction wins, so a client built earlier would leave masking off. On mismatch it logs an error and reports tracing as not live.
 - **Credential check.** `auth_check()` must succeed. Wrong keys for the host would otherwise be rejected with a 401 on a background thread that nobody reads, so it logs that traces will be dropped and points at `LANGFUSE_HOST`.
+
+Any exception while building the client is logged and means "continue untraced"; the function never raises.
 
 **Trace roots and names.** `trace_config(settings, name, tags)` returns the `run_name` and, when enabled, a Langfuse callback handler plus metadata (`langfuse_trace_name`, and tags `sangam`, the agent's own tags and `settings.model`). The name is set even with tracing off so graphs are not all called "LangGraph". Each graph passes its own name, since a trace's name is all that is shown before opening it:
 
@@ -309,10 +293,6 @@ The cost is a trade: the first request that needs an agent on a fresh instance p
 
 `TRACE_NAME = "sangam_agent"` is only the default when no name is passed.
 
-**Jobs outside any agent.** `traced_job(settings, name, work, inputs=, session_id=, tags=, user_id=)` runs a coroutine as one trace so its model calls nest under it and what it returns is the output; with Langfuse off it just awaits the work. The user, session, name and tags are propagated to every observation, as for a chat. The change check uses it as `sangam_source_check` (session `source-check-<run id>`, tags `source-check` and the depth, or `cli`), and flushes in a thread afterwards.
-
-**Generation names.** A model call is otherwise just `ChatAnthropic`. `model_call_name` names it `<agent>/<node>` (for example `entity-researcher/model`) from the LangGraph checkpoint namespace, and a call outside any graph names itself by putting `generation_name` in `with_config` metadata (the change check uses `source-check/<step>` through `named()`). `on_llm_end` also passes the response through `one_usage_shape` so cached-token counts have one shape whether a call was streamed or invoked.
-
 **The handler.** A subclass of the SDK's `CallbackHandler` adds the following:
 
 - **Observation types.** The graph and each subagent are typed `agent`. The `answer_audit.after_agent` hook is an `evaluator`. Everything else is a `chain`.
@@ -320,7 +300,9 @@ The cost is a trade: the first request that needs an agent on a fresh instance p
 - **Parenting.** It re-parents runs whose parent the handler never saw onto the LangGraph node run.
 - **Cancellation.** A cancelled turn (browser disconnect) is closed with a "cancelled: client disconnected" message and no error level.
 
-**What is exported.** `export_span` keeps Langfuse's default filter, so FastAPI HTTP spans are dropped, and also drops empty middleware hook spans (`PatchToolCallsMiddleware`, `SkillsMiddleware`, `sql_retry_limiter`, `RunSources`, `DropFilesOnExit`, `_ParentNotifierMiddleware` and `ModelCallCap`, `before_` or `after_` `agent` or `model`). These never call a model, and unlisted hooks are kept because dropping a parent would orphan its children. It also drops spans from the Anthropic SDK's own instrumentation (`com.anthropic.`), which duplicated the cost LangChain already records and, having no parent, appeared as traces of their own.
+**What is exported.** `export_span` keeps Langfuse's default filter, so FastAPI HTTP spans are dropped, and also drops spans from the Anthropic SDK's own instrumentation scope (`com.anthropic.`, a copy of what LangChain already records that doubled cost and had no parent) and empty middleware hook spans (`PatchToolCallsMiddleware`, `SkillsMiddleware`, `sql_retry_limiter`, `RunSources`, `DropFilesOnExit`, `_ParentNotifierMiddleware` and `ModelCallCap`, `before_` or `after_` `agent` or `model`). These never call a model, and unlisted hooks are kept because dropping a parent would orphan its children.
+
+**Naming and usage.** `model_call_name` titles each generation `<agent>/<node>` (for example `entity-researcher/model`) instead of the bare `ChatAnthropic`, or uses a `generation_name` metadata value for a model call outside any graph. `one_usage_shape` folds cache-creation tokens into one shape so an invoked and a streamed call report cached tokens the same way. `traced_job` runs a job that is not an agent as one trace, with its model calls nested under it and the same user, session and tags as a chat.
 
 **Masking and clipping.** `mask_payload` runs over every input and output. It always clips strings to `MAX_IO_CHARS` (4,000). When `LANGFUSE_MASK_TOOL_RESULTS` is true, it also redacts warehouse rows. Redaction is shape-aware: it cuts after a `columns: ` header (`db_query`) or an `as stored:` line (`db_profile_column`) and leaves the query, caveats and sources above the cut intact. It is also applied in `on_tool_end`. A failing mask sends the payload unmasked, so a mask bug cannot drop a batch. The tests pin this behaviour, including that bare SQL and prose survive and that nested payloads are masked.
 
@@ -330,7 +312,7 @@ The cost is a trade: the first request that needs an agent on a fresh instance p
 - `run()` wraps the run in `propagate_caller`, so every span (not just the root) carries the user, session, trace name, tags and a `version` that groups the caller's organisations (Langfuse v4 dashboards read these per observation).
 - It de-duplicates tool results the browser re-sends under its own ids.
 - It addresses a legacy resume to one open interrupt through `key_resume`, which is needed because parallel Import writers pause together and LangGraph refuses an unaddressed resume.
-- `run()` calls `flush_traces()` in a thread in a `finally`, because a serverless function freezes once it has answered. Non-chat entry points flush the same way (the pool worker after each funder, the pull runners and the change check).
+- `run()` flushes Langfuse in a thread in a `finally`, because a serverless function freezes once it has answered.
 - `sql_span` and `traced_fetch` record each SQL statement as a `retriever` observation under the current tool span, with the dedented SQL, its params and the row count. `score_answer` attaches scores such as `answer_audit` to the current turn's trace.
 
 **LangSmith** needs no wiring. `langsmith_status()` only reports at boot whether it is on, off, or misconfigured.
@@ -407,8 +389,8 @@ The `Makefile` is local tooling and deploys nothing. Bare `make` runs `help`, wh
 
 - **`compare_fit(org_id)` fits in the conversation.** Before, it returned every scored funder at full detail as one JSON line. That went past deepagents' 20k-token tool-result limit, was moved to `/large_tool_results/` as a one-line file the model could not page, and led to repeated `compare_fit` calls. Now `ask/tools/matching_tools.py` renders text, one fact per line. Without `funder_ids` it is a shortlist: the top `FULL_DETAIL_MAX` (10) strong or medium funders in full, every other scored funder on one line (score, tier, first gap), then the funders not scored. The header counts only scored funders. With `funder_ids` every named funder is shown in full with its summary. Unknown criteria stay "unknown" and are never folded into weak. `matching.may_run` still refuses anyone who is not staff, a steward or an admin. Errors come back as `compare_fit failed:` strings, never raised.
 - **Tool-result clearing keeps the prompt cache stable.** `clear_old_tool_results()` in `agentkit/middleware.py` wraps `SteppedClearToolUsesEdit`. The trigger rose from 40k to `TOOL_RESULT_CLEAR_TRIGGER_TOKENS = 60_000` and the last `TOOL_RESULTS_KEPT = 5` results stay. Past the trigger it reclaims `ceil((tokens − trigger) / step) × step` from the oldest end, with `TOOL_RESULTS_CLEAR_STEP = 20_000`. What is sent stays under about 60k, and the set of cleared results (and so the cached prefix) changes once per 20k of growth instead of on every call. A fixed `clear_at_least` would reclaim the same amount forever. Results of `compare_fit` are in `NEVER_CLEARED`, because clearing them made the model call it again.
-- **Blast radius.** The function is shared: Ask (`ask/agent.py`), Sangam Import (`ingest/agent.py`, for the supervisor and, with a 120k trigger and `research_goals` kept, for the researcher), the proposal agent (`proposals/agent.py`) and the proposal readers all call it, so all of them get the stepped clearing. The `compare_fit` exclusion does nothing outside Ask.
-- **Answered turns (Ask only).** Ask passes `answered_turns=True`, which adds `ClearAnsweredTurnsEdit` ahead of the stepped edit: every tool result from a question already answered is replaced by a placeholder (except `compare_fit`), with the boundary fixed for the whole turn so its calls share a prompt cache. The CHANGELOG records it as #453, unmerged, cutting the history sent with a question's first call by about half on two long chats.
+- **Blast radius.** The function is shared: Ask (`ask/agent.py`), Sangam Import (`ingest/agent.py`), the proposal agent (`proposals/agent.py`) and the proposal readers all call it, so all of them get the new trigger and stepping. The `compare_fit` exclusion does nothing outside Ask. The Import researcher passes its own `RESEARCHER_CLEAR_AT` (120,000 tokens) trigger and keeps `research_goals`, since each clearing rewrites the cached prompt.
+- **Answered turns (Ask only).** Ask calls `clear_old_tool_results(answered_turns=True)`, which adds `ClearAnsweredTurnsEdit` ahead of the stepped edit. Before each new question it replaces the tool results of every question already answered with a placeholder, except `compare_fit`; the boundary is fixed for a turn, so that turn's calls share one cache. The CHANGELOG records this as #453 and lists it as `(unmerged)`.
 - **Eval measurement (M1).** `tests/evals/harness.py` has `RunStats` (tool calls by name, model calls, tokens). Cases can carry `max_calls` and `max_large_result_reads`, and with Langfuse keys the selected cases run once as a dataset experiment on `ask-golden`, under environment `eval` (see `make evals` above).
 - **In-code budgets.** `CompareFitBudget` (`ask/middleware.py`) refuses a repeated `compare_fit` (same org and funder ids this turn) and any call past `MAX_COMPARE_FIT_CALLS = 3`, and `model_call_cap(settings.ask_model_call_limit)` ends a turn at 25 model calls. Both are built into Ask's middleware in `ask/agent.py`.
 
@@ -421,7 +403,7 @@ The `Makefile` is local tooling and deploys nothing. Bare `make` runs `help`, wh
 ## Where to change things
 
 - **A new REST resource:** add a router module under `api/routes`, include it in `api/router.py`, add an `OPENAPI_TAGS` entry, and import any agent code inside functions.
-- **A new default or model tier:** edit `core/config.py` only, add the field to the blank-means-default validator if it is an int or a model spec, and forward the variable in `docker-compose.yml`. Set it in Vercel for deployed backends.
+- **A new default or model tier:** edit `core/config.py` only, add the field to the blank-means-default validator if it is an int or a model spec (and to the `compat:` tier check if it is a model spec), and forward the variable in `docker-compose.yml`. Set it in Vercel for deployed backends.
 - **Something every agent should share:** put it in `agentkit/` (models, harness, middleware). Ask-only behaviour goes in `ask/`, and Import's in `ingest/`.
 - **A new agent or trace root:** pass a distinct `name` and tags to `trace_config`, build the graph in `_build_agents`, wrap it in `SessionScopedAGUIAgent`, and register the path in both `AGENT_NAMES` and `AGENT_ACCESS`. A path without an access entry fails at boot.
 - **A new outbound fetch of a model- or user-supplied URL:** go through `guarded_client()` (or `check_url` for research reads), never a bare httpx client.

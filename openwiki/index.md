@@ -4,7 +4,7 @@ okf_version: "0.2"
 
 # Files
 
-- [Quickstart](quickstart.md) - First run of the Sangam stack, the make targets that matter (including calls-pull for RFP Watch, source-check for the Scout change check, pool-load and pool-worker for the funder pool, and the Wiki group that regenerates openwiki/), a repo map, the ground rules, and a task-to-page routing table that covers all three agents (Ask, Import/Scout, Proposal Copilot), Change Check, the Funder Pool, RFP Watch, and the architecture, workflow, operations and testing pages.
+- [Quickstart](quickstart.md) - First run of the Sangam stack, the make targets that matter (including source-check, the funder pool, the bulk funder-data loads, calls-pull for RFP Watch and the Wiki group that regenerates openwiki/), a repo map, the ground rules, and a task-to-page routing table that covers all three agents (Ask, Import/Scout, Proposal Copilot), source checks, the funder pool, funder data pipelines, RFP Watch, and the architecture, workflow, operations and testing pages.
 
 # Directories
 

@@ -8,6 +8,7 @@ from uuid import UUID
 import pytest
 
 from app.ingest.refresh import decision, service
+from app.ingest.research.contract import UNRECORDED
 from app.ingest.research.saved import Saved
 from app.ingest.tools import catalog_tools
 from tests.cov_ingest_fakes import ScriptPool, running_as
@@ -84,6 +85,14 @@ async def test_gaps_already_tried_launch_no_researcher(check):
     check["saved"] = saved(gaps=[{"concept": "rfp", "reason": "not_stated"}, {"concept": "csr_spend",
                                                                                "reason": "blocked"}])
     assert "Launch no researcher" in await ask()
+
+
+async def test_fields_the_save_filled_launch_no_researcher_alone(check):
+    unrecorded = {"concept": "identity", "field": "lenses", "reason": "not_reached", "detail": UNRECORDED}
+    check["saved"] = saved(gaps=[unrecorded])
+    assert "Launch no researcher" in await ask()
+    check["saved"] = saved(gaps=[unrecorded, {"concept": "csr_spend", "reason": "not_reached", "detail": "stopped"}])
+    assert "a top-up with top_up='hcl-technologies-limited' of the 2 items" in await ask()
 
 
 async def test_a_changed_page_goes_to_the_check_screen(check):

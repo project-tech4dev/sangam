@@ -254,6 +254,8 @@ class CoverageOut(ReadModel):
     fields_filled: int
     fields_total: int
     concepts: list[CoverageConceptOut]
+    auto_save: dict | None = None
+    """What Scout's automatic save did: {outcome: saved | held, reason, at}."""
 
 
 class LiveStepIn(BaseModel):

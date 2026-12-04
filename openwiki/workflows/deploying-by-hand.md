@@ -1,8 +1,8 @@
 ---
 type: workflow
 title: Deploying by Hand
-description: How to deploy Sangam, which only happens when someone runs a deploy by hand, either the Deploy GitHub Actions workflow (Vercel) or deploy/aws/deploy.sh on the EC2 instance. Covers what each does, how to order a deploy with migrations (including the LangGraph checkpointer), the staging compose overlay, the 1800 s function limits, and the checks to run afterwards.
-tags: [deploy, vercel, github-actions, migrations, operations, workflow]
+description: How to deploy Sangam by hand, either through the manual Deploy GitHub Actions workflow (Vercel) or with deploy/aws/deploy.sh on the self-hosted EC2 instance. Covers what each path does, how to order a deploy with migrations, the staging overlay, checkpoint pruning, the 1800 s function limits, and the checks to run afterwards.
+tags: [deploy, vercel, aws, ec2, caddy, github-actions, migrations, checkpoints, operations, workflow]
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
@@ -12,6 +12,8 @@ sources:
     resource: repo://.github/workflows/deploy-aws.yml
   - id: openwiki-source-6766b7a0c14857435d2077c9
     resource: repo://.github/workflows/deploy.yml
+  - id: openwiki-source-6912362237957609fd3a098e
+    resource: repo://.github/workflows/wiki.yml
   - id: openwiki-source-6dcfc1451bcbf8009d0484a9
     resource: repo://backend/app/core/config.py
   - id: openwiki-source-933c62fa2383d76225c96eb5
@@ -28,6 +30,10 @@ sources:
     resource: repo://CLAUDE.md
   - id: openwiki-source-82b4a7ca109f9768db60ccbf
     resource: repo://db/migrations/README.md
+  - id: openwiki-source-f02e5a0f02377dc73a92b67a
+    resource: repo://deploy/aws/caddy/Caddyfile
+  - id: openwiki-source-574f4616da8d6afc781535a5
+    resource: repo://deploy/aws/compose.yaml
   - id: openwiki-source-ea52170285fb95e5ee02fc40
     resource: repo://deploy/aws/deploy.sh
   - id: openwiki-source-0481f770819c385f3b507020
@@ -44,29 +50,28 @@ sources:
     resource: repo://Makefile
   - id: openwiki-source-0908473e2445de9a37b6928f
     resource: repo://scripts/smoke.sh
-generated: { by: "openwiki/0.7.2", at: "2026-11-30T16:33:31.550Z" }
+  - id: openwiki-source-3389819aa0f2ff0939e53590
+    resource: repo://scripts/sql/prune_subagent_checkpoints.sql
+generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-11-30T16:33:31.550Z
+    at: 2026-12-04T09:10:24.969Z
 ---
 
 # Deploying by Hand
 
-**Nothing deploys automatically.** A merge to `master` builds nothing, a push to any branch builds nothing, and there are no preview deployments. Two things enforce this:
+**Nothing deploys the app automatically.** A merge to `master` builds nothing, a push to any branch builds nothing, and there are no preview deployments. There are two ways to ship, and both are run by a person:
 
-- `frontend/vercel.json` and `backend/vercel.json` both set `"git": { "deploymentEnabled": false }`, which turns off Vercel's Git integration for each project.
-- `.github/workflows/deploy.yml` is the only path to production, and its only trigger is `workflow_dispatch`.
+- **Vercel (the main deploy).** `.github/workflows/deploy.yml` is the only workflow that deploys to Vercel, and its only trigger is `workflow_dispatch`. `frontend/vercel.json` and `backend/vercel.json` both set `"git": { "deploymentEnabled": false }`, which turns off Vercel's Git integration for each project.
+- **A self-hosted EC2 instance (an alternative).** Someone with the server key runs `deploy/aws/deploy.sh` on the instance. See [Deploying to the AWS instance](#deploying-to-the-aws-instance).
 
 Before the Git integration was turned off, every push to any of twenty branches built both projects: 40 deployments in one day ([CLAUDE.md](../../CLAUDE.md)). Deploys were first moved into a workflow and git deploys disabled in #71, #72 and #76, and the workflow was made manual-only in #106 ([CHANGELOG](../../docs/CHANGELOG.md)).
 
-There are two hand-run paths, and neither is triggered by git:
-
-- **Vercel (production today):** the `Deploy` workflow (`deploy.yml`), described below.
-- **AWS (self-hosted alternative):** `deploy/aws/deploy.sh`, run over SSH on a single EC2 instance. A second workflow, `deploy-aws.yml`, is also `workflow_dispatch`-only but is marked "Phase 2, not in use yet". See [The AWS alternative](#the-aws-alternative).
+The one thing that does publish on its own is the documentation wiki, which is not the app. See [The wiki is published separately](#the-wiki-is-published-separately).
 
 For vendor-level facts (regions, Supabase, Storage) see [Vercel and Supabase Specifics](../operations/deploy-and-vendors.md). For the topology see [Platform](../architecture/platform.md), and for variables see [Environments](../operations/environments.md).
 
-## Running a deploy
+## Running a Vercel deploy
 
 1. Make sure the code you want shipped is on the branch you will dispatch from. The repo's guidance is to run it on `master`.
 2. If the change includes a migration, apply it first. See [Order with migrations](#order-with-migrations).
@@ -81,7 +86,7 @@ The workflow needs one secret, `VERCEL_TOKEN`. `VERCEL_ORG_ID` (the Vercel team)
 
 Nothing links CI to Deploy. `deploy.yml` does not wait for CI and does not check that it passed, so a dispatch on a red or unchecked ref deploys anyway. Before dispatching, look at the CI result for the commit you are shipping.
 
-## What the workflow does
+## What the Deploy workflow does
 
 ```mermaid
 flowchart TD
@@ -112,11 +117,50 @@ The `changes` job checks out with `fetch-depth: 0` and decides, per directory, w
 
 The workflow uses `concurrency: group: deploy-${{ github.ref }}` with `cancel-in-progress: false`. A second dispatch on the same ref queues behind the running one, and a production deploy is never cancelled mid-flight. Dispatches on different refs are in different groups and can run at the same time.
 
+## Deploying to the AWS instance
+
+`docs/DEPLOY_AWS.md` is a self-hosted alternative to the Vercel deploy: one EC2 instance (Ubuntu, `ap-south-1`) holds a checkout of the repo under `/opt/sangam`, builds both images itself, migrates and restarts them. Postgres, Storage and sign-in stay on Supabase. The doc is the setup guide (instance, DNS, Supabase redirect URLs, the instance's `deploy/aws/.env`); this section is only the deploy procedure.
+
+### How it relates to the workflows
+
+`deploy/aws/deploy.sh` run on the instance is the path **in use**. `.github/workflows/deploy-aws.yml` ("Deploy (AWS)") is a separate, **Phase 2 workflow that is not in use yet**: its header says the instance deploys itself with `deploy.sh`, and lists review points to apply first (master only, actions pinned by SHA, `packages: read` on the deploy job). It is unrelated to `deploy.yml`, which only ever targets Vercel. Neither workflow triggers the other, and both are `workflow_dispatch` only. If it were switched on, it would build both images on GitHub, push them to GHCR tagged with the commit SHA and `latest`, copy `compose.yaml`, the Caddyfile and `db/migrations` to the instance over SSH, then pull, optionally migrate (a `migrate` input, default true), restart and wait for the backend to report healthy, in an `aws-production` environment. The frontend's `NEXT_PUBLIC_*` build args would come from `AWS_NEXT_PUBLIC_*` repository secrets.
+
+### Running `deploy.sh`
+
+On the instance: `deploy/aws/deploy.sh [ref]`. The ref defaults to `origin/master` and can be a branch, tag or SHA. `MIGRATE=0` skips migrations. In order, the script:
+
+1. Takes an exclusive `flock` on `deploy/aws/.deploy.lock`, so a second deploy stops instead of building from a moving checkout.
+2. Requires `deploy/aws/.env` to exist and the checkout to have no local changes.
+3. Runs `git fetch`, then checks out the ref detached, and tags images with the short SHA.
+4. Runs `docker compose build --pull`. The old containers keep serving during the build, so the only downtime is the restart.
+5. Unless `MIGRATE=0`, runs `docker compose run --rm --no-deps backend python -m app.db.migrate`, which applies `db/migrations/*.sql` and then the checkpointer tables, against whatever `DATABASE_URL` the instance's `.env` names.
+6. Runs `docker compose up -d --remove-orphans`, then reloads Caddy.
+7. Polls up to 30 times at 5 s (150 s) until both the backend and the frontend containers report `healthy`. Only then does it retag both images as `:latest`, append `<sha> <timestamp> <ref>` to `deployed.txt`, and prune images older than 168 h (a week of commit images stay for rollback).
+
+If the restart fails or the stack is not healthy in time, it prints the last 100 log lines and exits non-zero. `:latest` still names the last good deploy, so a later bare `docker compose up -d` never runs the half-deployed build. The script is wrapped in one `main` function so that bash has read the whole file before the checkout replaces it.
+
+### The stack it runs
+
+`deploy/aws/compose.yaml` defines four services, reading secrets and domains from `.env` beside it:
+
+- `backend`: image `ghcr.io/project-tech4dev/sangam-backend:${TAG:-latest}`, built from `backend/`, with `db/` mounted read-only at `/srv/db` for the migration runner, a 30 s stop grace and a `/health` healthcheck.
+- `pool-worker`: the same backend image running `python -m app.ingest.pool.worker`, no port, `mem_limit` from `POOL_WORKER_MEM_LIMIT` (default 2g) and a 150 s stop grace. It claims nothing until a category is enabled. `deploy.sh` does not wait on it.
+- `frontend`: built from `frontend/`, where `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are build args guarded with `:?`, since they are compiled into the bundle. It reaches the backend at `http://backend:8000/agent` and starts only once the backend is healthy. `NEXT_OUTPUT=standalone` is set only in `frontend/Dockerfile`, so Vercel and local builds are unchanged.
+- `caddy`: publishes 80 and 443 and mounts the `deploy/aws/caddy` folder (a folder, not the file, because git and tar replace files and a single-file mount would keep the old one). The Caddyfile has two site blocks taken from `APP_DOMAIN` and `API_DOMAIN`, proxying to `frontend:3000` and `backend:8000`, and Caddy fetches the certificates. No domain is written in the public repo.
+
+### Things that differ from Vercel
+
+- A deploy restarts the backend with only 30 s of grace, so it interrupts running Imports and chats. An Import takes 15–20 minutes, so check nobody is mid-Import first.
+- There is no 1800 s ceiling, no cold start and no keep-warm cron: one instance, one container each.
+- A changed `NEXT_PUBLIC_*` value or domain needs `./deploy.sh` (it rebuilds the frontend). A backend-only setting needs an edit of `.env` and `docker compose up -d`.
+- Rollback is deploying the older SHA (`./deploy.sh <older-sha>`, listed in `deployed.txt`). Migrations are additive and not rolled back, so use `MIGRATE=0` when the older commit has fewer of them.
+- Checks: `curl -s https://api.<domain>/health`, then the frontend and a sign-in. Use the session pooler on port 5432 for `DATABASE_URL`, never `DEV_AUTH`, and never `STAGING_DB_*` or `LOCAL_DB_*` on the instance.
+
 ## Order with migrations
 
-**The workflow does not migrate.** Migrations are never applied by a deploy, a build or `make up` against a managed database. They are an explicit separate step: `make migrate ENV=staging` (see [Writing a Migration](./writing-a-migration.md)). `ENV=staging` here only points your local tooling at the managed database. It deploys nothing, and it is the same database the deployed app serves.
+**The Vercel deploy does not migrate.** Migrations are never applied by a deploy, a build or `make up` against a managed database. They are an explicit separate step: `make migrate ENV=staging` (see [Writing a Migration](./writing-a-migration.md)). `ENV=staging` here only points your local tooling at the managed database. It deploys nothing, and it is the same database the deployed app serves. (`deploy/aws/deploy.sh` does run the migrator by default; see above.)
 
-`ENV=staging` selects the `docker-compose.staging.yml` overlay, which sets `DATABASE_URL` from the `STAGING_DB_*` block in `.env` (host, port, user, password, name, `sslmode` defaulting to `require`), or from `STAGING_DATABASE_URL` if you set that instead. It sets it on both the `backend` and `pool-worker` services through a shared YAML anchor, because `extends` is resolved per file and the worker would otherwise keep the local URL. The overlay uses `:?` guards (on host, user and password), so an empty block fails with a readable message rather than quietly connecting to localhost. The role needs `CREATE` on the `public` schema and the `vector` and `pg_trgm` extensions ([.env.example](../../.env.example)). Avoid `make up ENV=staging` as a deploy step: it runs your own containers against the shared data. `make up` only runs its automatic migrate for `ENV=local` with the bundled `postgres` service enabled, so it skips it for any other ENV and when `COMPOSE_PROFILES` no longer includes `localdb`.
+`ENV=staging` selects the `docker-compose.staging.yml` overlay, which sets `DATABASE_URL` for both the `backend` and `pool-worker` services from the `STAGING_DB_*` block in `.env` (host, port, user, password, name, `sslmode` defaulting to `require`), or from `STAGING_DATABASE_URL` if you set that instead. The overlay uses `:?` guards, so an empty block fails with a readable message rather than quietly connecting to localhost. The role needs `CREATE` on the `public` schema and the `vector` and `pg_trgm` extensions ([.env.example](../../.env.example)). Avoid `make up ENV=staging` as a deploy step: it runs your own containers against the shared data. `make up` only runs its automatic migrate for `ENV=local` with the bundled `postgres` service enabled, so it skips it for any other ENV and when `COMPOSE_PROFILES` no longer includes `localdb`.
 
 Run migrations **before** dispatching the deploy:
 
@@ -127,39 +171,28 @@ Run migrations **before** dispatching the deploy:
 Why this order:
 
 - The backend refuses to boot against a schema it does not match, in two ways. The lifespan runs `_verify_sql_catalog`, which raises `RuntimeError` when the SQL tool's allowlist (`catalog.py`) disagrees with the database. It then opens the checkpointer with `open_checkpointer`, which raises `RuntimeError` ("run make migrate") when the database's `checkpoint_migrations` version is not the one the installed langgraph expects. Deploying code that expects a table or column before migrating gives a backend that fails on cold start.
-- **A langgraph upgrade needs a migrate too, with no `.sql` file involved.** The checkpoint DDL no longer runs at boot, because concurrent cold starts would race (the comment in `.env.example` that says the tables are "created at boot" is out of date). `open_checkpointer` only reads `checkpoint_migrations` and compares it with `CHECKPOINT_VERSION`, which is derived from the installed `AsyncPostgresSaver.MIGRATIONS`. So a deploy that bumps `langgraph-checkpoint-postgres` in the backend's dependencies must be preceded by `make migrate ENV=staging`, even when `db/migrations/` has nothing new. `make migrate-status` shows it as `pending`.
+- **A langgraph upgrade needs a migrate too, with no `.sql` file involved.** The checkpoint DDL no longer runs at boot, because concurrent cold starts would race. So a deploy that bumps `langgraph-checkpoint-postgres` in the backend's dependencies must be preceded by `make migrate ENV=staging`, even when `db/migrations/` has nothing new. `make migrate-status` shows it as `pending`.
 - Migrations are additive by default, so an already-running older backend keeps working on a migrated schema. That is what makes migrate-then-deploy safe. A destructive migration breaks that assumption, so plan it as a two-step change.
 - The one rollout order the repo spells out (for the auth plan) is migrations, then backend, then frontend. The workflow does not enforce backend-before-frontend, because it starts both jobs together. If a frontend change depends on a new backend endpoint, deploy backend alone first (see below) or expect a short window where they disagree.
 
-### The wiki is deployed separately
+### Pruning checkpoints
 
-`make wiki-deploy` is a third, unrelated manual deploy. It is not part of `deploy.yml`. It exports `openwiki/` as a static site with `openwiki visualize --export` into a temp directory named `sangam-wiki`, then runs `vercel deploy --prod --yes --scope team-t4d-projects` on it, so the directory name becomes the Vercel project `sangam-wiki`. It runs from your machine and needs a one-time `npx vercel login`. The Deploy workflow never touches it, and dispatching the workflow does not republish the wiki ([CLAUDE.md](../../CLAUDE.md) lists the published URL).
+Checkpoint tables grow with every graph step. Two make targets, both honouring `ENV`, help keep them in check:
+
+- `make checkpoint-sizes` reports checkpoint bytes by table, thread and channel (`THREAD=<id>` for one thread).
+- `make prune-checkpoints` deletes the subagent checkpoint namespaces (`checkpoint_ns <> ''`) of threads whose latest top-level checkpoint is more than 6 hours old. It is a **dry run unless `APPLY=1`**, and `THREAD=<id>` limits it to one thread. A thread is skipped when its latest checkpoint has any pending write (a paused `__interrupt__` or a run that died mid-step, both of which resume from it), and, when applying, when it moved on since it was picked. Top-level chains are never cut, because messages and files are delta channels and cutting them would empty a chat. The disk shrinks only after `pg_repack` or `VACUUM FULL` on the three tables.
+
+### The wiki is published separately
+
+The `make wiki-deploy` target no longer exists. The documentation wiki under `openwiki/` is published by `.github/workflows/wiki.yml`, which runs `openwiki visualize openwiki --export` and deploys the result to GitHub Pages (`wiki.asksangam.org`). It triggers on a push to `master` that changes `openwiki/**`, and can also be dispatched by hand. It is not part of `deploy.yml`, never touches Vercel, and dispatching the Deploy workflow does not republish it. Refreshing the pages themselves is `make wiki-update`, which costs money; `make wiki-preview` shows the site locally.
 
 ### Deploying only one project
 
-The dispatch form has no inputs, so there is no switch for one project. The `changes` job has no way to produce a single-project result for a manual run. To ship just one, you would have to run the Vercel CLI yourself with the same `vercel deploy --prod --project ...` command, and that needs the token and a linked checkout. The documented, supported path is the workflow, which deploys both.
-
-## The AWS alternative
-
-`docs/DEPLOY_AWS.md` describes a self-hosted deploy on one EC2 instance. Postgres, Storage and sign-in stay on Supabase, and Caddy on the instance serves HTTPS. Nothing deploys on a push: someone with the server key runs the script.
-
-**`deploy/aws/deploy.sh [ref]`** runs on the instance, with `ref` defaulting to `origin/master`:
-
-1. It takes an exclusive `flock` on `deploy/aws/.deploy.lock`, so a second concurrent deploy stops instead of building from a moving checkout. It also refuses to run without `deploy/aws/.env` or with local changes in the checkout.
-2. It fetches and checks out the ref detached, tags images with the short SHA, and runs `docker compose build --pull` while the old containers keep serving.
-3. **It migrates by default**, before the restart: `docker compose run --rm --no-deps backend python -m app.db.migrate`. `MIGRATE=0` skips it. That is the same runner as `make migrate`, so it also does the LangGraph checkpointer step. Use `MIGRATE=0` when you would rather back up and run `make migrate ENV=staging` yourself, for example when the Vercel deploy shares the same database.
-4. It runs `docker compose up -d --remove-orphans` and reloads Caddy, then waits up to 30 × 5 s for both backend and frontend to report healthy.
-5. Only when both are healthy does it retag the images `:latest` and append a line to `deployed.txt`. After a failure `:latest` still names the last good deploy. It prunes images older than a week to keep rollback candidates.
-
-`NEXT_PUBLIC_*` values and domains come from `deploy/aws/.env` and are compiled into the frontend image, so changing one needs another `./deploy.sh`. Backend-only settings need just `docker compose up -d`.
-
-**A deploy interrupts running Imports and chats**: the backend gets 30 s to finish on restart, and an Import takes 15–20 minutes, so check nobody is mid-Import first. Rolling back means `./deploy.sh <older-sha>`, which rebuilds mostly from cached layers. Migrations are not rolled back, so use `MIGRATE=0` when the older commit has fewer of them. There is no 1800 s ceiling here, and no keep-warm cron is needed.
-
-Post-deploy checks are `curl -s https://api.<domain>/health` and the app host returning 200, then sign-in and an Ask turn.
-
-**`deploy-aws.yml`** (`Deploy (AWS)`) is the same flow driven from GitHub Actions and is not in use. Its header lists open review points to apply first (master only, actions pinned by SHA, `packages: read` on deploy). It has a `migrate` boolean input defaulting to true, builds both images to GHCR, copies a bundle to the instance over SSH, pulls, optionally migrates, brings the stack up and waits for health. Its `concurrency` group is a single `deploy-aws` with no cancellation, and the deploy job is bound to the `aws-production` environment. Domains and hosts are kept in secrets because the repo and its Actions logs are public.
+The Deploy workflow's dispatch form has no inputs, so there is no switch for one project. The `changes` job has no way to produce a single-project result for a manual run. To ship just one, you would have to run the Vercel CLI yourself with the same `vercel deploy --prod --project ...` command, and that needs the token and a linked checkout. The documented, supported path is the workflow, which deploys both.
 
 ## Function limits to keep in mind
+
+These apply to Vercel.
 
 - **`maxDuration` is 1800 s on both sides.** `backend/vercel.json` sets `functions["app/main.py"].maxDuration` to `1800`. The frontend sets the same value in code, in `frontend/app/api/copilotkit/[[...slug]]/route.ts` (`export const maxDuration = 1800`), because every Import turn streams through that proxy and a large Import takes 15–20 minutes. Keep the two equal. A lower proxy limit cuts the stream while the backend still works, and a lower backend limit kills the run behind a healthy proxy. 1800 s needs Vercel Pro's extended-duration setting.
 - **Region `bom1`** on both projects, next to the Supabase database in Mumbai.
@@ -167,7 +200,7 @@ Post-deploy checks are `curl -s https://api.<domain>/health` and the app host re
 - **Request bodies are capped at a few MB** on Vercel Functions, which is why large uploads go straight from the browser to Supabase Storage on signed URLs.
 - **`NEXT_PUBLIC_*` is inlined at build time.** Changing one in the Vercel dashboard has no effect until the frontend is redeployed. Dispatch the workflow again. It deploys both projects regardless.
 - **Frontend dependencies are installed by Vercel at build.** `frontend/package.json` (including its `overrides` block for security pins) and its lockfile are what the remote build uses. CI runs `npm run lint`, `npx tsc --noEmit`, `npm run coverage` and `npm run build`, so a green CI is the nearest thing to a pre-deploy check of the frontend manifest.
-- **Backend env changes apply on the next deploy.** The backend reads its Vercel environment, which overrides the code defaults, so set or clear variables (model tiers, `DATABASE_URL`) before you dispatch. Blank values are treated as the default (`Settings` maps an empty string to the field default), so clearing a variable is safe. `STAGING_DB_*` is for local tooling only and does nothing on Vercel, because the backend reads `DATABASE_URL`.
+- **Backend env changes apply on the next deploy.** The backend reads its Vercel environment, which overrides the code defaults, so set or clear variables (model tiers, `DATABASE_URL`) before you dispatch. Blank values are treated as the default (`Settings` maps an empty string to the field default for its numeric and model fields), so clearing a variable is safe. `STAGING_DB_*` is for local tooling only and does nothing on Vercel, because the backend reads `DATABASE_URL`.
 - **Outbound fetches are guarded.** The backend's research and news fetches go through `app/core/egress.py`, which refuses private, loopback, link-local and internal addresses before and after DNS, on every redirect hop. TLS verification stays on, using certifi plus the bundled `app/core/certs/intermediates.pem`. Nothing here needs deploy configuration, but a site that fails to resolve to a public address, or whose chain is not trusted, is refused on the deployed backend exactly as locally.
 - **Keep-warm cron.** `backend/vercel.json` also defines a cron that calls `GET /health` every five minutes (`*/5 * * * *`) to keep roughly one backend instance warm.
 
@@ -186,7 +219,7 @@ Both jobs reporting green only means Vercel accepted the build. Then check:
 
 ## Rolling back
 
-The workflow has no rollback step. Vercel keeps earlier deployments, and the dashboard can promote one, but a promoted backend is still running against whatever schema you migrated. Migrations are forward-only, so a code rollback after a destructive migration is not safe. This is the reason to keep schema changes additive.
+The Deploy workflow has no rollback step. Vercel keeps earlier deployments, and the dashboard can promote one, but a promoted backend is still running against whatever schema you migrated. Migrations are forward-only, so a code rollback after a destructive migration is not safe. This is the reason to keep schema changes additive. On the AWS instance, rollback is redeploying an older SHA (see above).
 
 ## Failure modes
 
@@ -197,4 +230,6 @@ The workflow has no rollback step. Vercel keeps earlier deployments, and the das
 | A changed `NEXT_PUBLIC_*` value is not visible | Env edited without a fresh frontend deploy. |
 | Long Import runs cut off at a fixed time | The two `maxDuration` values differ, or extended duration is not enabled on the Vercel plan. |
 | Run is waiting and nothing happens | An earlier dispatch on the same ref is still running. Deploys queue and are not cancelled. |
-| Pushing or merging did not deploy | By design. Dispatch the workflow. |
+| `deploy.sh` prints "another deploy is running" or "the checkout has local changes" | The lock is held, or someone edited files in `/opt/sangam`. |
+| `deploy.sh` ends "not healthy after 150 s" | Check the printed backend and frontend logs; usually unmigrated database (run without `MIGRATE=0`), a wrong `DATABASE_URL` host or port, or a set `NEO4J_URI` the instance cannot reach. `:latest` still names the last good deploy. |
+| Pushing or merging did not deploy | By design. Dispatch the workflow (or run `deploy.sh`). |

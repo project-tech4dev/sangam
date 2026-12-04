@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:f5a34cf01dc988406906e1996527a3a0cbd1a86148827b0a379905bea87f1d45",
+  "pageVersion": "sha256:b4e45680b12f3133b5dbf27f95cf4196c07c2e7027e7e9a9596877db0a0a71bc",
   "claims": [
     {
       "id": "claim_172d4b1e3ab847e88104efbcbd08097a",
@@ -12,21 +12,21 @@
         },
         {
           "resource": "repo://backend/app/api/routes/proposals.py#L50-L72",
-          "version": "repo-lines-v1:sha256:02bc3051d9d11bea629535f4cd6037e089b2cb5f2b012697b50b2175401d7dcf:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4NjM2NjE1ZTY3ZTY5NDFiNmNlOGIxYmNjODI4NWMyODk4ZTYwNzk0OTU4MWYyNTZkZDI1Y2Y2ODhjMDE2YjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU0M2U2ZDkwN2YwNGNhMWYxZWRjYzg4ZTVlNjBmNTA4NDNhMmMyZWIxM2Y3ODRiNjdkOWQ0MGQ5YzE5ZTJiMzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiZWIxMzIzY2Y4ZTY0ZTk3NzViNjNlMjQzYmVhN2VmOGUyZTljYjlmZGRmMTZhNzhhODlmN2M1NzU4M2Q0ZDEifQ"
+          "version": "repo-lines-v1:sha256:a2a5f5971c800687fc62dd28e9171a69a96d5eedb46b1905e59c3369dd8b5318:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4NjM2NjE1ZTY3ZTY5NDFiNmNlOGIxYmNjODI4NWMyODk4ZTYwNzk0OTU4MWYyNTZkZDI1Y2Y2ODhjMDE2YjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU0M2U2ZDkwN2YwNGNhMWYxZWRjYzg4ZTVlNjBmNTA4NDNhMmMyZWIxM2Y3ODRiNjdkOWQ0MGQ5YzE5ZTJiMzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiZWIxMzIzY2Y4ZTY0ZTk3NzViNjNlMjQzYmVhN2VmOGUyZTljYjlmZGRmMTZhNzhhODlmN2M1NzU4M2Q0ZDEifQ"
         },
         {
-          "resource": "repo://backend/app/repositories/proposals.py#L50-L76",
-          "version": "repo-lines-v1:sha256:7788832a1e9a65ba292e347b7c79333b6b8fa5733fb214d976cb409691305859:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlYWQ5ODcwNWJjZDBlNDFhNjExMjUzMGFiYTRjNzYwNTY5MzI0YzdmN2MwZTEzMzU4YzJkNzU0NzUzZjY3N2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1NzNiMzBlYjlmZjQ1OGFhN2MzMWU0ODliNzU0YTY5MjgwOGI4YzQ1ODMxNGI4NjY2NDllYzdlYmQ1MTFjMzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ5MGQ2NjIwMDRkZjJmOTc0NGQ3ODA0NTliMjY2OWEzNGNkNTA2ODJmNTA5N2NlNjM2ZjRhZGM2NTQ5MTU4OTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzZDNmZWI3MmQ5Zjk5OThlN2YwOWMxOThiZTI4N2MxZTA4MTUwNWZhZTM5YzRmNTE1MTkyMzNlNzcyZGY1OGIifQ"
+          "resource": "repo://backend/app/repositories/proposals.py",
+          "version": "repo-file-v1:sha256:7adfb765372bf0ceac779d084b0b8419b7c74fb853cdb3ff745c2fa0e6c98291"
         }
       ]
     },
     {
       "id": "claim_ffa733aa935142d5be6322464302daf1",
-      "statement": "Step 1 requirements come from gates.build: 12A, 80G and audited accounts, plus CSR Form 1 for Section 135 funders and FCRA registration when the match ran an fcra check (CSR Form 1 and FCRA are the only hard requirements, gates.HARD), plus non-hard 'funder's own bar' items; steps.exit_check(1) blocks leaving until every requirement is answered yes/will_have/no and no hard requirement is answered no.",
+      "statement": "Step 1 requirements come from gates.build over the saved match detail: 12A, 80G and audited accounts always; CSR Form 1 when india_csr is true or unknown for a CSR-possible funder type; FCRA when the match carries an fcra check; plus non-hard 'funder's own bar' items. Only CSR Form 1 and FCRA can be hard, and CSR Form 1 is hard only when india_csr is surely true. steps.exit_check(1) blocks leaving until every requirement is answered yes/will_have/no and no hard requirement is answered no.",
       "evidence": [
         {
-          "resource": "repo://backend/app/proposals/gates.py#L17-L64",
-          "version": "repo-lines-v1:sha256:1df69ba002d464ef64902581efb5776ad121bdb7e0f7526f83511416f2fdf238:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5OWUwYzA1ODZhNzVjNGJmMGNjZGJlNWY2ZTRmNGJiYzIzM2Y5NjUxOGIzMWMxOTg0YTVlMWYyZDNlN2ZlNzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkZDI0NDU4MmI2ZmIwM2QyM2I4NDE1YWJlY2QzNDZiMGM5ZjQ2NmI2Zjc1MmIwNjgxODljZTdlOWEyZGMzNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRmYmMxOGY0YjI2MGMyYjRhNWM0YThjMWNjMDMzYWZiNzQ2MDJlZmI1MzZjYWQ4YTkyMDFiYzgxYmQ3NzY4MzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkwMWVkNjU3NDQ0MmVjNTcxZDQxMThiNTdjZDUwZGI2MzNkMDViMjJjNjUyOTY1M2ZkOThmMThmYmExZTIzMTIifQ"
+          "resource": "repo://backend/app/proposals/gates.py#L17-L70",
+          "version": "repo-lines-v1:sha256:ee7d52d50249e15d288b265fab6978a1c3a0912131cde3242b6875f85f1a1e73:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5OWUwYzA1ODZhNzVjNGJmMGNjZGJlNWY2ZTRmNGJiYzIzM2Y5NjUxOGIzMWMxOTg0YTVlMWYyZDNlN2ZlNzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRmYmMxOGY0YjI2MGMyYjRhNWM0YThjMWNjMDMzYWZiNzQ2MDJlZmI1MzZjYWQ4YTkyMDFiYzgxYmQ3NzY4MzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
           "resource": "repo://backend/app/proposals/steps.py#L19-L27",
@@ -358,8 +358,12 @@
     },
     {
       "id": "claim_95d5d9cfa07e469ab6eb9b8544294d05",
-      "statement": "Funder Match's proposal UI follows the COMING_SOON switch: with proposals out of the set the card shows ProposalAction (only 'Open proposal →' when the funder already has a proposal, opening it or the funder's list; otherwise, for a person who mayRun, a 'Start a proposal brief' button with a name form; nothing for others) and the view shows a Proposal filter (any / has / none); when in COMING_SOON the card shows a disabled 'Start a proposal brief' button with a Coming soon tag and the filter is omitted.",
+      "statement": "Funder Match's proposal UI follows the COMING_SOON switch: with proposals out of the set the card shows ProposalAction (Open proposal → when the org already has a proposal for the funder, otherwise a 'Start a proposal brief' button with a naming form, shown only when the person may run the match) and the view shows a Proposal filter (any / has / none) while rows carry a Proposal tag; when in the set the card shows a disabled button with a Coming soon tag and the filter is omitted.",
       "evidence": [
+        {
+          "resource": "repo://frontend/features/ask/views/FunderMatchView.tsx#L109-L132",
+          "version": "repo-lines-v1:sha256:d16bd351e52e6b459297fdf9e0dedd9179a1cdf7d3b9905e6f6abd4bc0d31f7b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBhZDQ5NzVjYzQ1OTRmNzI0YjE3ODdiNjg3ODk1YjQyNWMxNDNiYWVhMDMwZTg2Y2Q5MzM2M2JiMTgyMjhlN2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2MTk5YmRkNmM2YzBlZjFkZTZjMTc2MjMxZDgyNzg3MWExOGIwOTc4YzY1YTBhOTU5OTcxYjZlNTM2ZjE5ZTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVkODFiNGQzMDQ2NWE3MDg1YWE5OWY3MzZkYTE0ZjdkZGZlNmRjY2JjODhkOWNlODczNDY4MThhNWNhNzMzYzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRjNWM2NzczMDExOTk2ZTM3NTA4YzAwNTRjNWNkZTNhMGVjZjg4ZmNhNmQxMzg3ZGY4YjI1ODliOTlmNTNhMTkifQ"
+        },
         {
           "resource": "repo://frontend/features/ask/views/FunderMatchView.tsx#L239-L254",
           "version": "repo-lines-v1:sha256:1670a5eb4246c397e8976cc811d7543de071164e5510c4a1133bdd17e91e608b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzYmYxODIxZDQ5NzY1OTFjOGRmMmY4MjFlNjk5ODYwNmQxOWY5N2VlOWFjYzY1NDYyN2M4Yjc4MjRjY2NhZmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwYjQ1MTQ3ZTk5YzllNjUyYmU4Zjc5YmMzZjc0NWZiODMwODMzOGEwNDE1YTNhMjk1Nzk4YjU5NDMwNjM5MmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE1Njg2ZWJiZWIxZTU1NmNhOTIxMTIyYmEwMTdkMTdmMTdhOTY4MGVjNjk1ZDNmODI1N2FiOTc4MDk5MzYyZDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEyM2JjOWRhNjE4OWVhMGI4ODU2MTQzNDkyNDJjNTY4ZDE0NWFhMDRkMGNiZjkxZjAwMTY5YTdmNzNhODRlM2MifQ"
@@ -371,6 +375,10 @@
         {
           "resource": "repo://frontend/features/ask/views/funder-match/MatchCard.tsx#L26-L77",
           "version": "repo-lines-v1:sha256:cc8f6bb75f1d944fe4b05774243e70ba55c8d7719123a9101d7e32736f13f2e5:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3ODI2MjMwODkxZGM2NGQwNDhlOTRmMTIwZjRlNjUzYzM0ODliMzA3ZjRlOTI3ODRjZWU1MTY3MDAxOTllOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5NGZjMGMxNzNkMWVjM2ZjNTAxZDdkZmE5Mjg1NTAxYzUyN2NmYjQ3MTI1ODNkYTNjYzM2MTgwNTY2YjRiZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQzMWQ2ZDQ3MGI1YzJiMDkxYTMxZGUzNTNhYmE0Zjc5MDIzMjUzYjBkOWE5YzdjNDA2MmM5MzUzNWIyZTA4ZDAifQ"
+        },
+        {
+          "resource": "repo://frontend/features/ask/views/funder-match/MatchRow.tsx#L26-L37",
+          "version": "repo-lines-v1:sha256:04c1cb00c845a75c1ec2457a7f67776ba0c081d7771ce2f7f6fcae1235a9d3ee:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2ZDI3M2NkZTVhZmQyNTYxN2E5MWM5MjYxYjI2NzBiNTRlZDE4NDM0YzU3NjE1ZWFhMzI3Nzc2ZTAwMzg2NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFmOWY1ZTU3MzFlYjNhMzU3NWY1MmRkNWU3ZGIwMzQxZTc0MWE2MzJmMTM5YzIxZjBjMzk0MGM2Njk0NzU4MzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUwMGE2YzhjNThkZGE3MTYwZDM2ZTk1ZWM2N2IyZGZmN2U1YzRjNWViMDk1MzExNzA1MTVjOTBhMzViZTkwNWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg2NWQ2ODMwOGJiOGI2NjI2ZThmOGViNmRkZjM2NmYwYjJjZGU3NDE4NWE1MDEyNGY5YjE2NjVhYWU3OGI4OTcifQ"
         }
       ]
     },
@@ -383,7 +391,7 @@
           "version": "repo-lines-v1:sha256:a1fbd266b9de4f239e214340fc2d801f132db020f68c3beb5711e7a7d806ae87:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0OWY0NjRiMzU1ZThmOTIxMGFiOGQ4OTkyMGU0NGVjYjdkODA2OTQ5YzJhMjJlNmRkNmZlYjlkNWM2MmU2ZGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdiODVkMWNhN2Y3NDcxZDNiNGM1ZDg4NzI3MmUyZDlmYWYzNzM1NTQ3N2ZhMzg3NTNlZDA1OTBmNTkzMmNhYTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY3ZWY1MTgwMDU3NWVjOTIxNWEwNjlhNTY3YWE2NjZlYmY4MTBlNTlkMTlkOTQ4MDg0YzRhYWU2OTlhNjA0ZTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFiY2U5MjQ0Njg3MmRiYzBkNWJlNjcwNTFiMzVlZWI0NDc0MjNlMjlkNWJmZDg2NGQ2NTMwZTBmOTcxNWE4MTMifQ"
         },
         {
-          "resource": "repo://docs/CHANGELOG.md#L189-L189",
+          "resource": "repo://docs/CHANGELOG.md#L215-L215",
           "version": "repo-lines-v1:sha256:fe7078accd857bec8bdfb05db9e0ac4803fb435f663f87e199d861778873448c:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmU3MDc4YWNjZDg1N2JlYzhiZGZiMDVkYjllMGFjNDgwM2ZiNDM1ZjY2M2Y4N2UxOTlkODYxNzc4ODczNDQ4YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmU3MDc4YWNjZDg1N2JlYzhiZGZiMDVkYjllMGFjNDgwM2ZiNDM1ZjY2M2Y4N2UxOTlkODYxNzc4ODczNDQ4YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjFhNWM0YWEwYWUwZGY2YTA4NDY3YjVkOTMzMmU5ZWM3MTM5ZGE2ZTI5MGQ4MmU4MGYyNzg1MWE4MDgzZmI2ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjVhOGI1YzNjNDk0ZWViZmMzYzkxZjViNDllNWZhMzY1MTVmMTk3NWEzOTBkYjJkZTBmODEwNWQzYjkwOWM4OCJ9"
         },
         {
@@ -435,8 +443,8 @@
           "version": "repo-lines-v1:sha256:41f4037e91a04df46c5fa9be576f12c18e28e2984330df7efffec44b79092928:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI0YzhiZWE0NDZmMWE5NjA0MjdhNWYzODM3YTE0ZjEwZmNhYTU3MDM1ZTEyOWIxMjJjYjc1Zjc5YTYzOGIxNmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3MmY5Njk1Yzc0NjdjNzQ3NzNjOWNlN2ZjNDI5YzVkMGQwZTQ4N2YzYzUxZDE1ZDY2NjhhM2QyNDA3MmJiOTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJhMjU3MTM0MGI1YTE0YmFhZTdjOTk2MGQ3ZjMwMzExODJiOWMwMGM0MWQ5MTI2NTk3M2MwYWMzMWFjODQ5MTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA0Y2JhZmI2MjE2YzYxYTFjMGY3NzA3NTA4NGZlZDA5NzY2NGRiOGQ2MzM5ZTljZjFjNzA1MmEyMjhhZjRiYjYifQ"
         },
         {
-          "resource": "repo://backend/app/proposals/readers.py#L155-L176",
-          "version": "repo-lines-v1:sha256:17b414f0b23eb467932970f013a510218817ec65cdc3dfc5e987797f6eacc16d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAzNTA3MTFhZmM1NTkzNjk3MTc0ZDU1MzAxNTE5NDBkNjkwOGRlZmI5Mzc1ZTA4YjJhYTUxMDMxMDYxNTA4MjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNGNhNGY4YmVmYjQzZmIxNzUyOTdkZDA1Y2I3MjA0NTBlYjliN2JiNmM0ZDlmYmFmMTg1ZmIxZWMzNWY3OWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5ZDFlNTBkMmU1M2MyODFlMzIwMTczMjRkZjQ0NDQwYzI4ZGRjODE3YWEzNjZmZGNiNzBlMzFiYTQxZTQ5YTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkMzVhNzdjZmQ3YzBlM2M2NWZjMmUyNjZiZjQ1NzdlNDkyYmNiMGNlNTY2ZTRmOWQ0MjFkMDU1MDc5MThkYjcifQ"
+          "resource": "repo://backend/app/proposals/readers.py#L146-L176",
+          "version": "repo-lines-v1:sha256:4a279f8e864a96d8be9903ec73cf73119f407f6eac417253dba28094dd024856:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3MTZjYmM0YjNkYTcxNTMzYzgyOTQyNTQ4ZGRkODQxNTM5MTIyMGYyZDU5ZjdhZTFmN2ZhN2FiZjI4NWUxMzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNGNhNGY4YmVmYjQzZmIxNzUyOTdkZDA1Y2I3MjA0NTBlYjliN2JiNmM0ZDlmYmFmMTg1ZmIxZWMzNWY3OWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZkMTc0NWIwN2U5ZWUwZjE1MGZjMzE3MzQxOTFjYTZkM2EyZWRkY2RiNDYwZDE5NDY0ZDk0ZDYzOWYwZTI5NjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkMzVhNzdjZmQ3YzBlM2M2NWZjMmUyNjZiZjQ1NzdlNDkyYmNiMGNlNTY2ZTRmOWQ0MjFkMDU1MDc5MThkYjcifQ"
         },
         {
           "resource": "repo://backend/app/proposals/readers.py#L63-L119",
@@ -653,6 +661,6 @@
   ],
   "verification": {
     "by": "openwiki/0.7.2",
-    "at": "2026-11-30T16:33:31.550Z"
+    "at": "2026-12-04T09:10:24.969Z"
   }
 }

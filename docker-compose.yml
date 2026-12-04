@@ -70,6 +70,7 @@ services:
       SOURCE_CHECK_GAP_MODEL: ${SOURCE_CHECK_GAP_MODEL:-}
       # Scout's research quality scores in Langfuse; off = disabled.
       RESEARCH_JUDGE_MODEL: ${RESEARCH_JUDGE_MODEL:-}
+      IDENTITY_MODEL: ${IDENTITY_MODEL:-}
       # Research fan-out and the pool it is bounded by. Raise them together.
       MAX_PARALLEL_RESEARCH: ${MAX_PARALLEL_RESEARCH:-}
       DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-}
@@ -81,6 +82,8 @@ services:
       # Hard stops per researcher; empty = the defaults in config.py.
       RESEARCH_PAGE_LIMIT: ${RESEARCH_PAGE_LIMIT:-}
       RESEARCH_MODEL_CALL_LIMIT: ${RESEARCH_MODEL_CALL_LIMIT:-}
+      SCOUT_AUTO_SAVE: ${SCOUT_AUTO_SAVE:-}
+      AUTO_SAVE_FLOOR: ${AUTO_SAVE_FLOOR:-}
       ASK_MODEL_CALL_LIMIT: ${ASK_MODEL_CALL_LIMIT:-}
       FREE_QUESTIONS: ${FREE_QUESTIONS:-}
       # Supabase Storage. Unset = archiving skipped, uploads 503; everything

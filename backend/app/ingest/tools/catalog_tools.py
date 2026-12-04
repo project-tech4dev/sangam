@@ -58,10 +58,10 @@ async def funder_dossier(name: str, entity_kind: str = "funder") -> str:
         return refusal
     entity_table, _, sections = _BY_KIND[entity_kind]
     noun = "funder" if entity_kind == "funder" else "organisation"
-    # Both tables carry these; funder_type and section_135_bound are a funder's
+    # Both tables carry these; funder_type and india_csr are a funder's
     # and org_kind and legal_form are an NGO's, so the head line differs.
     head = (
-        "id, name, slug, registry_status, funder_type, website, parent_id, section_135_bound, cin, aliases, "
+        "id, name, slug, registry_status, funder_type, website, parent_id, india_csr, cin, aliases, "
         "intake_mode, funds_external, typical_duration_months, grant_size_min, grant_size_max"
         if entity_kind == "funder"
         else "id, name, slug, registry_status, org_kind, legal_form, registration_date, cohort, website, "
@@ -438,7 +438,7 @@ async def research_goals(name: str, entity_kind: str, years: str = "", top_up: s
             "\nFields nothing can fill are as useful as fields you fill: say which you looked "
             "for and did not get, and record each with record_findings as a gap: blocked if the source "
             "could not be read, not_stated if it was read and does not say, not_reached if the run "
-            "stopped first. Every field gets a finding or a gap, or the save is refused."
+            "stopped first. A field left with neither is saved as not_reached: you never looked."
         )
         return "\n".join(out)
     except Exception as exc:
@@ -535,7 +535,7 @@ def _changes_next(slug: str, verdict: str | None, changed: list[str], saved: Any
                   opened: int = 0) -> str:
     """What the supervisor does with a free check's decision; it never waits on the person."""
     to_try = len(saved.to_try)
-    top_up = _top_up_task(saved, f"the {to_try} items research_goals will list") if to_try else ""
+    top_up = _top_up_task(saved, f"the {to_try} items research_goals will list") if saved.worth_a_run else ""
     if verdict == decision.NOTHING and unread and not opened:
         return (f"NEXT: none of its {unread} sources could be opened, so nothing was checked and it may be out of "
                 "date: research it in full as usual.")

@@ -26,6 +26,7 @@ from app.agentkit.middleware import AgUiState
 from app.db.checkpointer import thread_bytes
 from app.db.pool import get_pool
 from app.ingest.caller import caller_note, scope
+from app.ingest.catalog.autosave import autosave
 from app.ingest.catalog.save import write_preview
 from app.ingest.reading import run_sources, snapshots
 from app.ingest.research import draft
@@ -432,6 +433,46 @@ class ChosenSources(AgentMiddleware):
         finally:
             if token:
                 run_sources.CURRENT.reset(token)
+
+
+RESEARCHER = "entity-researcher"
+
+
+class AutoSave(AgentMiddleware):
+    """Saves each new organisation as its researcher returns, and adds what happened to the summary.
+    Outside ChosenSources, so it reads the summary after its counts are corrected to what was saved."""
+
+    async def awrap_tool_call(self, request: Any, handler: Callable[[Any], Awaitable[Any]]) -> Any:
+        result = await handler(request)
+        call = request.tool_call
+        if call.get("name") != "task" or (call.get("args") or {}).get("subagent_type") != RESEARCHER:
+            return result
+        try:
+            return await _with_auto_save(result)
+        except Exception:  # research is already saved; Review still offers it
+            logger.exception("automatic save failed")
+            return result
+
+
+async def _with_auto_save(result: Any) -> Any:
+    if not isinstance(result, Command) or not isinstance(result.update, dict):
+        return result
+    messages = list(result.update.get("messages") or [])
+    if not messages or not isinstance(messages[-1], ToolMessage):
+        return result
+    try:
+        summary = json.loads(messages[-1].content)
+    except (TypeError, ValueError):
+        return result
+    if not isinstance(summary, dict) or not summary.get("slug") or summary.get("saved") is not True:
+        return result
+    outcome = await autosave(summary["slug"], scope())
+    if outcome is None:
+        return result
+    summary["auto_save"] = {"outcome": outcome.outcome, "reason": outcome.reason, "note": outcome.line()}
+    messages[-1] = messages[-1].model_copy(update={"content": json.dumps(summary)})
+    return Command(graph=result.graph, update={**result.update, "messages": messages}, resume=result.resume,
+                   goto=result.goto)
 
 
 class RunSources(AgentMiddleware):

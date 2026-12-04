@@ -18,9 +18,8 @@ AUDIT_DOC_TYPES = frozenset({"audited_financials", "audit_report", "financial_st
 HELD = frozenset({"registered", "provisional"})
 LAPSED = frozenset({"cancelled", "expired", "suspended", "surrendered"})
 INDIA = "India"
-# CSR money routed through a company's foundation still needs a CSR-1 registered implementer.
-SECTION_135_TYPES = frozenset({"csr_company", "csr_foundation"})
-UNTYPED = frozenset({None, "", "other"})
+# Types whose money may be Section 135 CSR without a recorded answer; any other type with NULL india_csr is not asked.
+CSR_POSSIBLE = frozenset({"csr_company", "csr_foundation", "other", "", None})
 # Relief, administration and unlabelled spend land here, so sharing it says nothing about fit.
 CATCH_ALL_DOMAIN = "domain-others"
 # check key -> (label, what to do about it)
@@ -112,7 +111,7 @@ class FunderProfile:
     id: int
     name: str
     funder_type: str | None
-    section_135_bound: bool | None
+    india_csr: bool | None
     grant_size_min: Decimal | None = None
     grant_size_max: Decimal | None = None
     location_ids: set[int] = field(default_factory=set)
@@ -341,12 +340,15 @@ def checks(org: OrgProfile, funder: FunderProfile, *, today: date) -> tuple[list
     states = {"12a": _credential("12a", org, today), "80g": _credential("80g", org, today), "audits": _audits(org)}
     not_judged = [f"The funder's own bar (document {doc_id}) [funder:{funder.id}]: {text}"
                   for doc_id, text in funder.bars]
-    if funder.funder_type in SECTION_135_TYPES or funder.section_135_bound:
+    # CSR-1 follows the money, not the type: a foreign company's foundation is typed csr_foundation too.
+    if funder.india_csr:
         states["csr1"] = _credential("csr1", org, today)
-    elif funder.funder_type in UNTYPED and funder.section_135_bound is None:
-        not_judged.append("CSR Form 1: the funder's type is not recorded, so whether Section 135 applies is unknown.")
+    elif funder.india_csr is None and funder.funder_type in CSR_POSSIBLE:
+        not_judged.append("CSR Form 1: whether this funder's money counts as Indian CSR isn't recorded.")
     if funder.money_origin in ("foreign", "mixed"):
         states["fcra"] = _credential("fcra", org, today)
+    elif funder.money_origin in (None, "unknown"):
+        not_judged.append("FCRA: whether this funder's money is foreign isn't recorded.")
     found = [Check(key=k, label=ITEMS[k][0], state=state, note=note, action=None if state == "held" else ITEMS[k][1])
              for k, (state, note) in states.items()]
     return found, not_judged

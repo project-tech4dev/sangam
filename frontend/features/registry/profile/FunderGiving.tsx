@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { ListMore } from "@/components/ui";
-import type { CsrYear, EntityRef, PartnerGroupPage, ProgramNode, SpendLine } from "@/lib/api";
+import type {
+  CsrYear, EntityRef, Filing, IndiaMoneyYear, PartnerGroupPage, ProgramNode, ProjectCounts, ProjectLine, SpendLine,
+} from "@/lib/api";
+import { formatMoney } from "@/lib/format";
+import { countryName, FunderCountries, FunderIndiaMoney, FunderProjects } from "./FunderIndiaMoney";
 import { distinctLines, usePartnerGroups } from "./partnerGroups";
 import { Card, Empty, inr, PTag, shortSource, SourceLink } from "./shared";
 
@@ -26,6 +30,9 @@ export function spendRows(spend: SpendLine[]): SpendRow[] {
   return rows;
 }
 
+const cell = (line?: SpendLine) =>
+  line?.amount != null ? formatMoney(Number(line.amount), line.amount_original, line.currency) : inr(null);
+
 /* Spend by programme component and year; the programme's own total, when its components are listed, is the last row. */
 function SpendTable({ spend, programs }: { spend: SpendLine[]; programs: ProgramNode[] }) {
   const years = [...new Set(spend.map((s) => s.fiscal_year))].sort();
@@ -45,7 +52,7 @@ function SpendTable({ spend, programs }: { spend: SpendLine[]; programs: Program
             {ordered.map((row) => (
               <tr key={`${row.key}-${row.label}`} className={row === total ? "profile-total" : undefined}>
                 <td>{row === total ? "Total" : row.label}</td>
-                {years.map((y) => <td key={y} className="profile-num">{inr(row.cells.get(y)?.amount ?? null)}</td>)}
+                {years.map((y) => <td key={y} className="profile-num">{cell(row.cells.get(y))}</td>)}
               </tr>
             ))}
           </tbody>
@@ -59,20 +66,30 @@ function SpendTable({ spend, programs }: { spend: SpendLine[]; programs: Program
 }
 
 export function FunderGiving({
-  slug, spend, csrYears, partners, programs, parent,
+  slug, spend, csrYears, partners, programs, parent, indiaCsr = null, indiaMoney = [], filings = [], projects = [],
+  projectCounts = { projects: 0, counted: 0, loans: 0, untyped: 0, share_unknown: 0 },
 }: {
   slug: string; spend: SpendLine[]; csrYears: CsrYear[]; partners: PartnerGroupPage;
-  programs: ProgramNode[]; parent: EntityRef | null;
+  programs: ProgramNode[]; parent: EntityRef | null; indiaCsr?: boolean | null;
+  indiaMoney?: IndiaMoneyYear[]; filings?: Filing[];
+  projects?: ProjectLine[]; projectCounts?: ProjectCounts;
 }) {
   const { groups, busy, more } = usePartnerGroups(partners, `/api/funders/${slug}/partners`);
 
   return (
     <div className="profile-tab">
-      <Card kicker="The foundation's own spend, by programme component">
-        {spend.length === 0 ? <Empty>No programme spend recorded yet.</Empty> : <SpendTable spend={spend} programs={programs} />}
-      </Card>
+      {(indiaMoney.length > 0 || filings.length > 0) && <FunderIndiaMoney money={indiaMoney} filings={filings} />}
+      <FunderCountries filings={filings} />
+      <FunderProjects projects={projects} counts={projectCounts} />
 
-      <Card kicker={parent ? `CSR by year · ${parent.name}, the statutory filer` : "CSR by year"}>
+      {/* A funder known not to be under India's CSR law files no CSR, so an empty card would only look like a gap. */}
+      {(spend.length > 0 || indiaCsr !== false) && (
+        <Card kicker="The foundation's own spend, by programme component">
+          {spend.length === 0 ? <Empty>No programme spend recorded yet.</Empty> : <SpendTable spend={spend} programs={programs} />}
+        </Card>
+      )}
+
+      {(csrYears.length > 0 || indiaCsr !== false) && <Card kicker={parent ? `CSR by year · ${parent.name}, the statutory filer` : "CSR by year"}>
         {csrYears.length === 0 ? <Empty>No CSR filings recorded yet.</Empty> : (
           <div className="profile-table-wrap">
             <table className="profile-table">
@@ -93,7 +110,7 @@ export function FunderGiving({
             </table>
           </div>
         )}
-      </Card>
+      </Card>}
 
       <Card
         kicker={`Partners · ${partners.total}`}
@@ -117,7 +134,9 @@ export function FunderGiving({
               {distinctLines(g).map((line) => (
                 <div key={line.id} className="profile-row profile-metric">
                   <PTag>{line.fy_is_dated ? line.fiscal_year : "undated"}</PTag>
-                  {line.amount != null && <span className="muted">{inr(line.amount)}</span>}
+                  {line.recipient_country && line.recipient_country !== "IN" && <PTag>{countryName(line.recipient_country)}</PTag>}
+                  {line.duplicate_of != null && <PTag>repeats a filed grant · not counted</PTag>}
+                  {line.amount != null && <span className="muted">{formatMoney(Number(line.amount), line.amount_original, line.currency)}</span>}
                   {(line.project_name || line.program_name) && (
                     <span className="muted profile-sm">{line.project_name ?? line.program_name}</span>
                   )}

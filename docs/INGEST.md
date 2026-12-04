@@ -109,6 +109,14 @@ Media & Signals news pull (`app/ingest/news/`), run only when named. It writes t
 every record to `ingest_run_items`. India CSR and GDELT are parked: their code is gone, and asking for
 either records a refused row with the reason (`runner.PARKED`).
 
+**A bulk load** sits beside both: `make foreign-load` (`app/ingest/bulk/`) reads two downloaded folders
+that stay outside the repo. IATI projects become `funder_activity` spend lines (`source_key`
+`iati_d_portal`, one per project, its lifetime total under the year it started) for about 155 funders
+found by `resolve_funder` or added as placeholders; the IRS 990-PF index refills `us_foundations`, a
+lookup by EIN. It uses the matcher but not the writer: a first pass writes a match list for a person to
+check, and only `APPLY=1` writes, in one transaction. Plan and decisions:
+`docs/features/2026-12-01-iati-and-irs-bulk-load.md`.
+
 ## Sources: access rules are config, not comments
 
 Every source carries the rule that governs it and the evidence for that rule — `access_rule`,
@@ -298,6 +306,13 @@ the run: the two kinds get different tables, and an NGO aimed at the funder tabl
 an identifier enum with no 12A, no 80G and no FCRA. A wrong *entity* is a STOP; a wrong
 *kind* is just a different goal list.
 
+The same search gives a funder's type and country, which pick its list of where to look in
+`funder-intake-research` (#492): Indian CSR, US foundations (IRS 990-PF first), UK and European
+foundations (the national charity register first), bilateral donors (the agency's own project data),
+Indian family foundations, government schemes and HNIs. Each list runs filed records, then the funder's
+own publications, then aggregators as leads only. The supervisor names the type and country in the task
+when it already knows them.
+
 **1. `research_goals(name, entity_kind, years)`** — the first call after that. `entity_kind`
 is required and `'unknown'` is refused: it stays a save-time value for `not_found` and
 `wrong_entity` rows, where it is true, and is never a research target. The tool derives what to
@@ -436,11 +451,21 @@ path, and `to_inr()` reads the same table for findings that have been through js
 
 The column contract everywhere is INR. ₹1 crore = 10,000,000.
 
+A foreign amount carries its `currency` (USD, GBP, EUR, JPY, or any currency the ECB quotes) and
+`unit: as_printed`, the full number.
+`.inr` and `to_inr()` return None for it, so it can never pass as rupees. Grant, spend and programme
+lines convert it at the fiscal year's RBI average (`core/fx.py`, RBI Handbook Table 133), or for another
+currency RBI's euro average over ECB's fiscal-year mean per euro (`core/fx_ecb.py`), into `amount`,
+and keep `amount_original`, `currency` and the rate (in `notes`) beside it. With no rate for the year,
+and on every other concept, the figure is held with its reason.
+
 ## Fiscal years
 
 `FY2024-25`, enforced by a CHECK on five tables and by the finding models. "FY 2025" in Indian CSR
 reporting means FY2024-25; an ambiguous year returns nothing rather than a guess. Never mix years
 in one record — recurrence across years is the signal, and collapsing them destroys it.
+A foreign report's calendar or tax year is written `CY2024`/`TY2024` and filed as FY2024-25 (#492's
+rule); the year as printed goes to `as_of`. A bare "2024" is still refused.
 
 ## What a run produces
 

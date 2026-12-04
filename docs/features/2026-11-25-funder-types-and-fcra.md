@@ -1,6 +1,7 @@
 # Funder types, India CSR money and FCRA in Funder Match
 
 *2026-11-25 · Draft v1 · issue #324 and its comment · no earlier plan on this subject*
+*2026-11-26 · M1 merged (#493). M2 detailed below: undo log in 0065, and Pitch shows CSR-1 when `india_csr` is unknown.*
 
 ## 1. Goal
 
@@ -142,6 +143,8 @@ The reclassification list (shared database, 2026-11-25). Every row is for review
 - `ALTER TABLE funders RENAME COLUMN section_135_bound TO india_csr`.
 - Backfill on `funder_type IN ('csr_company','csr_foundation')`: NULL → true; false → NULL (re-check, as decided). Today that turns Reliance Foundation and SBI Foundation from false to NULL, so their matches say "Not judged" until someone records a source.
 - RLS: policies name columns only through `SELECT` grants; the rename carries them. `test_agent_rls.py` confirms `authenticated` can still read the column.
+- **The undo log too**, as 0064 does: every `catalog_writes` row for `funders` renames the key in `old_row` and `new_row`, then gets the same backfill when its `funder_type` is corporate. Without it undo compares a live row holding `india_csr` with a logged one holding `section_135_bound`, and refuses every Import save made before 0065.
+- `funder_activity.section_135_applicable` stays: it is a fact about one grant, not about the funder.
 
 **`0066` (M4) is not needed**: the FCRA rule reads `money_origin` from 0064 and `org_identifiers` rows that already exist (11 `fcra` rows registered on the shared database).
 
@@ -167,7 +170,11 @@ A security decision: these are columns on a table both agents already read, so n
 
 ### Pitch step 1 (`proposals/gates.py`)
 
-`build(detail, india_csr, money_origin)`. CSR-1 shows when `india_csr` is true; FCRA (M4) when `money_origin == 'foreign'`, with `REQUIREMENTS["fcra"] = ("FCRA registration", "Registered under FCRA to receive foreign contributions")`. Whether FCRA is `hard` (a No stops the proposal) is an open question below.
+`build(detail, india_csr, money_origin)`. CSR-1 shows when `india_csr` is true, as a `hard` requirement. When it is NULL, CSR-1 still shows but not `hard`, with "Whether Section 135 applies to this funder isn't recorded" (decided 2026-11-26).
+
+> **Example:** Reliance Foundation's flag goes from false to NULL in 0065. Its proposal still asks about CSR-1, and a No does not stop it; for TCS (`true`) a No does.
+
+FCRA (M4) when `money_origin == 'foreign'`, with `REQUIREMENTS["fcra"] = ("FCRA registration", "Registered under FCRA to receive foreign contributions")`. Whether FCRA is `hard` (a No stops the proposal) is an open question below.
 
 ### REST
 
@@ -239,8 +246,18 @@ Stacked PRs, one per milestone; stop for review after each. Each frontend milest
 #### Milestone 2: `india_csr` and CSR-1 on it alone
 - **Deliverable**: CSR-1 follows `india_csr`; NULL shows "Not judged"; the profile row reads "India CSR funder · Yes / No".
 - **Touches**: db, backend (matching, gates, repositories, schemas, routes, Import), frontend (`FunderMandate`, types), design system.
-- **Key tasks**: [ ] `0065_india_csr.sql` with the backfill [ ] every reference renamed, `section_135` param renamed [ ] delete `SECTION_135_TYPES`, `UNTYPED` [ ] skill and prompt wording [ ] design system sync for the profile row
-- **Acceptance criteria**: `pytest -k "eligibility or gates or promote"`; `git grep section_135_bound -- backend/app frontend seed` returns only the promote reader for old briefs.
+- **Key tasks**:
+  - [ ] `0065_india_csr.sql`: rename, backfill, the same change on every logged `catalog_writes` funder row
+  - [ ] matching: `rules.py` (delete `SECTION_135_TYPES`, `UNTYPED`), `repositories/matching.py`
+  - [ ] Pitch: `gates.py` (unknown → CSR-1 not `hard`), `routes/proposals.py`, `repositories/proposals.py`
+  - [ ] REST: `?india_csr=` in `routes/funders.py` and `repositories/funders.py`; `schemas/funders.py`, `schemas/profiles.py`, `repositories/profile_facts.py`
+  - [ ] Import: `rows.py`, `writer_funder.py`, `catalog_tools.py`, `IdentityFinding`; `promote_records.py` still reads `section_135_bound` from old briefs; SKILL.md row and `entity_researcher.md` wording
+  - [ ] Ask: the `catalog.py` column and its note
+  - [ ] frontend: `types.ts`, `FunderMandate.tsx` ("India CSR funder · Yes / No"), fixtures; design system sync for the profile row
+  - [ ] seed: `funders.json` key, `seed.py`, `graph_seed.py` sentence
+  - [ ] ARCHITECTURE.md CSR-1 rule, `FUNDER_TYPES.md`, CHANGELOG
+- **Tests**: CSR-1 for true, false and NULL in `eligibility` and in `gates.build`; the backfill and the undo-log rewrite in `test_migration_integrity.py`; undo of a funder save logged before 0065; an old brief with `section_135_bound` promotes into `india_csr`; `?india_csr=` filter; the profile row.
+- **Acceptance criteria**: `cd backend && pytest && pytest -m integration`; `cd frontend && npm test && npm run build`; `make migrate` on the `sangam_324` clone, then a funder match shows "Not judged" for CSR-1 on a corporate funder with NULL; `git grep section_135_bound -- backend/app frontend seed` returns only the promote reader for old briefs.
 
 #### Milestone 3: one label map, neutral labels, group and origin filters
 - **Deliverable**: one type label everywhere; "Corporate" replaces "CSR" in labels and filters; Registry and Funder Match filter by group and by Foreign / Domestic.

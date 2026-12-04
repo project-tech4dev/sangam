@@ -76,7 +76,7 @@ def api(client_for):
 
 
 def test_new_work_carries_the_match_and_the_funders_form():
-    match = {"id": 5, "score": 62, "run_at": NOW, "funder_type": "csr_company", "section_135_bound": False,
+    match = {"id": 5, "score": 62, "run_at": NOW, "funder_type": "csr_company", "india_csr": True,
              "detail": {"criteria": [], "not_judged": []}}
     form = {"id": 40, "source_url": "https://tata.example/form.pdf", "fetched_at": NOW}
     work = route.new_work(match, form, "Jan Sahas")
@@ -138,7 +138,7 @@ async def test_create_starts_step_one_from_the_saved_match(api, monkeypatch):
         return {"id": 7, "name": "Jan Sahas", "may_read": True, "may_run": True}
 
     async def match_for(pool, org_id, funder_id):
-        return {"id": 5, "score": 62, "run_at": NOW, "funder_type": "trust", "section_135_bound": None,
+        return {"id": 5, "score": 62, "run_at": NOW, "funder_type": "csr_company", "india_csr": False,
                 "detail": {"criteria": [], "not_judged": []}}
 
     async def funder_form(pool, funder_id):
@@ -156,7 +156,7 @@ async def test_create_starts_step_one_from_the_saved_match(api, monkeypatch):
         r = await c.post("/api/proposals", json={"org": "jan-sahas", "funder_id": 3, "title": "  Water  "})
     assert r.status_code == 201 and r.json() == {"id": 99}
     assert created["title"] == "Water" and created["org_id"] == 7
-    assert created["summary"]["gates_total"] == 3  # no CSR-1 for a trust
+    assert created["summary"]["gates_total"] == 3  # no CSR-1: the money is not Indian CSR
 
 
 async def test_get_returns_the_work_sections_tabs_and_the_callers_own_thread(api, held):

@@ -94,10 +94,10 @@ sources:
     resource: repo://frontend/features/ask/views/proposals/FactList.tsx
   - id: openwiki-source-d953d84f5b5f8a6eb807001c
     resource: repo://frontend/features/ask/views/proposals/steps.ts
-generated: { by: "openwiki/0.7.2", at: "2026-11-30T16:33:31.550Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-11-30T16:33:31.550Z
+    at: 2026-12-04T09:10:24.969Z
 ---
 
 # Proposal Copilot (Sangam Pitch)
@@ -149,7 +149,7 @@ Migration 0048 also opens `documents_insert` to any role in the org (and staff) 
 
 ## Storage: `proposals.work`
 
-`work` is jsonb, `NOT NULL DEFAULT '{}'`, beside a `summary` jsonb. `new_work` builds the first `work` from the saved Funder Match run: stage 1, requirements, `earlier_phase`, the match id and score, the funder's newest `proposal_template` document if Sangam holds one, the default writing style, and empty `gates`, `sections`, `facts`, `questions`, `log` and `versions`. A proposal needs a saved match run: starting one without it is a 409. Starting is for the org's admins and stewards (403 otherwise). The list endpoint never reads `work`, only `summary`. `GET /{id}` recomputes `summary`, so a proposal saved before a summary field existed still shows it.
+`work` is jsonb, `NOT NULL DEFAULT '{}'`, beside a `summary` jsonb. `new_work` builds the first `work` from the saved Funder Match run: `rubric_version`, stage 1, requirements and their `requirement_cites`, `earlier_phase`, the match id, score and run time, the funder's newest `proposal_template` document if Sangam holds one, the default writing style, and empty `gates`, `sections`, `facts`, `questions`, `conflicts`, `log` and `versions`. A proposal needs a saved match run (this funder in the org's latest run): starting one without it is a 409. Starting is for the org's admins and stewards (403 otherwise). The list endpoint does not load `work`: it returns `summary` and takes only the match score out of `work` (as `fit_score`). `GET /{id}` recomputes `summary`, so a proposal saved before a summary field existed still shows it.
 
 Main keys: `stage`, `requirements`, `gates`, `template` (with `outline` once the form is read), `skipped_template`, `sources` (ticked document ids), `style`, `sections.<code>` (`text`, `rev`, `done`, `score`, `missing`, `untraced`, `needs_rewrite`), `facts.<kN>`, `questions.<qN>`, `readers` (with `readers.public.brief` and its `slices`), `research_asks.<aN>`, `polished`, `versions`, `log`.
 
@@ -218,7 +218,7 @@ Writing tools also refuse early: `steps.too_early` allows `add_facts` and `read_
 
 ## Step 1: requirements from the match
 
-`gates.build` reads the saved Funder Match detail (pure; the caller loads it). It produces a requirement for 12A, 80G and audited accounts, plus CSR Form 1 for Section 135 funders (a funder type in `SECTION_135_TYPES`, or one the caller flags as bound) and FCRA registration when the match carries an `fcra` check (the match checks it only for foreign or mixed money). CSR Form 1 and FCRA are the two hard requirements (`HARD`), because each is law for its money; a No on either stops step 1. The rest are soft. It also adds one soft "funder's own requirement" per `not_judged` line starting "The funder's own bar". `earlier_phase` comes from the match's relationship points and adds section F4. The person answers on screen. The agent explains but never answers for them.
+`gates.build` reads the saved Funder Match detail (pure; the caller loads it). It produces a requirement for 12A, 80G and audited accounts, plus CSR Form 1 when the funder is bound by Section 135 (`india_csr` true, or unknown for a funder type where CSR is possible) and FCRA registration when the match carries an `fcra` check (foreign or mixed money). Both are law for their money, so they are the hard requirements, but CSR Form 1 is hard only when `india_csr` is known to be true: with it unknown, Sangam asks and a No does not stop the proposal. It also adds one soft "funder's own requirement" per `not_judged` line starting "The funder's own bar". `earlier_phase` comes from the match's relationship points and adds section F4. The eligibility criterion's citations are kept as `requirement_cites`. The person answers on screen. The agent explains but never answers for them.
 
 ## Facts
 
@@ -278,7 +278,7 @@ Secondary research (the old "public research", now its own card in step 3, Make 
 - **Quote must be on a page it read.** `PublicGuard` keeps the text of every `read_page` result (and of PDFs from `fetch_document` plus `read_document_pages`) in the run's `PublicRun.pages`, keyed by `page_key` (no scheme, `www.` or trailing slash), and records the hosts it could not open. `add_facts` then applies `facts.off_page` against that text.
 - **Steering.** A research ask is recorded in `work.research_asks` (`kind` of `deeper`, `chat` or `plan`, with `focus`, `sites`, `status`). Focus items that name the org, a partner or a person are dropped (`research.focus`); sites are reduced to hosts; the run gets a Focus block and a list of what is already found, never the person's own text or files. `GET /research/angles` is for "Research deeper": once A2 and A3 are marked done (409 otherwise) the utility model reads the case, citations taken out, into up to eight angles, every `[Add: …]` gap first; the person edits them before searching. A model failure is 502.
 - **Start fresh or delete.** `DELETE /research` is refused with 409 while a search runs. `research.reset` removes the run, the asks and every public fact that no section text cites, no other fact derives from and no correction replaced, so a new search can find them again. It is applied with `via="reset"`.
-- **Prompts.** `prompts/public_supervisor.md` and `prompts/public_researcher.md` ask for the problem measured at district, state and India level, why this place, government schemes, SDGs and what worked elsewhere, and say to add a fact only when a page it read states it and never to draft proposal text.
+- **Prompts.** `prompts/public_supervisor.md` and `prompts/public_researcher.md` ask for the problem measured at region, state, India and global level, why this place, government schemes, SDGs and impact evidence (studies of similar work that measured change), each fact given one of the five topics, and say to add a fact only when a page it read states it and never to draft proposal text.
 
 The results are amber web facts; the person confirms or drops them like any other. The changelog marks several of these changes "unmerged", although the code is in the repository.
 

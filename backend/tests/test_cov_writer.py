@@ -23,7 +23,7 @@ DOC = {"source_type": "org_document", "evidence_tier": "evidenced"}
 
 def rec(**fields) -> SimpleNamespace:
     base = {"source_url": "https://w.example.org/r", "source_name": "report", "fetched_at": NOW, "as_of": None,
-            "content_hash": "h", "extractor_version": "test", "notes": None}
+            "content_hash": "h", "extractor_version": "test", "notes": None, "amount_original": None, "currency": None}
     return SimpleNamespace(**(base | fields))
 
 
@@ -80,6 +80,23 @@ async def test_a_newer_csr_year_updates_under_the_gate_and_reports_the_change(db
     assert any(c["table"] == "funder_csr_years" and c["case"] == 2 for c in report["changes"])
     year = await one(db, "SELECT total_spent FROM funder_csr_years WHERE funder_id = %s", fid)
     assert float(year["total_spent"]) == 2e7
+
+
+async def test_research_never_overwrites_an_mca_row_without_asking_and_keeps_its_note(db):
+    t = tag()
+    name = f"Zz Mca Ltd {t}"
+    fid = await funder(db, name)
+    await db.execute("INSERT INTO funder_csr_years (funder_id, fiscal_year, total_spent, notes, as_of) "
+                     "VALUES (%s, 'FY2023-24', 1000, 'MCA load 2026-12-02; replaced total_spent 1 cr', 'FY2022-23')",
+                     (fid,))
+    report = await promote(db, await research(db, name, [
+        finding("identity", "https://x.example.org", name=name),
+        finding("csr_year", "https://x.example.org/r", fiscal_year="FY2023-24", total_spent=money(2)),
+    ]), gate=Gate())
+    assert report["csr_years"] == [{"fiscal_year": "FY2023-24", "status": "asked"}]
+    year = await one(db, "SELECT total_spent, notes FROM funder_csr_years WHERE funder_id = %s", fid)
+    assert float(year["total_spent"]) == 1000
+    assert year["notes"].startswith("MCA load 2026-12-02")
 
 
 async def test_a_plan_over_a_stored_funder_changes_nothing(db):
@@ -238,6 +255,41 @@ async def test_an_ngo_partner_line_never_overwrites_the_funders_amount(db):
     assert sorted(c.column for c in found) == ["amount", "source_url"]
 
 
+def _partner(name: str, amount: float) -> SimpleNamespace:
+    return rec(activity_kind="partner", fiscal_year="FY2023-24", project_name=None, partner_name=name,
+               partner_canonical=None, partner_kind=None, partner_csr1=None, outlay=None, amount=amount,
+               start_date=None, end_date=None, relationship_status=None, notes=None, source_type=None,
+               evidence_tier=None)
+
+
+async def test_a_research_line_says_so_and_never_rewrites_a_filed_grant(db):
+    fid = await funder(db, f"Zz Filer Ltd {tag()}")
+    await db.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name, amount, source_key, "
+                     "external_ref) VALUES (%s, 'partner', 'FY2023-24', 'Zz Filed', 100, 'irs990pf', 'x:1')", (fid,))
+    status, why = await writer_funder.write_partner(db, _partner("Zz Filed", 999.0), fid, program_id=None,
+                                                    document_id=None)
+    assert (status, why) == ("kept", {"reason": "the line is irs990pf's own"})
+    status, _ = await writer_funder.write_partner(db, _partner("Zz Found", 50.0), fid, program_id=None,
+                                                  document_id=None)
+    stored = {r["partner_name"]: (r["source_key"], float(r["amount"])) for r in await rows(
+        db, "SELECT partner_name, source_key, amount FROM funder_activity WHERE funder_id = %s", fid)}
+    assert status == "added" and stored == {"Zz Filed": ("irs990pf", 100.0), "Zz Found": ("research", 50.0)}
+
+
+async def test_a_close_name_never_offers_a_filed_grant_to_be_rewritten(db):
+    fid = await funder(db, f"Zz Close Filer {tag()}")
+    await db.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name, amount, source_key, "
+                     "external_ref) VALUES (%s, 'partner', 'FY2023-24', 'ZZ SANKARA EYE FOUNDATION', 100, "
+                     "'irs990pf', 'x:2')", (fid,))
+    with gated(Gate()) as gate:
+        status, _ = await writer_funder.write_partner(db, _partner("Zz Sankara Eye Foundation", 50.0), fid,
+                                                      program_id=None, document_id=None)
+    stored = {r["partner_name"]: (r["source_key"], float(r["amount"])) for r in await rows(
+        db, "SELECT partner_name, source_key, amount FROM funder_activity WHERE funder_id = %s", fid)}
+    assert status == "added" and not gate.asked()
+    assert stored == {"ZZ SANKARA EYE FOUNDATION": ("irs990pf", 100.0), "Zz Sankara Eye Foundation": ("research", 50.0)}
+
+
 async def test_tags_skip_an_invented_code_and_add_a_real_one_once(db):
     fid = await funder(db, f"Zz Tags Ltd {tag()}")
     tagged = SimpleNamespace(themes=["skilling", "not-a-code"], populations=[], lenses=[], tag_note="n")
@@ -360,3 +412,50 @@ async def test_a_reviewed_type_survives_a_reimport(db):
                           source_name="r", fetched_at=NOW, content_hash="h", extractor_version="v")
     await writer_funder.write_funder(db, record, Match("exact", fid))
     assert (await one(db, "SELECT funder_type FROM funders WHERE id = %s", fid))["funder_type"] == "government"
+
+
+async def test_a_researched_money_origin_updates_the_funder_with_its_source(db):
+    name = f"Zz Oak {tag()}"
+    fid = await funder(db, name)
+    record = FunderRecord(name=name, money_origin="foreign", money_origin_source="https://oak.example.org/about",
+                          source_url="https://x.example.org", source_name="r", fetched_at=NOW, content_hash="h",
+                          extractor_version="v")
+    status, _, changes = await writer_funder.write_funder(db, record, Match("exact", fid))
+    row = await one(db, "SELECT money_origin, profile->>'money_origin_source' AS src FROM funders WHERE id = %s", fid)
+    assert status == "updated" and changes["money_origin"]["new"] == "foreign"
+    assert row == {"money_origin": "foreign", "src": "https://oak.example.org/about"}
+
+
+async def test_a_money_origin_with_no_url_updates_the_value_and_leaves_the_profile(db):
+    name = f"Zz Origin No Url {tag()}"
+    fid = await funder(db, name)
+    record = FunderRecord(name=name, money_origin="domestic", source_url="https://x.example.org", source_name="r",
+                          fetched_at=NOW, content_hash="h", extractor_version="v")
+    await writer_funder.write_funder(db, record, Match("exact", fid))
+    row = await one(db, "SELECT money_origin, profile FROM funders WHERE id = %s", fid)
+    assert row["money_origin"] == "domestic" and "money_origin_source" not in row["profile"]
+
+
+async def test_a_reviewed_money_origin_survives_a_reimport_but_an_unknown_one_is_filled(db):
+    name = f"Zz Reviewed Origin {tag()}"
+    fid = await funder(db, name, money_origin="foreign")
+    await db.execute("""UPDATE funders SET profile = profile || '{"funder_type_reviewed": true}' WHERE id = %s""", (fid,))
+    record = FunderRecord(name=name, money_origin="domestic", source_url="https://x.example.org", source_name="r",
+                          fetched_at=NOW, content_hash="h", extractor_version="v")
+    await writer_funder.write_funder(db, record, Match("exact", fid))
+    assert (await one(db, "SELECT money_origin FROM funders WHERE id = %s", fid))["money_origin"] == "foreign"
+    await db.execute("UPDATE funders SET money_origin = 'unknown' WHERE id = %s", (fid,))
+    await writer_funder.write_funder(db, record, Match("exact", fid))
+    assert (await one(db, "SELECT money_origin FROM funders WHERE id = %s", fid))["money_origin"] == "domestic"
+
+
+async def test_a_conflict_resets_an_unreviewed_money_origin_and_clears_its_source(db):
+    name = f"Zz Origin Conflict {tag()}"
+    fid = await funder(db, name, money_origin="domestic")
+    await db.execute("""UPDATE funders SET profile = profile || '{"money_origin_source": "https://x.example.org"}' WHERE id = %s""", (fid,))
+    record = FunderRecord(name=name, money_origin="unknown", source_url="https://x.example.org", source_name="r",
+                          fetched_at=NOW, content_hash="h", extractor_version="v")
+    status, _, changes = await writer_funder.write_funder(db, record, Match("exact", fid))
+    row = await one(db, "SELECT money_origin, profile FROM funders WHERE id = %s", fid)
+    assert status == "updated" and changes["money_origin"]["new"] == "unknown"
+    assert row["money_origin"] == "unknown" and "money_origin_source" not in row["profile"]

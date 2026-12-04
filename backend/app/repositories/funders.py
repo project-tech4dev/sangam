@@ -40,14 +40,14 @@ LEFT JOIN LATERAL (
 WHERE (%(tag)s::text IS NULL OR EXISTS (
         SELECT 1 FROM funder_tags ft2 JOIN tags tg2 ON tg2.id = ft2.tag_id
         WHERE ft2.funder_id = f.id AND (tg2.slug = %(tag)s OR tg2.label ILIKE %(tag)s)))
-  AND (%(section_135)s::boolean IS NULL OR f.section_135_bound IS NOT DISTINCT FROM %(section_135)s)
+  AND (%(india_csr)s::boolean IS NULL OR f.india_csr IS NOT DISTINCT FROM %(india_csr)s)
 ORDER BY f.name, f.id
 """
 
 
 async def list_funders(pool: AsyncConnectionPool, *, limit: int, offset: int,
-                       tag: str | None = None, section_135: bool | None = None) -> tuple[list[dict], int]:
-    params = {"tag": tag, "section_135": section_135}
+                       tag: str | None = None, india_csr: bool | None = None) -> tuple[list[dict], int]:
+    params = {"tag": tag, "india_csr": india_csr}
     return await fetch_page(pool, LIST_SQL, params, limit=limit, offset=offset)
 
 

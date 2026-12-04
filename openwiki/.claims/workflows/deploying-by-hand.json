@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:aaeff12a1d2126d6774b7f851f249cea1790299cbeeb50239ed59874e7b4a3df",
+  "pageVersion": "sha256:81552a392d03526d7a12b7741b326e80579baf6a8f347b0048b91369f559158d",
   "claims": [
     {
       "id": "claim_d9daf5b01f3647079a608efffbedf03c",
@@ -77,7 +77,7 @@
           "version": "repo-lines-v1:sha256:8a14c8c3512d7cf46b70ca0316c4ab9b53e526d01b3b40f7c88d42e3605c4c80:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTIxZDMwOTI2ODc3ZTA3YTI5Nzk3OTY3ZGRmNDBkMmRiYmY5ZWM1N2M1YmVmMTIzMWE0OTgwN2UyYzc5YjYxMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTJkYTlhNWY5OTc0ZmU5NGVjNzg1ZDc1MWVmMGMyZGQ0NjQ0YzZmYTFiM2FmNjI0NjBkNzY0MDFmODFlZjczYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDc2ZTJmMGU2OWQ1YjJkOTY2MjBhY2Q2YzhlNGU4YTM0OTNkYmQwY2Y2NWQxZjI4NDE0ZThhYWU5Y2ZkZWNhNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmE3MmJkMjc1OTBhZmFmNzY1ZWI0YjcyODQ5NTU1NjA0YWQ0YmQ1NzQyYjMzZjBmZjdjZmZjMTIwMjNmMzA1YyJ9"
         },
         {
-          "resource": "repo://Makefile#L165-L173",
+          "resource": "repo://Makefile#L176-L184",
           "version": "repo-lines-v1:sha256:7d98b676a011ce5ee36fdb1e41fb17658e7b5ba66678fb91daa97c87c398d1de:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmVjMDA5YzVlMmE2NWMwODM4NjA4ODU5NWUyMjJlNjkxMTIxYTM4OWQ3Y2Q3NDY3YTcyZjAwZDE5ZTRlMDE2MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTQxNGQ2MjNjYmNkYzM2OGE2NzkyOGViNjVmNTA2ZjdmOTNlZTlmMDIyNTU2Mjc5ZjBhNjY3NDA3ODc3MDQyZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTJhMDExM2Q3M2M1ZmFlZGE2Zjg4MDgwY2EyM2UwMWQ3YzcyNGJiNmQ1Y2JmZGM0MzM4Njk2YmJiMDJmNDk2MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjU1OWMyZDlkMTM4YTg0NDczZTdiZDcxZTQzZDAyNGViMTg0NGJjN2E3YWJkMGRlN2M0MTRmNzVkMTVlY2RjNSJ9"
         },
         {
@@ -151,30 +151,12 @@
       "statement": "make smoke targets localhost by default and authenticates with Bearer dev, so it is a local-stack check and not a production post-deploy check.",
       "evidence": [
         {
-          "resource": "repo://Makefile#L175-L179",
+          "resource": "repo://Makefile#L186-L190",
           "version": "repo-lines-v1:sha256:32b2daeca56c7ddd989320febd512b50b82da133cc0017843021fe73c3befed4:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWJlZDI0MjhjZDM5NmRkMjhmY2EwNTllMjM0ZDc2N2E3NTM1YmIzMDAwNDRlMGJkY2Q2NWFhODRlZmVlNGI1ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWMxMTgyNzgxYjMzMzQwZWU2Njc2Y2RhYWMzZGJhYzQ0Y2NiMDM4M2VjOTA2MmIzZjFhMWUzZDY0MmU5MjllMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTBmYTA4NTkzNjE4OTBmNGRlNWM2NzE1M2Q1YmI0OGUwMzU5YmVlZWQ5NWVkYWZiOTk0ZTIwMDExNGQ5YmRiZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzZkNzEyNTMwZDIyZTUxNDFlYzZmZWYwMGQ5NjIyOTJjYzFiZTFlNDMzY2E5ZTQzMTY2NTE2NWIyZDlhMjFlYSJ9"
         },
         {
           "resource": "repo://scripts/smoke.sh#L9-L11",
           "version": "repo-lines-v1:sha256:816b3d09e24885049a1b9480ec62f32d55643899bd0f63db702509fcdfdc6c28:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTY5MGYxYTdjZDk2MzAzN2Q1MjExYmY0MGIxNzU0ODc1ODJjM2Y4YTNmMWY4ZmE1ZTQ3NjNlM2ZkNzFhMTM3MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWRhYjcxODMzZGU3ZjcwMjVlY2ZlZWI5N2E4MTRjMjJiZDU5MjUzY2U1YjdlZjVmYTkxYmQyOWVkMmFmMzNhOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjEyMzgyYjcxNjJkZjI2MWE1ZWM3ZjUyNjBmYmQ2YjFjNTRlODcwMjQ1MjA0MGM0Y2E5MGQwMTNjMGI1N2JlNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjYwYTQwNzI5MzkxZjQxNzE4ZTBmZDI3NThkNzBmZDNiM2QxZTBkOGYwMGY3YzNmNTZlZmNlNTZiYjUzYjA1NCJ9"
-        }
-      ]
-    },
-    {
-      "id": "claim_e6a80db39f0f4268b2f80e938f1ba572",
-      "statement": "`make wiki-deploy` is a separate manual deploy, not part of deploy.yml: it exports openwiki/ as a static site into a temp directory named sangam-wiki and runs `vercel deploy --prod --yes --scope team-t4d-projects` on it from the developer's machine, so dispatching the Deploy workflow does not republish the wiki.",
-      "evidence": [
-        {
-          "resource": "repo://.github/workflows/deploy.yml#L22-L86",
-          "version": "repo-lines-v1:sha256:b23d3c90028f729b52ea756d6e6b86726f4f109ab3c6aeaf2c4d21eecc363f34:eyJzZWxlY3RlZExpbmVDb3VudCI6NjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5ZDgwMTU0ZWQ0MmZjNWM3NzliMTMzMTU3OGI1OGI4OWM4MDFlYWNlNzRmMjRjZDQ4ZWI0YTIzNTc5NDBhOTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4M2U3NzY0MzFiMDFlZDk0ZDMwM2I1YmIyYzk1YTFjZTFlZTBkMjhlZTllMjdjMGQyMDQxYWRhMDViNmM3ZjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI2YmE1MmZlN2VlZjZjMjRkYTExYjVhYzAyYjZkNzJhOGFmZTY2MTMxOTExZmY0NTgzZWYxNGNmOTYyYWZkNzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
-        },
-        {
-          "resource": "repo://CLAUDE.md#L65-L65",
-          "version": "repo-lines-v1:sha256:8ea2c1fa7a4fd1ca457b16536f1591ee8914c8837b02e033000f59a229bf6df1:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGVhMmMxZmE3YTRmZDFjYTQ1N2IxNjUzNmYxNTkxZWU4OTE0Yzg4MzdiMDJlMDMzMDAwZjU5YTIyOWJmNmRmMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGVhMmMxZmE3YTRmZDFjYTQ1N2IxNjUzNmYxNTkxZWU4OTE0Yzg4MzdiMDJlMDMzMDAwZjU5YTIyOWJmNmRmMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzI3MjA5MzkxNDg1MWI4NmZjNTc2NzU3NTAxNzRlNTg4Mjg1MDE3YWMzMWYwMmM2YWFkYWFhZDFlNTY3NTk2NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTJkMmY3ZGVlMWI2YjU2Y2NkOWZlNWI3ZWM2ZWQzYmE3NTgwYjFjNzc2ODg0Y2QyMTc1ODA3N2ZkZjVhOWQxYSJ9"
-        },
-        {
-          "resource": "repo://Makefile#L222-L226",
-          "version": "repo-lines-v1:sha256:f0f5da0999dcb41ab15167a9f26e486f55621ac6fd6e558b7c79de1285290fb8:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzg3ZjFiM2ZiZWIyZTI0YzdmMzVmMWE4NDk0ZWIxODAyYzE4NTliNzI5MTIzZGZiZTEzMzRiMjRlMWViMDM1MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTMyZGYzYWEwZjNlMWE4ZjEwNjVjMmVhMjgxNzFlOGFmZTYzZTE5M2QwZjM3NzFiMmM3ODZiNGI1ZmZmZjkwYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGEwOTFmZmVkZTJhMzQzMTBhMjViYTQ1MmVlMWIyNGQyZTZlZDQ1NzJhYTQ3NTRhNzEwMjVlODQyZGZkZDc5NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2VkZjlkNWYxNzkxZDBhZTlhNGM2ZDc5YjZjNTNkM2M0ZGMxMjI0MzA4ODRlMGM0OGIzYjc5ZWRiMzQ0ZjY2ZiJ9"
         }
       ]
     },
@@ -194,7 +176,7 @@
     },
     {
       "id": "claim_f8b5b60395af41988a42cc513238a44c",
-      "statement": "ENV=staging selects the docker-compose.staging.yml overlay, which builds DATABASE_URL from STAGING_DATABASE_URL or the STAGING_DB_* variables in .env (sslmode defaulting to require) and sets it on both the backend and pool-worker services through a shared YAML anchor, with :? guards on host, user and password that fail fast when unset; make up skips its automatic migrate for non-local ENV, so migrating the managed database stays an explicit make migrate ENV=staging.",
+      "statement": "ENV=staging selects the docker-compose.staging.yml overlay, which builds DATABASE_URL for both the backend and pool-worker services from STAGING_DATABASE_URL or the STAGING_DB_* variables in .env (sslmode defaulting to require) with :? guards that fail fast when unset; make up skips its automatic migrate for non-local ENV, so migrating the managed database stays an explicit make migrate ENV=staging.",
       "evidence": [
         {
           "resource": "repo://.env.example#L31-L51",
@@ -212,7 +194,7 @@
     },
     {
       "id": "claim_a6f3dbcd949a425a90b55f9417d40515",
-      "statement": "The backend lifespan also opens the LangGraph checkpointer without running DDL: open_checkpointer raises RuntimeError ('run make migrate') when the database's checkpoint_migrations version differs from CHECKPOINT_VERSION, derived from the installed langgraph's AsyncPostgresSaver.MIGRATIONS, and `make migrate` applies db/migrations/*.sql and then the checkpointer tables, so a langgraph upgrade needs a migrate before deploy even with no new .sql file.",
+      "statement": "The backend lifespan also opens the LangGraph checkpointer without running DDL: open_checkpointer raises RuntimeError ('run make migrate') when the database's checkpoint_migrations version differs from the one the installed langgraph expects, and `make migrate` applies db/migrations/*.sql and then the checkpointer tables, so a langgraph upgrade needs a migrate before deploy even with no new .sql file.",
       "evidence": [
         {
           "resource": "repo://backend/app/core/lifespan.py#L195-L195",
@@ -251,7 +233,7 @@
           "version": "repo-lines-v1:sha256:fc39658e241e3e6e81369d984edd594eca8ae365d054dacfa4eae5b524cb2b6c:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjUxNWM3ZTAxYzE0ZTAzZDc2M2YyMDM2ZjIwOWMxZTNlMjMxNTcyZGU4ZjEyYzdjM2FmZDE5MTNlMmM0NzZlMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2EwNGUwNmQzNTAwM2ZiMGRmNjMwYzEyNWJlM2ZkM2UzNmIxZWE1NmM2OTMwM2ExODFmZjQzZGU4MDViODRiOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmU5NmU1MGFiNDE5OTc4MThlZTJiZTlmMjRkNzE0NTJjMTBlMDUyNGYwY2QzNDMyMjc3YzcyY2RhNzMyOWNkZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDgyYWIzN2I0Yjk0MmZiNmFjNDBhM2UyZDE4N2FlNWIxYWEzOWQ4N2ExYTE5NmJhZTAzMDEyNjU0MWNjODg5YiJ9"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L232-L253",
+          "resource": "repo://backend/app/core/config.py#L244-L265",
           "version": "repo-lines-v1:sha256:28f0d6818afc516b3d6bf1383f6a9935eac99f4c5ba0776bee66d5bd480469e2:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzZDAwY2YyNzA5NjRkNDRhMTNkZmFjODc1MmIwOWZjYzQzNWIwZjE5YjMxNmFiY2Y4MWE3YWE2NGJiMTIyZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3Y2VhMDdhMmExMGE1YzkxOThkYWI1YzQ1YjRhNzYxZjgyMWViYTBiZDg4M2U1YWZhMjgzZTk0OGI2NjEyODciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU2MDliZjE0NjQ4MjFjZDBmOTVjYTI2MGVkOGYwNzQxOGVmOTlhY2Y4YWM2MjYxZDA1MjhhNmM0ZjUyMzY2Y2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5NzBkZWFkNWY0YTU4ZDhhZDYxZGMxMDM1ZGVkN2Q3MzEwY2JkZGJmZTkyOGEwMGU1YzIwY2VlOGZjNTk2NWMifQ"
         },
         {
@@ -286,29 +268,39 @@
     },
     {
       "id": "claim_69e2628db521422ca651de5176f25a2f",
-      "statement": "Settings treats blank environment values as the field default (so cleared Vercel or compose variables fall back to code defaults), and STAGING_DB_* variables are local-tooling-only because the backend reads DATABASE_URL.",
+      "statement": "Settings treats blank environment values for its model and numeric fields as the field default (so cleared Vercel or compose variables fall back to code defaults), and STAGING_DB_* variables are local-tooling-only because the backend reads DATABASE_URL.",
       "evidence": [
         {
           "resource": "repo://.env.example#L34-L51",
           "version": "repo-lines-v1:sha256:f31babc0fc164887a780036b673e72bcd9242771815525367be6be7708b9ae61:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwY2VlNThlNzEzNTcwMmIzZWEwOTgyY2NhZDgxMjQ2YjVmYTViZDU1MzQ2MzMxMzJlN2MxNWZhMWYzY2MyMDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEzY2IyZmFlODU3NmE2NzNjNTNmMzQ2Y2FmNmJiM2I5OWM2YjgzMGM4MGI1YmVmZWIwNjhjZmIwZGI1MDZiNDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc4ODdiOTU3NDkzMmE4Y2ZmYTgzMjA5YzM0YTFjMTIwYjBhY2FjMWI0ZDEyNzlhMjVlMGMxOWZlNjNhYzY5MDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFmM2I1NTA0NWU5ZDg3OTg4MmVlMjE1NjFmYzEzOGQ1YzFiYTllMTYyNjY1ZDg1YzllYTQ2M2E1MWVmMmIxZmIifQ"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L144-L167",
-          "version": "repo-lines-v1:sha256:06017c82e9c63906ed7eb35dac7590d8f71f36d9b3d5455ad829f902fe148dbc:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlZWQyODU4N2U1M2NiOGM1NzgxY2E5ZTllMTIyNmIxMDdkNDE2YTQ1OGNlODliNTM1YjFhYWQzMmVmZGJkODEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3ODE1ZWI2Yjg1YjY5ZDIyMzBhNTJiYTZmZmQ4MTZiZTFmMGViODRmM2YwMWNkZGIxOTIwMWFhODA2YzI2NDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNjYWE4YzA4OGNjOThmZWU5Njk2NDdjNWU5YjcxZDc4ZDg5ZjY5YmNmMWQ5NzVjYjE4YTdlODIzZTBmNjZiZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVkMjk4NzM0NmQzN2QwODQwNmI5Nzk4YjdhYjk2OWVlM2FlNjk1MTcxZDkyOWNkNTBkOGFjYjQzMDc3MDdkMDAifQ"
-        },
-        {
-          "resource": "repo://docs/DEPLOY_AWS.md#L264-L264",
-          "version": "repo-lines-v1:sha256:2d16e992a238a35347dde08beaa52752a4be7eb634e389dc00fa8fa18bf18ce0:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmQxNmU5OTJhMjM4YTM1MzQ3ZGRlMDhiZWFhNTI3NTJhNGJlN2ViNjM0ZTM4OWRjMDBmYThmYTE4YmYxOGNlMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmQxNmU5OTJhMjM4YTM1MzQ3ZGRlMDhiZWFhNTI3NTJhNGJlN2ViNjM0ZTM4OWRjMDBmYThmYTE4YmYxOGNlMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGM5MzIzMmI2M2MzMjY2NzAxMWM5NTYyNzViNGIzNzkwODhhZWNhNzBjNjc5ZDY4ODBkNmEzOGQxNzIxYzYwMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODk0NTIzOWJhNTdmNTE2YmE0ODIxNzEyZTA5YjM2M2JjY2JkNWYxYjE2YmVjNTI4ZjQxODhkMjkyMjQ0NjY5NiJ9"
+          "resource": "repo://backend/app/core/config.py#L151-L175",
+          "version": "repo-lines-v1:sha256:189038a11f4233d7ccd38d47ce7a97029fc3ec8124f292afb3b2fe490ae3ecf4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlZWQyODU4N2U1M2NiOGM1NzgxY2E5ZTllMTIyNmIxMDdkNDE2YTQ1OGNlODliNTM1YjFhYWQzMmVmZGJkODEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3ODE1ZWI2Yjg1YjY5ZDIyMzBhNTJiYTZmZmQ4MTZiZTFmMGViODRmM2YwMWNkZGIxOTIwMWFhODA2YzI2NDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNjYWE4YzA4OGNjOThmZWU5Njk2NDdjNWU5YjcxZDc4ZDg5ZjY5YmNmMWQ5NzVjYjE4YTdlODIzZTBmNjZiZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVkMjk4NzM0NmQzN2QwODQwNmI5Nzk4YjdhYjk2OWVlM2FlNjk1MTcxZDkyOWNkNTBkOGFjYjQzMDc3MDdkMDAifQ"
         }
       ]
     },
     {
-      "id": "claim_687c57fb648b45de995e90e5eec966f7",
-      "statement": "deploy/aws/deploy.sh is a hand-run deploy on the EC2 instance: it takes a flock so only one deploy runs, refuses a missing .env or a dirty checkout, checks out a ref (default origin/master), builds images while the old containers serve, runs app.db.migrate by default (MIGRATE=0 skips) before restarting, waits for backend and frontend health, and only then moves :latest and records deployed.txt, so a failed deploy leaves :latest on the last good one.",
+      "id": "claim_c1ffb50221d84986913f3cf58bd092f5",
+      "statement": "The documentation wiki is published separately from the app deploys: .github/workflows/wiki.yml exports openwiki/ with openwiki visualize and deploys it to GitHub Pages on a push to master that changes openwiki/** (or by manual dispatch); there is no make wiki-deploy target, and dispatching the Deploy workflow does not republish the wiki.",
       "evidence": [
         {
-          "resource": "repo://deploy/aws/deploy.sh#L1-L54",
-          "version": "repo-lines-v1:sha256:8aa3aacf0f2dde41d2b5a6999f02482d8a2bd9156c931a3096da982c2de6319f:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkOTVmYzA0YTgwYzk1MmY0OWNlNDE4ODYyN2M1M2IwZmJlOGM0NDA0MWI5NTJkNTkyYWNkMWRlOTk4NjE0NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkOGNiNDA1Y2E4NmNkNzc0NGE1Nzc3YjA1NWQyZWM4YjRmY2M2ZjIxYjc2NTgxNjU4NmMwYWRhMDYxMjdkNGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://.github/workflows/wiki.yml#L1-L38",
+          "version": "repo-lines-v1:sha256:60f047705f89dcd3524681b19af9c50872fa8fa512fec3f8d86ebd5c923b163e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5YWM4MGNhMjkxZDE2M2Q4OWRhMzU3NmM3NWRmY2UzZjg3ZjgzZmQ1ZDA0MGI0MjUzMWE0YWE2MWE4OWVkNjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc2MzQxMzJhMWI5YWUwNmQ4YjQ5YjY1ZTY0YmVhNTExZGQ2MGI5N2NkYjJhNDM1ZTQ2ZDAwYjIwYjUwODJjZGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://Makefile#L214-L235",
+          "version": "repo-lines-v1:sha256:4dd5707930670471ab4d3a35abeb3f9b2acb495b99e146d81ed97413741b640a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyODA3ZDQ0MjA1NzUxODQxNTQ5ODk3NmM4NDcyYjE0YTkwM2QyNzE3N2FmOTE4OTU0MDkxZGY5ZTY4M2Q2YzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk5OWQ1YWQ4NWRmMjljOGIxZmEyMDdjMjMyNjU3OWMzYjVjMGFhNDU2NTc0YzkzNDUyZGE1OWRjYzA5YzE4NDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYxYjAzNjFhOThlNzMzMjhhMTJhMjUzZDYzMGVmZTk0NzUxNTZjYjUxZjJhNjYwMmIyNjA5ZjAzMDlhMWVlMTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNlZGY5ZDVmMTc5MWQwYWU5YTRjNmQ3OWI2YzUzZDNjNGRjMTIyNDMwODg0ZTBjNDhiM2I3OWVkYjM0NGY2NmYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9953082d67ea4ca58487ad26ebe7cb0d",
+      "statement": "deploy/aws/deploy.sh is the in-use self-hosted deploy: run on the EC2 instance, it takes a flock, requires deploy/aws/.env and a clean checkout, checks out a ref (default origin/master) detached, builds images tagged by short SHA while old containers keep serving, runs the backend migrator unless MIGRATE=0, restarts with docker compose up and reloads Caddy.",
+      "evidence": [
+        {
+          "resource": "repo://deploy/aws/deploy.sh#L1-L37",
+          "version": "repo-lines-v1:sha256:bcca6475565be93c44eec7d5af430b83ea9d78fa395b211a3a822bfa361b2f25:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkOTVmYzA0YTgwYzk1MmY0OWNlNDE4ODYyN2M1M2IwZmJlOGM0NDA0MWI5NTJkNTkyYWNkMWRlOTk4NjE0NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIxNmI1OGFiMjU1NzNiNmM5MGI5ODdjZjgzNzBkNjBhNTVhMWM0NmE5NDA1ZTY3MDMxZjdkOGNiYjZhNmY2NWEifQ"
         },
         {
           "resource": "repo://docs/DEPLOY_AWS.md#L272-L292",
@@ -317,12 +309,44 @@
       ]
     },
     {
-      "id": "claim_d04e9b1ed0b8451bbd39b14d6c7db549",
-      "statement": "deploy-aws.yml is a workflow_dispatch-only GitHub Actions alternative (with a migrate input defaulting to true) that builds images to GHCR, copies a bundle to the instance over SSH, optionally migrates, restarts and waits for health; it is marked 'Phase 2, not in use yet', so the instance deploys itself with deploy.sh today.",
+      "id": "claim_85ce3c9ff8df480fb6f1e6399165d092",
+      "statement": "deploy.sh waits up to 150 s for backend and frontend to be healthy and only then retags the images as :latest, appends to deployed.txt and prunes images older than a week; on failure it prints logs and exits non-zero, leaving :latest on the last good deploy, and rollback is redeploying an older SHA (with MIGRATE=0 as needed).",
+      "evidence": [
+        {
+          "resource": "repo://deploy/aws/deploy.sh#L38-L53",
+          "version": "repo-lines-v1:sha256:832fb283bdf48f03cf0b8af3eb02c0378b460f1369d5fa70f3ca1c70be2394a6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZkYjFlZjdlNTYzZDM4NGMyOWUzYjE4MTkwZmRhMTliNDk2YTg5YTM4MzIwNGI1NDdiNTNmOTNkMjY1NGFiZTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU5ZDE2MGQzZWNmMjI1ZmMxNDliMDY2NDczOWJlNjA0YTBlOGE4OTUzZWQ4YzQyNzA2ZTBjNmQ4ODFhZDk3YTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZkOGNiNDA1Y2E4NmNkNzc0NGE1Nzc3YjA1NWQyZWM4YjRmY2M2ZjIxYjc2NTgxNjU4NmMwYWRhMDYxMjdkNGUifQ"
+        },
+        {
+          "resource": "repo://docs/DEPLOY_AWS.md#L330-L341",
+          "version": "repo-lines-v1:sha256:4f1e6e647856e90706e8a32cb8c891b475afa7b88358afe05a62b059b43ebc9d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhOGY4NzdhOTczMjcyNmU4OGIxZTAwMTM3NjA1NjExOWE0MGUyMjBlMjhmMzZiZTU4YWU3NjQ0ZTY2NGEwYmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2YmEyYTNjNmFhYjMwNDUwMTllNTMwMjQzOGI1Zjk5YWFjOTQ2YjEzNDliMWI1NjgxYzkxYTJlODQ0Y2U2MjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdkOTg3Nzk5MzUxOTgwYjM5YjdlYzllMWRiZTYxMWRjNzhhZWJmMjAyMGNlM2JlMzllYmFiMWZlYTc5MzQwMGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAwMWYyZWMxNzU5M2MxMDU0ZWI0NjM2N2Q4NDUzZWYyNGExNzNjZTk2YjcxMTdkOTFmOWE2OGQ0NGZlZjhiMDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_46161af07b554ac6873557623f1e8ca3",
+      "statement": "The AWS stack (deploy/aws/compose.yaml) runs backend, pool-worker (same backend image, python -m app.ingest.pool.worker), frontend (NEXT_PUBLIC_* as guarded build args) and Caddy; Caddy serves two hosts from APP_DOMAIN and API_DOMAIN, reverse-proxying to frontend:3000 and backend:8000, so no domain is written in the public repo.",
+      "evidence": [
+        {
+          "resource": "repo://deploy/aws/caddy/Caddyfile#L1-L8",
+          "version": "repo-lines-v1:sha256:7cd6bfa5d97475e3630780fb0f9c55bcb7aa4e840cb75937ce17ee4829323424:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzk3Yjc5MmVjMjYzOTgyMDBiYTFiYzJkNTQ0OTkyYjFhZWU2NjkzYmRiZmFiY2JhYWIzMTk4MWYxM2ZmZmYwZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://deploy/aws/compose.yaml#L1-L66",
+          "version": "repo-lines-v1:sha256:9e8de98b477614ad0b05d7a294d2f51541687cf5d49d8016ad8674b5e1d6b344:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiZmUwNjA0Zjk5ZmU1N2Y4OTU2MGViYWQ2NjhmYjFhMWM4MjljZjczYzYxYWY0ZWI0OTRiOTcxMDZmZjUzOWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0NTdjNzczZGM2MDk1MjQ4N2Q2YjVkN2NhMzdhZGYwMThhNjhjOTg5MmVkZDFlMTNmMTY3MTRkOTExYTE4ZjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1298a7c23de14830a3140adb60efba81",
+      "statement": ".github/workflows/deploy-aws.yml is a separate Phase 2 workflow that is not in use and is unrelated to deploy.yml (which targets only Vercel): it would build images to GHCR, copy compose, Caddyfile and migrations to the instance over SSH, optionally migrate (input migrate, default true), restart and wait for backend health, with open review points listed in its header.",
       "evidence": [
         {
           "resource": "repo://.github/workflows/deploy-aws.yml#L1-L114",
           "version": "repo-lines-v1:sha256:51aaea170261019d786d4d3532d8bfa341282258baf6ff28f1c14129f5a30821:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI4YjI3YzBhZjJiNWZiOGVlMjY1YWMwODQ0YWM4NDUzNzhlY2MxMzhhMDM3NTI4NDZjOTA2YzI3MmQ4OGIxZmNhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjM2ZiNzg0NjFiNWFlMDcyYTdlYTg3NTY3MjI0OWYzNjdhMWQ5M2RjOWFiOTgzNzUxMDBlZmY3OWE1MDY2Yzg5IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        },
+        {
+          "resource": "repo://.github/workflows/deploy.yml#L1-L6",
+          "version": "repo-lines-v1:sha256:02eff0c0eb1b7836a7b1a88dd4b2fdd32c8e3bfa63ee912de6fe0a019e673307:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjllMGRkNDFkOTM3NjAxZmJiM2IwZWIyYzY0MWM3NmZjMWRmNThlMTIyMzQxNjVmZDM3MjQ0NjI2OWMxNGYxYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2YyZmE3M2YwNzA0ODlkOTcyNGEwMjlkZmI1MDJhYTA4ODUwN2QwODU3OWJiYmNjOTRlZDkzNWMxYTA1MzMxNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2UyNzQyMjRlOTgyODgxZDk4MWI4YWRkZmRkYzk4ODBiMmYxZDA3ODAzMTVkNzBkNWQ1MTkxYzc1Zjk1YTViMiJ9"
         },
         {
           "resource": "repo://docs/DEPLOY_AWS.md#L380-L388",
@@ -331,18 +355,22 @@
       ]
     },
     {
-      "id": "claim_55a54f1193db46eb9440ec05d03f0b0e",
-      "statement": "An AWS deploy interrupts running Imports and chats (the backend gets 30 s to finish on restart while an Import takes 15-20 minutes); rollback means redeploying an older SHA with deploy.sh, and migrations are not rolled back so MIGRATE=0 is used when the older commit has fewer of them.",
+      "id": "claim_ee7993ea84ed4fc88c5deb048ba67582",
+      "statement": "make checkpoint-sizes reports checkpoint bytes and make prune-checkpoints deletes subagent checkpoint namespaces of threads idle over 6 hours, as a dry run unless APPLY=1; it skips threads whose latest checkpoint has pending writes (pauses or mid-step deaths) or that moved on, never cuts top-level chains, and disk shrinks only after pg_repack or VACUUM FULL.",
       "evidence": [
         {
-          "resource": "repo://docs/DEPLOY_AWS.md#L330-L341",
-          "version": "repo-lines-v1:sha256:4f1e6e647856e90706e8a32cb8c891b475afa7b88358afe05a62b059b43ebc9d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhOGY4NzdhOTczMjcyNmU4OGIxZTAwMTM3NjA1NjExOWE0MGUyMjBlMjhmMzZiZTU4YWU3NjQ0ZTY2NGEwYmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2YmEyYTNjNmFhYjMwNDUwMTllNTMwMjQzOGI1Zjk5YWFjOTQ2YjEzNDliMWI1NjgxYzkxYTJlODQ0Y2U2MjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdkOTg3Nzk5MzUxOTgwYjM5YjdlYzllMWRiZTYxMWRjNzhhZWJmMjAyMGNlM2JlMzllYmFiMWZlYTc5MzQwMGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAwMWYyZWMxNzU5M2MxMDU0ZWI0NjM2N2Q4NDUzZWYyNGExNzNjZTk2YjcxMTdkOTFmOWE2OGQ0NGZlZjhiMDEifQ"
+          "resource": "repo://Makefile#L321-L329",
+          "version": "repo-lines-v1:sha256:c754394fb2f0c620c4b586d7f06d5e95deedd9f780338db4c7bf2b72668fef07:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDdjOTdmMGFiM2I4Yjk1NTczNzhkMjljNDcyNjcwODJkYTEyMDdhNzY3NDFhN2UxYThmODNjNjU5MWY4NGU0YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2JjY2Q2MGNmZWQxMGJjNzQzZDZkYzU5OGRiODY4ZmQ1ODZlM2FmODRmODQwNTYwMDdiOTU0ZGU5OGUwZGQzMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWIxMzU1NTc0NmY4ZTA1ZWM4OWM0MDExNDczMGUzNzUxYzYwM2M1N2RmOWUwMDgzZTRmYTA1NjU4ZDIwN2RlMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQwNjdhNDA0ZWYyZjU0MDdmM2JkNzIxYjllM2I1OWVkZWY0MDExMDczM2M5Y2IzNzQzNWJmZDg4YzMyNWEzZSJ9"
+        },
+        {
+          "resource": "repo://scripts/sql/prune_subagent_checkpoints.sql#L1-L53",
+          "version": "repo-lines-v1:sha256:8f09104b3f36e0e4f91e5ccacbf0267e3772bcfd3f3d74129c3f57feaac585de:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllYWRkYjZkMzE5MDA4OTFlNDhmMmEyYmQwMGU5ZWNkODE5ZDI5Nzc4OTE4YzVkNGU4MTUxNmM4N2U5MzI4ZWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkY2FhOGExOWQ5MDgwNjI5OTJhNjFmMDUxOTFiNjFjMDZiYmQxNGVmNWEzZDM5YzI3MjZkOWI5ZTI2Nzc0MWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.2",
-    "at": "2026-11-30T16:33:31.550Z"
+    "at": "2026-12-04T09:10:24.969Z"
   }
 }

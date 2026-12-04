@@ -35,6 +35,7 @@ from app.ingest.catalog.promote_records import (
     csr_years_from,
     funder_from,
     guarded,
+    hold_foreign_years,
     legacy_grants,
     org_from,
     settle,
@@ -152,7 +153,7 @@ async def _reconcile_with_stored(
     if match.entity_id is not None:
         stored = await (
             await conn.execute(
-                "SELECT cin, grant_size_min, grant_size_max FROM funders WHERE id = %s",
+                "SELECT cin, external_ids, grant_size_min, grant_size_max FROM funders WHERE id = %s",
                 (match.entity_id,),
             )
         ).fetchone()
@@ -176,6 +177,25 @@ async def _reconcile_with_stored(
                 f"{record.name!r}. Not written — a person decides which is current."
             )
             update["cin"] = None
+    kept = {}
+    for key, value in record.external_ids.items():
+        holder = await (
+            await conn.execute(
+                "SELECT id, name FROM funders WHERE external_ids->>%s = %s AND id IS DISTINCT FROM %s",
+                (key, value, match.entity_id),
+            )
+        ).fetchone()
+        had = (stored["external_ids"] or {}).get(key) if stored else None
+        if holder is not None:
+            report["held"].append(f"{key} {value} is already recorded on {holder['name']!r} "
+                                  f"[funder:{holder['id']}], so it is not written on {record.name!r}.")
+        elif had and had != value:
+            report["held"].append(f"{key} {value} differs from {had} already stored on {record.name!r}. "
+                                  f"Not written — a person decides which is current.")
+        else:
+            kept[key] = value
+    if kept != record.external_ids:
+        update["external_ids"] = kept
     one_sided = (record.grant_size_min is None) != (record.grant_size_max is None)
     if stored and one_sided:
         lo = record.grant_size_min if record.grant_size_min is not None else stored["grant_size_min"]
@@ -193,7 +213,7 @@ async def _reconcile_with_stored(
 def _answered(asking: Gate | None, table: str, name: str, match: Match, report: dict[str, Any]) -> Match | None:
     """A name that only resembles a stored one is merged or kept apart on a person's answer; None holds it."""
     top = match.candidates[0]
-    choice = asking.on_entity(table, name, top) if asking else "ask"
+    choice = asking.on_entity(table, name, top, [c["id"] for c in match.candidates[1:]]) if asking else "ask"
     if choice == "update":
         return Match("alias", top["id"], top["score"])
     if choice == "new":
@@ -212,7 +232,7 @@ async def link_partner_lines(conn: Any, org_id: int) -> int:
     keys = {name_key(n) for n in (org["name"], *(org["aliases"] or []))}
     rows = await (await conn.execute(
         "SELECT id, partner_name, partner_canonical FROM funder_activity "
-        "WHERE kind = 'partner' AND partner_org_id IS NULL"
+        "WHERE kind = 'partner' AND partner_org_id IS NULL AND (recipient_country IS NULL OR recipient_country = 'IN')"
     )).fetchall()
     ids = [r["id"] for r in rows
            if keys & {name_key(n) for raw in (r["partner_name"], r["partner_canonical"]) if raw
@@ -253,7 +273,9 @@ async def _promote_funder(
         report["reasons"].append("no identity finding to build a funder from")
         return
 
-    match = await _resolved(conn, row) or await resolve_funder(conn, record.name, record.cin, record.website)
+    match = await _resolved(conn, row) or await resolve_funder(
+        conn, record.name, record.cin, record.website, record.external_ids
+    )
     if match.method == "trigram":
         match = _answered(asking, "funders", record.name, match, report)
         if match is None:
@@ -278,7 +300,7 @@ async def _promote_funder(
             if f["concept"] == "document":
                 settle(report, f, {"state": "written"})
     years = {f["fiscal_year"]: f for f in findings if f["concept"] == "csr_year"}
-    for year_record in csr_years_from(row, findings):
+    for year_record in csr_years_from(row, hold_foreign_years(report, findings)):
         state, _ = await write_csr_year(
             conn, year_record, funder_id, docs.get(year_record.source_url)
         )

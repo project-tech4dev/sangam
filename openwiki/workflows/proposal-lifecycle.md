@@ -1,7 +1,7 @@
 ---
 type: workflow
 title: One proposal, end to end
-description: Trace of one grant proposal in Sangam Pitch, enabled for everyone alongside RFP Watch (the Coming soon set is empty), from "Start a proposal brief" on a Funder Match card through the five steps (migration 0050 added Make a case as step 3), file readers, secondary research, questions, section writing, the readiness review, checked language smoothing, the Word download with versions, and deletion. It covers PATCH /work with section rev, per-editor chat threads, and what code refuses at each step.
+description: Trace of one grant proposal in Sangam Pitch, enabled for everyone alongside RFP Watch (the Coming soon set is empty), from "Start a proposal" on a Funder Match card through the five steps (migration 0050 added Make a case as step 3), file readers, secondary research, questions, section writing, the readiness review, checked language smoothing, the Word download with versions, and deletion. It covers PATCH /work with section rev, per-editor chat threads, and what code refuses at each step.
 tags: [proposals, proposal-copilot, workflow, stages, gates, trace-check, polish, docx, versions, rev, optimistic-concurrency, readers, secondary-research, migration-0050]
 sources:
   - id: openwiki-source-e0103e1ba2cbec5a0f421c56
@@ -78,6 +78,8 @@ sources:
     resource: repo://frontend/features/ask/lib/comingSoon.ts
   - id: openwiki-source-14705a3866e29a5d7c9df8ee
     resource: repo://frontend/features/ask/views/funder-match/MatchCard.tsx
+  - id: openwiki-source-e5e8d90d6aaf511d1d880bfb
+    resource: repo://frontend/features/ask/views/funder-match/MatchRow.tsx
   - id: openwiki-source-46b81f1c20a0d436a481779f
     resource: repo://frontend/features/ask/views/FunderMatchView.tsx
   - id: openwiki-source-a6acd51674a7bb40ec0a9785
@@ -92,10 +94,10 @@ sources:
     resource: repo://frontend/features/ask/views/rfp-watch/CallCard.tsx
   - id: openwiki-source-d9a884d0a22ed50f19bac516
     resource: repo://frontend/features/ask/views/RfpWatchView.tsx
-generated: { by: "openwiki/0.7.2", at: "2026-11-30T16:33:31.550Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-11-30T16:33:31.550Z
+    at: 2026-12-04T09:10:24.969Z
 ---
 
 # One proposal, end to end
@@ -115,7 +117,7 @@ Both end in `work.apply` ([`backend/app/proposals/work.py`](../../backend/app/pr
 
 ```mermaid
 stateDiagram-v2
-    [*] --> S1: Start a proposal brief
+    [*] --> S1: Start a proposal
     S1: 1 Can you apply
     S2: 2 Your documents and style
     S3: 3 Make a case
@@ -159,16 +161,16 @@ Whether people can reach proposals at all is a front-end switch, not a backend o
 | Sidebar (`Sidebar.tsx`, "Use Cases" list) | Item flagged `soon` | Normal "Proposals" and "RFP Watch" items; Proposals shows the count of the caller's proposals from `useProposals()` |
 | Main area, Proposals (`AskWorkspace.tsx`) | `ComingSoonView` with a description | `ProposalsView`, remounted on a new key whenever Funder Match opens a specific proposal or a funder's list |
 | Main area, RFP Watch (`AskWorkspace.tsx`) | `ComingSoonView` with a description | `RfpWatchView`, given the caller's orgs, `onAsk` (opens a new chat seeded with a question) and `onFunderMatch` (switches to the Funder Match view) |
-| Funder Match card (`MatchCard.tsx`) | A disabled "Start a proposal brief" button with a "Coming soon" tag | `ProposalAction`: "Start a proposal brief" (then a name form), or "Open proposal →" when this funder already has one |
+| Funder Match card (`MatchCard.tsx`) | A disabled "Start a proposal brief" button with a "Coming soon" tag | `ProposalAction`: "Open proposal →" when the org already has a proposal for this funder, otherwise "Start a proposal brief" (only for people who may run the match) |
 | Funder Match filters (`FunderMatchView.tsx`) | No "Proposal" filter | A "Proposal" filter: any status, "Has a proposal", "No proposal yet" |
 
 To turn a feature off again, add its name back to the set; to turn one on, delete it. Because the Proposals and RFP Watch branches in `AskWorkspace.tsx` each test the set separately, the two features can be switched independently.
 
-The switch hides screens only. The `/proposals` routes enforce their own access rules (see below), so the check for who may start or edit is still done by the server. Inside `ProposalAction`, the `mayRun` flag (the match list's `may_run`) decides whether the person sees the start button at all, so a member who cannot start sees nothing to start, but still gets "Open proposal →" for proposals already begun for that funder.
+The switch hides screens only. The `/proposals` routes enforce their own access rules (see below), so the check for who may start or edit is still done by the server. Inside `ProposalAction`, a proposal that already exists for the funder always shows "Open proposal →" (straight to it when there is one, to that funder's list when there are several). Only when there is none does the `mayRun` flag decide whether the person sees the start button at all, so a member who cannot start still sees proposals already begun for that funder, and the funder's row in the list carries a "Proposal" tag (`MatchRow.tsx`).
 
 ## 0. Starting from a Funder Match card
 
-The button lives on the card in `frontend/features/ask/views/funder-match/MatchCard.tsx` (a live button only while `"proposals"` is not in `COMING_SOON`, which is the current state). `ProposalAction` has three cases. If the org already has a proposal for this funder, it shows only "Open proposal →": it opens that proposal when there is one, or the Proposals list filtered to the funder when there are several (so the card offers no "start another"). Otherwise, for a person who `mayRun`, the "Start a proposal brief" button first asks for a name (default "<funder> proposal") and then calls `startProposal` in `proposals/api.ts`, which sends `POST /api/proposals` with the org slug, the funder id and a name; on success the new proposal opens. Anyone else sees no button. The route (`create_proposal`) refuses in this order:
+The button, labelled "Start a proposal brief", lives on the card in `frontend/features/ask/views/funder-match/MatchCard.tsx` (a live button only while `"proposals"` is not in `COMING_SOON`, which is the current state, and only when the person may run the match and no proposal exists yet for that funder). It first asks for a name (default "<funder> proposal") and then calls `startProposal` in `proposals/api.ts`, which sends `POST /api/proposals` with the org slug, the funder id and a title. The route (`create_proposal`) refuses in this order:
 
 | Condition | Response |
 |---|---|
@@ -178,7 +180,7 @@ The button lives on the card in `frontend/features/ask/views/funder-match/MatchC
 
 If it passes, `new_work` builds the initial `work` document at `stage: 1`:
 
-- **Requirements** come from `gates.build` over the saved match detail, so they say what the match judged (see [Funder Match](../architecture/funder-match.md)). They are 12A, 80G and audited accounts, plus **CSR Form 1** when the funder is a Section 135 type or `section_135_bound`, plus **FCRA registration** when the match ran an `fcra` check (the match checks FCRA only for foreign or mixed money). CSR Form 1 and FCRA are the `hard` requirements (`gates.HARD`), because they are law for that money. Each line the funder lists as "The funder's own bar" becomes an extra, non-hard `bar{n}` requirement that Sangam does not check.
+- **Requirements** come from `gates.build` over the saved match detail, so they say what the match judged (see [Funder Match](../architecture/funder-match.md)). They are 12A, 80G and audited accounts, plus **CSR Form 1** when the funder's `india_csr` is true, or is unknown and the funder type could be a CSR giver (`CSR_POSSIBLE`), plus **FCRA registration** when the saved match carries an `fcra` check (the match checks FCRA only for foreign or mixed money). CSR Form 1 and FCRA are the only requirements that can be `hard`, and CSR Form 1 is hard only when `india_csr` is surely true, so a No on an unknown funder does not stop the proposal. Each line the funder lists as "The funder's own bar" becomes an extra, non-hard `bar{n}` requirement that Sangam does not check.
 - `earlier_phase` is true when the match's relationship criterion has points. It adds the F4 "Earlier phase results" section.
 - `template` is pre-filled from the newest `proposal_template` document Sangam holds for that funder, if any.
 - `style` starts as `rubric.default_style(org name)`. `sections`, `facts`, `questions`, `log` and `versions` start empty.
@@ -192,7 +194,7 @@ The seed list for this page named `start.ts` and `store.ts` under `views/proposa
 RFP Watch (`RfpWatchView.tsx`, see [RFP Watch](../architecture/rfp-watch.md)) lists open calls for the caller's organisation in three buckets: For you, Closing soon (within `SOON_DAYS` = 30) and Saved. A proposal is **not** started from a call. There is no code path from a `CallCard` to `POST /api/proposals`, and the proposal's `work` holds no reference to an RFP call. Neither the rfp-watch views nor `backend/app/proposals/` mention the other. The two features meet in the browser through navigation:
 
 - **"Ask about this call"** (`onAsk`) calls `newChat(question)` in `AskWorkspace`, which opens a fresh Ask chat seeded with "Help me decide whether <org> should apply to <funder>'s call …", with the due or closed date. It does not touch a proposal.
-- **"See funders who fit you"** and **"Try Funder Match"** (`onFunderMatch`) switch the view to Funder Match. That is where **Start a proposal brief** lives (see [step 0](#0-starting-from-a-funder-match-card)), and it needs a saved Funder Match run that includes the funder.
+- **"See funders who fit you"** and **"Try Funder Match"** (`onFunderMatch`) switch the view to Funder Match. That is where **Start a proposal** lives (see [step 0](#0-starting-from-a-funder-match-card)), and it needs a saved Funder Match run that includes the funder.
 - In the other direction, Funder Match's `nav.open` and `nav.list` call `openProposals`, which switches to the Proposals view and remounts it on a new key.
 
 Save and "Not for us" on a call use the RFP feed's own status (`setStatus`) and are available only when the feed's `can_act` is true. They do not change any proposal.

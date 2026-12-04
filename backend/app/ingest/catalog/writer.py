@@ -99,6 +99,11 @@ CLOSE_MATCH = {
 }
 
 
+# A line a bulk file wrote holds the filing's own figure: research never rewrites it, and a close name never offers it.
+OFFICIAL_SOURCES = ("irs990pf", "iati_d_portal")
+CLOSE_MATCH_SKIP = {"funder_activity": "coalesce(source_key, '') NOT IN ('irs990pf', 'iati_d_portal')"}
+
+
 CHOICES = {3: ("update", "keep"), 4: ("update", "new", "skip")}
 
 
@@ -165,9 +170,9 @@ class Gate:
 
     def on_change(
         self, table: str, key: dict[str, Any], existing: dict[str, Any], changes: dict[str, Any],
-        proposed: dict[str, Any],
+        proposed: dict[str, Any], *, ask: bool = False,
     ) -> str:
-        """update | keep | ask, for a stored row whose values differ from the research."""
+        """update | keep | ask, for a stored row whose values differ from the research. `ask` skips the newer-wins rule."""
         facts = {c: v for c, v in changes.items() if c not in NOT_FACTS}
         if not facts:
             self.same += 1
@@ -176,7 +181,7 @@ class Gate:
         row = _cite(table, existing.get("id"))
         common = {"row": row, "changes": facts, "stored_as_of": existing.get("as_of"),
                   "new_as_of": proposed.get("as_of")}
-        if old and new and new >= old:
+        if not ask and old and new and new >= old:
             self._item(2, table, key, **common, outcome="planned" if self.plan else "written")
             return "update"
         item = self._item(3, table, key, **common)
@@ -196,6 +201,8 @@ class Gate:
         if column and key.get("funder_id") not in (None, UNWRITTEN):
             # Column names come from CLOSE_MATCH, never a caller; only values are parameterised.
             where = " AND ".join(f"{c} IS NOT DISTINCT FROM %s" for c in agree)
+            if skip := CLOSE_MATCH_SKIP.get(table):
+                where += f" AND {skip}"
             rows = await (
                 await conn.execute(
                     f"SELECT id, {column} AS name, similarity({column}, %s) AS score FROM {table} "
@@ -216,10 +223,11 @@ class Gate:
         choice = self._same_or_not(item)
         return {"update": "update", "new": "insert", "skip": "skip"}.get(choice or "", "ask"), candidate["id"]
 
-    def on_entity(self, table: str, name: str, candidate: dict[str, Any]) -> str:
+    def on_entity(self, table: str, name: str, candidate: dict[str, Any], others: list[int] | None = None) -> str:
         """update | new | skip | ask, for research whose name only resembles a stored funder or NGO."""
         item = self._item(4, table, {"name": name}, row=_cite(table, candidate["id"]), column="name",
-                          stored_name=candidate["name"], new_name=name, score=candidate.get("score"))
+                          stored_name=candidate["name"], new_name=name, score=candidate.get("score"),
+                          candidates=[candidate["id"], *(others or [])])
         return self._same_or_not(item) or "ask"
 
     def _same_or_not(self, item: dict[str, Any]) -> str | None:
@@ -341,9 +349,10 @@ CLASSIFICATION = ("domain_tag_id", "theme_tag_id", "classified_by", "classificat
 
 async def upsert(
     conn: Any, table: str, key: dict[str, Any], updatable: tuple[str, ...],
-    proposed: dict[str, Any], document_id: int | None,
+    proposed: dict[str, Any], document_id: int | None, clear: tuple[str, ...] = (),
 ) -> tuple[str, dict]:
-    """Find the row by its natural key, then insert or diff-update it.
+    """Find the row by its natural key, then insert or diff-update it. A column in `clear` is set to NULL
+    when the proposal leaves it NULL and the row holds a value, for columns that must change together.
 
     Table and column names come from the module constants above, never from a
     caller; only values are parameterised.
@@ -362,7 +371,9 @@ async def upsert(
         if verdict in ("ask", "skip"):
             return ("asked" if verdict == "ask" else "skipped"), {}
         if verdict == "update":
-            return await _rename_into(conn, table, candidate, key, updatable, proposed, document_id, gate)
+            return await _rename_into(
+                conn, table, candidate, key, updatable, proposed, document_id, gate, clear
+            )
         if gate.plan:
             return "added", {}
 
@@ -379,6 +390,9 @@ async def upsert(
         return "added", {c: {"old": None, "new": plain(v)} for c, v in zip(cols, values, strict=True)}
 
     changes = diff_row(dict(existing), proposed)
+    for c in clear:
+        if proposed.get(c) is None and existing[c] is not None:
+            changes[c] = {"old": plain(existing[c]), "new": None}
     if not changes:
         if gate:
             gate.same += 1
@@ -399,7 +413,7 @@ async def upsert(
 
 async def _rename_into(
     conn: Any, table: str, row_id: int, key: dict[str, Any], updatable: tuple[str, ...],
-    proposed: dict[str, Any], document_id: int | None, gate: Gate,
+    proposed: dict[str, Any], document_id: int | None, gate: Gate, clear: tuple[str, ...] = (),
 ) -> tuple[str, dict]:
     """A person said the close match is this row: give it the researched key, then the values.
 
@@ -416,6 +430,7 @@ async def _rename_into(
     ).fetchone())
     if existing.get("classification_confirmed"):
         proposed = {c: v for c, v in proposed.items() if c not in CLASSIFICATION}
+    proposed = {c: v for c, v in proposed.items() if c != "source_key"}  # a row that exists keeps its source
     # A proposed NULL never erases, so the key the row ends up with keeps the row's own values there.
     target = {c: existing[c] if v is None else v for c, v in key.items()}
     where = " AND ".join(f"{c} IS NOT DISTINCT FROM %s" for c in target)
@@ -428,12 +443,15 @@ async def _rename_into(
         return "held", {"reason": gate.items[-1]["reason"]}
     wanted = {**target, **proposed}
     changes = diff_row(existing, wanted)
+    for c in clear:
+        if wanted.get(c) is None and existing[c] is not None:
+            changes[c] = {"old": plain(existing[c]), "new": None}
     if not changes:
         return "matched", {}
     sets = ", ".join(f"{c} = %s" for c in changes)
     await conn.execute(
         f"UPDATE {table} SET {sets}, document_id = coalesce(document_id, %s) WHERE id = %s",
-        (*[wanted[c] for c in changes], document_id, row_id),
+        (*[wanted.get(c) for c in changes], document_id, row_id),
     )
     return "updated", changes
 

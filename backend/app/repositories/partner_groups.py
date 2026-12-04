@@ -27,7 +27,8 @@ _OWNER = {"funder": "a.funder_id", "org": "a.partner_org_id"}
 _LINES = """
 SELECT a.id, a.funder_id, f.slug AS funder_slug, f.name AS funder_name, a.fiscal_year,
        a.partner_name, o.id AS partner_org_id, o.slug AS partner_org_slug, o.name AS partner_org_name,
-       a.project_name, a.program_id, p.name AS program_name, a.amount, a.start_date, a.end_date,
+       a.project_name, a.program_id, p.name AS program_name, a.amount, a.amount_original, a.currency,
+       a.start_date, a.end_date, coalesce(a.recipient_country, 'IN') AS recipient_country, a.duplicate_of,
        a.relationship_status, {notes} AS notes, {source}, a.fetched_at,
        {dated} AS fy_is_dated, {year} AS yr, {key} AS gkey, {name} AS gname
 FROM funder_activity a
@@ -54,14 +55,16 @@ def decode_cursor(cursor: str | None) -> int:
 
 
 async def group_page(conn, side: Side, entity_id: int, *, offset: int, limit: int) -> dict:
-    """One page of groups, newest latest-year first, each with all its lines; totals cover every group."""
+    """One page of groups, India's first and then newest latest-year first, each with all its lines; totals cover
+    every group."""
     lines_sql = _lines(side)
     groups = await (await conn.execute(f"""
         WITH lines AS ({lines_sql}),
         g AS (SELECT gkey, min(gname) AS gname, max(yr) AS latest, min(partner_org_slug) AS org_slug,
-                     min(funder_slug) AS funder_slug FROM lines GROUP BY gkey)
+                     min(funder_slug) AS funder_slug, bool_or(recipient_country = 'IN') AS in_india
+                FROM lines GROUP BY gkey)
         SELECT g.*, count(*) OVER () AS total FROM g
-        ORDER BY latest DESC, lower(gname), gkey
+        ORDER BY in_india DESC, latest DESC, lower(gname), gkey
         OFFSET %(off)s LIMIT %(lim)s""", {"id": entity_id, "off": offset, "lim": limit + 1})).fetchall()
     totals = await (await conn.execute(f"""
         WITH lines AS ({lines_sql})

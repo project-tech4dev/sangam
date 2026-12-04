@@ -340,21 +340,21 @@ def seed_funders(cur, locations, tags) -> int:
     funders = json.loads((DATA / "rubrics" / "funders.json").read_text())  # ORDER INVARIANT
     for funder in funders:
         profile = dict(funder.get("profile", {}))
-        section_135 = profile.pop("section_135_bound", None)
+        india_csr = profile.pop("india_csr", None)
         cur.execute(
             """
-            INSERT INTO funders (slug, name, funder_type, section_135_bound, website,
+            INSERT INTO funders (slug, name, funder_type, india_csr, website,
                                  profile, source_url, source_name, extractor_version)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (slug) DO UPDATE SET
               name = EXCLUDED.name, funder_type = EXCLUDED.funder_type,
-              section_135_bound = EXCLUDED.section_135_bound, website = EXCLUDED.website,
+              india_csr = EXCLUDED.india_csr, website = EXCLUDED.website,
               profile = EXCLUDED.profile, source_url = EXCLUDED.source_url,
               source_name = EXCLUDED.source_name, extractor_version = EXCLUDED.extractor_version
             RETURNING id
             """,
             (
-                funder["slug"], funder["name"], funder.get("funder_type"), section_135,
+                funder["slug"], funder["name"], funder.get("funder_type"), india_csr,
                 funder.get("website"), json.dumps(profile),
                 funder.get("source_url"), funder.get("source_name"), EXTRACTOR_VERSION,
             ),

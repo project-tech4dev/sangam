@@ -58,8 +58,6 @@ sources:
     resource: repo://backend/tests/test_news_run_cli.py
   - id: openwiki-source-645f11e3ae237da02355299f
     resource: repo://backend/tests/test_news_runs_routes.py
-  - id: openwiki-source-cc425a5e38c9cc13e7708fd1
-    resource: repo://backend/tests/test_news_sources.py
   - id: openwiki-source-b9b33576e920a6ec443c1309
     resource: repo://backend/tests/test_sql_catalog.py
   - id: openwiki-source-3a57c4fb7f0662ab72e2805d
@@ -76,10 +74,10 @@ sources:
     resource: repo://frontend/features/registry/profile/OrgProfileTabs.tsx
   - id: openwiki-source-012f2c78e3b1446dfc35803f
     resource: repo://Makefile
-generated: { by: "openwiki/0.7.2", at: "2026-11-30T16:33:31.550Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-11-30T16:33:31.550Z
+    at: 2026-12-04T09:10:24.969Z
 ---
 
 # Media & Signals
@@ -152,8 +150,6 @@ A subject whose search fails is added to a `failed` set. `SearchFailed` after re
 
 `_pending` drops duplicate URLs, profile pages (employer reviews, job boards, bare social accounts), items dated before the floor, and anything already scored for this subject at the current `PROMPT_VERSION` (`signals-v2`). Each remaining pair gets one structured call. An entity subject gets `EntityVerdict`: `on_target`, `match`, `confidence`, `content_kind`, `is_news`, `stance`, `signal_type`, region, sector tags and a summary. A feed subject gets `TopicVerdict`. Validators coerce stray enum values to a fallback so one odd word does not lose the item.
 
-The tier defaults live in `Settings` in `config.py`, and a blank variable means the default. A `compat:` spec on one tier is only accepted when every tier (including the SQL audit, unless it is `off`) is on `compat:` and `COMPAT_BASE_URL` and `COMPAT_API_KEY` are set, so a deployment cannot run the news stages half on Claude and half on a compat endpoint.
-
 Cost and time are capped. `news_max_classify` (2000 per run) refuses the overflow as `refused` items and holds those subjects' watermarks. Classifications run `news_parallel_classify` at a time. Each verdict is stored as soon as it lands, so a killed run keeps what it paid for. A topic item that names Registry records (`registry_named`) is also scored for those records.
 
 The date of a link comes from its post ID (LinkedIn, Instagram, X), then the publisher's date, then the date in the text (`_date`).
@@ -221,7 +217,7 @@ Row-level security makes each reader see only what the bars allow. Signed-out re
 
 ## Exposure to Ask Sangam
 
-`backend/app/ask/tools/sql/catalog.py` is the allowlist for Ask's `db_query`. It catalogues `news_stories`, `news_links`, `news_story_entities`, `news_story_locations` and `news_story_tags`, with `news_stories.id` and `story_id` columns citing `[news:N]`. `news_link_scores` and `news_watch` are in `KNOWN_EXCLUDED` as pipeline state, and so are `ingest_runs` and `ingest_run_items`. Verifier evidence in the score `jsonb` is therefore not reachable from Ask. `tests/test_sql_catalog.py` pins the five catalogued news tables, the `[news:N]` cite on `news_story_entities.story_id`, and the exclusion of `news_link_scores` and `news_watch`. The `ingest_runs` and `ingest_run_items` exclusions are declared in `KNOWN_EXCLUDED` but not pinned by name there. The catalog also attaches defect notes: a topic story names no organisation, so zero stories for an org does not mean nothing was said, and `visibility = 'hidden'` rows should be left out.
+`backend/app/ask/tools/sql/catalog.py` is the allowlist for Ask's `db_query`. It catalogues `news_stories`, `news_links`, `news_story_entities`, `news_story_locations` and `news_story_tags`, with `news_stories.id` and `story_id` columns citing `[news:N]`. `news_link_scores` and `news_watch` are in `KNOWN_EXCLUDED` as pipeline state, and so are `ingest_runs` and `ingest_run_items`. Verifier evidence in the score `jsonb` is therefore not reachable from Ask. `tests/test_sql_catalog.py` pins the five catalogued news tables, the `[news:N]` cite on `news_story_entities.story_id`, and the exclusion of `news_link_scores` and `news_watch`. The `ingest_runs` and `ingest_run_items` exclusions are declared in `KNOWN_EXCLUDED` but not pinned by name there. The catalog also attaches defect notes: a topic story names no organisation, so zero stories for an org does not mean nothing was said, news reaches back 90 days at most, and `visibility = 'hidden'` rows should be left out. Column notes tell Ask to say High, Medium or Low for `match` and `confidence` rather than quote the numbers. `news_links.url` is declared as that table's provenance link, since it does not use the usual `source_url` name.
 
 The `news-brief` skill (`backend/app/ask/skills/news-brief/SKILL.md`, loaded via rule 13 of `ask/instructions.md`) reads `news_story_entities` joined to `news_stories`. It uses only `visibility = 'public'`, `is_news` stories from the last 30 days by default. It reports zero results as "Nothing on <name> in Sangam's news since <date>", where the date is the latest `news_links.fetched_at`, and never says "no news". For a story with a negative stance, or a topic of `fcra` or `governance`, it gives the story's main link (`news_links.url` where `id = main_link_id`) as it is beside the line, so the reader can check the article. Ask cannot read the page, so the skill never says what the article cites. It writes three to five lines, each ending in `[news:N]`. It states match and confidence as High, Medium or Low, never as numbers.
 
@@ -256,19 +252,6 @@ Background and hidden stories reach no list, not even staff's. A malformed curso
 - `test_news_chat_pull.py` covers Scout's side. The goal and `started_by` reach `create_run` with `org_ids=None` for an everyone-pull, and another named source (such as `india_csr`) gets a `refused` item. It also pins that `runner.runnable_for` leaves `tavily_news` out unless it is named. The plan line names records, searches, cost and how many subjects go back 90 days.
 - `test_news_run_cli.py` covers the CLI refusals.
 - No test exercises `needs_check` or the verifier. The pipeline test's `_deps` leaves the verifier off by default.
-
-## Config knobs
-
-All of these are `Settings` fields in `backend/app/core/config.py` (environment variables are the upper-cased names). The bars and costs are never set on a screen.
-
-| Group | Settings (defaults) |
-|---|---|
-| Bars | `news_listed_match` 0.6, `news_listed_confidence` 0.8, `news_public_match` 0.7, `news_public_confidence` 0.9, `news_negative_match` 0.9, `news_negative_confidence` 0.95, `news_topic_match` 0.75 |
-| Search and classify | `news_links_per_search` 10, `news_parallel_searches` 4, `news_parallel_classify` 8, `news_max_classify` 2000 |
-| Verifier | `news_verify_max` 0 (off), `news_verify_low` 0.35, `news_parallel_verify` 2, `news_verify_seconds` 600, `news_verify_page_limit` 3, `news_verify_call_limit` 8 |
-| Plan cost estimate | `news_search_cost_usd` 0.016 per advanced search, `news_classify_cost_usd` 0.004 per classification, `news_verify_cost_usd` 0.08 per check |
-
-`TAVILY_API_KEY` (`tavily_api_key`) is the only credential the pull needs. `tests/test_news_sources.py` pins the bar defaults.
 
 ## Operating notes
 

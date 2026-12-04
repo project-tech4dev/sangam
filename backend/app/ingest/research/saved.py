@@ -9,7 +9,7 @@ from typing import Any
 
 from app.ingest.brief import merge_findings
 from app.ingest.catalog.writer import slugify
-from app.ingest.research.contract import holes, spread, stored
+from app.ingest.research.contract import holes, spread, stored, written_by_save
 
 # Newest first, another organisation's (wrong_entity) left out: what research on a later day builds on.
 EARLIER_SQL = """
@@ -71,6 +71,11 @@ class Saved:
         """What a top-up researcher can answer: fields never answered, a new year among them, and gaps not reached."""
         return [*self.unanswered, *(gap_line(g) for g in self.gaps if g.get("reason") in RETRY)]
 
+    @property
+    def worth_a_run(self) -> list[str]:
+        """What alone sends a researcher back: a field no researcher looked at waits for a run started for more."""
+        return [*self.unanswered, *(gap_line(g) for g in self.gaps if g.get("reason") in RETRY and not written_by_save(g))]
+
 
 async def latest(conn: Any, names: list[str], entity_kind: str | None, wanted: list[str]) -> Saved | None:
     """The newest saved research for any of names, also by a name inside another, and what it leaves open."""
@@ -93,7 +98,7 @@ async def by_slug(conn: Any, slug: str, entity_kind: str | None, wanted: list[st
     found = merge_findings(rows)
     gaps = spread(row["gaps"] or [], row["years"] or [])
     return Saved(row["slug"], row["name"], row["entity_kind"], row["researched_on"], len(found), gaps,
-                 holes(row["entity_kind"], wanted, stored(found), stored(gaps)))
+                 [str(h) for h in holes(row["entity_kind"], wanted, stored(found), stored(gaps))])
 
 
 def gap_line(g: dict[str, Any]) -> str:
@@ -108,7 +113,7 @@ def goal_lines(saved: Saved | None) -> list[str]:
     out = [(f"\nSaved research for {saved.name} ({saved.slug}), last on {saved.researched_on:%d %b %Y}, holds "
             f"{saved.findings} findings. They are kept: do not look for them again, and a page that research read "
             "answers ALREADY READ. Research ONLY these:")]
-    out += [f"    not answered: {m} (record a finding or a gap, or the save is refused)" for m in saved.unanswered]
+    out += [f"    not answered: {m} (record a finding or a gap)" for m in saved.unanswered]
     out += [f"    not reached: {gap_line(g)}" for g in saved.gaps if g.get("reason") in RETRY]
     if not saved.to_try:
         out.append("    Nothing. Look only for what is newer than that date: a new report, year or call.")

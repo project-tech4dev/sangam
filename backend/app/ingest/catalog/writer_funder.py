@@ -9,6 +9,7 @@ from app.ingest.catalog.matcher import Match
 from app.ingest.catalog.rows import (
     FunderCsrYearRecord,
     FunderRecord,
+    new_funder_india_csr,
     shape_period,
 )
 from app.ingest.catalog.writer import (
@@ -16,6 +17,7 @@ from app.ingest.catalog.writer import (
     EXTRACTOR_TAGGER,
     GATE,
     NOT_FACTS,
+    OFFICIAL_SOURCES,
     UNWRITTEN,
     Conflict,
     Owner,
@@ -36,7 +38,7 @@ from app.ingest.catalog.writer import (
 # Columns a re-import may overwrite on an existing funder. Everything else on the
 # row was either hand-vetted or set by a different source, so an importer leaves it.
 FUNDER_UPDATABLE = (
-    "funder_type", "website", "section_135_bound", "parent_id", "cin",
+    "funder_type", "website", "india_csr", "money_origin", "parent_id", "cin",
     "intake_mode", "funds_external", "typical_duration_months", "grant_size_min", "grant_size_max",
     "legal_form", "founded_year", "registered_address",
     "source_url", "source_name", "fetched_at", "as_of", "content_hash", "extractor_version",
@@ -64,7 +66,7 @@ async def write_funder(
     """
     proposed = {
         "funder_type": rec.funder_type, "website": rec.website,
-        "section_135_bound": rec.section_135_bound, "parent_id": parent_id, "cin": rec.cin,
+        "india_csr": rec.india_csr, "money_origin": rec.money_origin, "parent_id": parent_id, "cin": rec.cin,
         "intake_mode": rec.intake_mode, "funds_external": rec.funds_external,
         "typical_duration_months": rec.typical_duration_months,
         "grant_size_min": rec.grant_size_min, "grant_size_max": rec.grant_size_max,
@@ -78,7 +80,7 @@ async def write_funder(
     if match.resolved:
         existing = await (
             await conn.execute(
-                f"SELECT id, name, aliases, {', '.join(FUNDER_UPDATABLE)}, "
+                f"SELECT id, name, aliases, external_ids, {', '.join(FUNDER_UPDATABLE)}, "
                 "coalesce(profile ? 'funder_type_reviewed', false) AS type_reviewed FROM funders WHERE id = %s",
                 (match.entity_id,),
             )
@@ -86,6 +88,8 @@ async def write_funder(
         if existing["funder_type"] and (existing["type_reviewed"] or proposed["funder_type"] == "other"):
             # A type reviewed by hand is kept, and 'other' (nothing fitted) never replaces a real one.
             proposed["funder_type"] = None
+        if existing["type_reviewed"] and existing["money_origin"] != "unknown":
+            proposed["money_origin"] = None  # a hand-reviewed FCRA value is kept, like the type
         changes = diff_row({c: existing[c] for c in FUNDER_UPDATABLE}, proposed)
         if changes and gate and gate.on_change(
             "funders", {"name": existing["name"]}, dict(existing), changes, proposed
@@ -93,12 +97,23 @@ async def write_funder(
             changes = {}
         held = list(existing["aliases"] or [])
         added = new_aliases(held, rec.aliases, existing["name"])
-        if not changes and not added:
+        # Registry numbers only grow, like aliases; a differing one was held by the caller.
+        ids = {k: v for k, v in rec.external_ids.items() if k not in (existing["external_ids"] or {})}
+        if not changes and not added and not ids:
             return "matched", match.entity_id, {}
         if gate and gate.plan:
             return "updated", match.entity_id, changes
         sets = [f"{c} = %s" for c in changes]
         values = [proposed[c] for c in changes]
+        if "money_origin" in changes and rec.money_origin_source:
+            sets.append("profile = coalesce(profile, '{}'::jsonb) || jsonb_build_object('money_origin_source', %s::text)")
+            values.append(rec.money_origin_source)
+        elif "money_origin" in changes and rec.money_origin == "unknown":
+            sets.append("profile = coalesce(profile, '{}'::jsonb) - 'money_origin_source'")
+        if ids:
+            sets.append("external_ids = external_ids || %s::jsonb")
+            values.append(json.dumps(ids))
+            changes["external_ids"] = {"old": existing["external_ids"], "new": {**existing["external_ids"], **ids}}
         if added:
             sets.append("aliases = aliases || %s::text[]")
             values.append(added)
@@ -108,6 +123,7 @@ async def write_funder(
         )
         return "updated", match.entity_id, changes
 
+    proposed["india_csr"] = new_funder_india_csr(rec.funder_type, rec.india_csr, rec.money_origin)
     if gate:
         gate._item(5, "funders", {"name": rec.name}, outcome="planned" if gate.plan else "written",
                    new={c: plain(v) for c, v in proposed.items() if v is not None and c not in NOT_FACTS})
@@ -116,13 +132,15 @@ async def write_funder(
     slug = await free_slug(conn, slugify(rec.name))
     row = await (
         await conn.execute(
-            "INSERT INTO funders (slug, name, funder_type, website, section_135_bound, parent_id, cin, "
+            "INSERT INTO funders (slug, name, funder_type, website, india_csr, money_origin, profile, parent_id, cin, external_ids, "
             "aliases, intake_mode, funds_external, typical_duration_months, grant_size_min, "
             "grant_size_max, legal_form, founded_year, registered_address, registry_status, source_url, "
             "source_name, fetched_at, as_of, content_hash, extractor_version) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'placeholder', "
-            "%s, %s, %s, %s, %s, %s) RETURNING id",
-            (slug, rec.name, rec.funder_type, rec.website, rec.section_135_bound, parent_id, rec.cin,
+            "VALUES (%s, %s, %s, %s, %s, coalesce(%s, 'unknown'), %s::jsonb, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s, "
+            "%s, %s, 'placeholder', %s, %s, %s, %s, %s, %s) RETURNING id",
+            (slug, rec.name, rec.funder_type, rec.website, proposed["india_csr"], rec.money_origin,
+             json.dumps({"money_origin_source": rec.money_origin_source} if rec.money_origin_source else {}),
+             parent_id, rec.cin, json.dumps(rec.external_ids),
              new_aliases([], rec.aliases, rec.name), rec.intake_mode, rec.funds_external,
              rec.typical_duration_months, rec.grant_size_min, rec.grant_size_max,
              rec.legal_form, rec.founded_year, rec.registered_address, rec.source_url, rec.source_name, rec.fetched_at, rec.as_of,
@@ -175,13 +193,17 @@ async def write_csr_year(
             (funder_id, rec.fiscal_year, document_id, *[proposed[c] for c in cols]),
         )
         return "added", {c: {"old": None, "new": plain(proposed[c])} for c in cols}
+    mca_note = existing["notes"] if "MCA load" in (existing["notes"] or "") else None
+    if mca_note and proposed["notes"]:  # keep what the MCA load recorded, once
+        proposed["notes"] = mca_note if proposed["notes"] in mca_note else f"{mca_note}\n{proposed['notes']}"
     changes = diff_row(dict(existing), proposed)
     if not changes:
         if gate:
             gate.same += 1
         return "matched", {}
     if gate:
-        verdict = gate.on_change("funder_csr_years", key, dict(existing), changes, proposed)
+        # A row the MCA load wrote is not overwritten by newer research without a person's say.
+        verdict = gate.on_change("funder_csr_years", key, dict(existing), changes, proposed, ask=bool(mca_note))
         if verdict != "update":
             return ("kept" if verdict == "keep" else "asked"), {}
         if gate.plan:
@@ -212,7 +234,10 @@ FUNDER_ACTIVITY_UPDATABLE = ("domain_tag_id", "theme_tag_id", "classified_by", "
                              "partner_csr1", "partner_kind", "outlay", "amount", "project_count",
                              "is_ongoing", "notes", "source_url", "source_name", "fetched_at", "as_of",
                              "start_date", "end_date", "relationship_status", "partner_org_id",
-                             "source_type", "evidence")
+                             "source_type", "evidence", "amount_original", "currency", "source_key")
+
+# A line research adds says research wrote it, as a bulk line names its file (0073).
+RESEARCH_SOURCE = "research"
 
 
 FUNDER_LOCATION_KEY = ("funder_id", "location_id")
@@ -269,17 +294,23 @@ async def _write_activity(
     where = " AND ".join(f"{c} IS NOT DISTINCT FROM %s" for c in key)
     row = await (
         await conn.execute(
-            f"SELECT classification_confirmed, amount, classified_by FROM funder_activity WHERE {where}",
+            f"SELECT classification_confirmed, amount, classified_by, source_key FROM funder_activity WHERE {where}",
             tuple(key.values()),
         )
     ).fetchone()
+    if row and row["source_key"] in OFFICIAL_SOURCES:
+        return "kept", {"reason": f"the line is {row['source_key']}'s own"}
+    if row is None:
+        proposed = {**proposed, "source_key": RESEARCH_SOURCE}
     if row and row["classification_confirmed"]:
         proposed = {c: v for c, v in proposed.items() if c not in CLASSIFICATION}
     # A proposed NULL never erases, so the row as it will stand is the stored one under the proposal.
     standing = {**(dict(row) if row else {}), **{c: v for c, v in proposed.items() if v is not None}}
     if why := _activity_refusal(key, standing):
         return "held", {"reason": why}
-    return await upsert(conn, "funder_activity", key, FUNDER_ACTIVITY_UPDATABLE, proposed, document_id)
+    # A rupee amount from this source ends any foreign pair the line held: the pair belongs to its amount.
+    clear = ("amount_original", "currency") if proposed.get("amount") is not None else ()
+    return await upsert(conn, "funder_activity", key, FUNDER_ACTIVITY_UPDATABLE, proposed, document_id, clear)
 
 
 def _activity_key(funder_id: int, kind: str, fiscal_year: str, **ids: Any) -> dict[str, Any]:
@@ -303,6 +334,7 @@ async def write_csr_spend(
         "classified_by": rec.classified_by, "classification_note": rec.classification_note,
         "implementation_mode": rec.implementation_mode, "partner_csr1": rec.partner_csr1,
         "outlay": rec.outlay, "amount": rec.amount, "project_count": rec.project_count,
+        "amount_original": rec.amount_original, "currency": rec.currency,
         "is_ongoing": rec.is_ongoing, "notes": rec.notes, "source_url": rec.source_url,
         "source_name": rec.source_name, "fetched_at": rec.fetched_at, "as_of": rec.as_of,
     }
@@ -361,6 +393,7 @@ async def write_partner(
         "partner_canonical": rec.partner_canonical or rec.partner_name,
         "partner_kind": rec.partner_kind, "partner_csr1": rec.partner_csr1, "partner_org_id": partner_org_id,
         "outlay": rec.outlay, "amount": rec.amount, "start_date": rec.start_date, "end_date": rec.end_date,
+        "amount_original": rec.amount_original, "currency": rec.currency,
         "relationship_status": rec.relationship_status, "notes": rec.notes,
         "source_url": rec.source_url, "source_name": rec.source_name,
         "fetched_at": rec.fetched_at, "as_of": rec.as_of,
@@ -382,6 +415,8 @@ async def write_partner(
                     c, plain(stored[c]), None, stored["source_url"], plain(proposed[c]),
                     getattr(rec, "source_type", None) or "unranked", rec.source_url)])
             proposed[c] = None
+        if fill_only and stored["amount"] is not None:
+            proposed["amount_original"] = proposed["currency"] = None
     return await _write_activity(conn, key, proposed, document_id)
 
 
@@ -393,6 +428,7 @@ async def write_programme_spend(
     proposed = {
         "domain_tag_id": domain_id, "theme_tag_id": theme_id, "classified_by": rec.classified_by,
         "classification_note": rec.classification_note, "amount": rec.amount, "notes": rec.notes,
+        "amount_original": rec.amount_original, "currency": rec.currency,
         "source_url": rec.source_url, "source_name": rec.source_name,
         "fetched_at": rec.fetched_at, "as_of": rec.as_of,
     }

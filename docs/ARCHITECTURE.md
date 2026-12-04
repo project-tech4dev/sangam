@@ -95,8 +95,27 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 
 > `docs/INGEST.md` predates #192–#197 and is wrong in places (its header lists where).
 
-- **The person makes every choice.** `choose_sources` comes before any read, and `RunSources` refuses a read outside it;
-  `run_import_now` and every catalog-writer `promote_research` pause too.
+- **The person makes every choice but one.** `choose_sources` comes before any read, and `RunSources` refuses a read
+  outside it; `run_import_now` and every catalog-writer `promote_research` pause too. The exception is saving a new
+  organisation, below.
+- **`money_origin` is researched only from a cited source.** Never inferred from the funder's or its parent's country; no
+  source means a gap, and a gap never turns a known value back to `unknown`. Cited sources that disagree reset an
+  unreviewed value to `unknown`, so a `foreign` finding never loses to a `domestic` one ([FCRA](FCRA.md)).
+- **The choice starts ticked, except the Doc Vault.** A run starts from `DEFAULT_SOURCES` (websites and library), and
+  staff also get every listed team spreadsheet, ticked once per chat by the choice's owner (`ScoutChat`, `SourcesCard`)
+  so an untick survives a task switch. An org's private files are always a deliberate tick; unticking everything blocks Send.
+- **A new organisation saves itself; anything a person must judge waits.** `AutoSave` (supervisor middleware) runs
+  `catalog/autosave.py` as each researcher returns: a funder or NGO Sangam already holds, a close name, a funder whose parent
+  resembles a stored name without matching, an NGO whose parent Sangam lacks, or a save that
+  leaves the profile under `AUTO_SAVE_FLOOR` (30%, rolled back inside the save's transaction) is held for Review with
+  its reason in `entity_research.auto_save`. A close name goes to `catalog/identity.py`: one call on `IDENTITY_MODEL`
+  (blank = `RESEARCH_MODEL`), no web, comparing CIN, website, address and parent from public findings only: its reason
+  is stored on the shared research row. Only DIFFERENT saves, as a new
+  organisation, and only when it differs from every close candidate, not just the nearest; SAME and UNSURE wait. The
+  stored records are read first and the model is asked with no connection held. Its verdict is the `identity_verdict` Langfuse score. The floor binds only the automatic save; a person may save a thin profile.
+  A funder whose parent Sangam lacks saves without the link: most are foreign groups (Apple, Canon) no run researches,
+  so holding them never cleared.
+  `SCOUT_AUTO_SAVE=0` turns it off. A run with no user does not auto-save; the funder pool saves as its own user (`0069`).
 - **The supervisor never reads the web or writes catalog rows.** Researchers read; `catalog/writer*.py` writes, always with fixed
   SQL. The model never writes SQL here.
 - **The brief is the record** (`source-archive/entities/<slug>.md`, no table). Every run merges into it by `fact_key`; the
@@ -107,14 +126,37 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   promotion folds them into one record (`promote.merged_identity`): lists unioned, each other field from the strongest
   source stating it, at most three themes, and every value or theme left out named in `reasons`. An org record takes the
   tier of the weakest source it carries, so a claimed value never rides in on an evidenced one.
+- **Every `amount` is INR; a foreign one keeps what was printed beside it.** A `Money` finding carries its currency;
+  `.inr` and `to_inr` return None for anything but rupees, so a dollar figure can never pass as one. A grant, spend or
+  programme line converts at its year's RBI average (`core/fx.py`, Table 133) into `amount`, keeps `amount_original` and
+  `currency` (0071, any ISO code), and names the rate in `notes`. A currency RBI does not publish (SEK, CHF, AUD…)
+  crosses through the euro: RBI's INR per EUR over ECB's fiscal-year mean of units per EUR (`core/fx_ecb.py`, generated
+  by `scripts/fx_ecb_rates.py`). No rate for the year, or any other concept, and the figure is held
+  with its reason. A foreign band has no year, so `grant_size_*` stay NULL for it. A tax or calendar year is `TY2024`/
+  `CY2024` and is filed as FY2024-25 (#492), the source's year in `as_of`; a bare "2024" is still refused.
+- **A foreign funder is found again by its registry number.** `funders.external_ids` (0071; `ein` is unique) is matched
+  before the CIN with the same same-organisation guard; a number another funder holds, or one differing from the stored
+  one, is held, never written.
 - **A programme's tags are its owner's too.** Promotion writes each programme's themes, populations and lenses onto
   `funder_tags`/`org_tags` as `role = 'secondary'` (the Registry reads only those), never over a primary one. A programme
-  with a description and no theme is refused at save unless a `themes` gap names it.
-- **The pull skills are the researcher's contract.** `save_research` refuses a save that leaves a field with neither a
-  finding nor a gap. Constraints never live in skills, because loading a skill is the model's choice.
+  with a description and no theme is saved with a `not_reached` `themes` gap naming it, unless one names it already.
+- **The pull skills are the researcher's contract.** Every field ends as a finding or a gap: `save_research` saves one
+  left with neither as a `not_reached` gap and names it, and writes their count as the `research_unrecorded_fields`
+  score. It used to refuse the save, and in 58 of 60 sampled refusals the researcher read nothing more and sent a
+  `not_stated` gap no one had checked. Those gaps alone never send a researcher back (`Saved.worth_a_run`): a
+  change check launches a top-up only for a gap a researcher recorded, and that top-up lists them too.
+  A `complete` save with any becomes `partial`, a yearly concept with nothing gets one per year (a gap for every
+  year is never closed by one), and the brief lists them on one "Not looked for" line per section.
+  Constraints never live in skills, because loading a skill is the model's choice.
 - **A save is repaired only where nothing is lost, and refused once.** A URL split at its colon, the summary's
-  counts and a year on a gap that is not by year are fixed in place; a refusal for the schema also lists what the
-  contract would refuse next (#171).
+  counts and a year on a gap that is not by year are fixed in place (#171).
+- **A name is a name, never a note.** An identity finding's `name` and `save_research`'s `canonical_name` become the
+  funder's or org's name and its slug, so a note in one ("X (CSR arm; separate trust)", "X (formerly Y)") is refused
+  (`rows.note_in_name`): a former or trading name goes in `aliases`, the note in the summary. Bracket keywords match
+  lowercase; a few may open the brackets with a capital ("(Now Y Limited)", "(CSR Arm of Y)"), never in all caps, so a
+  branch, a unit, an acronym or a title-case name ("(Delhi Branch)", "(NOW)", "(Parent Teacher Association)") stays a
+  name. A `canonical_name` refused this way counts toward moving the run to `MODEL`, like a save refused for its content. A
+  stored finding is never refused, so research saved before the rule still promotes; aliases are not checked.
 - **Code checks the shape; a model judges the quality, as a score.** `record_findings` validates each finding, gap and
   unplaced fact on its own, drops (and names) unknown keys, and refuses only the bad items, so only those are sent
   again. The draft lives in a ContextVar beside `snapshots.COLLECTED`, outside the messages, so summarisation and
@@ -122,8 +164,7 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   today's row (`brief.merge_findings`, `snapshot_ids` unioned), so a short re-run no longer needs a shrink refusal or a
   `replace` flag. A fact sent again from its page replaces the earlier copy (a contact is keyed by its quote too, since
   one page lists a mailbox and a helpline); the reply names a replacement whose values changed, so two facts under one key are not lost in silence. A save refused for a finding takes that finding out of the draft, guard refusals included, so its fix is not a second copy. A refresh's `updated` notes stay while the row still holds their facts. A save of the other kind replaces today's row only when it holds findings of its own.
-  Only a refusal for what a save contains counts towards `MODEL`; "these fields have neither a finding nor a gap" is
-  the expected way to finish. The Haiku rubric that gated each save was removed: it sent correct saves back ($0.27 on `c2b6973d`).
+  Only a refusal for what a save contains counts towards `MODEL`. The Haiku rubric that gated each save was removed: it sent correct saves back ($0.27 on `c2b6973d`).
   `ResearchJudge` scores correctness, completeness, relevance, consistency and source quality to Langfuse, from public
   findings only, and never retries. It reads the row as saved, merged with today's earlier one, and runs in the
   background, so the researcher's return never waits on it; the hook's Langfuse run is taken before, since it has ended by then.
@@ -197,6 +238,19 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   an `unknown` value answers no topic gap, and a yearly gap never reopens a year the record holds. A fact whose
   sentence is still on its own page is never removed, whatever a gap page says.
 
+### Funder data refresh (`make csr-funder-data`)
+
+- **Three steps, in order, each runnable alone** (`app/ingest/funder_data/csr.py`, `STEPS=`): MCA figures, activity
+  themes, then Funder Match, since match reads both. Run by hand for now; a schedule belongs to #513.
+- **MCA figures win unless they conflict badly** (`mca.decide`): a gap is filled, a figure within 2x or off by a unit
+  is replaced, anything else is held back for a person (`OUT=` writes them). A company two funders claim, or a
+  foundation matched only to its parent, is skipped. An existing row keeps its own source columns; `notes` say what MCA filled or replaced.
+  Later research for that year keeps the note and asks before overwriting a figure. Each apply is a logged promotion (`undo.start`), so staff can undo it.
+- **Themes come from the database's own tree**, so a code the model invents never resolves; a theme outside the line's
+  domain is left open, not refused for good. A line it cannot place is noted and not asked again. Confirmed lines are never touched, and
+  funder tags it adds are `secondary`, inferred, `tagged_by = 'activity-classifier'`.
+- **A dry run never pays the model for the whole catalog**: it counts the lines, and asks only with `FUNDER=`.
+
 ### Funder pool worker
 
 - **One process researches the pool, and the settings rows are its only switch.** `app/ingest/pool/worker.py` rereads
@@ -207,13 +261,21 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   The whole process runs at most `POOL_MAX_JOBS` (default 2) at once, whatever the categories' `max_parallel` add up to:
   one job peaked near 940 MiB, so `POOL_WORKER_MEM_LIMIT` (default 2g) rises with it, about 1g a job. A category's
   `max_parallel` defaults to 5 (`0067`), so on one machine `POOL_MAX_JOBS` is normally the limit that binds.
-- **`done` means research saved, not promoted.** The worker asks Scout to research and not save, and links the
-  `entity_research` row to the row's `ingest_runs` entry; a person promotes it from Review. A funder already in Sangam
-  is `skipped`; a close name, a CIN already on another funder, or research that did not find the funder is `needs_review`.
-  Only a researcher that saved counts, and research for other entities with none named for the row never gives it a CIN.
-  A close name a reviewer rejected is researched as its own funder; one they accepted is `skipped` with that funder.
-  Answering it puts every pool row of that name still parked as a close name back to `pending` (`answer_queue`),
-  since the worker claims nothing else, and gives back the attempt that claim spent.
+- **`done` means research saved; Scout's automatic save decides the rest.** The worker runs Scout as the pool worker's
+  user (`WORKER_USER_ID`, `0069`) and links the `entity_research` row to the row's `ingest_runs` entry. A new funder is
+  saved and its id goes on the row; one held is still `done`, with the hold reason in `last_error`, for Review. A funder
+  already in Sangam is `skipped`; a CIN already on another funder, or research that did not find the funder, is
+  `needs_review`. Only a researcher that saved counts, and research for other entities with none named for the row
+  never gives it a CIN or a funder.
+- **A close name is asked of the model before research** when the pool row has a CIN or website to compare, on its
+  name, CIN, website and parent against each candidate (`job.same_or_not`, `identity.against_all`): SAME is `skipped` with that funder, DIFFERENT from every candidate is researched,
+  anything else is `needs_review`. With neither to compare, a pooled MCA filer with recent spend is researched when every
+  candidate filed an MCA return for the latest year or was researched by the pool from one (`separate_filers`): two filers
+  in the same year are two companies, while a candidate with no latest-year return may be the same one renamed and stays
+  with a person. The answer is written to `resolution_queue` as accepted or rejected with the reason,
+  as a reviewer's would be; a reviewer's own answer is never asked again. Answering a parked close name puts every pool
+  row of that name still parked back to `pending` (`answer_queue`), since the worker claims nothing else, and gives
+  back the attempt that claim spent.
 - **The loader never resets progress.** A rerun of `make pool-load` updates name, rank, score, spend, signals and
   export version only; status, `funder_id`, `cin`, attempts and locks are the worker's.
 - **The pool is not Ask's.** `funder_pool`, `funder_ingest_settings` and `funder_pool_status` are in `KNOWN_EXCLUDED`;
@@ -233,6 +295,13 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
   Design and numbers: [2026-11-30-funder-match-v3](features/2026-11-30-funder-match-v3.md).
 - **Theme compares the taxonomy tree**, not Darpan's sector tags; the grain shared and the funder's focus set the points.
 - **Hiding a match is team-wide** and keyed by org and funder, not by run, so it survives a re-run and can be restored.
+- **CSR-1 follows the money, not the funder's type.** It is a check only when `funders.india_csr` is true; NULL is a
+  "Not judged" line for a corporate or untyped funder (any other type is not asked), and Pitch step 1 asks it on
+  the same terms but a No stops the proposal only when `india_csr` is true. A US
+  company foundation is `csr_foundation` with `india_csr = false`, so it is never asked.
+- **FCRA follows `funders.money_origin`, which is provisional.** `foreign` or `mixed` adds the FCRA check; `unknown` is a
+  "Not judged" line, never a pass; Scout sets it only from a cited source, never from where the funder is based
+  ([FCRA](FCRA.md)).
 - **A saved run is written by the people responsible for the org** — staff, or the org's admins and stewards — and no
   role may update or delete one.
 
