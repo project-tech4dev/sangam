@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
+import re
 from collections import Counter
+from typing import Any
 
 from langchain_core.tools import tool
 
@@ -171,16 +174,21 @@ async def compare_fit(org_id: int, funder_ids: list[int] | None = None) -> str:
 
 
 # A scanned funder has no row: compare() still writes its marker, and a marker for id 0 would cite nothing.
-NO_ROW = " [funder:0]"
+NO_ROW = re.compile(r" ?\[(?:funder|activity):0\]")
+
+
+async def _search_and_read(name: str, settings: Any) -> tuple[list[dict[str, Any]], scan.Scan | None]:
+    results = await scan.search(name, settings.tavily_api_key)
+    return results, (await scan.read(resolve_model(settings.utility_model), name, results) if results else None)
 
 
 @tool
 async def quick_scan_funder(funder_name: str, org_id: int) -> str:
-    """Score one organisation against a funder Sangam does NOT hold, from one quick web search, in about 10 s.
+    """Score one organisation against a funder Sangam does NOT hold, from two quick web searches, in about 10 s.
 
     Call it only after db_query found no funder by that name, when the user asks how the organisation fits
-    that funder. Call it once per question. It reads the web for the funder's type, CSR status, themes,
-    grant band, the places it says it prioritises and its eligibility, then scores the fit with the same
+    that funder. Call it once per question. It reads the web for the funder's type, CSR status, themes, who
+    it serves, grant band, yearly giving, the places it works in and how to apply, then scores the fit with the same
     match-v3 rules as compare_fit. A funder Sangam holds is refused with its id: use compare_fit for it.
 
     Args:
@@ -222,9 +230,12 @@ async def quick_scan_funder(funder_name: str, org_id: int) -> str:
                 return "quick_scan_funder refused: today's quick scans are used up. Try again tomorrow."
             if not settings.tavily_api_key:
                 return "quick_scan_funder failed: web search is not configured here."
-            results = await scan.search(funder_name, settings.tavily_api_key)
+            try:
+                results, read = await asyncio.wait_for(_search_and_read(funder_name, settings), scan.SCAN_SECONDS)
+            except TimeoutError:
+                return (f"quick_scan_funder: the quick scan of {funder_name!r} did not finish in "
+                        f"{scan.SCAN_SECONDS} s. Say so; the user may try again.")
             urls = [r["url"] for r in results]
-            read = await scan.read(resolve_model(settings.utility_model), funder_name, results) if results else None
             found = scan.findings(funder_name, read, set(urls)) if read and read.is_this_funder else []
             if not found:
                 status = "wrong_entity" if read and not read.is_this_funder else "not_found"
@@ -240,7 +251,7 @@ async def quick_scan_funder(funder_name: str, org_id: int) -> str:
             origin = "one web search today, not yet checked by a person"
         tax = await matching.taxonomy(pool, timeout_ms=settings.sql_timeout_ms)
         funder, unplaced = scan.profile(name, found, tax, places)
-        scored = render(compare(org, [funder], places, shortlist=False), shortlist=False).replace(NO_ROW, "")
+        scored = NO_ROW.sub("", render(compare(org, [funder], places, shortlist=False), shortlist=False))
         return "\n".join([
             f"quick_scan_funder · {name} · QUICK SCAN: not in Sangam; facts from {origin}.",
             scored, "", "facts the score rests on:", *scan.facts(found, unplaced)])

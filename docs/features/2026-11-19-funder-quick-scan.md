@@ -175,6 +175,27 @@ Stacked PRs. Stop for review after each one.
   - `make evals K=quick-scan`
   - a browser test as staff, steward and member
 
+## 7a. v3, 2026-12-04: what a quick read can get
+
+A spike over 10 funders (5 queries each) showed what two basic searches return, and v3 reads exactly that:
+two queries at once (focus, states and eligibility; CSR spend and grant size), up to 8 pages at 4,000 characters,
+one Haiku read. Median 4.7 s, slowest 8.4 s, about 15k tokens in.
+
+| Fact | Usable, of 10 | Feeds |
+|---|---|---|
+| places | 9 | geography |
+| themes | 8 | theme |
+| type | 7 | checks |
+| populations | 7 | population (new) |
+| yearly giving | 7, 3 in the window | capacity (new, partial at most) |
+| how to apply | 5 | shown, not scored |
+| grant size | 3 | funding size |
+
+- An amount from a directory or the press (csrbox's "Rs 100 crore" read as a grant) is left out.
+- A scanned funder with no place found is unknown on geography rather than 0 of 30: missing is not a mismatch.
+- Search and read stop at 15 s (`SCAN_SECONDS`); the tool says so and saves nothing.
+- A subagent (30-45 s) and an adaptive follow-up search (+1 fact for +8 s) were weighed and left for later.
+
 ## 8. Open questions and risks
 
 - **Wrong entity in 15 seconds.** Example: "Tata Trust" could land on Tata Sons CSR pages. Guards: `is_this_funder`,

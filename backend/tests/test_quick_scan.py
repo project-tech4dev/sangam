@@ -1,7 +1,8 @@
-"""Quick scan: a funder Sangam lacks, read from one search into Scout's findings and scored by match-v3."""
+"""Quick scan: a funder Sangam lacks, read from two searches into Scout's findings and scored by match-v3."""
 
 from __future__ import annotations
 
+import asyncio
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
@@ -13,12 +14,13 @@ from app.ask import middleware as mw
 from app.ask.tools import matching_tools
 from app.core.security import chat_user_id
 from app.ingest.taxonomy import TAG_SLUGS
-from app.matching import scan
-from app.matching.rules import Location, OrgProfile, Places
+from app.matching import rules, scan
+from app.matching.rules import FunderProfile, Location, OrgProfile, Places
 from app.repositories import matching, quick_scan
 from app.repositories.matching import Taxonomy
 
 THEME = next(c for c, s in TAG_SLUGS["themes"].items() if s.startswith("theme-"))
+POP = next(iter(TAG_SLUGS["populations"]))
 SUB = next(c for c, s in TAG_SLUGS["themes"].items()
            if s.startswith("sub_theme-") and c != THEME)
 URL = "https://funder.example.org/about"
@@ -95,6 +97,35 @@ class TestProfile:
         funder, _ = scan.profile("Example", found, TAX, PLACES)
         assert funder.grant_size_min is None and funder.funder_type is None and funder.india_csr is None
 
+    def test_populations_and_a_recent_year_of_giving_reach_the_rules(self):
+        found = scan.findings("Example", _scan(populations=[POP], annual_giving={
+            "quote": "In FY2024-25 the foundation spent Rs 12 crore on its programmes.", "url": URL, "value": 12,
+            "unit": "crore", "text": "Rs 12 crore", "fiscal_year": "FY2024-25"}), {URL})
+        funder, _ = scan.profile("Example", found, TAX, PLACES)
+        assert funder.population == {TAG_SLUGS["populations"][POP]} and funder.spend == [(0, "FY2024-25")]
+        assert any("gave Rs 12 crore in FY2024-25" in line for line in scan.facts(found, []))
+
+    def test_money_from_a_directory_or_the_press_is_left_out(self):
+        elsewhere = "https://csrbox.org/funder"
+        found = scan.findings("Example", _scan(
+            grant_min={"quote": QUOTE, "url": elsewhere, "value": 100, "unit": "crore", "text": "Rs 100 crore"},
+            grant_max=None, annual_giving={"quote": QUOTE, "url": elsewhere, "value": 100, "unit": "crore",
+                                           "text": "Rs 100 crore", "fiscal_year": "FY2024-25"}), {URL, elsewhere})
+        funder, _ = scan.profile("Example", found, TAX, PLACES)
+        assert funder.grant_size_min is None and funder.spend == []
+
+    def test_the_funders_own_site_is_trusted_with_money(self):
+        assert scan.trusted_money("https://csr.example.com/report", "https://www.example.com")
+        assert not scan.trusted_money("https://csrbox.org/x", "https://www.example.com")
+
+    def test_a_scanned_funder_with_no_place_is_unknown_on_geography_not_zero(self):
+        found = scan.findings("Example", _scan(places=[]), {URL})
+        funder, _ = scan.profile("Example", found, TAX, PLACES)
+        org = OrgProfile(id=9, name="KABIL", location_ids={11})
+        assert rules.geography(org, funder, PLACES).criterion.points is None
+        held = FunderProfile(id=1, name="Held", funder_type=None, india_csr=None)
+        assert rules.geography(org, held, PLACES).criterion.points == 0
+
     def test_a_scan_never_adds_a_place(self):
         assert scan.place_id(PLACES, "assam", None) == 10
         assert scan.place_id(PLACES, "Assam", "Kamrup District") == 11
@@ -112,6 +143,22 @@ class TestRead:
 
         monkeypatch.setattr(scan, "TavilySearch", Tavily)
         assert await scan.search("Example", "k") == [{"url": URL}]
+
+    async def test_both_searches_run_and_a_page_is_read_once(self, monkeypatch):
+        asked = []
+
+        class Tavily:
+            def __init__(self, **kw):
+                assert kw["search_depth"] == "basic"
+
+            async def ainvoke(self, query):
+                asked.append(query["query"])
+                return {"results": [{"url": URL}] + [{"url": f"{URL}/{len(asked)}-{i}"} for i in range(5)]}
+
+        monkeypatch.setattr(scan, "TavilySearch", Tavily)
+        out = await scan.search("Example", "k")
+        assert len(asked) == 2 and all(q.startswith("Example ") for q in asked)
+        assert [r["url"] for r in out].count(URL) == 1 and len(out) == scan.PAGES
 
     async def test_a_reply_that_fails_the_schema_is_kept_field_by_field(self):
         raw = AIMessage("", tool_calls=[{"name": "Scan", "id": "r1", "args": {
@@ -236,6 +283,24 @@ class TestTool:
         calls = _tool_env(monkeypatch, read=read)
         out = await _run("Example")
         assert says in out and calls.saved == [("example", status)]
+
+    async def test_a_scan_that_runs_long_stops_and_saves_nothing(self, monkeypatch):
+        calls = _tool_env(monkeypatch)
+        monkeypatch.setattr(scan, "SCAN_SECONDS", 0.01)
+
+        async def slow(name, key):
+            await asyncio.sleep(1)
+
+        monkeypatch.setattr(scan, "search", slow)
+        out = await _run()
+        assert "did not finish" in out and not calls.saved
+
+    async def test_no_placeholder_id_reaches_ask(self, monkeypatch):
+        _tool_env(monkeypatch, read=_scan(annual_giving={
+            "quote": "In FY2024-25 the foundation spent Rs 12 crore on its programmes.", "url": URL, "value": 12,
+            "unit": "crore", "text": "Rs 12 crore", "fiscal_year": "FY2024-25"}))
+        out = await _run()
+        assert "[funder:0]" not in out and "[activity:0]" not in out
 
     async def test_it_never_raises(self, monkeypatch):
         _tool_env(monkeypatch)

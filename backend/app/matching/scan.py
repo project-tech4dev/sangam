@@ -1,7 +1,8 @@
-"""Quick scan: one web search and one read of a funder Sangam does not hold, as Scout's findings and a FunderProfile."""
+"""Quick scan: two web searches and one read of a funder Sangam does not hold, as Scout's findings and a FunderProfile."""
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from decimal import Decimal
 from typing import Any, Literal
@@ -13,8 +14,10 @@ from pydantic import BaseModel, Field, ValidationError
 from app.ingest.catalog.rows import FunderType
 from app.ingest.catalog.writer import slugify
 from app.ingest.geography import canonical_state, district_key
+from app.ingest.reading.registry import AccessRule, Category, rule_for_url
 from app.ingest.research.contract import unanswered
 from app.ingest.research.finding_types import (
+    CsrSpendFinding,
     EligibilityGuidelineFinding,
     IdentityFinding,
     StatedGeographyFinding,
@@ -28,10 +31,14 @@ log = logging.getLogger(__name__)
 
 MAX_NAME = 120
 REFUSED_IN_NAME = ("://", "www.", "@")
+# Two basic searches at once: one for what it funds and where, one for its money.
+QUERIES = ("{name} funding focus areas states grants eligibility", "{name} CSR spend annual report grant size budget")
 RESULTS = 5
-# The read's input size sets its latency: five pages at this cap read in about 3 s.
-PAGE_CHARS = 5_000
-QUICK_SCAN = "Quick scan from Ask: identity, stated geography and eligibility only, from one web search."
+# The read's input size sets its latency: eight pages at this cap read in 3-7 s.
+PAGES, PAGE_CHARS = 8, 4_000
+# Search and read together; past this the scan reports it did not finish rather than holding Ask up.
+SCAN_SECONDS = 15
+QUICK_SCAN = "Quick scan from Ask: identity, places, populations, money and how to apply, from two web searches."
 # What reaches Ask from a page is capped; the full sentence stays in the brief.
 SHOWN_CHARS = 200
 # AG-UI streams every model call in the run; the read stays out of the chat, and Langfuse still traces it.
@@ -50,24 +57,32 @@ class Band(Cited):
     text: str = Field(description="the amount as printed, e.g. 'Rs 15-20 lakh'")
 
 
+class Giving(Band):
+    fiscal_year: str | None = Field(default=None, description="the year it covers, e.g. FY2024-25, when stated")
+
+
 class Place(Cited):
-    state: str = Field(description="an Indian state or union territory it says it prioritises")
+    state: str = Field(description="an Indian state or union territory it says it works or funds in")
     district: str | None = Field(default=None, description="only when the page names the district")
 
 
 class Scan(BaseModel):
-    is_this_funder: bool = Field(description="false when the pages are about a different organisation")
+    is_this_funder: bool = Field(description="false only when the pages are about a different organisation with a "
+                                             "similar name; a company whose CSR funds NGOs IS the funder")
     canonical_name: str | None = Field(default=None, description="its name as its own site writes it")
     website: str | None = None
     funder_type: FunderType | None = None
     india_csr: bool | None = Field(default=None, description="true only when its money is Section 135 CSR spend")
     identity: Cited | None = Field(default=None, description="the sentence that says what the funder is")
     themes: list[str] = Field(default_factory=list, description="at most three theme codes from the list")
-    themes_quote: Cited | None = Field(default=None, description="the sentence the themes rest on")
-    grant_min: Band | None = None
-    grant_max: Band | None = None
+    populations: list[str] = Field(default_factory=list, description="population codes from the list")
+    themes_quote: Cited | None = Field(default=None, description="the sentence the themes and populations rest on")
+    grant_min: Band | None = Field(default=None, description="the smallest grant to one organisation")
+    grant_max: Band | None = Field(default=None, description="the largest grant to one organisation")
+    annual_giving: Giving | None = Field(default=None, description="its total giving or CSR spend for one year")
     places: list[Place] = Field(default_factory=list)
-    eligibility: Cited | None = Field(default=None, description="the sentence stating who may apply")
+    eligibility: Cited | None = Field(
+        default=None, description="who may apply, or how: an open call, an application route, or 'by invitation only'")
 
 
 def slug(name: str) -> str:
@@ -87,11 +102,18 @@ def name_problem(name: str) -> str | None:
 
 
 async def search(name: str, api_key: str) -> list[dict[str, Any]]:
-    found = await TavilySearch(max_results=RESULTS, tavily_api_key=api_key, include_raw_content=True,
-                               search_depth="advanced").ainvoke(
-        {"query": f"{name} funding focus areas states grants eligibility"})
-    results = found.get("results", []) if isinstance(found, dict) else []
-    return [r for r in results if isinstance(r, dict) and str(r.get("url", "")).startswith(("http://", "https://"))]
+    """Both queries at once; the pages, each once, in the order found."""
+    tavily = TavilySearch(max_results=RESULTS, tavily_api_key=api_key, include_raw_content=True,
+                          search_depth="basic")
+    found = await asyncio.gather(*(tavily.ainvoke({"query": q.format(name=name)}) for q in QUERIES))
+    seen, results = set(), []
+    for reply in found:
+        for r in reply.get("results", []) if isinstance(reply, dict) else []:
+            url = str(r.get("url", "")) if isinstance(r, dict) else ""
+            if url.startswith(("http://", "https://")) and url not in seen and len(results) < PAGES:
+                seen.add(url)
+                results.append(r)
+    return results
 
 
 def pages(results: list[dict[str, Any]]) -> str:
@@ -101,10 +123,11 @@ def pages(results: list[dict[str, Any]]) -> str:
 
 SYSTEM = (
     "You read web search results about one funder of Indian non-profits and record only what the pages state. "
-    "Set is_this_funder false when they are about a different organisation. Every fact carries the sentence that "
-    "states it and the URL of the page it is on, exactly as given. Leave out anything a page does not say. "
-    "themes: at most three codes from this list, the main work first:\n"
+    "Every fact carries the sentence that states it and the URL of the page it is on, exactly as given. Leave out "
+    "anything a page does not say. themes: at most three codes from this list, the main work first:\n"
     + "\n".join(f"- {code}: {label}" for code, label in VOCABULARY["themes"].items())
+    + "\npopulations: codes from this list, only for who the pages say it serves:\n"
+    + "\n".join(f"- {code}: {label}" for code, label in VOCABULARY["populations"].items())
 )
 
 
@@ -141,27 +164,46 @@ def _valid(model: type[BaseModel], data: Any) -> bool:
         return False
 
 
+def trusted_money(url: str, website: str | None) -> bool:
+    """An amount from the funder's own site or a page that is not a directory or the press: those misread totals."""
+    host = urlparse(url).netloc.removeprefix("www.")
+    own = website and urlparse(website if "//" in website else f"//{website}").netloc.removeprefix("www.")
+    if own and (host == own or host.endswith("." + own)):
+        return True
+    rule = rule_for_url(url)
+    return not (rule and (rule[0] is AccessRule.MANUAL_AGGREGATOR or Category.MEDIA in rule[1].categories))
+
+
+def _money(b: Band) -> dict[str, Any]:
+    return {"value": b.value, "unit": b.unit, "currency": b.currency.upper(), "text": b.text}
+
+
 def findings(name: str, scan: Scan, sources: set[str]) -> list[dict[str, Any]]:
     """The scan as Scout's findings, each checked by Scout's own model; a fact from a page not searched is dropped."""
     shown = scan.canonical_name or name
     out: list[tuple[type[BaseModel], dict[str, Any]]] = []
     if scan.identity:
-        tagged = {"themes": scan.themes[:3], "tag_note": scan.themes_quote.quote} \
-            if scan.themes and scan.themes_quote else {}
+        tagged = {"themes": scan.themes[:3], "populations": scan.populations, "tag_note": scan.themes_quote.quote} \
+            if (scan.themes or scan.populations) and scan.themes_quote else {}
         out.append((IdentityFinding, {
             "name": shown, "funder_type": scan.funder_type, "india_csr": scan.india_csr, "website": scan.website,
             "evidence": scan.identity.quote, "source_url": scan.identity.url, "confidence": "medium", **tagged}))
-    if band := scan.grant_min or scan.grant_max:
-        money = {k: {"value": b.value, "unit": b.unit, "currency": b.currency.upper(), "text": b.text}
-                 for k, b in (("grant_size_min", scan.grant_min), ("grant_size_max", scan.grant_max)) if b}
-        out.append((IdentityFinding, {"name": shown, "evidence": band.quote, "source_url": band.url,
-                                      "confidence": "medium", **money}))
+    bands = [(k, b) for k, b in (("grant_size_min", scan.grant_min), ("grant_size_max", scan.grant_max))
+             if b and trusted_money(b.url, scan.website)]
+    if bands:
+        out.append((IdentityFinding, {"name": shown, "evidence": bands[0][1].quote, "source_url": bands[0][1].url,
+                                      "confidence": "medium", **{k: _money(b) for k, b in bands}}))
+    if (g := scan.annual_giving) and g.fiscal_year and trusted_money(g.url, scan.website):
+        # A year's total across every programme, so no one domain or theme.
+        out.append((CsrSpendFinding, {"fiscal_year": g.fiscal_year, "amount": _money(g), "domain": "others",
+                                      "classified_by": "report", "evidence": g.quote, "source_url": g.url,
+                                      "confidence": "medium"}))
     out += [(StatedGeographyFinding, {"state": p.state, "district": p.district, "role": "priority",
                                       "evidence": p.quote, "source_url": p.url, "confidence": "medium"})
             for p in scan.places]
     if scan.eligibility:
         out.append((EligibilityGuidelineFinding, {
-            "title": "Eligibility, as a web page states it", "own_bar": scan.eligibility.quote,
+            "title": "Who may apply and how, as a web page states it", "own_bar": scan.eligibility.quote,
             "evidence": scan.eligibility.quote, "source_url": scan.eligibility.url, "confidence": "medium"}))
     kept = []
     for model, data in out:
@@ -182,7 +224,7 @@ def brief(name: str, scan: Scan | None, found: list[dict[str, Any]], sources: li
         research = EntityResearch(
             entity_name=name, canonical_name=scan and scan.canonical_name, entity_kind="funder",
             website=scan and scan.website, status=status, stopped_reason=QUICK_SCAN, findings=found,
-            sources_read=sources, summary=f"A quick scan of {shown} from one web search, run from Ask.")
+            sources_read=sources, summary=f"A quick scan of {shown} from two web searches, run from Ask.")
         if status == "partial":
             research.gaps.extend(Gap.model_validate(g) for h in unanswered(research) for g in h.gaps())
         return research
@@ -199,7 +241,7 @@ def profile(name: str, found: list[dict[str, Any]], tax: Any, places: Places) ->
         return next((f[key] for f in identity if f.get(key) is not None), None)
 
     funder = FunderProfile(id=0, name=name, funder_type=first("funder_type"), india_csr=first("india_csr"),
-                           money_origin=first("money_origin"))
+                           money_origin=first("money_origin"), scanned=True)
     for key in ("grant_size_min", "grant_size_max"):
         amount = to_inr(first(key))
         setattr(funder, key, None if amount is None else Decimal(str(amount)))
@@ -209,6 +251,11 @@ def profile(name: str, found: list[dict[str, Any]], tax: Any, places: Places) ->
     funder.themes = tax.themes(tags)
     funder.labels = tax.labels()
     funder.sub_theme_count = sum(tax.by_id[t]["kind"] == "sub_theme" for t in tags)
+    for code in {c for f in identity for c in f.get("populations") or []}:
+        if s := TAG_SLUGS["populations"].get(code):
+            funder.population.add(s)
+            funder.labels[s] = VOCABULARY["populations"][code]
+    funder.spend = [(0, f["fiscal_year"]) for f in found if f.get("concept") == "csr_spend"]
     unplaced = []
     for f in found:
         if f.get("concept") in ("stated_geography", "footprint") and f.get("role") != "registered":
@@ -241,12 +288,15 @@ def facts(found: list[dict[str, Any]], unplaced: list[str]) -> list[str]:
             parts = [f"type {f['funder_type']}" if f.get("funder_type") else "",
                      f"CSR {f['india_csr']}" if f.get("india_csr") is not None else "",
                      f"themes {', '.join(f['themes'])}" if f.get("themes") else "",
+                     f"serves {', '.join(f['populations'])}" if f.get("populations") else "",
                      " to ".join(m["text"] for m in (f.get("grant_size_min"), f.get("grant_size_max")) if m)]
             value = "; ".join(p for p in parts if p) or "what it is"
+        elif f["concept"] == "csr_spend":
+            value = f"gave {f['amount']['text']} in {f['fiscal_year']}"
         elif f["concept"] == "eligibility_guideline":
-            value = f"eligibility: {f.get('own_bar', '')}"
+            value = f"who may apply and how: {f.get('own_bar', '')}"
         else:
-            value = f"says it prioritises {', '.join(p for p in (f.get('district'), f['state']) if p)}"
+            value = f"says it works in {', '.join(p for p in (f.get('district'), f['state']) if p)}"
         lines.append(f"- {value[:SHOWN_CHARS]} (source: {site})")
     if unplaced:
         lines.append(f"- places not in Sangam's location list, left out of geography: {'; '.join(unplaced)}")
