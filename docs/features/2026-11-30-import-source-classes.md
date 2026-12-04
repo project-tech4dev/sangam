@@ -211,33 +211,22 @@ profile fields filled rises; scored completeness and Funder Match scores do not 
 
 ## 9. Fixes from testing, before §8
 
-Testing on 2–3 Dec (EdelGive, Mariwala, BEL) found one wrong class and no way to measure a change. Kept to the smallest
+Testing on 2–3 Dec (EdelGive, Mariwala, BEL) found no way to measure a change. Kept to the smallest
 steps that fix them; §8 waits for the eval below.
 
-**1. A funder's file host is its own source (this PR).**
-- *Problem:* EdelGive links its annual reports from `edelgive.org/media-2`, but the PDFs sit on Webflow's file host,
-  `cdn.prod.website-files.com`. `classify()` sees an unknown host, so 49 facts from EdelGive's own reports are class 3
-  and held (only partner lines, class 2 by their own rule, got through). Azim Premji's CSR policy on its own S3 bucket
-  would be held the same way.
-- *Fix:* a short list of file hosts (`cdn.prod.website-files.com`, `*.s3.amazonaws.com`, `static.wixstatic.com`,
-  `drive.google.com`) is read as the funder's own source, class 2, as a partner line's unknown host already is.
-- *Why now:* a bug in this PR's own rule, a few lines and a test.
-- *Not now:* classing a file by the page that linked it is more exact but needs links tracked between pages; only if
-  the eval shows the host list lets weak sources through.
-
-**2. A small source-class eval (this PR or right after).**
+**1. A small source-class eval (this PR or right after).**
 - *Problem:* each version was judged on one run (rows 1809, 1810, 1811), and runs vary more than the change.
 - *What:* three funders (EdelGive, Mariwala, BEL) in `make evals TAG=import`, each checking that its own reports are
   not Claimed, that no field is answered by a third party alone, and its cost. Each version runs three times.
 - *Why now:* every later choice, including the note below and §8, needs it.
 
-**3. The note as a step, not information (small).**
+**2. The note as a step, not information (small).**
 - *Problem:* in row 1811 the `record_findings` note fired ("Only a third party states these… founded_year from
   bridgespan.org") and the researcher read nothing more.
 - *What:* reword it as a task to do before saving: look the field up on the funder's own site or a filing, or record a
   gap naming what was read.
 - *Not now:* a save that sends the researcher back in code, which #531's no-refusal rule rules out.
 
-**Order:** 1, then 2, then 3; then §8, if the eval shows it is worth it.
+**Order:** 1, then 2; then §8, if the eval shows it is worth it.
 
 **Left out on purpose:** checking that a quote contains its value (a separate issue).
