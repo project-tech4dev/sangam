@@ -113,6 +113,12 @@ async def undo(conn: Any, promotion_id: int, user_id: Any) -> dict[str, Any]:
             counts[key] += 1
         await conn.execute("UPDATE promotions SET undone_at = now(), undone_by = %s WHERE id = %s",
                            (user_id, promotion_id))
+        await conn.execute(  # a save that merged into an existing funder finished its pool row too
+            "UPDATE funder_pool SET ingest_status = 'not_saved', funder_id = NULL, "
+            "last_error = 'the save that made its funder was undone', updated_at = now() "
+            "WHERE research_slug = %s AND ingest_status = 'done' AND NOT EXISTS "
+            "(SELECT 1 FROM promotions WHERE slug = %s AND undone_at IS NULL)",
+            (promo["slug"], promo["slug"]))
         # The research reads as unsaved again once no save of it stands.
         await conn.execute(
             "UPDATE entity_research SET saved = NULL, saved_at = NULL WHERE id = %s AND NOT EXISTS "
