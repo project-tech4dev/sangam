@@ -77,7 +77,9 @@ describe("SourcePicker", () => {
     expect(await screen.findByText("Cohort A")).toBeInTheDocument();
     expect(screen.getByText("Cohort · added 1 Oct")).toBeInTheDocument();
     expect(fetchMock.mock.calls[0]![0]).toContain("bucket=staff-sources");
-    expect(onSheetsListed).toHaveBeenCalledWith(["staff-sources/a.xlsx", "staff-sources/b.xlsx"]);
+    await waitFor(() =>
+      expect(onSheetsListed).toHaveBeenCalledWith(["staff-sources/a.xlsx", "staff-sources/b.xlsx"]),
+    );
     expect(onChange).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole("checkbox", { name: /Cohort B/ }));
