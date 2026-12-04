@@ -255,5 +255,27 @@ Before the PR:
 ## Not in this PR
 
 - M2: other funder types and #494's bulk tables.
-- Claimed values in funder profiles and Funder Match (needs a migration).
+- Claimed values in funder profiles and Funder Match (needs a migration): planned below as Step 8, a follow-up PR.
 - Rewriting `docs/entities/*.md`; #448's answer sheet.
+
+## Step 8 (follow-up PR): save class 3 facts, marked as weak
+
+The design is §8 of `2026-11-30-import-source-classes.md`. Steps, each with its tests:
+
+1. **Migration** (`db/migrations/00NN_source_class.sql`, additive): `source_class smallint CHECK (source_class IN (1, 2, 3))`,
+   nullable, on `funder_csr_years`, `funder_activity`, `funder_locations`, `programs`, `metrics`, `contacts`,
+   `documents`, `rfps`; `claimed_fields jsonb` on `funders`. RLS unchanged.
+2. **Promotion** (`catalog/promote*.py`, `writer_funder.py`): stop holding class 3 funder facts in
+   `source_guards.hold_at_promote` (keep the Wikipedia rules); write each fact's `source_class`; fill
+   `claimed_fields` from identity fields only class 3 gave; always write the name.
+   Tests: a third-party-only identity creates the funder; a class 3 CSR year is written with 3.
+3. **Stronger wins** (the writers' update paths): class 1 or 2 replaces class 3 for the same fact; class 3 never replaces
+   1 or 2. Tests for both directions.
+4. **Funder Match** (`repositories/matching.py`, `matching/rules.py`): a class 3 value is read as unknown.
+   Test: a funder whose only CSR figure is class 3 scores the same as one with no figure.
+5. **Coverage** (`research/coverage.py`): a class 3 value in the tables counts as "third-party only".
+6. **Profile** (`repositories/profile_facts.py` and the funder profile screen): a "Third party · unverified" label with
+   the source. Design system updated in the same PR.
+7. **Ask** (`ask/tools/sql/catalog.py`): add the new columns, with a caveat on class 3; `test_agent_rls.py` covers them.
+8. **Docs:** ARCHITECTURE §4, CHANGELOG, `make wiki-update` (approved first).
+

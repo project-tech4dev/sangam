@@ -164,5 +164,80 @@ is not bought with wrong ones.
 ## 7. Not in scope
 
 - M2: per-type source orders for other funder types, and #494's bulk tables as class 1.
-- A claimed marker on the funder tables, so that claimed values can show in profiles and Funder Match.
+- Saving class 3 facts to the funder tables, marked as weak: planned in §8, for a follow-up PR.
 - Rewriting `docs/entities/*.md`; #448's answer sheet; failed page reads (#480, PR #510).
+
+## 8. Next: save third-party facts to the funder tables, marked as weak
+
+This PR holds every class 3 funder fact back at Save. Testing showed the cost: a funder whose identity came only from
+third parties is not created at all (Bharat Electronics Limited), and details only a register or news site gives, such as
+a founded year or a CIN, never reach the profile. The next step keeps those facts, but marks them so that nothing treats
+them as confirmed.
+
+**How a fact is marked.**
+- Every funder table that promotion writes a fact into gets one nullable column, `source_class` (1, 2 or 3), the same
+  value the finding already carries: `funder_csr_years`, `funder_activity`, `funder_locations`, `programs`, `metrics`,
+  `contacts`, `documents`, `rfps`. One column with one meaning, so the profile, Funder Match, Ask and the coming checks
+  (#437, #443) all read the same thing. `NULL` means written before this change.
+- `funders` is one row built from many identity facts, so a single class does not fit it. It gets `claimed_fields`
+  (jsonb): each identity field that only a class 3 source gave, with that source's host, for example
+  `{"founded_year": "finanvo.in"}`.
+- The funder's name is always written, whatever its class, so a funder is never lost because only third parties name
+  it. This resolves the review point that such funders could not be promoted at all.
+
+**What promotion does.**
+- A class 3 funder fact is written with `source_class = 3`, no longer held back.
+- The Wikipedia rules stay: never a money field; for identity only name, founded year, parent and aliases.
+- **The stronger value wins.** A class 1 or 2 value replaces a class 3 one for the same fact; a class 3 value never
+  replaces a class 1 or 2 one. Between values of the same class, today's rules apply.
+
+**What readers do with class 3.**
+
+| Reader | Treatment |
+|---|---|
+| Funder profile | Shows the value with a "Third party · unverified" label and its source |
+| Funder Match | Counts a class 3 value as unknown, so it never raises or lowers a score |
+| Coverage, completeness | Counts it as "third-party only", not found, so a weak source never closes a gap |
+| Ask Sangam | `source_class` is added to the SQL catalog with a caveat: 3 means a third party states it |
+
+So #512's acceptance rule becomes: no money field is **scored or counted as found** on a class 3 source alone (it may be
+stored, marked).
+
+**Not in this step:** marking values already in the funder tables (a one-off backfill from their `source_url`, later);
+NGO tables, which already rank by `evidence_tier`.
+
+**How we will know it works:** the same 50-funder run. Funders created rises (none lost for a third-party identity);
+profile fields filled rises; scored completeness and Funder Match scores do not change from class 3 values alone.
+
+## 9. Fixes from testing, before §8
+
+Testing on 2–3 Dec (EdelGive, Mariwala, BEL) found one wrong class and no way to measure a change. Kept to the smallest
+steps that fix them; §8 waits for the eval below.
+
+**1. A funder's file host is its own source (this PR).**
+- *Problem:* EdelGive links its annual reports from `edelgive.org/media-2`, but the PDFs sit on Webflow's file host,
+  `cdn.prod.website-files.com`. `classify()` sees an unknown host, so 49 facts from EdelGive's own reports are class 3
+  and held (only partner lines, class 2 by their own rule, got through). Azim Premji's CSR policy on its own S3 bucket
+  would be held the same way.
+- *Fix:* a short list of file hosts (`cdn.prod.website-files.com`, `*.s3.amazonaws.com`, `static.wixstatic.com`,
+  `drive.google.com`) is read as the funder's own source, class 2, as a partner line's unknown host already is.
+- *Why now:* a bug in this PR's own rule, a few lines and a test.
+- *Not now:* classing a file by the page that linked it is more exact but needs links tracked between pages; only if
+  the eval shows the host list lets weak sources through.
+
+**2. A small source-class eval (this PR or right after).**
+- *Problem:* each version was judged on one run (rows 1809, 1810, 1811), and runs vary more than the change.
+- *What:* three funders (EdelGive, Mariwala, BEL) in `make evals TAG=import`, each checking that its own reports are
+  not Claimed, that no field is answered by a third party alone, and its cost. Each version runs three times.
+- *Why now:* every later choice, including the note below and §8, needs it.
+
+**3. The note as a step, not information (small).**
+- *Problem:* in row 1811 the `record_findings` note fired ("Only a third party states these… founded_year from
+  bridgespan.org") and the researcher read nothing more.
+- *What:* reword it as a task to do before saving: look the field up on the funder's own site or a filing, or record a
+  gap naming what was read.
+- *Not now:* a save that sends the researcher back in code, which #531's no-refusal rule rules out.
+
+**Order:** 1, then 2, then 3; then §8, if the eval shows it is worth it.
+
+**Left out on purpose:** checking that a quote contains its value (a separate issue).
