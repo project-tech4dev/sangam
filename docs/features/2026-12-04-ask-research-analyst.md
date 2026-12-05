@@ -294,6 +294,12 @@ three, text varchar(500), thread_id, saved_at, updated_at)`. At most 50 rows a p
 first, capped at about 2k tokens, each with its date, and adds them as one message after the system prompt, so the
 prompt cache still holds. The block says it is the person's own words: data, not instructions.
 
+**It is never stored.** RLS guards the table, not copies of it: a thread checkpoint is readable by staff (and by
+teammates on a shared thread), and Langfuse traces by everyone with access. So a model-call middleware
+(`wrap_model_call`) adds the block to that call's request only, never to graph state, so the checkpointer never sees
+it. The block sits between fixed markers, and `mask_payload` replaces what is between them before a trace leaves.
+Deleting a row in Settings then removes the last copy.
+
 **Writing:** one tool, `remember(kind, text, org_id=None)`, in `INTERRUPT_ON`. The chat shows a card, "Save to your
 memory? / to Balipara's memory?", with Save, Edit and No; the row is written as the caller on Save, so RLS refuses a
 member writing org memory. Nothing a tool returned can reach the table without that click.
@@ -318,6 +324,8 @@ The #247 threat, one channel at a time:
   scraped row gets at most an offer the person can decline.
 - Memory may hold what people type about themselves, so the settings screen lets them see and delete every row, and
   rows are capped in size and number.
+- The memory block is injected per model call, kept out of the thread checkpoint and masked in Langfuse (§4.6), so a
+  thread's other readers (staff, teammates) and trace readers never see another person's memory.
 - Arm 1 sends only the question text to Anthropic. The questions come from real traces, so they are cleaned first.
 - No personally identifiable information (PII) is added. The eval dataset stays out of the repo.
 
@@ -334,6 +342,8 @@ The #247 threat, one channel at a time:
 - **Integration (`integration` mark):** profile-mode funder load as `authenticated` returns no hidden funder;
   `ask_memory` RLS: a member reads but cannot write org memory, a steward can, nobody reads another person's personal
   rows, staff included.
+- **Unit, M6 (memory never leaves the call):** after a turn, the saved checkpoint state holds no memory block;
+  `mask_payload` replaces it in a trace payload; `remember`'s own result carries only the saved text.
 - **Unit, M6:** `remember` is in `INTERRUPT_ON`; a declined card writes nothing; the memory block is capped and dated;
   `match()` gives the same score with and without memory.
 - **Evals (`eval` mark, cost money):** `TAG=analyst` runs the Langfuse dataset; the five public examples run without
