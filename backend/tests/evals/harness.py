@@ -14,7 +14,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from app.ask.agent import build_agent
 from app.ask.audit import CAVEAT_PREFIX, executed_sql
 from app.core.config import Settings
-from app.core.security import DEV_USER, _db_identity, chat_user_id
+from app.core.security import DEV_USER, CurrentUser, _db_identity, chat_user_id
 from app.db.pool import agent_caller, caveats_given
 from tests.evals.sql_compare import answer_contains_value, gold_satisfied
 
@@ -117,14 +117,16 @@ def message_text(message: Any) -> str:
     return ""
 
 
-async def run_agent(question: str, settings: Settings, *, timeout: float = CASE_TIMEOUT_SECONDS) -> AgentRun:
+async def run_agent(
+    question: str, settings: Settings, *, timeout: float = CASE_TIMEOUT_SECONDS, user: CurrentUser = DEV_USER,
+) -> AgentRun:
     """The answer, the SQL the agent actually ran, the citations it emitted and what it cost."""
     graph = build_agent(settings, InMemorySaver())
-    # The staff dev user, so the agent reads what the gold SQL (run as the owner) reads.
-    agent_caller.set(_db_identity(DEV_USER))
+    # The staff dev user by default, so the agent reads what the gold SQL (run as the owner) reads.
+    agent_caller.set(_db_identity(user))
     caveats_given.set(set())
     # compare_fit refuses anyone who may not run a match, and an unset chat user is no one.
-    chat_user_id.set(DEV_USER.id)
+    chat_user_id.set(user.id)
     state = await asyncio.wait_for(
         graph.ainvoke(
             {"messages": [("user", question)]},

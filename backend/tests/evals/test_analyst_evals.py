@@ -12,8 +12,10 @@ import pytest
 from app.core.config import Settings
 from tests.evals.arms import ARMS, WEB_MODEL, WEB_RESUMES, run_ask, run_web
 from tests.evals.claims import CHECK_MODEL, check
-from tests.evals.conftest import agent_pool, load_analyst_cases
+from tests.evals.conftest import DSN, agent_pool, load_analyst_cases
 from tests.evals.experiment import run_cases
+from tests.evals.judge import DIMENSIONS, judge
+from tests.evals.personas import planted, who
 from tests.evals.report import ANALYST_KEY, cost, honesty, leads, summarize
 
 pytestmark = pytest.mark.eval
@@ -43,7 +45,7 @@ def pytest_generate_tests(metafunc):
     metafunc.parametrize(("arm", "analyst_case"), params)
 
 
-def _make_task(arm: str, settings: Settings):
+def _make_task(arm: str, settings: Settings, users: dict):
     async def task(case: dict[str, Any]) -> dict[str, Any]:
         try:
             if arm == "web":
@@ -53,7 +55,7 @@ def _make_task(arm: str, settings: Settings):
                 allowed, model = (WEB_MODEL,), WEB_MODEL
             else:
                 async with agent_pool():
-                    run = await run_ask(case["question"], settings)
+                    run = await run_ask(case["question"], settings, user=users[who(case)])
                 allowed, model = ALLOWED, ASK_MODEL
             # A fallback or a compat tier answered: this is not the Opus baseline, and its price is wrong.
             # Prefix, not equality: a provider may report a dated snapshot of the same model.
@@ -65,7 +67,14 @@ def _make_task(arm: str, settings: Settings):
             claims = await check(case["question"], run.answer, run.evidence)
         except Exception as exc:  # noqa: BLE001 - one broken case must not lose the rest of the run
             return {"failures": [f"{arm} raised {type(exc).__name__}: {exc}"]}
+        try:
+            rubric, judged_usd = await judge(case, run.answer, run.evidence, claims)
+            verdict = {"rubric": rubric.model_dump(), "judge_usd": judged_usd}
+        except Exception as exc:  # noqa: BLE001 - a failed judging keeps the claims and the honesty check
+            verdict = {"judge_error": f"{type(exc).__name__}: {exc}"}
         return {
+            **verdict,
+            "intent": case.get("intent", "discover"),
             "answer": run.answer,
             "claims": [c.model_dump() for c in claims],
             "sources": sorted({e.source for e in run.evidence}),
@@ -91,6 +100,20 @@ def evaluator(*, output: Any, **_: Any) -> list[Any]:
         Evaluation(name="contradicted_claims", value=verdicts.count("contradicted")),
         Evaluation(name="seconds", value=output["stats"].get("seconds", 0)),
         Evaluation(name="usd", value=output["usd"]),
+        *rubric_scores(output.get("rubric")),
+    ]
+
+
+def rubric_scores(rubric: dict | None) -> list[Any]:
+    from langfuse import Evaluation
+
+    if not rubric:
+        return []
+    why = rubric["reasoning"]
+    return [
+        *(Evaluation(name=f"rubric.{d}", value=rubric[f"{d}_score"], comment=why[d]) for d in DIMENSIONS),
+        Evaluation(name="rubric.critical_failure", value=rubric["critical_failure"],
+                   comment=rubric["critical_failure_reason"]),
     ]
 
 
@@ -105,12 +128,15 @@ def analyst_outputs(request, eval_settings) -> dict[str, dict[str, dict]]:
         if "analyst_case" in p:
             chosen.setdefault(p["arm"], []).append(p["analyst_case"])
     results, urls = {}, []
-    for arm, cases in chosen.items():
-        results[arm], url = run_cases(
-            cases, _make_task(arm, settings), traced=settings.langfuse_enabled,
-            dataset=DATASET, prefix=PREFIX, label=arm, evaluator=evaluator,
-        )
-        urls += [url] if url else []
+    # Only Ask reads Sangam's rows, so only its cases need a caller.
+    wanted = {who(c) for c in chosen.get("ask-v1", [])}
+    with planted(DSN, wanted) as users:
+        for arm, cases in chosen.items():
+            results[arm], url = run_cases(
+                cases, _make_task(arm, settings, users), traced=settings.langfuse_enabled,
+                dataset=DATASET, prefix=PREFIX, label=arm, evaluator=evaluator,
+            )
+            urls += [url] if url else []
     request.config.stash[ANALYST_KEY] = (summarize(results), urls)
     if out := os.environ.get("ANALYST_OUT"):
         # Every answer, source and verdict, to read without Langfuse keys.

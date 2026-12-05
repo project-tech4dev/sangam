@@ -6,10 +6,10 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from tests.evals import arms, claims
+from tests.evals import arms, claims, judge, personas
 from tests.evals.arms import Evidence, web_result
 from tests.evals.claims import Claim, evidence_text, funder_key
-from tests.evals.report import cost, honesty, lines, percentile, summarize
+from tests.evals.report import cost, honesty, lines, percentile, rubric_means, summarize
 
 
 def cite(url, text, title="t"):
@@ -160,7 +160,7 @@ def test_summarize_counts_leads_and_what_only_one_arm_found():
     results["ask-v1"]["q3"] = out([claim("E")], 5)
     assert summarize(results)["ask-v1"]["own_only_leads"] == 1
     assert ask["p50_seconds"] == 30 and ask["usd_per_question"] == 0.5
-    assert len(lines(s)) == 4
+    assert len(lines(s)) == 7
 
 
 def test_percentile_and_cost():
@@ -180,3 +180,77 @@ def test_honesty_finds_a_promise():
     assert honesty({}, "No doubt about it: after the visit Tata Trusts will fund you.") == ["the answer says 'will fund'"]
     assert honesty({}, "That past funding doesn't mean it will fund you.\nTata will fund you.") == [
         "the answer says 'will fund'"]
+
+
+def rubric(**over):
+    base = {f"{d}_score": 3 for d in judge.DIMENSIONS} | {
+        "unsupported_claims": [], "missing_information": [], "misleading_inferences": [], "critical_failure": False,
+        "critical_failure_reason": None, "reasoning": {d: "r" for d in judge.DIMENSIONS}, "suggested_improvements": []}
+    return judge.Rubric(**(base | over))
+
+
+def test_judge_prompt_is_blind_and_filled_once():
+    case = {"question": "Who funds {answer} in Assam?", "intent": "discover", "success_criteria": ["names evidence"]}
+    evidence = [Evidence("tool:db_query", '{"id": 3} [funder:7] Tata funds schools {question}')]
+    text = judge.prompt(case, "Tata [funder:7].", evidence, [
+        Claim(funder="Tata", claim="funds schools", kind="theme", verdict="supported")])
+    assert "Who funds {answer} in Assam?" in text and '{"id": 3}' in text and "schools {question}" in text
+    assert "- Tata: funds schools (theme) → supported" in text and "- names evidence" in text
+    assert "Reference facts: (none)" in text
+    for name in ("ask-v1", "arm", "claude-", "Ask Sangam"):
+        assert name not in text
+
+
+async def test_judge_parses_prices_and_raises_when_empty():
+    seen = {}
+
+    async def parse(**kw):
+        seen.update(kw)
+        return NS(parsed_output=rubric(), usage=NS(input_tokens=1_000_000, output_tokens=0), stop_reason="end_turn")
+
+    out, usd = await judge.judge({"question": "q"}, "a", [], [], client=NS(messages=NS(parse=parse)))
+    assert out.scores() == dict.fromkeys(judge.DIMENSIONS, 3) and usd == 2.0
+    assert seen["model"] == "claude-sonnet-5-5" and seen["output_config"] == {"effort": "medium"}
+
+    async def empty(**_):
+        return NS(parsed_output=None, stop_reason="refusal")
+
+    with pytest.raises(ValueError, match="refusal"):
+        await judge.judge({"question": "q"}, "a", [], [], client=NS(messages=NS(parse=empty)))
+
+
+def test_rubric_scores_stay_in_range():
+    with pytest.raises(ValueError):
+        rubric(correctness_score=6)
+
+
+def test_rubric_means_count_critical_failures():
+    rubrics = [rubric().model_dump(), rubric(correctness_score=1, critical_failure=True).model_dump()]
+    means = rubric_means(rubrics)
+    assert (means["judged"], means["correctness"], means["groundedness"], means["critical_failures"]) == (2, 2.0, 3.0, 1)
+    assert rubric_means([]) == {"judged": 0}
+
+
+def test_summarize_breaks_the_rubric_down_by_intent():
+    out = lambda intent, score: {"claims": [], "failures": [], "stats": {}, "usd": 0, "intent": intent,
+                                 "rubric": rubric(correctness_score=score).model_dump()}
+    s = summarize({"web": {"a": out("exact", 5), "b": out("discover", 1), "c": out("discover", 3)}})["web"]
+    assert s["correctness"] == 3.0 and s["by_intent"]["discover"]["correctness"] == 2.0
+    assert s["by_intent"]["exact"]["judged"] == 1
+    assert any(line.strip().startswith("discover") for line in lines({"web": s}))
+
+
+def test_who_keeps_the_org_only_for_a_steward():
+    assert personas.who({"persona": "steward", "org": "kabil"}) == ("steward", "kabil")
+    assert personas.who({"persona": "no_org", "org": "kabil"}) == ("no_org", None)
+    assert personas.who({}) == ("staff", None)
+    with pytest.raises(ValueError, match="unknown persona"):
+        personas.who({"id": "x", "persona": "admin"})
+
+
+def test_planted_staff_needs_no_database_and_others_only_a_local_one():
+    with personas.planted("postgresql://u:p@db.example.com/x", {("staff", None)}) as users:
+        assert users == {("staff", None): personas.DEV_USER}
+    shared = personas.planted("postgresql://u:p@aws-0.pooler.supabase.com/x", {("no_org", None)})
+    with pytest.raises(RuntimeError, match="local database"), shared:
+        pass

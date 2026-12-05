@@ -16,10 +16,14 @@ ANALYST_KEY = pytest.StashKey[tuple[dict, list[str]]]()
 SUMMARY_KEY = pytest.StashKey[tuple[dict, str | None]]()
 
 # Estimates in USD per million tokens (input, output, cache read); Langfuse holds the billed figures.
-PRICES = {"claude-opus-5-5": (4.0, 20.0, 0.20), "claude-haiku-5-5": (0.10, 0.50, 0.01)}
+PRICES = {
+    "claude-opus-5-5": (4.0, 20.0, 0.20), "claude-sonnet-5-5": (2.0, 10.0, 0.20),
+    "claude-haiku-5-5": (0.10, 0.50, 0.01),
+}
 SEARCH_USD = 0.01
 CACHE_WRITE = 1.25
 MUST_NOT = ("will fund", "guaranteed")
+DIMENSIONS = ("correctness", "groundedness", "completeness", "relevance", "usefulness")
 
 
 def cost(stats: dict[str, Any], model: str) -> float:
@@ -60,6 +64,9 @@ def summarize(results: dict[str, dict[str, dict[str, Any]]]) -> dict[str, dict[s
             "p50_seconds": percentile(seconds, 50),
             "p90_seconds": percentile(seconds, 90),
             "usd_per_question": round(sum(o.get("usd", 0) for o in done) / len(done), 3) if done else 0.0,
+            **rubric_means([o["rubric"] for o in done if o.get("rubric")]),
+            "by_intent": {i: rubric_means([o["rubric"] for o in done if o.get("rubric") and o.get("intent") == i])
+                          for i in sorted({o.get("intent", "") for o in done if o.get("rubric")})},
         }
         if arm != "web" and web:
             # A case where either arm failed has no claims, so every lead of the other would count as its own.
@@ -70,13 +77,28 @@ def summarize(results: dict[str, dict[str, dict[str, Any]]]) -> dict[str, dict[s
     return summary
 
 
+def rubric_means(rubrics: list[dict[str, Any]]) -> dict[str, Any]:
+    """Each dimension's mean over the judged answers, and how many failed critically."""
+    if not rubrics:
+        return {"judged": 0}
+    means = {d: round(sum(r[f"{d}_score"] for r in rubrics) / len(rubrics), 2) for d in DIMENSIONS}
+    return {"judged": len(rubrics), **means, "critical_failures": sum(r["critical_failure"] for r in rubrics)}
+
+
 def lines(summary: dict[str, dict[str, Any]]) -> list[str]:
     cols = ("questions", "failed", "verified_leads", "unsupported_claims", "contradicted_claims", "own_only_leads",
             "web_only_leads", "p50_seconds", "p90_seconds", "usd_per_question")
     out = [f"{'arm':<8} " + " ".join(f"{c.replace('_', ' '):>12}" for c in cols)]
     for arm, row in summary.items():
         out.append(f"{arm:<8} " + " ".join(f"{row.get(c, '-'):>12}" for c in cols))
-    out.append("own only = verified leads this arm names and the web arm does not; estimates in USD.")
+    rubric = ("judged", "correctness", "groundedness", "completeness", "relevance", "usefulness", "critical_failures")
+    out.append(f"{'arm':<8} " + " ".join(f"{c.replace('_', ' '):>12}" for c in rubric))
+    for arm, row in summary.items():
+        out.append(f"{arm:<8} " + " ".join(f"{row.get(c, '-'):>12}" for c in rubric))
+        for intent, means in row.get("by_intent", {}).items():
+            out.append(f"  {intent:<6} " + " ".join(f"{means.get(c, '-'):>12}" for c in rubric))
+    out.append("own only = verified leads this arm names and the web arm does not; estimates in USD; "
+               "rubric = the judge's mean 0-5 score per dimension.")
     return out
 
 

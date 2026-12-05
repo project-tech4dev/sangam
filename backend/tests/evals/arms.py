@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import Settings
+from app.core.security import DEV_USER, CurrentUser
 from app.ingest.reading.fetch import document_text, download, fetch_page
 from tests.evals.harness import CASE_TIMEOUT_SECONDS, run_agent
 
@@ -177,9 +178,11 @@ async def read_named(answer: str, evidence: list[Evidence]) -> tuple[list[Eviden
     return [e for e in merged if e.text] + [e for e in merged if not e.text], sum(1 for v in texts.values() if v)
 
 
-async def run_ask(question: str, settings: Settings, timeout: float = CASE_TIMEOUT_SECONDS) -> ArmRun:
+async def run_ask(
+    question: str, settings: Settings, timeout: float = CASE_TIMEOUT_SECONDS, user: CurrentUser = DEV_USER,
+) -> ArmRun:
     started = time.monotonic()
-    run = await run_agent(question, settings, timeout=timeout)
+    run = await run_agent(question, settings, timeout=timeout, user=user)
     evidence = [Evidence(f"tool:{name}", text) for name, text in run.tool_results]
     stats = {**run.stats.as_dict(), "models": sorted(run.models), "seconds": round(time.monotonic() - started, 1)}
     return ArmRun(run.answer, evidence, stats)

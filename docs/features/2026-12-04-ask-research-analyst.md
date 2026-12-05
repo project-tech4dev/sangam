@@ -425,10 +425,14 @@ Each is one PR, stacked, and stops for review.
 #### Milestone 1b: the full baseline and the rubric judge
 - **Deliverable**: 50 questions in `ask-analyst`; the rubric judge; a baseline report with staff calibration.
 - **Key tasks**: [ ] pull and clean real questions from Langfuse [ ] write the rest, with `success_criteria` and
-  `key_sql` [ ] decide on the snapshot (above) [ ] `judge.py` (+ `judge_prompt.md`) [ ] full run of arms 1–2, twice
+  `key_sql` [ ] decide on the snapshot (above) [x] `judge.py` (+ `judge_prompt.md`) [x] Ask answers as the case's
+  `persona`: staff is the dev user, a steward and a no-org user are planted for the run on the local database only
+  [ ] full run of arms 1–2, twice
   [ ] staff rate 30 answers; judge calibration reported [ ] blind preference sheet for staff
 - **Acceptance criteria**: M1a's report plus mean rubric scores per dimension and intent, critical failures, and the
   judge's agreement with staff.
+- **Blind, in part**: the judge is never told the arm or the model, but the evidence gives it away: Ask's is
+  `tool:db_query` rows cited `[funder:7]`, the web's is pages cited by URL.
 
 #### Milestone 2: prompt v2 (arm 3)
 - **Deliverable**: §4.2's rules; the audit prompt accepts labelled inference.
