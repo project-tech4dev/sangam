@@ -110,12 +110,13 @@ async def run_web(question: str, client: Any = None) -> ArmRun:
             break
         messages.append({"role": "assistant", "content": response.content})
     answer, evidence, searches = web_result(blocks)
+    # The answer's time only: reading the pages back is the eval's work, not the arm's.
+    seconds = round(time.monotonic() - started, 1)
     evidence, read = await read_named(answer, evidence)
     kinds = Counter(getattr(b, "type", "") for b in blocks)
     citations = sum(len(getattr(b, "citations", None) or []) for b in blocks if getattr(b, "type", "") == "text")
     stats = {**usage, "searches": searches, "stop_reason": response.stop_reason,
-             "blocks": dict(kinds), "citations": citations, "pages_read": read,
-             "seconds": round(time.monotonic() - started, 1)}
+             "blocks": dict(kinds), "citations": citations, "pages_read": read, "seconds": seconds}
     return ArmRun(answer, evidence, stats)
 
 
