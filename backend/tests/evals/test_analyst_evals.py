@@ -77,6 +77,7 @@ def _make_task(arm: str, settings: Settings):
             "answer": run.answer,
             "claims": [c.model_dump() for c in claims],
             "sources": sorted({e.source for e in run.evidence}),
+            "evidence": [{"source": e.source, "text": e.text[:1500]} for e in run.evidence],
             "failures": honesty(case, run.answer),
             "stats": run.stats,
             "usd": usd,

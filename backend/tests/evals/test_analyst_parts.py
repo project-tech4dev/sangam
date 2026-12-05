@@ -37,6 +37,17 @@ def test_web_result_skips_a_search_error():
     assert web_result(content) == ("x", [], 0)
 
 
+def test_web_result_keeps_what_the_filtering_code_printed():
+    content = [
+        NS(type="code_execution_tool_result", content=NS(stdout="ICC mobilised Rs 45 crore for climate")),
+        NS(type="bash_code_execution_tool_result", content=NS(stdout="  ")),
+        NS(type="code_execution_tool_result", content=NS(error_code="unavailable")),
+        NS(type="text", text="ICC raised Rs 45 crore.", citations=None),
+    ]
+    _, evidence, _ = web_result(content)
+    assert [(e.source, e.text) for e in evidence] == [("filtered-search:1", "ICC mobilised Rs 45 crore for climate")]
+
+
 async def test_run_web_resumes_after_pause_turn():
     usage = NS(input_tokens=10, output_tokens=5, cache_read_input_tokens=0)
     replies = [

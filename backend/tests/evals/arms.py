@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -39,12 +40,20 @@ class ArmRun:
     stats: dict[str, Any] = field(default_factory=dict)
 
 
+CODE_RESULTS = ("code_execution_tool_result", "bash_code_execution_tool_result")
+
+
 def web_result(content: list[Any]) -> tuple[str, list[Evidence], int]:
-    """The answer, what it cited and every page it saw, from one response's blocks."""
-    answer, cited, seen, searches = [], {}, {}, 0
+    """The answer, what it cited, what its filtering code printed and every page it saw."""
+    answer, cited, seen, printed, searches = [], {}, {}, [], 0
     for block in content:
         kind = getattr(block, "type", "")
-        if kind == "text":
+        if kind in CODE_RESULTS:
+            # Dynamic filtering searches inside code: its stdout is the readable text the model worked from.
+            stdout = getattr(block.content, "stdout", "") or ""
+            if stdout.strip():
+                printed.append(Evidence(f"filtered-search:{len(printed) + 1}", stdout))
+        elif kind == "text":
             answer.append(block.text)
             for c in getattr(block, "citations", None) or []:
                 if getattr(c, "type", "") == "web_search_result_location":
@@ -58,7 +67,7 @@ def web_result(content: list[Any]) -> tuple[str, list[Evidence], int]:
         elif kind == "web_search_tool_result" and isinstance(block.content, list):
             for r in block.content:
                 seen.setdefault(r.url, Evidence(r.url, "", r.title or ""))
-    pages = list(cited.values()) + [e for url, e in seen.items() if url not in cited]
+    pages = list(cited.values()) + printed + [e for url, e in seen.items() if url not in cited]
     return "".join(answer).strip(), pages, searches
 
 
@@ -91,8 +100,10 @@ async def run_web(question: str, client: Any = None) -> ArmRun:
             break
         messages.append({"role": "assistant", "content": response.content})
     answer, evidence, searches = web_result(blocks)
+    kinds = Counter(getattr(b, "type", "") for b in blocks)
+    citations = sum(len(getattr(b, "citations", None) or []) for b in blocks if getattr(b, "type", "") == "text")
     stats = {**usage, "searches": searches, "stop_reason": response.stop_reason,
-             "seconds": round(time.monotonic() - started, 1)}
+             "blocks": dict(kinds), "citations": citations, "seconds": round(time.monotonic() - started, 1)}
     return ArmRun(answer, evidence, stats)
 
 
