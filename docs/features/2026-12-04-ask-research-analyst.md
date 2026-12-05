@@ -308,11 +308,12 @@ thread. Langfuse traces are readable by everyone with access. So:
   checkpoint. So the gate runs before the card and before the model's message is saved, not only in the tool body. On
   a `team` or `team_and_stewards` thread the same `wrap_model_call`:
   - leaves `remember` out of the request's tool list; and
-  - removes any `remember` call from the model's reply before it enters state, from every field that holds it:
-    `tool_calls`, `invalid_tool_calls` and the matching `tool_use` blocks in `content` (Anthropic's reply carries the
-    call twice). It replaces them with a plain line saying memory is saved from a private thread, so no `tool_use`
-    is left without a `tool_result`. The model can still emit the call, prompted by the instructions or by a scraped
-    row, and the tool node would run it by name.
+  - if the model's reply holds a `remember` call, replaces the whole reply with a new message that carries only a
+    plain line saying memory is saved from a private thread: no `tool_calls`, no `invalid_tool_calls`, no `tool_use`
+    blocks, nothing in `additional_kwargs`. It rebuilds the message rather than stripping named fields, because each
+    provider keeps the call in its own places (Anthropic in `content`, OpenAI in `additional_kwargs`), and a call left
+    behind would be saved and would break the next request. This is needed because the model can still emit the
+    call, prompted by the instructions or by a scraped row, and the tool node would otherwise run it by name.
 
   The tool body refuses there too. The person saves a memory from a private thread, the only save path; Settings lists,
   edits and deletes. The prompt says `remember` exists on private threads only. Its result carries the row id and
@@ -376,9 +377,9 @@ The #247 threat, one channel at a time:
   - a user in two orgs on a `team` thread of org X gets no organisation row of the other org;
   - `remember`'s own result carries the row id and kind, never the text;
   - on a `team` or `team_and_stewards` thread `remember` is absent from the model's tool list, and a forced `remember`
-    call in the model's reply is removed before state: no card opens, and the saved message holds no `remember` input
-    in `tool_calls`, `invalid_tool_calls` or `content` blocks (checked on the serialised message, with a fake model
-    that fills both `tool_calls` and `content`), and the next model call still succeeds; the tool body refuses too;
+    call in the model's reply is replaced, with the whole reply, before state: no card opens, and the serialised saved
+    message holds no `remember` input anywhere (checked with fake models that fill `tool_calls` and `content`, and
+    `additional_kwargs`), and the next model call still succeeds; the tool body refuses too;
   - trace redaction covers `remember`'s input and output, flag set or not.
 - **Unit, M6:** `remember` is in `INTERRUPT_ON`; a declined card writes nothing; the memory block is capped and dated;
   `match()` gives the same score with and without memory.
