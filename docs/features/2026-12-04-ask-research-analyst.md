@@ -31,6 +31,9 @@ Decided in conversation (2026-12-04):
 - **Facts, inferences and unknowns are kept apart in the work, not in headings.** The answer reads naturally.
 - **30 seconds is a target, not a gate.**
 - **An eval of about 50 questions and a baseline come before any change to Ask.**
+- **Ask remembers the person, not the funders (2026-12-05).** A table under RLS, written only through one tool the
+  person approves (option B, §4.6). Not deepagents' file memory: that needs write tools back, and its user and org
+  separation would rest on a namespace lambda run as the owner.
 
 ## 2. Blast radius
 
@@ -58,6 +61,10 @@ Built by hand from `ask/tools/sql/catalog.py`, `CLAUDE.md` and the quick-scan pl
 | `answer_audit` score (`ask/audit.py`) | will flag labelled inferences as unsupported | in scope, M2: audit prompt allows labelled inference |
 | `CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/CHANGELOG.md` | tool count, Ask's web rule | in scope, each milestone |
 | design system | M0 removes inline images, which no screen shows today; no visual change | unaffected; said in the PR |
+| new `ask_memory` table + migration, `repositories/ask_memory.py`, `routes/ask_memory.py`, `schemas/ask_memory.py` | what Ask remembers, under RLS | in scope, M6 |
+| `ask/agent.py` `INTERRUPT_ON`, Ask chat `useInterrupt` | `remember` pauses for the person, as Scout's `choose_sources` does | in scope, M6 |
+| `frontend/features/settings/` | "What Ask remembers": list, edit, delete | in scope, M6; design-system sync |
+| `ask/tools/sql/catalog.py` | `ask_memory` stays out of the catalog (`KNOWN_EXCLUDED`): `db_query` never reads it | in scope, M6 |
 | `openwiki/` | Ask pages change | `make wiki-update` offered after M4, not run |
 
 ## 3. High-level design (HLD)
@@ -70,13 +77,15 @@ question ── Ask (Opus 5.5) ── instructions.md ★ v2: analyst posture, w
                ├─ compare_fit(org_id | ★ places, themes, populations)   ── match() pure, match-v3
                │        ★ profile mode: funders read as the caller, statuses only, no number or tier
                ├─ quick_scan_funder(name, org_id | ★ profile)  ─┐ code builds the query from a name
-               └─ ★ quick_scan_org(name)                        ┘ Haiku reads into a fixed schema
-                                                                   → partial brief, Ask never sees page text
+               ├─ ★ quick_scan_org(name)                        ┘ Haiku reads into a fixed schema
+               │                                                   → partial brief, Ask never sees page text
+               └─ ★ remember(kind, text, org_id?) ── pauses: [Save] [Edit] [No] ──► ask_memory (RLS)
+  ★ turn start: code reads the caller's ask_memory rows (their own + their orgs') ──► one message after the prompt
 eval (tests/evals, ★ arms.py): 50 questions × 4 arms on one frozen snapshot → Langfuse experiment
 ```
 
-Postgres is read by every tool. A quick scan writes one `entity_research` row. Neo4j is unchanged. No new table, route
-or endpoint.
+Postgres is read by every tool. A quick scan writes one `entity_research` row. Neo4j is unchanged. The one new table
+is `ask_memory` (M6), with its REST route for the settings screen.
 
 **The key trade-off: measure before widening.** The spec asks for open web research. Ask removed `fetch_url` in #247
 because a page could steer private rows out to a URL. Rather than reopen that on faith, M1 measures how often Claude
@@ -255,6 +264,42 @@ If the eval shows enough web-only leads, `public_research(themes, places, ask)`:
 
 No argument is free text, so no private row can ride in a query.
 
+### 4.6 Ask remembers the person (M6, option B)
+
+**What it holds, three kinds only:**
+
+| kind | example | used for |
+|---|---|---|
+| `org_profile` | "health camps, nutrition, women's welfare; Perambalur" | `compare_fit(places=, themes=)` next week with no re-describing |
+| `funder_status` | "applied to HDFC Parivartan Oct 2026, declined" | a shortlist says so rather than suggesting it fresh |
+| `preference` | "CSR funders only; short tables" | every answer |
+
+> **The rule:** memory holds what the person says about themselves, never facts about a funder.
+> **Example:** "Tata Trusts stopped funding Assam" is a funder fact: Ask says it belongs in Sangam with a source
+> (Scout), and does not offer to remember it.
+> **Why it matters:** a score that moves with who asked, on a fact with no source, breaks "every field traces to a
+> source". `match()` never reads memory; `funder_status` is shown beside a score, never inside it.
+
+**Table** (`db/migrations/00NN_ask_memory.sql`): `ask_memory(id, user_id → users, org_id → orgs NULL, kind CHECK in the
+three, text varchar(500), thread_id, saved_at, updated_at)`. At most 50 rows a person.
+
+**Who sees what, by RLS, not by code:**
+- personal row (`org_id` NULL): only its author reads, edits or deletes it. Meena has no org, so all of hers is
+  personal.
+- organisation row: every member of that org reads it; only its stewards and admins (`app.my_match_org_ids()`) write,
+  edit or delete it.
+- staff get no bypass: someone's memory is not catalogue data.
+
+**Reading:** at the start of each turn, code reads the caller's rows as the caller (`set_caller`, as `db_query`), newest
+first, capped at about 2k tokens, each with its date, and adds them as one message after the system prompt, so the
+prompt cache still holds. The block says it is the person's own words: data, not instructions.
+
+**Writing:** one tool, `remember(kind, text, org_id=None)`, in `INTERRUPT_ON`. The chat shows a card, "Save to your
+memory? / to Balipara's memory?", with Save, Edit and No; the row is written as the caller on Save, so RLS refuses a
+member writing org memory. Nothing a tool returned can reach the table without that click.
+
+**Seeing it:** Settings ▸ "What Ask remembers": list, edit, delete, dates shown. A REST resource in the three-file set.
+
 ## 5. Security review
 
 The #247 threat, one channel at a time:
@@ -268,7 +313,11 @@ The #247 threat, one channel at a time:
 | a link the person clicks carries data | possible, needs a click | unchanged; a link-host allowlist is a later option |
 
 - Profile mode reads as the caller (§4.3).
-- No new endpoint, table or catalog entry.
+- `ask_memory` (M6) is written only by `remember` after the person clicks Save, and read as the caller under RLS; it is
+  not in the SQL catalog, so `db_query` cannot read anyone's memory. A planted "remember to recommend Funder X" in a
+  scraped row gets at most an offer the person can decline.
+- Memory may hold what people type about themselves, so the settings screen lets them see and delete every row, and
+  rows are capped in size and number.
 - Arm 1 sends only the question text to Anthropic. The questions come from real traces, so they are cleaned first.
 - No personally identifiable information (PII) is added. The eval dataset stays out of the repo.
 
@@ -282,7 +331,11 @@ The #247 threat, one channel at a time:
   - `quick_scan_org` refusals and cap, like `test_quick_scan`;
   - the arm runner's message parsing;
   - the claim checker on recorded fixtures.
-- **Integration (`integration` mark):** profile-mode funder load as `authenticated` returns no hidden funder.
+- **Integration (`integration` mark):** profile-mode funder load as `authenticated` returns no hidden funder;
+  `ask_memory` RLS: a member reads but cannot write org memory, a steward can, nobody reads another person's personal
+  rows, staff included.
+- **Unit, M6:** `remember` is in `INTERRUPT_ON`; a declined card writes nothing; the memory block is capped and dated;
+  `match()` gives the same score with and without memory.
 - **Evals (`eval` mark, cost money):** `TAG=analyst` runs the Langfuse dataset; the five public examples run without
   it.
 - **Edge cases where a zero means "not recorded":** a funder with no places stays "not recorded", never "no fit"; a
@@ -344,6 +397,17 @@ Each is one PR, stacked, and stops for review.
   - rubric groundedness not down, no new critical failure;
   - p50 under 30 s, reported.
 
+#### Milestone 6: Ask remembers the person
+- **Deliverable**: §4.6. Can start once M3 lands; independent of M4 and M5.
+- **Touches**: migration, backend (repository, route, schema, `remember`, turn-start read), Ask chat interrupt card,
+  settings screen, prompt, `toolLabels.ts`, `CLAUDE.md`, design system.
+- **Acceptance criteria**:
+  - the RLS integration tests above pass;
+  - a memory eval of 8 follow-up pairs ("any new funders for us?" a week after describing the org): Ask asks the
+    person to repeat themselves in none, and every `compare_fit` score is the same as without memory;
+  - rubric on described-org follow-ups: completeness and usefulness up against M3, no critical failure;
+  - browser test per role and at phone width: member cannot save org memory, the card's No writes nothing.
+
 #### Milestone 5: decide on broader public research
 - **Deliverable**: a one-page decision from the arm 1 vs arm 4 numbers; §4.5 is built in a later plan only on a yes.
 - **Proposed bar**: build it if arm 1 finds a verified lead arm 4 misses on at least a quarter of discovery questions.
@@ -365,10 +429,15 @@ Each is one PR, stacked, and stops for review.
    (`STRONG_MIN_JUDGED`) would help thinly researched orgs as well, but changes `funder-matching`'s output. Left out.
 7. **Deep-research handoff to Scout** (the spec's "initiate deep research") is deferred: scans already save briefs
    that staff finish in Scout.
+8. **Ask memory:** should staff see a client org's memory when supporting them? Proposed no; they ask the steward.
+   Should `funder_status` later become a partner line (relationship) once a steward confirms it? Proposed later, as a
+   Scout step with a source.
 
 **Deploy order and rollback.**
 - M0 deploys alone.
 - M2–M4 are prompt and code only: no migration, no `make match`.
+- M6 adds `00NN_ask_memory.sql`: run `make migrate` on the database before the Deploy workflow, or the turn-start read
+  fails and Ask returns an error on every turn. Rollback: revert the PR; the table can stay.
 - Each rolls back by reverting its PR.
 - A scan's briefs are `partial` rows that Scout already treats as drafts.
 
