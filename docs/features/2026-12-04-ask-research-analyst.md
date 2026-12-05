@@ -305,9 +305,11 @@ thread. Langfuse traces are readable by everyone with access. So:
   closed: on any error it drops the memory span, or the whole payload, and never sends it as it was. Today
   `tracing.py` fails open (lines 87-89), so this is a change to make.
 - `remember`'s own call carries the text being saved, and the call, any edit and its result are kept in the thread
-  checkpoint. So `remember` follows the same thread gate as injection: a personal `remember` is refused on a `team` or
-  `team_and_stewards` thread, and an org `remember` on a shared thread only for that thread's org. Its result carries
-  the row id and kind, never the text, and the trace redaction above also covers `remember`'s input and output.
+  checkpoint. So the gate runs before the card, not in the tool body: the same model-call middleware leaves
+  `remember` out of the request's tool list on a `team` or `team_and_stewards` thread, so the model cannot call it, the
+  Save/Edit card never opens and no typed text reaches the checkpoint. To save a memory, the person uses a private thread or
+  Settings. Its result carries the row id and kind, never the text, and the trace redaction above also covers
+  `remember`'s input and output.
 - **What this does not cover:** an answer that restates a memory, or a tool call built from one (`compare_fit` places
   and themes, say), is ordinary thread content, saved in its thread. It stays after the row
   is deleted, and staff can open any thread today. Deleting a row in Settings stops future use; it does
@@ -339,7 +341,7 @@ The #247 threat, one channel at a time:
   rows are capped in size and number.
 - The memory block is injected per model call, never written to the thread checkpoint, and redacted in every Langfuse
   trace (fail closed, flag or no flag, `remember`'s input and output included). Personal rows are not injected, and
-  `remember` refuses them, on team-shared threads; nor are another org's rows on a shared thread (§4.6). A memory an
+  `remember` is not offered, on team-shared threads; nor are another org's rows on a shared thread (§4.6). A memory an
   answer restates stays in that thread; staff can open it, as they can any thread.
 - Arm 1 sends only the question text to Anthropic. The questions come from real traces, so they are cleaned first.
 - No personally identifiable information (PII) is added. The eval dataset stays out of the repo.
@@ -365,7 +367,8 @@ The #247 threat, one channel at a time:
     thread's `org_id` matches the row's;
   - a user in two orgs on a `team` thread of org X gets no organisation row of the other org;
   - `remember`'s own result carries the row id and kind, never the text;
-  - `remember` is refused for a personal row on a `team` or `team_and_stewards` thread, and for another org's row;
+  - on a `team` or `team_and_stewards` thread `remember` is absent from the model's tool list, so no card opens and
+    the checkpoint holds no text for it, edited or not;
   - trace redaction covers `remember`'s input and output, flag set or not.
 - **Unit, M6:** `remember` is in `INTERRUPT_ON`; a declined card writes nothing; the memory block is capped and dated;
   `match()` gives the same score with and without memory.
