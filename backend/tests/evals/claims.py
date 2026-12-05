@@ -13,7 +13,7 @@ from tests.evals.arms import Evidence
 CHECK_MODEL = "claude-haiku-5-5"
 # The same cut for every arm, so a long tool result cannot favour one.
 PIECE_CHARS = 20_000
-EVIDENCE_CHARS = 200_000
+EVIDENCE_CHARS = 400_000
 
 SYSTEM = """You check a fundraising research answer against the evidence it was given.
 

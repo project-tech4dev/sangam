@@ -48,6 +48,30 @@ def test_web_result_keeps_what_the_filtering_code_printed():
     assert [(e.source, e.text) for e in evidence] == [("filtered-search:1", "ICC mobilised Rs 45 crore for climate")]
 
 
+def test_named_pages_ranks_url_then_title_then_site():
+    pages = [Evidence("https://site.org/other", ""), Evidence("https://news.in/a", "", "Meet India's climate givers"),
+             Evidence("https://www.macfound.org/india/", ""), Evidence("https://quiet.org/x", ""),
+             Evidence("https://cited.org/p", "already readable")]
+    answer = ("Source: macfound.org/india. ThePrint, 'Meet India's climate givers'. More on site.org. "
+              "See https://extra.org/report.pdf.")
+    assert [e.source for e in arms.named_pages(answer, pages)] == [
+        "https://www.macfound.org/india/", "https://extra.org/report.pdf", "https://news.in/a", "https://site.org/other"]
+
+
+async def test_read_named_fills_text_and_puts_it_first(monkeypatch):
+    async def read(url):
+        if "broken" in url:
+            raise RuntimeError("boom")
+        return {"https://a.org/p": "A funds schools"}.get(url, "")
+
+    monkeypatch.setattr(arms, "read_page", read)
+    evidence = [Evidence("https://broken.org", ""), Evidence("https://a.org/p", ""), Evidence("https://b.org", "")]
+    merged, read_count = await arms.read_named("a.org/p and broken.org", evidence)
+    assert [(e.source, e.text) for e in merged] == [
+        ("https://a.org/p", "A funds schools"), ("https://broken.org", ""), ("https://b.org", "")]
+    assert read_count == 1
+
+
 async def test_run_web_resumes_after_pause_turn():
     usage = NS(input_tokens=10, output_tokens=5, cache_read_input_tokens=0)
     replies = [

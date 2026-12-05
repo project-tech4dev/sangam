@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
+import re
+import tempfile
 import time
 from collections import Counter
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from app.core.config import Settings
+from app.core.extract import extract_pdf_text
+from app.ingest.reading.fetch import download, fetch_page
 from tests.evals.harness import CASE_TIMEOUT_SECONDS, run_agent
 
 ARMS = ("ask-v1", "web")
@@ -18,6 +24,10 @@ WEB_SEARCHES = 5
 # The server stops a long search loop with pause_turn; three resumes bound one question.
 WEB_RESUMES = 3
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+# Search results come back encrypted, so the pages an answer names are read again to check its claims.
+READ_PAGES = 15
+READ_AT_ONCE = 5
+URL = re.compile(r"https?://[^\s)\]>\"'*]+")
 
 WEB_SYSTEM = (
     "You are a fundraising research assistant for Indian non-profits. Answer the question with web search. "
@@ -100,11 +110,60 @@ async def run_web(question: str, client: Any = None) -> ArmRun:
             break
         messages.append({"role": "assistant", "content": response.content})
     answer, evidence, searches = web_result(blocks)
+    evidence, read = await read_named(answer, evidence)
     kinds = Counter(getattr(b, "type", "") for b in blocks)
     citations = sum(len(getattr(b, "citations", None) or []) for b in blocks if getattr(b, "type", "") == "text")
     stats = {**usage, "searches": searches, "stop_reason": response.stop_reason,
-             "blocks": dict(kinds), "citations": citations, "seconds": round(time.monotonic() - started, 1)}
+             "blocks": dict(kinds), "citations": citations, "pages_read": read,
+             "seconds": round(time.monotonic() - started, 1)}
     return ArmRun(answer, evidence, stats)
+
+
+def named_pages(answer: str, pages: list[Evidence]) -> list[Evidence]:
+    """The unread pages the answer points at, by full URL first, then title, then site, at most READ_PAGES."""
+    said = answer.lower()
+    known = {e.source for e in pages}
+    pages = pages + [Evidence(u.rstrip(".,;:"), "") for u in URL.findall(answer) if u.rstrip(".,;:") not in known]
+
+    def rank(e: Evidence) -> int | None:
+        bare = e.source.lower().split("://", 1)[-1].removeprefix("www.").rstrip("/")
+        if bare in said:
+            return 0
+        if e.title and e.title.lower()[:40] in said:
+            return 1
+        return 2 if bare.split("/", 1)[0] in said else None
+
+    ranked = [(r, i, e) for i, e in enumerate(pages) if not e.text and (r := rank(e)) is not None]
+    return [e for _, _, e in sorted(ranked, key=lambda x: x[:2])][:READ_PAGES]
+
+
+async def read_page(url: str) -> str:
+    """A page's text through Import's fetcher, with its access checks; a PDF's text when it serves one."""
+    got = await fetch_page(url)
+    if got.document != "PDF":
+        return got.text
+    with tempfile.TemporaryDirectory() as folder:
+        saved = await download(url, "page.pdf", Path(folder))
+        return extract_pdf_text(saved.path)[0] if saved.path else ""
+
+
+async def read_named(answer: str, evidence: list[Evidence]) -> tuple[list[Evidence], int]:
+    """The evidence with the named pages' text filled in, pages with text first, and how many were read."""
+    wanted = named_pages(answer, evidence)
+    gate = asyncio.Semaphore(READ_AT_ONCE)
+
+    async def one(e: Evidence) -> str:
+        async with gate:
+            try:
+                return await read_page(e.source)
+            except Exception:  # noqa: BLE001 - an unreadable page stays a placeholder
+                return ""
+
+    texts = dict(zip([e.source for e in wanted], await asyncio.gather(*(one(e) for e in wanted)), strict=True))
+    known = {e.source for e in evidence}
+    merged = [Evidence(e.source, e.text or texts.get(e.source, ""), e.title) for e in evidence]
+    merged += [Evidence(u, texts[u]) for u in texts if u not in known and texts[u]]
+    return [e for e in merged if e.text] + [e for e in merged if not e.text], sum(1 for v in texts.values() if v)
 
 
 async def run_ask(question: str, settings: Settings, timeout: float = CASE_TIMEOUT_SECONDS) -> ArmRun:
