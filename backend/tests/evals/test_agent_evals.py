@@ -6,14 +6,12 @@ import pathlib
 import time
 from typing import Any
 
-import psycopg_pool
 import pytest
-from psycopg.rows import dict_row
 
-import app.db.pool as db_pool
-from tests.evals.conftest import DSN, SUMMARY_KEY, load_cases, read_only
+from tests.evals.conftest import agent_pool, load_cases
 from tests.evals.experiment import run_cases
 from tests.evals.harness import CASE_TIMEOUT_SECONDS, CaseResult, run_agent, score
+from tests.evals.report import SUMMARY_KEY
 
 pytestmark = pytest.mark.eval
 
@@ -59,27 +57,15 @@ def _make_task(eval_settings, slug_ids, db):
 
         # A cost case runs long before its fix, and a timeout would lose the very numbers it measures.
         timeout = case.get("timeout_seconds", CASE_TIMEOUT_SECONDS)
-        # Opened per case, inside the loop that runs it: Langfuse may run the experiment on its own loop.
-        pool = psycopg_pool.AsyncConnectionPool(
-            DSN,
-            min_size=1,
-            max_size=3,
-            open=False,
-            kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
-            configure=read_only,
-        )
-        await pool.open()
-        db_pool.pool = pool
         started = time.monotonic()
         try:
-            run = await run_agent(case["question"], eval_settings, timeout=timeout)
+            # Opened per case, inside the loop that runs it: Langfuse may run the experiment on its own loop.
+            async with agent_pool():
+                run = await run_agent(case["question"], eval_settings, timeout=timeout)
         except TimeoutError:
             return {"failures": [f"timed out after {timeout}s: the model hung or the agent looped"]}
         except Exception as exc:  # noqa: BLE001 - one broken case must not lose the rest of the run
             return {"failures": [f"the agent raised {type(exc).__name__}: {exc}"]}
-        finally:
-            await pool.close()
-            db_pool.pool = None
 
         result = CaseResult(
             case_id=case["id"], answer=run.answer, agent_sql=run.agent_sql, citations=run.citations, stats=run.stats

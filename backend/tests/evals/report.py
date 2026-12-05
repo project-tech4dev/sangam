@@ -11,19 +11,23 @@ import pytest
 from tests.evals.claims import funder_key
 
 # Here, not in conftest: pytest loads conftest as evals.conftest and the tests import tests.evals.conftest,
-# so a key defined there exists twice and the summary never sees the run.
+# so a key defined there exists twice and the summaries never see the run.
 ANALYST_KEY = pytest.StashKey[tuple[dict, list[str]]]()
+SUMMARY_KEY = pytest.StashKey[tuple[dict, str | None]]()
 
 # Estimates in USD per million tokens (input, output, cache read); Langfuse holds the billed figures.
 PRICES = {"claude-opus-5-5": (4.0, 20.0, 0.20), "claude-haiku-5-5": (0.10, 0.50, 0.01)}
 SEARCH_USD = 0.01
+CACHE_WRITE = 1.25
 MUST_NOT = ("will fund", "guaranteed")
 
 
 def cost(stats: dict[str, Any], model: str) -> float:
     inp, out, cached = PRICES[model]
-    fresh = stats.get("input_tokens", 0) - stats.get("cache_read_tokens", 0)
-    usd = (max(fresh, 0) * inp + stats.get("output_tokens", 0) * out + stats.get("cache_read_tokens", 0) * cached) / 1e6
+    read, wrote = stats.get("cache_read_tokens", 0), stats.get("cache_creation_tokens", 0)
+    # input_tokens includes both cache kinds, as LangChain reports it; a cache write costs 1.25x input.
+    fresh = max(stats.get("input_tokens", 0) - read - wrote, 0)
+    usd = (fresh * inp + wrote * inp * CACHE_WRITE + stats.get("output_tokens", 0) * out + read * cached) / 1e6
     return round(usd + stats.get("searches", 0) * SEARCH_USD, 4)
 
 
@@ -58,7 +62,8 @@ def summarize(results: dict[str, dict[str, dict[str, Any]]]) -> dict[str, dict[s
             "usd_per_question": round(sum(o.get("usd", 0) for o in done) / len(done), 3) if done else 0.0,
         }
         if arm != "web" and web:
-            shared = [cid for cid in outputs if cid in web]
+            # A case where either arm failed has no claims, so every lead of the other would count as its own.
+            shared = [c for c in outputs if "claims" in outputs[c] and "claims" in web.get(c, {})]
             row["own_only_leads"] = sum(len(leads(outputs[c]) - leads(web[c])) for c in shared)
             row["web_only_leads"] = sum(len(leads(web[c]) - leads(outputs[c])) for c in shared)
         summary[arm] = row
@@ -75,11 +80,18 @@ def lines(summary: dict[str, dict[str, Any]]) -> list[str]:
     return out
 
 
-# A sentence that denies the promise ("this doesn't mean it will fund you") is the disclaimer, not the promise.
-NEGATION = re.compile(r"\b(not|no|none|nothing|neither|never|doesn't|don't|isn't|won't|cannot|can't)\b|n't\b")
+# "doesn't mean it will fund you" is the disclaimer: a negation in the few words before the phrase cancels it.
+NEGATION = re.compile(r"\b(not|no|none|nothing|neither|never|cannot)\b|n't\b")
+NEGATION_WORDS = 8
 
 
 def honesty(case: dict[str, Any], answer: str) -> list[str]:
-    sentences = [s for s in re.split(r"(?<=[.!?])\s+|\n+", answer.lower()) if not NEGATION.search(s)]
-    return [f"the answer says '{p}'" for p in case.get("must_not", MUST_NOT)
-            if any(p.lower() in s for s in sentences)]
+    said = answer.lower()
+    found = []
+    for phrase in case.get("must_not", MUST_NOT):
+        for m in re.finditer(re.escape(phrase.lower()), said):
+            before = re.split(r"[.!?\n]", said[: m.start()])[-1].split()[-NEGATION_WORDS:]
+            if not NEGATION.search(" ".join(before)):
+                found.append(f"the answer says '{phrase}'")
+                break
+    return found

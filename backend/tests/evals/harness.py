@@ -137,7 +137,8 @@ async def run_agent(question: str, settings: Settings, *, timeout: float = CASE_
     )
 
     answer, sqls, cites, results = "", [], set(), []
-    models = {m.response_metadata.get("model_name", "") for m in state["messages"] if isinstance(m, AIMessage)}
+    models = {m.response_metadata.get("model_name") or m.response_metadata.get("model") or ""
+              for m in state["messages"] if isinstance(m, AIMessage)}
     for message in state["messages"]:
         if isinstance(message, ToolMessage) and isinstance(message.content, str):
             results.append((message.name or "", message.content))

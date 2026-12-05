@@ -5,21 +5,24 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import psycopg
+import psycopg_pool
 import pytest
 from psycopg.rows import dict_row
 
+import app.db.pool as db_pool
 from app.core.config import Settings
 from app.integrations.tracing import configure_langfuse
-from tests.evals.report import ANALYST_KEY
+from tests.evals.report import ANALYST_KEY, SUMMARY_KEY
 
 CASES_DIR = pathlib.Path(__file__).parent / "cases"
 DSN = os.environ.get("TEST_DATABASE_URL", "postgresql://sangam:sangam@localhost:5433/sangam")
 # Evals may run against staging, so nothing they open can write.
 READ_ONLY = "SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY"
 # Where the agent evals leave {case id: output} and the Langfuse run URL for the summary.
-SUMMARY_KEY = pytest.StashKey[tuple[dict, str | None]]()
 # The analyst eval's {arm: figures} and its Langfuse run URLs.
 # Private questions (the Shared Drive copy) when set; the public synthetic examples otherwise.
 ANALYST_CASES = os.environ.get("ANALYST_CASES") or str(CASES_DIR / "analyst" / "example.jsonl")
@@ -126,6 +129,22 @@ def pytest_terminal_summary(terminalreporter, config):
 
 async def read_only(conn) -> None:
     await conn.execute(READ_ONLY)
+
+
+@asynccontextmanager
+async def agent_pool() -> AsyncIterator[None]:
+    """A read-only pool as the agent's own, for one case; opened in the loop that runs it."""
+    pool = psycopg_pool.AsyncConnectionPool(
+        DSN, min_size=1, max_size=3, open=False, configure=read_only,
+        kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
+    )
+    await pool.open()
+    db_pool.pool = pool
+    try:
+        yield
+    finally:
+        await pool.close()
+        db_pool.pool = None
 
 
 @pytest.fixture(scope="session")

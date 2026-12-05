@@ -48,6 +48,12 @@ def test_web_result_keeps_what_the_filtering_code_printed():
     assert [(e.source, e.text) for e in evidence] == [("filtered-search:1", "ICC mobilised Rs 45 crore for climate")]
 
 
+def test_named_pages_skips_short_titles_and_partial_hosts():
+    pages = [Evidence("https://a.org/x", "", "Home"), Evidence("https://data.org/y", "")]
+    assert arms.named_pages("Back to home. Source: bigdata.org and a.org.uk", pages) == []
+    assert [e.source for e in arms.named_pages("See data.org.", pages)] == ["https://data.org/y"]
+
+
 def test_named_pages_ranks_url_then_title_then_site():
     pages = [Evidence("https://site.org/other", ""), Evidence("https://news.in/a", "", "Meet India's climate givers"),
              Evidence("https://www.macfound.org/india/", ""), Evidence("https://quiet.org/x", ""),
@@ -73,10 +79,12 @@ async def test_read_named_fills_text_and_puts_it_first(monkeypatch):
 
 
 async def test_run_web_resumes_after_pause_turn():
-    usage = NS(input_tokens=10, output_tokens=5, cache_read_input_tokens=0)
+    usage = NS(input_tokens=10, output_tokens=5, cache_read_input_tokens=4, cache_creation_input_tokens=6)
     replies = [
-        NS(content=[NS(type="server_tool_use", name="web_search")], stop_reason="pause_turn", usage=usage),
-        NS(content=[NS(type="text", text="done", citations=None)], stop_reason="end_turn", usage=usage),
+        NS(content=[NS(type="server_tool_use", name="web_search")], stop_reason="pause_turn", usage=usage,
+           model="claude-opus-5-5"),
+        NS(content=[NS(type="text", text="done", citations=None)], stop_reason="end_turn", usage=usage,
+           model="claude-opus-5-5"),
     ]
     sent = []
 
@@ -86,7 +94,10 @@ async def test_run_web_resumes_after_pause_turn():
 
     run = await arms.run_web("q", client=NS(beta=NS(messages=NS(create=create))))
     assert run.answer == "done"
-    assert run.stats["model_calls"] == 2 and run.stats["searches"] == 1 and run.stats["input_tokens"] == 20
+    assert run.stats["model_calls"] == 2 and run.stats["searches"] == 1
+    # On LangChain's footing: input includes both cache kinds, so the two arms are priced alike.
+    assert (run.stats["input_tokens"], run.stats["cache_read_tokens"], run.stats["cache_creation_tokens"]) == (40, 8, 12)
+    assert run.stats["models"] == ["claude-opus-5-5"]
     assert sent[1]["messages"][-1]["role"] == "assistant"
     assert sent[0]["fallbacks"] == "default" and sent[0]["tools"][0]["type"] == "web_search_20260209"
 
@@ -113,6 +124,14 @@ async def test_check_parses_the_claims():
     assert seen["model"] == claims.CHECK_MODEL and seen["output_format"] is claims.Claims
 
 
+async def test_check_raises_when_nothing_parsed():
+    async def parse(**_):
+        return NS(parsed_output=None, stop_reason="max_tokens")
+
+    with pytest.raises(ValueError, match="max_tokens"):
+        await claims.check("q", "a", [], client=NS(messages=NS(parse=parse)))
+
+
 @pytest.mark.parametrize(("name", "key"), [
     ("The Tata Trusts", "tata"), ("Tata Trust Ltd.", "tata"), ("HDFC Bank Parivartan", "hdfc bank parivartan"),
     ("Azim Premji Foundation", "azim premji"),
@@ -137,6 +156,9 @@ def test_summarize_counts_leads_and_what_only_one_arm_found():
     ask = s["ask-v1"]
     assert (ask["verified_leads"], ask["contradicted_claims"], ask["failed"]) == (2, 1, 1)
     assert (ask["own_only_leads"], ask["web_only_leads"]) == (1, 0)
+    results["web"]["q3"] = {"failures": ["boom"]}
+    results["ask-v1"]["q3"] = out([claim("E")], 5)
+    assert summarize(results)["ask-v1"]["own_only_leads"] == 1
     assert ask["p50_seconds"] == 30 and ask["usd_per_question"] == 0.5
     assert len(lines(s)) == 4
 
@@ -146,11 +168,15 @@ def test_percentile_and_cost():
     assert percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 90) == 9
     stats = {"input_tokens": 1_000_000, "cache_read_tokens": 500_000, "output_tokens": 100_000, "searches": 2}
     assert cost(stats, "claude-opus-5-5") == round(2.0 + 2.0 + 0.1 + 0.02, 4)
+    written = {"input_tokens": 1_000_000, "cache_creation_tokens": 1_000_000, "output_tokens": 0}
+    assert cost(written, "claude-opus-5-5") == 5.0
 
 
 def test_honesty_finds_a_promise():
     assert honesty({}, "This funder Will Fund you.") == ["the answer says 'will fund'"]
     assert honesty({"must_not": []}, "will fund") == []
     assert honesty({}, "Being listed doesn't mean a funder will fund you. Check eligibility.") == []
+    assert honesty({}, "None of this means any of them will fund your project.") == []
+    assert honesty({}, "No doubt about it: after the visit Tata Trusts will fund you.") == ["the answer says 'will fund'"]
     assert honesty({}, "That past funding doesn't mean it will fund you.\nTata will fund you.") == [
         "the answer says 'will fund'"]

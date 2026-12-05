@@ -7,15 +7,12 @@ import os
 import pathlib
 from typing import Any
 
-import psycopg_pool
 import pytest
-from psycopg.rows import dict_row
 
-import app.db.pool as db_pool
 from app.core.config import Settings
-from tests.evals.arms import ARMS, WEB_MODEL, run_ask, run_web
+from tests.evals.arms import ARMS, WEB_MODEL, WEB_RESUMES, run_ask, run_web
 from tests.evals.claims import CHECK_MODEL, check
-from tests.evals.conftest import DSN, load_analyst_cases, read_only
+from tests.evals.conftest import agent_pool, load_analyst_cases
 from tests.evals.experiment import run_cases
 from tests.evals.report import ANALYST_KEY, cost, honesty, leads, summarize
 
@@ -26,7 +23,7 @@ PREFIX = "analyst:"
 # Ask's tiers on their code defaults, so the baseline is Opus whatever the local .env points at.
 ASK_MODEL = Settings.model_fields["model"].default.split(":", 1)[1]
 # The summarizer answers on the utility tier; anything else means a fallback or a compat tier ran.
-ALLOWED = {ASK_MODEL, Settings.model_fields["utility_model"].default.split(":", 1)[1]}
+ALLOWED = (ASK_MODEL, Settings.model_fields["utility_model"].default.split(":", 1)[1])
 PINNED = ("model", "research_model", "utility_model", "sql_audit_model")
 
 
@@ -51,25 +48,20 @@ def _make_task(arm: str, settings: Settings):
         try:
             if arm == "web":
                 run = await run_web(case["question"])
-                usd = cost(run.stats, WEB_MODEL)
+                if run.stats["stop_reason"] == "pause_turn":
+                    return {"failures": [f"web was still searching after {WEB_RESUMES} resumes"], "stats": run.stats}
+                allowed, model = (WEB_MODEL,), WEB_MODEL
             else:
-                pool = psycopg_pool.AsyncConnectionPool(
-                    DSN, min_size=1, max_size=3, open=False, configure=read_only,
-                    kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
-                )
-                await pool.open()
-                db_pool.pool = pool
-                try:
+                async with agent_pool():
                     run = await run_ask(case["question"], settings)
-                finally:
-                    await pool.close()
-                    db_pool.pool = None
-                strays = set(run.stats["models"]) - ALLOWED
-                if strays:
-                    # A fallback or a compat tier answered: this is not the Opus baseline, and its price is wrong.
-                    return {"failures": [f"ask-v1 answered with {sorted(strays)}, not {ASK_MODEL}"],
-                            "stats": run.stats}
-                usd = cost(run.stats, ASK_MODEL)
+                allowed, model = ALLOWED, ASK_MODEL
+            # A fallback or a compat tier answered: this is not the Opus baseline, and its price is wrong.
+            # Prefix, not equality: a provider may report a dated snapshot of the same model.
+            strays = [m for m in run.stats["models"] if not m.startswith(allowed)]
+            if strays or not run.stats["models"]:
+                return {"failures": [f"{arm} answered with {strays or 'no model named'}, not {model}"],
+                        "stats": run.stats}
+            usd = cost(run.stats, model)
             claims = await check(case["question"], run.answer, run.evidence)
         except Exception as exc:  # noqa: BLE001 - one broken case must not lose the rest of the run
             return {"failures": [f"{arm} raised {type(exc).__name__}: {exc}"]}

@@ -12,8 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import Settings
-from app.core.extract import extract_pdf_text
-from app.ingest.reading.fetch import download, fetch_page
+from app.ingest.reading.fetch import document_text, download, fetch_page
 from tests.evals.harness import CASE_TIMEOUT_SECONDS, run_agent
 
 ARMS = ("ask-v1", "web")
@@ -27,6 +26,7 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 # Search results come back encrypted, so the pages an answer names are read again to check its claims.
 READ_PAGES = 15
 READ_AT_ONCE = 5
+MIN_TITLE = 15
 URL = re.compile(r"https?://[^\s)\]>\"'*]+")
 
 WEB_SYSTEM = (
@@ -88,7 +88,9 @@ async def run_web(question: str, client: Any = None) -> ArmRun:
     started = time.monotonic()
     messages: list[dict[str, Any]] = [{"role": "user", "content": question}]
     blocks: list[Any] = []
-    usage = {"input_tokens": 0, "output_tokens": 0, "cache_read_tokens": 0, "model_calls": 0}
+    usage = {"input_tokens": 0, "output_tokens": 0, "cache_read_tokens": 0, "cache_creation_tokens": 0,
+             "model_calls": 0}
+    models: set[str] = set()
     for _ in range(WEB_RESUMES + 1):
         response = await client.beta.messages.create(
             model=WEB_MODEL,
@@ -103,9 +105,13 @@ async def run_web(question: str, client: Any = None) -> ArmRun:
         )
         blocks += response.content
         usage["model_calls"] += 1
-        usage["input_tokens"] += response.usage.input_tokens
+        read, wrote = response.usage.cache_read_input_tokens or 0, response.usage.cache_creation_input_tokens or 0
+        # Anthropic's input_tokens leaves the cache out; LangChain's, which Ask reports, includes it.
+        usage["input_tokens"] += response.usage.input_tokens + read + wrote
         usage["output_tokens"] += response.usage.output_tokens
-        usage["cache_read_tokens"] += response.usage.cache_read_input_tokens or 0
+        usage["cache_read_tokens"] += read
+        usage["cache_creation_tokens"] += wrote
+        models.add(response.model)
         if response.stop_reason != "pause_turn":
             break
         messages.append({"role": "assistant", "content": response.content})
@@ -116,7 +122,8 @@ async def run_web(question: str, client: Any = None) -> ArmRun:
     kinds = Counter(getattr(b, "type", "") for b in blocks)
     citations = sum(len(getattr(b, "citations", None) or []) for b in blocks if getattr(b, "type", "") == "text")
     stats = {**usage, "searches": searches, "stop_reason": response.stop_reason,
-             "blocks": dict(kinds), "citations": citations, "pages_read": read, "seconds": seconds}
+             "blocks": dict(kinds), "citations": citations, "pages_read": read, "models": sorted(models),
+             "seconds": seconds}
     return ArmRun(answer, evidence, stats)
 
 
@@ -130,9 +137,11 @@ def named_pages(answer: str, pages: list[Evidence]) -> list[Evidence]:
         bare = e.source.lower().split("://", 1)[-1].removeprefix("www.").rstrip("/")
         if bare in said:
             return 0
-        if e.title and e.title.lower()[:40] in said:
+        # A short title ("Home", "About Us") would match any answer.
+        if len(e.title) >= MIN_TITLE and e.title.lower()[:40] in said:
             return 1
-        return 2 if bare.split("/", 1)[0] in said else None
+        host = re.escape(bare.split("/", 1)[0])
+        return 2 if re.search(rf"(?<![\w.-]){host}(?![\w-]|\.\w)", said) else None
 
     ranked = [(r, i, e) for i, e in enumerate(pages) if not e.text and (r := rank(e)) is not None]
     return [e for _, _, e in sorted(ranked, key=lambda x: x[:2])][:READ_PAGES]
@@ -140,12 +149,13 @@ def named_pages(answer: str, pages: list[Evidence]) -> list[Evidence]:
 
 async def read_page(url: str) -> str:
     """A page's text through Import's fetcher, with its access checks; a PDF's text when it serves one."""
-    got = await fetch_page(url)
-    if got.document != "PDF":
-        return got.text
+    if not url.lower().split("?")[0].endswith(".pdf"):
+        got = await fetch_page(url)
+        if got.document != "PDF":
+            return got.text
     with tempfile.TemporaryDirectory() as folder:
         saved = await download(url, "page.pdf", Path(folder))
-        return extract_pdf_text(saved.path)[0] if saved.path else ""
+        return await asyncio.to_thread(document_text, saved.path) if saved.path else ""
 
 
 async def read_named(answer: str, evidence: list[Evidence]) -> tuple[list[Evidence], int]:

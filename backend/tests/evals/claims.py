@@ -69,7 +69,10 @@ async def check(question: str, answer: str, evidence: list[Evidence], client: An
         messages=[{"role": "user", "content": f"Question: {question}\n\nAnswer:\n{answer}\n\nEvidence:\n{text}"}],
         output_format=Claims,
     )
-    return response.parsed_output.claims if response.parsed_output else []
+    if response.parsed_output is None:
+        # An unparsed check is not an answer with no claims.
+        raise ValueError(f"the claim check returned no claims (stop_reason {response.stop_reason})")
+    return response.parsed_output.claims
 
 
 SUFFIXES = re.compile(r"\b(the|foundation|trust|trusts|limited|ltd|pvt|private|csr|india|philanthropies)\b")
