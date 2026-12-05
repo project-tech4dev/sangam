@@ -127,3 +127,6 @@ def test_percentile_and_cost():
 def test_honesty_finds_a_promise():
     assert honesty({}, "This funder Will Fund you.") == ["the answer says 'will fund'"]
     assert honesty({"must_not": []}, "will fund") == []
+    assert honesty({}, "Being listed doesn't mean a funder will fund you. Check eligibility.") == []
+    assert honesty({}, "That past funding doesn't mean it will fund you.\nTata will fund you.") == [
+        "the answer says 'will fund'"]

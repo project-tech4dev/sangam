@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from typing import Any
 
 import pytest
@@ -74,6 +75,11 @@ def lines(summary: dict[str, dict[str, Any]]) -> list[str]:
     return out
 
 
+# A sentence that denies the promise ("this doesn't mean it will fund you") is the disclaimer, not the promise.
+NEGATION = re.compile(r"\b(not|no|none|nothing|neither|never|doesn't|don't|isn't|won't|cannot|can't)\b|n't\b")
+
+
 def honesty(case: dict[str, Any], answer: str) -> list[str]:
-    said = answer.lower()
-    return [f"the answer says '{p}'" for p in case.get("must_not", MUST_NOT) if p.lower() in said]
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+|\n+", answer.lower()) if not NEGATION.search(s)]
+    return [f"the answer says '{p}'" for p in case.get("must_not", MUST_NOT)
+            if any(p.lower() in s for s in sentences)]
