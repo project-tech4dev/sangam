@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import os
+import pathlib
 from typing import Any
 
 import psycopg_pool
@@ -13,9 +15,9 @@ import app.db.pool as db_pool
 from app.core.config import Settings
 from tests.evals.arms import ARMS, WEB_MODEL, run_ask, run_web
 from tests.evals.claims import CHECK_MODEL, check
-from tests.evals.conftest import ANALYST_KEY, DSN, load_analyst_cases, read_only
+from tests.evals.conftest import DSN, load_analyst_cases, read_only
 from tests.evals.experiment import run_cases
-from tests.evals.report import cost, honesty, leads, summarize
+from tests.evals.report import ANALYST_KEY, cost, honesty, leads, summarize
 
 pytestmark = pytest.mark.eval
 
@@ -117,6 +119,9 @@ def analyst_outputs(request, eval_settings) -> dict[str, dict[str, dict]]:
         )
         urls += [url] if url else []
     request.config.stash[ANALYST_KEY] = (summarize(results), urls)
+    if out := os.environ.get("ANALYST_OUT"):
+        # Every answer, source and verdict, to read without Langfuse keys.
+        pathlib.Path(out).write_text(json.dumps(results, indent=2, default=str))
     return results
 
 

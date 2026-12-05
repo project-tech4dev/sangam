@@ -5,7 +5,13 @@ from __future__ import annotations
 import math
 from typing import Any
 
+import pytest
+
 from tests.evals.claims import funder_key
+
+# Here, not in conftest: pytest loads conftest as evals.conftest and the tests import tests.evals.conftest,
+# so a key defined there exists twice and the summary never sees the run.
+ANALYST_KEY = pytest.StashKey[tuple[dict, list[str]]]()
 
 # Estimates in USD per million tokens (input, output, cache read); Langfuse holds the billed figures.
 PRICES = {"claude-opus-5-5": (4.0, 20.0, 0.20), "claude-haiku-5-5": (0.10, 0.50, 0.01)}

@@ -12,6 +12,7 @@ from psycopg.rows import dict_row
 
 from app.core.config import Settings
 from app.integrations.tracing import configure_langfuse
+from tests.evals.report import ANALYST_KEY
 
 CASES_DIR = pathlib.Path(__file__).parent / "cases"
 DSN = os.environ.get("TEST_DATABASE_URL", "postgresql://sangam:sangam@localhost:5433/sangam")
@@ -20,7 +21,6 @@ READ_ONLY = "SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY"
 # Where the agent evals leave {case id: output} and the Langfuse run URL for the summary.
 SUMMARY_KEY = pytest.StashKey[tuple[dict, str | None]]()
 # The analyst eval's {arm: figures} and its Langfuse run URLs.
-ANALYST_KEY = pytest.StashKey[tuple[dict, list[str]]]()
 # Private questions (the Shared Drive copy) when set; the public synthetic examples otherwise.
 ANALYST_CASES = os.environ.get("ANALYST_CASES") or str(CASES_DIR / "analyst" / "example.jsonl")
 
