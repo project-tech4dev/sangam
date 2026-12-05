@@ -116,7 +116,7 @@ Merged PR count is not a success measure.
 **Verified fact (`improve/facts.py`, pure, computed from the trace alone, so CI needs no Storage):** a saved CSR figure
 counts only if all of these hold:
 1. its number appears in its own quote;
-2. the quote appears in text a tool returned in that run: `read_page`, `read_document_pages`, a search excerpt, or a `read_file` of an evicted result or an already-read page. Traces clip every string to 4,000 characters (`MAX_IO_CHARS`), so a quote deep in a long page or PDF is not in the trace. The save tool already holds the full text the run read, so it writes a `quote_in_read_text` flag on the save span, and `facts.py` reads that flag, not the clipped text. The code that computes the flag lives in one small module, `research/quote_flag.py`, which the save tool calls. That module is on the off-limits list below, so a replayed branch can't change how the flag is decided. A branch that edits a read tool to feed it false text is still caught only by the diff review. M1 checks the flag against the archived text for a fixture with a quote past character 4,000;
+2. the quote appears in text a tool returned in that run: `read_page`, `read_document_pages`, a search excerpt, or a `read_file` of an evicted result or an already-read page. Traces clip every string to 4,000 characters (`MAX_IO_CHARS`), so a quote deep in a long page or PDF is not in the trace. The save tool already holds the full text the run read, so it writes a `quote_in_read_text` flag on the save span, and `facts.py` reads that flag, not the clipped text. In production the flag is trusted, because that code was merged after review. In env `eval` the flag is written by the branch's own save tool, so `facts.py` ignores it there and uses only the clipped trace text, for the base side and the branch side alike. A quote past character 4,000 therefore counts as unverified in replay on both sides, which is stricter but fair, and a branch can't forge check 2. M1 tests that a forged flag is ignored in env `eval`;
 3. that source names the entity (name or CIN), not only the parent;
 4. its fiscal year matches the year asked;
 5. **the field word sits by the number:** a spend's text says "spent" or "expenditure", an obligation's says "prescribed", "obligation" or "2%". So "obligation of ₹10 crore" saved as `spent_on_projects` fails;
@@ -134,7 +134,6 @@ proposer may not edit any of these:
 - `improve/`
 - `tests/evals/`
 - `research/{coverage,contract,judge}.py`
-- `research/quote_flag.py`, which computes the `quote_in_read_text` flag in check 2
 - the workflows
 
 CODEOWNERS and an architecture test enforce this at merge and in CI, and `replay.yml` refuses any PR that touches a path in this list (the workflows included), so replay never runs a branch that edits its own scoring.
@@ -279,7 +278,7 @@ Caveats:
 - **Acceptance:** you approve it.
 
 #### M1: Measure (code only, $0)
-- **Touches:** `backend/app/improve/{traces,facts,metrics,checks,report}.py`, `research/quote_flag.py` and the save tool's call to it, `scripts/improve_report.py`, `.github/workflows/health.yml`, a migration with that role's grants and RLS policies, Makefile, deploy.sh, CLAUDE.md.
+- **Touches:** `backend/app/improve/{traces,facts,metrics,checks,report}.py`, the save tool's `quote_in_read_text` flag, `scripts/improve_report.py`, `.github/workflows/health.yml`, a migration with that role's grants and RLS policies, Makefile, deploy.sh, CLAUDE.md.
 - **Tasks:**
   - [ ] the reader
   - [ ] the verified-fact rule, checks 1–7, with the rate reported after 1–4 and after 1–7
@@ -296,7 +295,7 @@ Caveats:
   - Edelweiss is flagged by available-vs-shown.
   - The explained-failure share is reported.
   - The meaning checks catch a fixture where an obligation is saved as spend, and one where lakh is saved as crore.
-  - A fixture with a quote past character 4,000 of a page passes check 2.
+  - In production, a fixture with a quote past character 4,000 of a page passes check 2. In env `eval`, a forged flag is ignored.
   - Replayed over 1–3 Dec, the health check stays quiet on 1–2 Dec and would have paused on 3 Dec.
 
 #### M2: Trustworthy replay (~$100: A/A $33 plus #518 control $66)
