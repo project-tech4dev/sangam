@@ -5,6 +5,7 @@ import remarkGfm from "remark-gfm";
 import type { EligibilityDoc, FunderIdentity, OpenCall, ProgramNode } from "@/lib/api";
 import { dayMonthYear, funderTypeLabel } from "@/lib/format";
 import { Card, count, Empty, humanise, inr, ProgramTree, PTag, safeHref, SourceLink } from "./shared";
+import { noImages } from "@/lib/markdown";
 
 function identityRows(f: FunderIdentity) {
   const rows: { label: string; value: ReactNode }[] = [];
@@ -65,7 +66,7 @@ export function FunderMandate({
               // The funder's wording under the headings Import writes; never raw HTML.
               <div className="answer-md profile-md profile-quote">
                 <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml urlTransform={defaultUrlTransform}
-                  components={{ h2: ({ children }) => <div className="card-kicker">{children}</div> }}>
+                  components={{ ...noImages, h2: ({ children }) => <div className="card-kicker">{children}</div> }}>
                   {e.content_md}
                 </ReactMarkdown>
               </div>

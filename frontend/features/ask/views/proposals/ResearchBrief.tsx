@@ -2,6 +2,7 @@
 
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { noImages } from "@/lib/markdown";
 
 /** The last search's brief, written from open web research: problem magnitude, impact evidence and caveats. */
 export function ResearchBrief({ text }: { text: string }) {
@@ -13,6 +14,7 @@ export function ResearchBrief({ text }: { text: string }) {
         skipHtml
         urlTransform={defaultUrlTransform}
         components={{
+          ...noImages,
           a: ({ href, children }) => (
             <a href={href} target="_blank" rel="noopener noreferrer">
               {children}

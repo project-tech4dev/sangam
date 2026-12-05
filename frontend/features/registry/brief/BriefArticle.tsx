@@ -4,6 +4,7 @@ import { Breadcrumbs, Tag } from "@/components/ui";
 import { SectionIndex } from "@/components/ui/SectionIndex";
 import type { Brief, Finding } from "./parseBrief";
 import { PrintButton } from "./PrintButton";
+import { noImages } from "@/lib/markdown";
 
 const STATUS_TONE: Record<string, "accent" | "accent-2" | "neutral"> = { complete: "accent-2", partial: "accent" };
 
@@ -150,7 +151,7 @@ export function BriefArticle({ brief, slug, kind = "funder" }: { brief: Brief; s
                     remarkPlugins={[remarkGfm]}
                     skipHtml
                     urlTransform={defaultUrlTransform}
-                    components={{ a: ({ href, children }) => <External href={href}>{children}</External> }}
+                    components={{ ...noImages, a: ({ href, children }) => <External href={href}>{children}</External> }}
                   >
                     {s.text}
                   </ReactMarkdown>

@@ -2,6 +2,7 @@
 
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { noImages } from "@/lib/markdown";
 
 /** Scout's side of the conversation: its written reply, as a chat message. */
 export function ScoutReply({ text }: { text: string }) {
@@ -17,6 +18,7 @@ export function ScoutReply({ text }: { text: string }) {
           skipHtml
           urlTransform={defaultUrlTransform}
           components={{
+            ...noImages,
             a: ({ href, children }) => (
               <a href={href} target="_blank" rel="noopener noreferrer">
                 {children}
