@@ -41,8 +41,6 @@ Built by hand from `ask/tools/sql/catalog.py`, `CLAUDE.md` and the quick-scan pl
 
 | surface | why affected | status |
 |---|---|---|
-| `frontend/features/ask/components/AnswerCard.tsx` | renders `![](url)`, which loads with no click (§5) | in scope, M0 |
-| `TellSangam.tsx` (Pitch), `AskPreview.tsx` | use `AnswerCard`, so M0 covers them too | in scope, M0 |
 | `backend/tests/evals/` (`harness.py`, `experiment.py`, new `arms.py`, `claims.py`) | four arms, claim checks | in scope, M1 |
 | Langfuse dataset `ask-analyst` (new) | holds the questions and keys, outside the public repo | in scope, M1 |
 | `ask/instructions.md` rules 1, 10, 12, 15 | analyst posture, widening by intent | in scope, M2 |
@@ -60,7 +58,6 @@ Built by hand from `ask/tools/sql/catalog.py`, `CLAUDE.md` and the quick-scan pl
 | free-question limit (`threads.questions`) | most described-org users have no org, so 10 questions | unaffected; noted |
 | `answer_audit` score (`ask/audit.py`) | will flag labelled inferences as unsupported | in scope, M2: audit prompt allows labelled inference |
 | `CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/CHANGELOG.md` | tool count, Ask's web rule | in scope, each milestone |
-| design system | M0 removes inline images, which no screen shows today; no visual change | unaffected; said in the PR |
 | new `ask_memory` table + migration, `repositories/ask_memory.py`, `routes/ask_memory.py`, `schemas/ask_memory.py` | what Ask remembers, under RLS | in scope, M6 |
 | `ask/agent.py` `INTERRUPT_ON`, Ask chat `useInterrupt` | `remember` pauses for the person, as Scout's `choose_sources` does | in scope, M6 |
 | `frontend/features/settings/` | "What Ask remembers": list, edit, delete | in scope, M6; design-system sync |
@@ -313,7 +310,7 @@ The #247 threat, one channel at a time:
 | channel | today | after this plan |
 |---|---|---|
 | Ask fetches a model-chosen URL | none (`fetch_url` removed) | none |
-| an image in the answer loads with no click | **open**: `AnswerCard` renders `![](https://…?q=…)`, and `db_query` returns scraped news and document text that could carry the instruction | closed in M0: images not rendered |
+| an image in the answer loads with no click | **open**: `AnswerCard` renders `![](https://…?q=…)`, and `db_query` returns scraped news and document text that could carry the instruction | unchanged by this plan: fixed separately, across all five markdown renderers (Ask, Scout, Pitch brief, funder mandate, Registry brief) |
 | a search query carries data out | names only, checked in code | names, taxonomy labels and place names only |
 | page text steers Ask | never sees it; a reader model does | same; quotes are capped |
 | a link the person clicks carries data | possible, needs a click | unchanged; a link-host allowlist is a later option |
@@ -355,13 +352,6 @@ The #247 threat, one channel at a time:
 ## 7. Milestones
 
 Each is one PR, stacked, and stops for review.
-
-#### Milestone 0: no inline images in answers (security)
-- **Deliverable**: `AnswerCard` renders an image as its alt text, never an `<img>`.
-- **Touches**: frontend.
-- **Key tasks**: [ ] `components.img` override [ ] Vitest: `![x](https://e.x/?q=1)` renders no `img`
-- **Acceptance criteria**: `cd frontend && npm test -- AnswerCard && npm run build`
-- Branches from `master`, not this stack, so it can ship now.
 
 #### Milestone 1: the eval and the baseline (arms 1 and 2)
 - **Deliverable**: 50 questions in `ask-analyst`; arms as a parameter; the claim checker; a baseline report.
@@ -444,7 +434,6 @@ Each is one PR, stacked, and stops for review.
    Scout step with a source.
 
 **Deploy order and rollback.**
-- M0 deploys alone.
 - M2–M4 are prompt and code only: no migration, no `make match`.
 - M6 adds `00NN_ask_memory.sql`: run `make migrate` on the database before the Deploy workflow, or the turn-start read
   fails and Ask returns an error on every turn. Rollback: revert the PR; the table can stay.
