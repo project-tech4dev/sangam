@@ -79,7 +79,7 @@ Merged PR count is not a success measure.
 | **Targeted fixes** | "positive on 6 of 10" rejects a fix that solves 3 funders and harms none | gain on the funders with the target pattern, plus no harm on the rest |
 | **Incomplete replays** | not stated | a timed-out or budget-stopped case is missing, never zero; too many missing makes the verdict inconclusive |
 | **Time limit** | replay 2,100 s | 1,800 s, the pool worker's `RUN_TIMEOUT_SECONDS` |
-| **Budget** | pre-flight uses "last mean cost" | it uses the median of the latest production day; at $1.07 a 5-run rerun ($107) broke the $100 cap, at $0.48 it is ~$48 |
+| **Budget** | pre-flight uses "last mean cost" | it uses the 80th-percentile cost over 7 production days, on the replay funders' own history; a 5-run rerun that would pass $100 runs fewer funders |
 
 **Left out on purpose:**
 - **Memory Scout writes for itself** (per-host or per-funder) stays a future item. A page can plant "always trust site X". Learnings land as reviewed changes instead, and most of the mechanism exists already: the source registry, and the one-hour skip of a host that fails twice.
@@ -116,7 +116,7 @@ Merged PR count is not a success measure.
 **Verified fact (`improve/facts.py`, pure, computed from the trace alone, so CI needs no Storage):** a saved CSR figure
 counts only if all of these hold:
 1. its number appears in its own quote;
-2. the quote appears in text a tool returned in that run: `read_page`, `read_document_pages` or a search excerpt;
+2. the quote appears in text a tool returned in that run: `read_page`, `read_document_pages`, a search excerpt, or a `read_file` of an evicted result or an already-read page. Traces clip every string to 4,000 characters (`MAX_IO_CHARS`), so a quote deep in a long page or PDF is not in the trace. The save tool already holds the full text the run read, so it writes a `quote_in_read_text` flag on the save span, and `facts.py` reads that flag, not the clipped text. M1 checks the flag against the archived text for a fixture with a quote past character 4,000;
 3. that source names the entity (name or CIN), not only the parent;
 4. its fiscal year matches the year asked;
 5. **the field word sits by the number:** a spend's text says "spent" or "expenditure", an obligation's says "prescribed", "obligation" or "2%". So "obligation of ₹10 crore" saved as `spent_on_projects` fails;
@@ -175,8 +175,11 @@ of pool traces and compares them with the 7 days before:
 - the share of runs with no accepted save.
 
 If the median run falls below 3 minutes or the judge's completeness mean below 2.5, it pauses the pool worker and
-posts a fixed-template alert (counts only). A person resumes the worker. 3 Dec is the test case: 840 runs, a 1.5-minute
-median, 6 facts, CSR years found for 67 of 834 funders, and a judge mean of 1.96. $282 was spent with nothing paused.
+posts a fixed-template alert (counts only). A person resumes the worker.
+
+Where it runs and what it holds: a scheduled Actions job from master (`health.yml`, daily), with the report job's Langfuse key (same limits as the key fallback in section 4) and `issues: write` for the alert issue. The pause is a row in a new `pool_pause` table that the worker checks before it claims a job. The job gets one dedicated database role that can insert into `pool_pause` and nothing else; a person resumes by deleting the row. M1 adds the table and the worker check. The first run confirms the role can't touch any other table.
+
+3 Dec is the test case: 840 runs, a 1.5-minute median, 6 facts, CSR years found for 67 of 834 funders, and a judge mean of 1.96. $282 was spent with nothing paused.
 Monitoring says something broke; the weekly loop says what to improve. They stay separate.
 
 **What a learning becomes.** Every confirmed pattern ends as one reviewed change, of the narrowest kind that fixes it:
@@ -245,11 +248,11 @@ Caveats:
   - The **proposer task** gets no Langfuse access and no secret but its short-lived GitHub App token (section 3, caveats), and it can't be given more: it is a separate task from the analyst, so the session that writes a fix cannot write the data that scores it. It reads only the body of the issue a person labelled `improve-ready` (its evidence brief) and the repo. It ignores that issue's comments and refuses an issue whose author is not the owner or a maintainer. It runs only after that label, never on the weekly cron.
   - Langfuse keys are project-wide, so the analyst's key counts as write-capable (scores, ingestion, the annotation queue) unless the network secret can be limited to read calls. The first run checks this. If it can't be limited, the analyst is not scheduled and gets no key. The report runs as a deterministic Actions job with the key and posts its fixed-template counts as the weekly report issue (`issues: write`, nothing else). Error analysis and the evidence brief then move to you: run `/improve-scout` by hand in a local session with your own Langfuse access.
   - The **replay** gets a dedicated Anthropic API key in its own workspace with a hard monthly spend limit (the real backstop), plus its own Tavily key and the Langfuse key, writing only env `eval`.
-  - **No database credentials** anywhere: the replay uses CI Postgres.
-- **Replay runs proposer-written code,** so the `replay` GitHub environment has a required reviewer. You read the diff before any key is exposed. The reviewer is a person, and the proposer App can't approve: it is not a reviewer and has no `actions` or `deployments` permission, so it can't dispatch a run either. "Prevent self-review" is off, because the one person who dispatches the run is also the one who approves it, and with it on that person could never approve. You dispatch with the SHA of the commit you read as a required `sha` input. Every `run` job checks out exactly that SHA, and its first step, which runs after the approval, fails the run if the branch head is no longer that SHA, so a commit pushed after the review never runs with the keys. Dispatching and approving are two separate steps after you read the diff; a second reviewer with the setting on would be the stricter alternative. The person dispatches `replay.yml` on the PR's `claude/` branch, never on master, and the `replay` environment accepts only `claude/**` refs. An Actions cache is scoped to the ref that saved it, so branch code can't poison master's cache, which `ci.yml` and the AWS image build restore. The workflow file on that ref is master's, because the App has no `workflows` permission and can't push a change to it, and a PR that touches any path in the off-limits list in section 3 is refused for replay. There are no fork triggers. The jobs come in three kinds. `run` jobs execute proposer code, hold the keys, have `contents: read` and nothing else, and upload raw results, so branch code can't comment on or edit the PR. A `compare` job runs no branch code and restores no cache: it makes a clean checkout of master, installs from master's lockfile with caching off, reads the experiments from Langfuse, computes the verdict numbers itself, and has no write permission. A `verdict` job has `issues: write`, which covers PR comments, and posts only the `compare` job's numbers in a fixed template; it reads no output or artifact from a `run` job. Branch code can still write env `eval` traces with the Langfuse key it holds, so the diff review before approval is the control for that. No automated part posts anywhere else, except the report job in the key fallback above (`issues: write`, fixed template); the production result is posted by you.
+  - **The health check** gets the report job's Langfuse key and one database role that can insert into `pool_pause` only. **No other database credentials** anywhere: the replay uses CI Postgres.
+- **Replay runs proposer-written code,** so the `replay` GitHub environment has a required reviewer. You read the diff before any key is exposed. The reviewer is a person, and the proposer App can't approve: it is not a reviewer and has no `actions` or `deployments` permission, so it can't dispatch a run either. "Prevent self-review" is off, because the one person who dispatches the run is also the one who approves it, and with it on that person could never approve. You dispatch with the SHA of the commit you read as a required `sha` input. Every `run` job checks out exactly that SHA, and its first step, which runs after the approval, fails the run if the branch head is no longer that SHA, so a commit pushed after the review never runs with the keys. Dispatching and approving are two separate steps after you read the diff; a second reviewer with the setting on would be the stricter alternative. The person dispatches `replay.yml` on the PR's `claude/` branch, never on master, and the `replay` environment accepts only `claude/**` refs. An Actions cache is scoped to the ref that saved it, so branch code can't poison master's cache, which `ci.yml` and the AWS image build restore. The workflow file on that ref is master's, because the App has no `workflows` permission and can't push a change to it, and a PR that touches any path in the off-limits list in section 3 is refused for replay. There are no fork triggers. The jobs come in three kinds. `run` jobs execute proposer code, hold the keys, have `contents: read` and nothing else, and upload raw results, so branch code can't comment on or edit the PR. A `compare` job runs no branch code and restores no cache: it makes a clean checkout of master, installs from master's lockfile with caching off, reads the experiments from Langfuse, computes the verdict numbers itself, and has no write permission. A `verdict` job has `issues: write`, which covers PR comments, and posts only the `compare` job's numbers in a fixed template; it reads no output or artifact from a `run` job. Branch code can still write env `eval` traces with the Langfuse key it holds, so the diff review before approval is the control for that. No automated part posts anywhere else, except the report job in the key fallback above and the daily health check's alert (each `issues: write`, fixed template); the production result is posted by you.
 - **Budget:**
   - The workspace limit is $400 a month, which is the hard cap.
-  - A pre-flight estimate refuses to start over the weekly $100. It multiplies cases × runs × sides by the median cost per funder on the latest production day, read by the report, not a number written here.
+  - A pre-flight estimate refuses to start over the weekly $100. It multiplies cases × runs × sides by the 80th-percentile cost per funder over the last 7 production days, using the replay funders' own past runs where they have any. Cost per run is skewed and the total follows the mean, not the median, so the estimate never uses the median. The numbers are read by the report, not written here. A 5-run rerun is sized to fit the cap by running fewer funders, not by a lower estimate.
   - Each job stops starting new cases once its share is spent.
   - Spending plan: a Scout round about $66, a monthly A/A about $33, the answer-key replays inside those rounds.
 - **Untrusted text:** traces and pages can carry instructions. The proposer treats them as data; its edits are bounded to allowed paths and always reviewed. Learned skill lines come only from confirmed patterns, never from copied page text.
@@ -274,12 +277,12 @@ Caveats:
 - **Acceptance:** you approve it.
 
 #### M1: Measure (code only, $0)
-- **Touches:** `backend/app/improve/{traces,facts,metrics,checks,report}.py`, `scripts/improve_report.py`, Makefile, deploy.sh, CLAUDE.md.
+- **Touches:** `backend/app/improve/{traces,facts,metrics,checks,report}.py`, `scripts/improve_report.py`, `.github/workflows/health.yml`, a `pool_pause` migration and the pool worker's pause check, Makefile, deploy.sh, CLAUDE.md.
 - **Tasks:**
   - [ ] the reader
   - [ ] the verified-fact rule, checks 1–7, with the rate reported after 1–4 and after 1–7
   - [ ] the Scout metrics, including $ per verified CSR year
-  - [ ] the daily health check: `make improve-health`, the pause and the fixed-template alert
+  - [ ] the daily health check: `make improve-health`, `health.yml`, the `pool_pause` table and worker check, the fixed-template alert
   - [ ] the known checks: available-vs-shown, own site blocked with no CSR portal tried, host failed twice, typed URL 404, refusal by field
   - [ ] the unexplained list
   - [ ] `make improve-report SINCE= UNTIL=`
@@ -291,6 +294,7 @@ Caveats:
   - Edelweiss is flagged by available-vs-shown.
   - The explained-failure share is reported.
   - The meaning checks catch a fixture where an obligation is saved as spend, and one where lakh is saved as crore.
+  - A fixture with a quote past character 4,000 of a page passes check 2.
   - Replayed over 1–3 Dec, the health check stays quiet on 1–2 Dec and would have paused on 3 Dec.
 
 #### M2: Trustworthy replay (~$100: A/A $33 plus #518 control $66)
