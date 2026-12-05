@@ -397,12 +397,30 @@ Each is one PR, stacked, and stops for review.
 #### Milestone 1a: the arms and the claim checker, on a pilot (arms 1 and 2)
 - **Deliverable**: arms as a parameter; the claim checker; five synthetic example questions; a pilot report.
 - **Touches**: tests/evals and the Makefile only; no app change. The local database as it is.
-- **Key tasks**: [ ] `arms.py` (`ask-v1`, `web`) [ ] `claims.py` (extract and check each claim against its own
-  evidence) [ ] `report.py` [ ] `cases/analyst/example.jsonl` (synthetic) and `ANALYST_CASES` for a private file
-  [ ] `ARM` on `make evals` [ ] unit tests for parsing and the report, no network [ ] 5-question pilot, cost reported
+- **Key tasks**: [x] `arms.py` (`ask-v1`, `web`) [x] `claims.py` (extract and check each claim against its own
+  evidence) [x] `report.py` [x] `cases/analyst/example.jsonl` (synthetic) and `ANALYST_CASES` for a private file
+  [x] `ARM` on `make evals` [x] unit tests for parsing and the report, no network [x] 5-question pilot, cost reported
 - **Acceptance criteria**: `make evals TAG=analyst ARM=web` and `ARM=ask-v1` post scores to the Langfuse dataset
   `ask-analyst`. The report names, per arm: verified leads, unsupported claims, Sangam-only and web-only leads,
   p50/p90 seconds and cost per question.
+- **Pilot result (2026-12-06, five synthetic questions, local database)**:
+
+  | | web | ask-v1 |
+  |---|---|---|
+  | verified leads | 18 | 12 |
+  | unsupported / contradicted claims | 4 / 1 | 0 / 0 |
+  | p50 / p90 seconds | 34 / 46 | 26 / 53 |
+  | USD per question | 0.38 | 0.09 |
+
+  - The two arms named no funder in common. The web arm found 2 leads for the Perambalur organisation (MRF's
+    classrooms in a Perambalur government school); ask-v1 stopped for want of an `org_id`, as M3 expects.
+  - The contradicted claim is real: the web answer put MRF's e-auto training for women in Perambalur, and MRF's
+    own CSR list puts it in Pondicherry.
+  - `web_search_20260209` returns no citations and encrypted pages: the only readable text is what its filtering
+    code prints. So the eval reads back up to 15 pages the answer names, through Import's `fetch_page` (its access
+    checks, nothing written), and checks claims against them. Before that, 25 web claims were unsupported only
+    because the checker could not see the page.
+  - The web times come from the first pilot run; the second also counted the eval's page reading, now excluded.
 
 #### Milestone 1b: the full baseline and the rubric judge
 - **Deliverable**: 50 questions in `ask-analyst`; the rubric judge; a baseline report with staff calibration.
