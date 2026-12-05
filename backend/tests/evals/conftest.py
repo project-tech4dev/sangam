@@ -19,6 +19,10 @@ DSN = os.environ.get("TEST_DATABASE_URL", "postgresql://sangam:sangam@localhost:
 READ_ONLY = "SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY"
 # Where the agent evals leave {case id: output} and the Langfuse run URL for the summary.
 SUMMARY_KEY = pytest.StashKey[tuple[dict, str | None]]()
+# The analyst eval's {arm: figures} and its Langfuse run URLs.
+ANALYST_KEY = pytest.StashKey[tuple[dict, list[str]]]()
+# Private questions (the Shared Drive copy) when set; the public synthetic examples otherwise.
+ANALYST_CASES = os.environ.get("ANALYST_CASES") or str(CASES_DIR / "analyst" / "example.jsonl")
 
 # Which env var must hold a key for a given model provider.
 PROVIDER_KEYS = {
@@ -41,6 +45,12 @@ def pytest_addoption(parser):
         default="",
         help="only run eval cases carrying this tag (e.g. canary)",
     )
+    parser.addoption(
+        "--arm",
+        action="store",
+        default="ask-v1",
+        help="analyst eval arms, comma-separated: ask-v1, web",
+    )
 
 
 def pytest_collection_modifyitems(config, items):
@@ -50,6 +60,14 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "eval" in item.keywords:
             item.add_marker(skip)
+
+
+def load_analyst_cases(tag: str) -> list[dict]:
+    """Only on --eval-tag analyst, so a plain `make evals` never bills the web arm."""
+    if tag != "analyst":
+        return []
+    lines = pathlib.Path(ANALYST_CASES).read_text(encoding="utf-8").splitlines()
+    return [json.loads(line) for line in lines if line.strip()]
 
 
 def load_cases(tag: str = "") -> list[dict]:
@@ -76,6 +94,16 @@ def eval_settings() -> Settings:
 
 
 def pytest_terminal_summary(terminalreporter, config):
+    from tests.evals.report import lines
+
+    analyst = config.stash.get(ANALYST_KEY, None)
+    if analyst:
+        figures, urls = analyst
+        terminalreporter.write_line("")
+        for line in lines(figures):
+            terminalreporter.write_line(line)
+        for url in urls:
+            terminalreporter.write_line(f"Langfuse run: {url}")
     summary = config.stash.get(SUMMARY_KEY, None)
     if not summary:
         return

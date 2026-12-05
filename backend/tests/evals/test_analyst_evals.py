@@ -1,0 +1,123 @@
+"""The analyst eval: each arm answers, and every funder claim is checked against that arm's own evidence."""
+
+from __future__ import annotations
+
+import os
+from typing import Any
+
+import psycopg_pool
+import pytest
+from psycopg.rows import dict_row
+
+import app.db.pool as db_pool
+from app.core.config import Settings
+from tests.evals.arms import ARMS, WEB_MODEL, run_ask, run_web
+from tests.evals.claims import CHECK_MODEL, check
+from tests.evals.conftest import ANALYST_KEY, DSN, load_analyst_cases, read_only
+from tests.evals.experiment import run_cases
+from tests.evals.report import cost, honesty, leads, summarize
+
+pytestmark = pytest.mark.eval
+
+DATASET = "ask-analyst"
+PREFIX = "analyst:"
+# Ask's tiers on their code defaults, so the baseline is Opus whatever the local .env points at.
+PINNED = ("model", "utility_model", "sql_audit_model")
+
+
+def arms(config) -> list[str]:
+    chosen = [a.strip() for a in config.getoption("--arm").split(",") if a.strip()]
+    unknown = set(chosen) - set(ARMS)
+    if unknown:
+        raise pytest.UsageError(f"unknown arm {sorted(unknown)}; choose from {ARMS}")
+    return chosen
+
+
+def pytest_generate_tests(metafunc):
+    if "analyst_case" not in metafunc.fixturenames:
+        return
+    cases = load_analyst_cases(metafunc.config.getoption("--eval-tag"))
+    params = [pytest.param(arm, case, id=f"{arm}:{case['id']}") for arm in arms(metafunc.config) for case in cases]
+    metafunc.parametrize(("arm", "analyst_case"), params)
+
+
+def _make_task(arm: str, settings: Settings):
+    async def task(case: dict[str, Any]) -> dict[str, Any]:
+        try:
+            if arm == "web":
+                run = await run_web(case["question"])
+                usd = cost(run.stats, WEB_MODEL)
+            else:
+                pool = psycopg_pool.AsyncConnectionPool(
+                    DSN, min_size=1, max_size=3, open=False, configure=read_only,
+                    kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
+                )
+                await pool.open()
+                db_pool.pool = pool
+                try:
+                    run = await run_ask(case["question"], settings)
+                finally:
+                    await pool.close()
+                    db_pool.pool = None
+                usd = cost(run.stats, settings.model.split(":", 1)[1])
+            claims = await check(case["question"], run.answer, run.evidence)
+        except Exception as exc:  # noqa: BLE001 - one broken case must not lose the rest of the run
+            return {"failures": [f"{arm} raised {type(exc).__name__}: {exc}"]}
+        return {
+            "answer": run.answer,
+            "claims": [c.model_dump() for c in claims],
+            "sources": sorted({e.source for e in run.evidence}),
+            "failures": honesty(case, run.answer),
+            "stats": run.stats,
+            "usd": usd,
+        }
+
+    return task
+
+
+def evaluator(*, output: Any, **_: Any) -> list[Any]:
+    from langfuse import Evaluation
+
+    if not output or "claims" not in output:
+        return [Evaluation(name="passed", value=False, comment="\n".join((output or {}).get("failures", [])) or None)]
+    verdicts = [c["verdict"] for c in output["claims"]]
+    return [
+        Evaluation(name="passed", value=not output["failures"], comment="\n".join(output["failures"]) or None),
+        Evaluation(name="verified_leads", value=len(leads(output))),
+        Evaluation(name="unsupported_claims", value=verdicts.count("unsupported")),
+        Evaluation(name="contradicted_claims", value=verdicts.count("contradicted")),
+        Evaluation(name="seconds", value=output["stats"].get("seconds", 0)),
+        Evaluation(name="usd", value=output["usd"]),
+    ]
+
+
+@pytest.fixture(scope="session")
+def analyst_outputs(request, eval_settings) -> dict[str, dict[str, dict]]:
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        pytest.skip(f"ANTHROPIC_API_KEY is not set: {WEB_MODEL} and {CHECK_MODEL} are called directly")
+    settings = eval_settings.model_copy(update={f: Settings.model_fields[f].default for f in PINNED})
+    params = [getattr(getattr(i, "callspec", None), "params", {}) for i in request.session.items]
+    chosen: dict[str, list[dict]] = {}
+    for p in params:
+        if "analyst_case" in p:
+            chosen.setdefault(p["arm"], []).append(p["analyst_case"])
+    results, urls = {}, []
+    for arm, cases in chosen.items():
+        results[arm], url = run_cases(
+            cases, _make_task(arm, settings), traced=settings.langfuse_enabled,
+            dataset=DATASET, prefix=PREFIX, label=arm, evaluator=evaluator,
+        )
+        urls += [url] if url else []
+    request.config.stash[ANALYST_KEY] = (summarize(results), urls)
+    return results
+
+
+def test_analyst_case(arm, analyst_case, analyst_outputs):
+    output = analyst_outputs.get(arm, {}).get(analyst_case["id"])
+    if output is None:
+        pytest.fail(f"[{arm}:{analyst_case['id']}] produced no output; see the Langfuse run", pytrace=False)
+    if output["failures"]:
+        report = [f"[{arm}:{analyst_case['id']}] {analyst_case['question']}", ""]
+        report += [f"  FAIL: {f}" for f in output["failures"]]
+        report.append(f"  answer: {output.get('answer', '')[:600]}")
+        pytest.fail("\n".join(report), pytrace=False)

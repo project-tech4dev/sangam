@@ -79,6 +79,8 @@ class AgentRun:
     agent_sql: list[str]
     citations: set[str]
     stats: RunStats
+    # (tool name, result text): the evidence the analyst eval checks claims against.
+    tool_results: list[tuple[str, str]] = field(default_factory=list)
 
 
 @dataclass
@@ -132,9 +134,10 @@ async def run_agent(question: str, settings: Settings, *, timeout: float = CASE_
         timeout=timeout,
     )
 
-    answer, sqls, cites = "", [], set()
+    answer, sqls, cites, results = "", [], set(), []
     for message in state["messages"]:
         if isinstance(message, ToolMessage) and isinstance(message.content, str):
+            results.append((message.name or "", message.content))
             if message.name == "db_query":
                 sqls.extend(executed_sql(message))
         elif isinstance(message, AIMessage) and not message.tool_calls:
@@ -143,7 +146,7 @@ async def run_agent(question: str, settings: Settings, *, timeout: float = CASE_
             if text.strip() and not text.startswith(CAVEAT_PREFIX):
                 answer = text
     cites = {f"{k}:{v}" for k, v in CITATION.findall(answer)}
-    return AgentRun(answer, sqls, cites, run_stats(state["messages"]))
+    return AgentRun(answer, sqls, cites, run_stats(state["messages"]), results)
 
 
 def score(case: dict[str, Any], result: CaseResult, *, gold_rows, agent_rows) -> CaseResult:
