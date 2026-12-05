@@ -22,7 +22,10 @@ pytestmark = pytest.mark.eval
 DATASET = "ask-analyst"
 PREFIX = "analyst:"
 # Ask's tiers on their code defaults, so the baseline is Opus whatever the local .env points at.
-PINNED = ("model", "utility_model", "sql_audit_model")
+ASK_MODEL = Settings.model_fields["model"].default.split(":", 1)[1]
+# The summarizer answers on the utility tier; anything else means a fallback or a compat tier ran.
+ALLOWED = {ASK_MODEL, Settings.model_fields["utility_model"].default.split(":", 1)[1]}
+PINNED = ("model", "research_model", "utility_model", "sql_audit_model")
 
 
 def arms(config) -> list[str]:
@@ -59,7 +62,12 @@ def _make_task(arm: str, settings: Settings):
                 finally:
                     await pool.close()
                     db_pool.pool = None
-                usd = cost(run.stats, settings.model.split(":", 1)[1])
+                strays = set(run.stats["models"]) - ALLOWED
+                if strays:
+                    # A fallback or a compat tier answered: this is not the Opus baseline, and its price is wrong.
+                    return {"failures": [f"ask-v1 answered with {sorted(strays)}, not {ASK_MODEL}"],
+                            "stats": run.stats}
+                usd = cost(run.stats, ASK_MODEL)
             claims = await check(case["question"], run.answer, run.evidence)
         except Exception as exc:  # noqa: BLE001 - one broken case must not lose the rest of the run
             return {"failures": [f"{arm} raised {type(exc).__name__}: {exc}"]}

@@ -81,6 +81,8 @@ class AgentRun:
     stats: RunStats
     # (tool name, result text): the evidence the analyst eval checks claims against.
     tool_results: list[tuple[str, str]] = field(default_factory=list)
+    # Every model that answered a step, from the provider's own response metadata.
+    models: set[str] = field(default_factory=set)
 
 
 @dataclass
@@ -135,6 +137,7 @@ async def run_agent(question: str, settings: Settings, *, timeout: float = CASE_
     )
 
     answer, sqls, cites, results = "", [], set(), []
+    models = {m.response_metadata.get("model_name", "") for m in state["messages"] if isinstance(m, AIMessage)}
     for message in state["messages"]:
         if isinstance(message, ToolMessage) and isinstance(message.content, str):
             results.append((message.name or "", message.content))
@@ -146,7 +149,7 @@ async def run_agent(question: str, settings: Settings, *, timeout: float = CASE_
             if text.strip() and not text.startswith(CAVEAT_PREFIX):
                 answer = text
     cites = {f"{k}:{v}" for k, v in CITATION.findall(answer)}
-    return AgentRun(answer, sqls, cites, run_stats(state["messages"]), results)
+    return AgentRun(answer, sqls, cites, run_stats(state["messages"]), results, models - {""})
 
 
 def score(case: dict[str, Any], result: CaseResult, *, gold_rows, agent_rows) -> CaseResult:

@@ -52,7 +52,8 @@ def web_result(content: list[Any]) -> tuple[str, list[Evidence], int]:
                     previous = cited.get(c.url)
                     text = f"{previous.text}\n{c.cited_text}" if previous else c.cited_text
                     cited[c.url] = Evidence(c.url, text, c.title or "")
-        elif kind == "server_tool_use":
+        elif kind == "server_tool_use" and getattr(block, "name", "") == "web_search":
+            # Dynamic filtering also runs code server-side; only searches are billed per use.
             searches += 1
         elif kind == "web_search_tool_result" and isinstance(block.content, list):
             for r in block.content:
@@ -99,5 +100,5 @@ async def run_ask(question: str, settings: Settings, timeout: float = CASE_TIMEO
     started = time.monotonic()
     run = await run_agent(question, settings, timeout=timeout)
     evidence = [Evidence(f"tool:{name}", text) for name, text in run.tool_results]
-    stats = {**run.stats.as_dict(), "seconds": round(time.monotonic() - started, 1)}
+    stats = {**run.stats.as_dict(), "models": sorted(run.models), "seconds": round(time.monotonic() - started, 1)}
     return ArmRun(run.answer, evidence, stats)

@@ -18,7 +18,8 @@ def cite(url, text, title="t"):
 
 def test_web_result_keeps_cited_text_and_lists_uncited_pages():
     content = [
-        NS(type="server_tool_use"),
+        NS(type="server_tool_use", name="web_search"),
+        NS(type="server_tool_use", name="code_execution"),
         NS(type="web_search_tool_result", content=[NS(url="https://a.org", title="A"), NS(url="https://b.org", title="B")]),
         NS(type="text", text="A funds schools", citations=[cite("https://a.org", "A funds schools in Assam")]),
         NS(type="text", text=" and clinics.", citations=[cite("https://a.org", "clinics too")]),
@@ -39,7 +40,7 @@ def test_web_result_skips_a_search_error():
 async def test_run_web_resumes_after_pause_turn():
     usage = NS(input_tokens=10, output_tokens=5, cache_read_input_tokens=0)
     replies = [
-        NS(content=[NS(type="server_tool_use")], stop_reason="pause_turn", usage=usage),
+        NS(content=[NS(type="server_tool_use", name="web_search")], stop_reason="pause_turn", usage=usage),
         NS(content=[NS(type="text", text="done", citations=None)], stop_reason="end_turn", usage=usage),
     ]
     sent = []
