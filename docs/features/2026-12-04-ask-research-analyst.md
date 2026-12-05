@@ -41,8 +41,8 @@ Built by hand from `ask/tools/sql/catalog.py`, `CLAUDE.md` and the quick-scan pl
 
 | surface | why affected | status |
 |---|---|---|
-| `backend/tests/evals/` (`harness.py`, `experiment.py`, new `arms.py`, `claims.py`) | four arms, claim checks | in scope, M1 |
-| Langfuse dataset `ask-analyst` (new) | holds the questions and keys, outside the public repo | in scope, M1 |
+| `backend/tests/evals/` (`harness.py`, `experiment.py`, new `arms.py`, `claims.py`) | four arms, claim checks | in scope, M1a |
+| Langfuse dataset `ask-analyst` (new) | holds the questions and keys, outside the public repo | in scope, M1a |
 | `ask/instructions.md` rules 1, 10, 12, 15 | analyst posture, widening by intent | in scope, M2 |
 | skills `funder-matching`, `funder-comparison` | read rules 12–17; no rule numbers quoted (checked) | reviewed in M2 |
 | `ask/tools/matching_tools.py` `compare_fit` | new profile arguments | in scope, M3 |
@@ -134,8 +134,9 @@ lines a good answer meets, for the rubric judge), `reference_facts` (optional, e
 | 3 · Ask + v2 prompt | v2 prompt, the same six tools, plus profile `compare_fit` once M3 lands | same |
 | 4 · Ask + v2 + quick research | v2 prompt, all tools including both scans | same |
 
-**One frozen database for every arm.** A pg_dump of production restored locally, checkpoint tables left out. The pool
-workers stay stopped while it is in use.
+**One frozen database for every arm.** M1a (decided 2026-12-06) runs on the local database as it is: no production
+snapshot, so no personal data leaves Supabase, and arms are still compared on the same rows. M1b decides whether the
+full run needs a pg_dump of production restored locally, checkpoint tables left out, with the pool workers stopped.
 
 > **The rule:** reset quick-scan briefs and raise the scan cap on the eval database before each run.
 > **Example:** run 1 of arm 4 scans "Azim Premji Foundation" and saves a brief; without a reset, run 2 reuses it
@@ -393,19 +394,23 @@ The #247 threat, one channel at a time:
 
 Each is one PR, stacked, and stops for review.
 
-#### Milestone 1: the eval and the baseline (arms 1 and 2)
-- **Deliverable**: 50 questions in `ask-analyst`; arms as a parameter; the claim checker; a baseline report.
-- **Touches**: tests/evals only; no app change.
+#### Milestone 1a: the arms and the claim checker, on a pilot (arms 1 and 2)
+- **Deliverable**: arms as a parameter; the claim checker; five synthetic example questions; a pilot report.
+- **Touches**: tests/evals and the Makefile only; no app change. The local database as it is.
+- **Key tasks**: [ ] `arms.py` (`ask-v1`, `web`) [ ] `claims.py` (extract and check each claim against its own
+  evidence) [ ] `report.py` [ ] `cases/analyst/example.jsonl` (synthetic) and `ANALYST_CASES` for a private file
+  [ ] `ARM` on `make evals` [ ] unit tests for parsing and the report, no network [ ] 5-question pilot, cost reported
+- **Acceptance criteria**: `make evals TAG=analyst ARM=web` and `ARM=ask-v1` post scores to the Langfuse dataset
+  `ask-analyst`. The report names, per arm: verified leads, unsupported claims, Sangam-only and web-only leads,
+  p50/p90 seconds and cost per question.
+
+#### Milestone 1b: the full baseline and the rubric judge
+- **Deliverable**: 50 questions in `ask-analyst`; the rubric judge; a baseline report with staff calibration.
 - **Key tasks**: [ ] pull and clean real questions from Langfuse [ ] write the rest, with `success_criteria` and
-  `key_sql` [ ] snapshot restore and reset script [ ] `arms.py`, `claims.py`, `judge.py` (+ `judge_prompt.md`)
-  [ ] 5-question pilot, cost reported [ ] full run of arms 1–2, twice [ ] staff rate 30 answers; judge calibration
-  reported [ ] blind preference sheet for staff
-- **Acceptance criteria**: `make evals TAG=analyst ARM=web` and `ARM=ask-v1` (a new `ARM` variable on the existing target) post scores to one Langfuse experiment.
-  The report names, per arm:
-  - verified leads, unsupported claims, Sangam-only and web-only leads;
-  - mean rubric scores per dimension and intent, and critical failures;
-  - the judge's agreement with staff;
-  - p50/p90 seconds.
+  `key_sql` [ ] decide on the snapshot (above) [ ] `judge.py` (+ `judge_prompt.md`) [ ] full run of arms 1–2, twice
+  [ ] staff rate 30 answers; judge calibration reported [ ] blind preference sheet for staff
+- **Acceptance criteria**: M1a's report plus mean rubric scores per dimension and intent, critical failures, and the
+  judge's agreement with staff.
 
 #### Milestone 2: prompt v2 (arm 3)
 - **Deliverable**: §4.2's rules; the audit prompt accepts labelled inference.
