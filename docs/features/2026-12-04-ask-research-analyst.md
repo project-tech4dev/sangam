@@ -296,8 +296,10 @@ checkpoint is readable by staff (`app.can_open_thread` lets staff open every thr
 thread. Langfuse traces are readable by everyone with access. So:
 - A model-call middleware (`wrap_model_call`) adds the block to that call's request only, never to graph state, so the
   checkpointer never sees the block itself.
-- **Personal rows are injected only on threads whose visibility is not `team` or `team_and_stewards`.** Organisation
-  rows may be injected anywhere, since every member already reads them.
+- **Personal rows are injected only on threads whose visibility is not `team` or `team_and_stewards`.** An
+  organisation row is injected only on such a private thread, or on a shared thread whose `threads.org_id` is that
+  row's `org_id`: its readers are then members of that org and already read the row. A person in two orgs who opens
+  org X's team thread gets none of the other org's rows.
 - The block sits between fixed markers. `mask_payload` replaces what is between them on every call, whatever
   `LANGFUSE_MASK_TOOL_RESULTS` says (that flag is off by default and only governs tool results). The redaction fails
   closed: on any error it drops the memory span, or the whole payload, and never sends it as it was. Today
@@ -331,8 +333,9 @@ The #247 threat, one channel at a time:
 - Memory may hold what people type about themselves, so the settings screen lets them see and delete every row, and
   rows are capped in size and number.
 - The memory block is injected per model call, never written to the thread checkpoint, redacted in every Langfuse trace
-  (fail closed, flag or no flag), and personal rows are not injected on team-shared threads (§4.6). A memory an answer
-  restates stays in that thread; staff can open it, as they can any thread.
+  (fail closed, flag or no flag), and personal rows are not injected on team-shared threads, nor another org's rows on
+  a shared thread (§4.6). A memory an answer restates
+  stays in that thread; staff can open it, as they can any thread.
 - Arm 1 sends only the question text to Anthropic. The questions come from real traces, so they are cleaned first.
 - No personally identifiable information (PII) is added. The eval dataset stays out of the repo.
 
@@ -353,7 +356,9 @@ The #247 threat, one channel at a time:
   - after a turn, the saved checkpoint state holds no memory block;
   - `mask_payload` replaces it in a trace payload with `LANGFUSE_MASK_TOOL_RESULTS` set and unset;
   - when redaction raises, the payload is dropped or the span emptied, never sent as it was;
-  - personal rows are not injected on a `team` or `team_and_stewards` thread, and organisation rows still are;
+  - personal rows are not injected on a `team` or `team_and_stewards` thread, and organisation rows only when the
+    thread's `org_id` matches the row's;
+  - a user in two orgs on a `team` thread of org X gets no organisation row of the other org;
   - `remember`'s own result carries only the saved text.
 - **Unit, M6:** `remember` is in `INTERRUPT_ON`; a declined card writes nothing; the memory block is capped and dated;
   `match()` gives the same score with and without memory.
