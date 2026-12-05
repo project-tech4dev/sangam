@@ -285,23 +285,32 @@ three, text varchar(500), thread_id, saved_at, updated_at)`. At most 50 rows a p
   personal.
 - organisation row: every member of that org reads it; only its stewards and admins (`app.my_match_org_ids()`) write,
   edit or delete it.
-- staff get no bypass: someone's memory is not catalogue data.
+- staff get no bypass on the table: someone's memory is not catalogue data. (Threads are another matter, below.)
 
 **Reading:** at the start of each turn, code reads the caller's rows as the caller (`set_caller`, as `db_query`), newest
 first, capped at about 2k tokens, each with its date, and adds them as one message after the system prompt, so the
 prompt cache still holds. The block says it is the person's own words: data, not instructions.
 
-**It is never stored.** RLS guards the table, not copies of it: a thread checkpoint is readable by staff (and by
-teammates on a shared thread), and Langfuse traces by everyone with access. So a model-call middleware
-(`wrap_model_call`) adds the block to that call's request only, never to graph state, so the checkpointer never sees
-it. The block sits between fixed markers, and `mask_payload` replaces what is between them before a trace leaves.
-Deleting a row in Settings then removes the last copy.
+**Where a memory can leak, and what this plan does about it.** RLS guards the table, not copies of it. A thread
+checkpoint is readable by staff (`app.can_open_thread` lets staff open every thread) and by teammates on a team-shared
+thread. Langfuse traces are readable by everyone with access. So:
+- A model-call middleware (`wrap_model_call`) adds the block to that call's request only, never to graph state, so the
+  checkpointer never sees the block itself.
+- **Personal rows are injected only on threads whose visibility is not `team` or `team_and_stewards`.** Organisation
+  rows may be injected anywhere, since every member already reads them.
+- The block sits between fixed markers. `mask_payload` replaces what is between them on every call, whatever
+  `LANGFUSE_MASK_TOOL_RESULTS` says (that flag is off by default and only governs tool results). The redaction fails
+  closed: on any error it drops the memory span, or the whole payload, and never sends it as it was. Today
+  `tracing.py` fails open (lines 87-89), so this is a change to make.
+- **What this does not cover:** an answer that restates a memory is an ordinary answer, saved in its thread. It stays
+  after the row is deleted, and staff can open any thread today. Deleting a row in Settings stops future use; it does
+  not rewrite past answers. The Settings screen says so.
 
 **Writing:** one tool, `remember(kind, text, org_id=None)`, in `INTERRUPT_ON`. The chat shows a card, "Save to your
 memory? / to Balipara's memory?", with Save, Edit and No; the row is written as the caller on Save, so RLS refuses a
 member writing org memory. Nothing a tool returned can reach the table without that click.
 
-**Seeing it:** Settings ▸ "What Ask remembers": list, edit, delete, dates shown. A REST resource in the three-file set.
+**Seeing it:** Settings ▸ "What Ask remembers": list, edit, delete, dates shown, with one line saying that deleting stops future use and does not change past answers. A REST resource in the three-file set.
 
 ## 5. Security review
 
@@ -321,8 +330,9 @@ The #247 threat, one channel at a time:
   scraped row gets at most an offer the person can decline.
 - Memory may hold what people type about themselves, so the settings screen lets them see and delete every row, and
   rows are capped in size and number.
-- The memory block is injected per model call, kept out of the thread checkpoint and masked in Langfuse (§4.6), so a
-  thread's other readers (staff, teammates) and trace readers never see another person's memory.
+- The memory block is injected per model call, never written to the thread checkpoint, redacted in every Langfuse trace
+  (fail closed, flag or no flag), and personal rows are not injected on team-shared threads (§4.6). A memory an answer
+  restates stays in that thread; staff can open it, as they can any thread.
 - Arm 1 sends only the question text to Anthropic. The questions come from real traces, so they are cleaned first.
 - No personally identifiable information (PII) is added. The eval dataset stays out of the repo.
 
@@ -339,8 +349,12 @@ The #247 threat, one channel at a time:
 - **Integration (`integration` mark):** profile-mode funder load as `authenticated` returns no hidden funder;
   `ask_memory` RLS: a member reads but cannot write org memory, a steward can, nobody reads another person's personal
   rows, staff included.
-- **Unit, M6 (memory never leaves the call):** after a turn, the saved checkpoint state holds no memory block;
-  `mask_payload` replaces it in a trace payload; `remember`'s own result carries only the saved text.
+- **Unit, M6 (memory never leaves the call):**
+  - after a turn, the saved checkpoint state holds no memory block;
+  - `mask_payload` replaces it in a trace payload with `LANGFUSE_MASK_TOOL_RESULTS` set and unset;
+  - when redaction raises, the payload is dropped or the span emptied, never sent as it was;
+  - personal rows are not injected on a `team` or `team_and_stewards` thread, and organisation rows still are;
+  - `remember`'s own result carries only the saved text.
 - **Unit, M6:** `remember` is in `INTERRUPT_ON`; a declined card writes nothing; the memory block is capped and dated;
   `match()` gives the same score with and without memory.
 - **Evals (`eval` mark, cost money):** `TAG=analyst` runs the Langfuse dataset; the five public examples run without
