@@ -35,3 +35,30 @@ def test_a_third_partys_tags_and_registry_numbers_stay_unwritten():
              "source_class": 3, "themes": ["education"], "external_ids": {"pan": "AAAAA0000A"}, "aliases": ["Axis"]}
     fields, _ = merged_identity([third], "identity", {"reasons": []})
     assert fields["themes"] == [] and not fields.get("external_ids") and fields["aliases"] == ["Axis"]
+    assert fields["match_ids"] == {"pan": "AAAAA0000A"}  # still finds or rules out a namesake at resolve time
+
+
+async def test_a_confirmed_rename_keeps_its_key_when_a_third_party_proposes_it():
+    from app.ingest.catalog.writer import Gate, _rename_into
+
+    sql: list[tuple[str, tuple]] = []
+    rows = iter([{"name": "Old Programme", "summary": "own words", "source_class": 2}, None])
+
+    class Result:
+        def __init__(self, row):
+            self.row = row
+
+        async def fetchone(self):
+            return self.row
+
+    class Conn:
+        async def execute(self, text, params=()):
+            sql.append((text, params))
+            return Result(next(rows, None))
+
+    status, changes = await _rename_into(
+        Conn(), "programs", 7, {"name": "New Programme"}, ("summary", "source_class"),
+        {"summary": "news summary", "source_class": 3}, None, Gate(),
+    )
+    assert status == "updated" and set(changes) == {"name"}
+    assert sql[-1][0].startswith("UPDATE programs SET name = %s")

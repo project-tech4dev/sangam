@@ -387,6 +387,9 @@ def merged_identity(
             if k in _IDENTITY_META or v is None or v == "" or v == [] or v == {}:
                 continue
             if concept == "identity" and f.get("source_class") == 3 and (k == "external_ids" or k in TAG_KINDS):
+                if k == "external_ids":  # no mark to write it under, but it still finds or rules out a funder
+                    for a, b in v.items():
+                        fields.setdefault("match_ids", {}).setdefault(a, b)
                 continue  # no unverified mark on a tag or a registry number, so a third party's stays unwritten
             if k == "external_ids":  # each number from the strongest source naming it
                 fields[k] = {**v, **fields.get(k, {})}
@@ -455,6 +458,7 @@ def funder_from(row: dict[str, Any], findings: list[dict[str, Any]],
             parent_name=ident.get("parent_name"),
             cin=ident.get("cin") or (cins[0] if cins else None),
             external_ids=ident.get("external_ids") or {},
+            match_ids=ident.get("match_ids") or {},
             aliases=[*(ident.get("aliases") or []), *old.get("name", [])],
             intake_mode=ident.get("intake_mode"),
             funds_external=ident.get("funds_external"),

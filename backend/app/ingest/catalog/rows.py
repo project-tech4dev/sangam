@@ -296,6 +296,8 @@ class FunderRecord(Provenance, Tags):
     resolve: Axis Bank Foundation and Axis Bank Limited are two rows and a link,
     never one row, and a placeholder parent is a fact nobody sourced."""
     external_ids: dict[ExternalIdKey, str] = Field(default_factory=dict)
+    match_ids: dict[ExternalIdKey, str] = Field(default_factory=dict)
+    """Registry numbers only a third party gave: they find or rule out a funder, and are never written."""
     cin: str | None = None
     """Corporate funders only. Normalised here and refused on the finding, so a malformed CIN costs
     one field at save time rather than the whole funder at promotion."""
@@ -316,7 +318,7 @@ class FunderRecord(Provenance, Tags):
     def _one_spelling(cls, v: str | None) -> str | None:
         return normalise_cin(v) if v else None
 
-    @field_validator("external_ids")
+    @field_validator("external_ids", "match_ids")
     @classmethod
     def _one_id_spelling(cls, v: dict[str, str]) -> dict[str, str]:
         return normalise_external_ids(v)

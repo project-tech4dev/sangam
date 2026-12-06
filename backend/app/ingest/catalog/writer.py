@@ -471,7 +471,8 @@ async def _rename_into(
     for c in clear:
         if wanted.get(c) is None and existing[c] is not None:
             changes[c] = {"old": plain(existing[c]), "new": None}
-    changes, _ = by_class(existing, wanted, changes)
+    kept, _ = by_class(existing, wanted, changes)
+    changes = {**{c: v for c, v in changes.items() if c in key}, **kept}  # the key a person confirmed is always written
     if not changes:
         return "matched", {}
     sets = ", ".join(f"{c} = %s" for c in changes)
