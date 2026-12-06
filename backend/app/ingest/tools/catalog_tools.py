@@ -31,6 +31,7 @@ from app.ingest.research.expectations import (
     recent_fiscal_years,
 )
 from app.ingest.research.finding_types import FINDING_MODELS, FindingBase
+from app.ingest.research.source_class import own_domains, stamp
 from app.repositories import source_checks
 
 logger = logging.getLogger(__name__)
@@ -384,12 +385,16 @@ async def research_goals(name: str, entity_kind: str, years: str = "", top_up: s
                 )
             ).fetchone()
             held = await held_per_concept(conn, row["id"], entity_kind) if row else {}
+            sites = await own_domains(conn, entity_kind, name)
             # The slug the supervisor's task names, never a name match no model saw ("Infosys" finds its foundation).
             saved = await saved_research.by_slug(conn, top_up.strip(), entity_kind, wanted) if top_up.strip() else None
         if top_up.strip() and saved is None:
             return f"No saved {entity_kind} research has the slug {top_up!r}. Call research_goals again without top_up."
         if (current := draft.CURRENT.get()) is not None:
             current.slug = saved.slug if saved else None
+            current.entity_kind = entity_kind
+            current.own_domains = list(dict.fromkeys([*current.own_domains, *sites]))
+            stamp(current.findings, current.own_domains)
 
         out = [
             (f"Research goals for {name!r}. These are the database's columns, not a wish list — "
@@ -432,7 +437,8 @@ async def research_goals(name: str, entity_kind: str, years: str = "", top_up: s
                 described = {f.name for f in fields} | set(FindingBase.model_fields)
                 out += [f"    {k}: {v.description}" for k, v in model.model_fields.items()
                         if v.description and k not in described]
-                out.append(f"    keys: {', '.join(model.model_fields)}; any other key is dropped")
+                keys = [k for k in model.model_fields if k != "source_class"]
+                out.append(f"    keys: {', '.join(keys)}; any other key is dropped")
 
         out.append(
             "\nFields nothing can fill are as useful as fields you fill: say which you looked "

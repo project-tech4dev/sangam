@@ -179,6 +179,13 @@ describe("Answer and Missing", () => {
     expect(screen.getByText("Your document: CSR report")).toBeInTheDocument();
   });
 
+  it("marks a third party's figure as claimed, not confirmed", async () => {
+    render(<Answer answer={answer({ tag: "claimed" })} />);
+    await userEvent.click(screen.getByRole("button", { name: /Claimed/ }));
+    expect(screen.getByText(/Only a third party says this/)).toBeInTheDocument();
+    expect(screen.queryByText(/what they say about themselves/)).not.toBeInTheDocument();
+  });
+
   it("never links a spreadsheet or a non-web source", async () => {
     const { unmount } = render(<Answer answer={answer({ source_url: "https://staff-sources.sangam.invalid/x" })} />);
     await userEvent.click(screen.getByRole("button", { name: /Confirmed/ }));

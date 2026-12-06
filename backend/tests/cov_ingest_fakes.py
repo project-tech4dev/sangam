@@ -89,15 +89,16 @@ def patch_catalog(monkeypatch, name, value):
 
 
 async def save_in_run(payload: dict[str, Any], scope: CallerScope | None = None,
-                      top_up: str | None = None) -> tuple[str, Any]:
+                      top_up: str | None = None, own_domains: tuple[str, ...] = ("example.org",)) -> tuple[str, Any]:
     """A researcher's run: its findings recorded into the draft, then save_research with the rest as arguments.
-    `top_up` is the slug research_goals set for a top-up."""
+    `top_up` and `own_domains` are what research_goals set: the fixtures' funder publishes on example.org."""
     from app.ingest.research import draft
     from app.ingest.tools.research_tools import save_research
 
     head = {k: v for k, v in payload.items() if k not in ("findings", "gaps", "unplaced")}
     with running_as(scope), draft.drafting() as current:
         current.slug = top_up
+        current.own_domains = list(own_domains)
         reply = draft.record(current, payload.get("findings"), payload.get("gaps"), payload.get("unplaced"))
         assert "Refused" not in reply, reply
         return await save_research.ainvoke(head), current
