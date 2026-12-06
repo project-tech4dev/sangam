@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import re
 from collections import Counter
+from contextlib import ExitStack
 from dataclasses import asdict, dataclass, field
 from typing import Any
 from unittest.mock import patch
@@ -122,15 +123,17 @@ def message_text(message: Any) -> str:
 
 async def run_agent(
     question: str, settings: Settings, *, timeout: float = CASE_TIMEOUT_SECONDS, user: CurrentUser = DEV_USER,
-    prompt: str | None = None,
+    prompt: str | None = None, tools: list | None = None,
 ) -> AgentRun:
     """The answer, the SQL the agent actually ran, the citations it emitted and what it cost."""
-    if prompt is None:
+    # Another prompt or tool version; building is synchronous, so no other case sees the patch.
+    with ExitStack() as patched:
+        if prompt is not None:
+            patched.enter_context(patch.object(
+                ask_agent, "render_prompt", lambda _: prompt.replace("{{TABLE_MAP}}", TABLE_MAP)))
+        if tools is not None:
+            patched.enter_context(patch.object(ask_agent, "TOOLS", tools))
         graph = build_agent(settings, InMemorySaver())
-    else:
-        # Another prompt version, rendered as the live one is; building is synchronous, so no case sees it.
-        with patch.object(ask_agent, "render_prompt", lambda _: prompt.replace("{{TABLE_MAP}}", TABLE_MAP)):
-            graph = build_agent(settings, InMemorySaver())
     # The staff dev user by default, so the agent reads what the gold SQL (run as the owner) reads.
     agent_caller.set(_db_identity(user))
     caveats_given.set(set())

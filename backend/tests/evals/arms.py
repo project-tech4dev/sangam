@@ -11,6 +11,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from langchain_core.tools import StructuredTool
+from pydantic import BaseModel
+
+from app.ask import agent as ask_agent
+from app.ask.tools.matching_tools import compare_fit
 from app.core.config import Settings
 from app.core.security import DEV_USER, CurrentUser
 from app.ingest.reading.fetch import document_text, download, fetch_page
@@ -19,6 +24,23 @@ from tests.evals.harness import CASE_TIMEOUT_SECONDS, run_agent
 ARMS = ("ask-v1", "ask-v2", "web")
 # ask-v1 is master's prompt when the eval began, frozen; ask-v2 is the prompt on this branch.
 PROMPTS = {"ask-v1": (Path(__file__).parent / "prompts" / "ask-v1.md").read_text(), "ask-v2": None}
+
+
+class _V1FitArgs(BaseModel):
+    org_id: int
+    funder_ids: list[int] | None = None
+
+
+async def _v1_fit(org_id: int, funder_ids: list[int] | None = None) -> str:
+    return await compare_fit.coroutine(org_id, funder_ids)
+
+
+# The model reads tool schemas as well as the prompt: ask-v1 keeps master's compare_fit, with no profile mode.
+V1_COMPARE_FIT = StructuredTool.from_function(
+    coroutine=_v1_fit, name="compare_fit", args_schema=_V1FitArgs,
+    description=(Path(__file__).parent / "prompts" / "ask-v1-compare_fit.md").read_text().strip(),
+)
+TOOLS = {"ask-v1": [V1_COMPARE_FIT if t.name == "compare_fit" else t for t in ask_agent.TOOLS], "ask-v2": None}
 WEB_MODEL = "claude-opus-5-5"
 # Ask's Opus runs at the model's default effort, which is medium on Opus 5.5.
 WEB_EFFORT = "medium"
@@ -182,10 +204,10 @@ async def read_named(answer: str, evidence: list[Evidence]) -> tuple[list[Eviden
 
 async def run_ask(
     question: str, settings: Settings, timeout: float = CASE_TIMEOUT_SECONDS, user: CurrentUser = DEV_USER,
-    prompt: str | None = None,
+    prompt: str | None = None, tools: list | None = None,
 ) -> ArmRun:
     started = time.monotonic()
-    run = await run_agent(question, settings, timeout=timeout, user=user, prompt=prompt)
+    run = await run_agent(question, settings, timeout=timeout, user=user, prompt=prompt, tools=tools)
     evidence = [Evidence(f"tool:{name}", text) for name, text in run.tool_results]
     stats = {**run.stats.as_dict(), "models": sorted(run.models), "seconds": round(time.monotonic() - started, 1)}
     return ArmRun(run.answer, evidence, stats)

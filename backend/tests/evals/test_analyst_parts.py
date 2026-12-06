@@ -280,3 +280,41 @@ async def test_run_agent_builds_with_the_prompt_it_is_given(monkeypatch):
         with pytest.raises(RuntimeError, match="stop"):
             await harness.run_agent("q", harness.Settings(), prompt=prompt)
     assert built[0] == f"v1 {TABLE_MAP}" and "17. Keep fact" in built[1]
+
+
+def test_ask_v1_keeps_masters_compare_fit_schema_and_v2_the_live_one():
+    from app.ask import agent as ask_agent
+
+    v1 = {t.name: t for t in arms.TOOLS["ask-v1"]}
+    assert list(v1) == [t.name for t in ask_agent.TOOLS] and arms.TOOLS["ask-v2"] is None
+    fit = v1["compare_fit"]
+    assert list(fit.args) == ["org_id", "funder_ids"]
+    assert fit.args_schema.model_json_schema()["required"] == ["org_id"]
+    assert "places" not in fit.description and "read as" not in fit.description
+
+
+async def test_ask_v1s_compare_fit_runs_the_live_tool(monkeypatch):
+    from app.ask.tools import matching_tools
+
+    async def live(org_id, funder_ids=None, places=None, themes=None, populations=None):
+        return f"live {org_id} {funder_ids} {places}"
+
+    monkeypatch.setattr(matching_tools.compare_fit, "coroutine", live)
+    assert await arms.V1_COMPARE_FIT.ainvoke({"org_id": 9, "funder_ids": [3]}) == "live 9 [3] None"
+
+
+async def test_run_agent_builds_with_the_tools_it_is_given(monkeypatch):
+    from tests.evals import harness
+
+    built = []
+
+    def build(settings, saver):
+        built.append(harness.ask_agent.TOOLS)
+        raise RuntimeError("stop")
+
+    monkeypatch.setattr(harness, "build_agent", build)
+    live = harness.ask_agent.TOOLS
+    for tools in (arms.TOOLS["ask-v1"], None):
+        with pytest.raises(RuntimeError, match="stop"):
+            await harness.run_agent("q", harness.Settings(), tools=tools)
+    assert built == [arms.TOOLS["ask-v1"], live] and harness.ask_agent.TOOLS is live
