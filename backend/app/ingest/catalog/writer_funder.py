@@ -56,6 +56,9 @@ CSR_YEAR_UPDATABLE = (
 )
 
 
+PROVENANCE = frozenset({"source_url", "source_name", "fetched_at", "as_of", "content_hash", "extractor_version"})
+
+
 def _column(field: str) -> str:
     return "parent_id" if field == "parent_name" else field
 
@@ -77,6 +80,8 @@ def by_claims(
         if c in weak and existing.get(c) is not None and c not in was_weak:
             continue
         (forced if c in was_weak and c not in weak else normal)[c] = change
+    if weak and all(c in PROVENANCE for c in (*normal, *forced)):
+        normal = {}  # a third party that wrote no value does not repoint the row's source
     return normal, forced
 
 

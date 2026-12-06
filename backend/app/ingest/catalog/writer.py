@@ -471,6 +471,7 @@ async def _rename_into(
     for c in clear:
         if wanted.get(c) is None and existing[c] is not None:
             changes[c] = {"old": plain(existing[c]), "new": None}
+    changes, _ = by_class(existing, wanted, changes)
     if not changes:
         return "matched", {}
     sets = ", ".join(f"{c} = %s" for c in changes)
@@ -524,7 +525,8 @@ SOURCE_PRECEDENCE: Mapping[str, int] = MappingProxyType({
 
 
 # Provenance moves with the tier, only when the incoming source takes the row.
-RANKED_PROVENANCE = ("source_url", "source_name", "fetched_at", "as_of", "content_hash", "extractor_version")
+RANKED_PROVENANCE = ("source_url", "source_name", "fetched_at", "as_of", "content_hash", "extractor_version",
+                     "source_class")
 
 
 class Tier(NamedTuple):
