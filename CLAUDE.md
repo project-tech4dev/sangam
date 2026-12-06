@@ -286,6 +286,11 @@ insert (`app.my_match_org_ids()`), with `run_by` their own id; members read. No 
 a run. `compare_fit` refuses in chat for anyone else, by the same rule. Design:
 `docs/features/2026-10-10-funder-match-saved-runs.md`.
 
+**An organisation Sangam lacks can be described instead.** `compare_fit(places=, themes=, populations=)`, with ids
+Ask looked up in `locations` and `tags`, judges a described `OrgProfile` (`described=True`): relationship is unknown,
+the credential checks are not asked, and the reply opens with `read as:` and gives statuses only, no score or tier,
+since what was typed is not a record. Anyone signed in may run it; funders are read under RLS (`load_described`).
+
 That sentence was false for a while and `app/agentkit/harness.py` is what makes it true again.
 `create_deep_agent` adds eight filesystem tools of its own — including `write_file`, `delete`
 and `execute` — and, whenever any subagent is declared, a `general-purpose` subagent carrying
@@ -348,7 +353,8 @@ pipeline call Tavily, so `tavily_api_key` matters.
   after `SET TRANSACTION READ ONLY`, as `CallerPool` does for REST — so RLS applies, and the server
   itself refuses the checkpoint tables and `pg_read_file`. With no caller it runs as `anon`, never
   the owner. Every catalog column must be SELECT-able by `authenticated` (`test_agent_rls.py`), or
-  `SELECT *` breaks. `compare_fit` and Sangam Import still read as the owner, by design.
+  `SELECT *` breaks. `compare_fit` and Sangam Import still read as the owner, by design; `compare_fit` for an
+  organisation described in chat (places and themes, no `org_id`) reads as the caller, since it has no org to check.
 
 `SQL_AUDIT_MODEL` turns on a post-answer audit (`app/ask/audit.py`): a cheap second model
 checks grain, missing filters, false zeros and whether the figures in the prose match the rows,

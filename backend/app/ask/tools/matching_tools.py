@@ -107,6 +107,8 @@ def render(result: dict, *, shortlist: bool) -> str:
 # A described organisation has no row to cite, and its judged points rest on what was typed, not recorded.
 NO_ORG_ROW = "[org:0]"
 MAX_DESCRIBED_IDS = 20
+# Themes with no place can share a broad tag with most of the catalog; the reply must stay under eviction.
+ONE_LINE_MAX = 40
 
 
 def render_described(result: dict, read_as: str, *, shortlist: bool) -> str:
@@ -131,7 +133,9 @@ def render_described(result: dict, read_as: str, *, shortlist: bool) -> str:
             lines.append(f"   not judged: {'; '.join(entry['not_judged'])}")
     if rest := matches[len(full):]:
         lines += ["", "one line each; compare_fit with their funder_ids gives any of them in full:"]
-        lines += [f"- {e['funder']} · {_gap(e)}" for e in rest]
+        lines += [f"- {e['funder']} · {_gap(e)}" for e in rest[:ONE_LINE_MAX]]
+        if len(rest) > ONE_LINE_MAX:
+            lines.append(f"and {len(rest) - ONE_LINE_MAX} more; a place or a narrower theme would rank them")
     if not_scored := [*result["not_scored"]["nothing_in_common_recorded"],
                       *result["not_scored"]["funder_has_nothing_recorded"]]:
         lines += ["", f"nothing in common recorded, or nothing recorded for the funder: {len(not_scored)} funders"]

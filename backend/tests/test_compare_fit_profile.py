@@ -11,6 +11,7 @@ from app.matching.match import match
 from app.matching.rules import PartnerLine, checks, relationship
 from app.repositories import matching
 from app.repositories.matching import Described
+from tests.test_compare_fit import SHORTLIST_BUDGET_CHARS, funders  # noqa: F401 - a fixture
 from tests.test_matching_rules import PLACES, SHG, TODAY, funder, org
 
 CALLER = ("authenticated", '{"sub": "00000000-0000-0000-0000-000000000001", "role": "authenticated"}')
@@ -133,3 +134,12 @@ def test_two_profile_calls_with_different_places_are_not_a_repeat():
     messages = [HumanMessage("q"), call(1, places=[3], themes=[11]), call(2, places=[4], themes=[11])]
     assert mw.compare_fit_refusal(messages, {"id": "f2"}) is None
     assert "repeat" in mw.compare_fit_refusal([*messages, call(3, themes=[11], places=[3])], {"id": "f3"})
+
+
+def test_a_description_shared_with_the_whole_catalog_stays_under_the_budget(funders):  # noqa: F811
+    catalog = funders({i: 1.0 for i in range(1, 701)})
+    result = matching_tools.compare(described(), catalog, PLACES, shortlist=True)
+    reply = matching_tools.render_described(result, "Health", shortlist=True)
+    assert len(reply) < SHORTLIST_BUDGET_CHARS
+    assert reply.endswith(f"and {700 - matching_tools.FULL_DETAIL_MAX - matching_tools.ONE_LINE_MAX} more; "
+                          "a place or a narrower theme would rank them")

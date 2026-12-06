@@ -296,6 +296,10 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
   capacity 5. Eligibility is a check that earns nothing and is never a verdict. Strong needs 75 and 65 judged points.
   Design and numbers: [2026-11-30-funder-match-v3](features/2026-11-30-funder-match-v3.md).
 - **Theme compares the taxonomy tree**, not Darpan's sector tags; the grain shared and the funder's focus set the points.
+- **A described organisation gets statuses, never a score.** `compare_fit` with places and themes instead of an
+  `org_id` judges what was typed: a place and three themes would read 100/100 strong, so the reply shows no number or
+  tier, relationship is unknown rather than 0, and credentials are not asked rather than missing. With no org to check
+  a steward against, it reads funders as the caller under RLS, never the owner.
 - **Hiding a match is team-wide** and keyed by org and funder, not by run, so it survives a re-run and can be restored.
 - **CSR-1 follows the money, not the funder's type.** It is a check only when `funders.india_csr` is true; NULL is a
   "Not judged" line for a corporate or untyped funder (any other type is not asked), and Pitch step 1 asks it on
@@ -395,6 +399,7 @@ Generated detail: [auth-roles-rls](../openwiki/architecture/auth-roles-rls.md).
 
 - **Two pools.** REST runs as the caller (`CallerPool` sets the role and JWT claims per transaction, so RLS applies).
   Agent tools, Import, the matching reader and seeds run on the **owner** pool, a superuser, and check access themselves.
+  The exception is `compare_fit` for a described organisation, which reads funders as the caller (§5).
 - **RLS is on for every table** (`0027`); a new table needs its policies in the same migration.
 - **A `documents.storage_path` is trusted only inside the row's own folder.** The service key can sign any object,
   so an `org-vault/` key's first segment must be the row's `org_id` and a `staff-sources/` file must sit on a private,
