@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import os
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -526,6 +528,45 @@ class TestRunOne:
 
 
 class TestTick:
+    @pytest.fixture(autouse=True)
+    def plenty_of_disk(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(worker.fetch, "downloads_dir", lambda: tmp_path)
+        monkeypatch.setattr(worker.fetch, "free_disk_mb", lambda: 10**6)
+
+    async def test_low_disk_claims_nothing(self, monkeypatch):
+        claimed = []
+
+        async def settings(conn):
+            return [{"category": "indian_csr"}]
+
+        async def claim(conn, category, worker_id, limit=None):
+            claimed.append(category)
+            return []
+
+        monkeypatch.setattr(worker.fetch, "free_disk_mb", lambda: worker.get_settings().pool_min_free_disk_mb - 1)
+        monkeypatch.setattr(worker.queue, "enabled_settings", settings)
+        monkeypatch.setattr(worker.queue, "claim", claim)
+        await worker.tick(FakePool(FakeConn()), "w1", None, set())
+        assert claimed == []
+
+    async def test_each_tick_deletes_only_downloads_past_the_age(self, monkeypatch, tmp_path):
+        old, new = tmp_path / "old.pdf", tmp_path / "new.pdf"
+        old.write_bytes(b"x")
+        new.write_bytes(b"x")
+        stale = time.time() - (worker.get_settings().downloads_max_age_min + 1) * 60
+        os.utime(old, (stale, stale))
+
+        async def settings(conn):
+            return []
+
+        monkeypatch.setattr(worker.queue, "enabled_settings", settings)
+        await worker.tick(FakePool(FakeConn()), "w1", None, set())
+        assert not old.exists() and new.exists()
+
+    def test_a_download_age_under_a_run_is_refused(self):
+        with pytest.raises(ValueError):
+            worker.Settings(downloads_max_age_min=5)
+
     async def test_claimed_rows_start_at_once(self, monkeypatch):
         started = []
 
@@ -550,9 +591,10 @@ class TestTick:
 
     async def test_the_process_never_runs_more_than_max_jobs(self, monkeypatch):
         limits = []
+        release = asyncio.Event()
 
         async def run_one(pool, row, research):
-            await asyncio.sleep(0)
+            await release.wait()  # still running on the next tick
 
         async def settings(conn):
             return [{"category": "a"}, {"category": "b"}]
@@ -571,6 +613,7 @@ class TestTick:
         limits.clear()
         await worker.tick(FakePool(FakeConn()), "w1", None, running)
         assert limits == []  # full: nothing is claimed
+        release.set()
         await asyncio.gather(*running)
 
     async def test_nothing_enabled_claims_nothing(self, monkeypatch):

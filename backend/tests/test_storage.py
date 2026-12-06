@@ -8,6 +8,8 @@ makes no request at all.
 
 from __future__ import annotations
 
+import asyncio
+import errno
 import json
 import re
 from contextlib import asynccontextmanager
@@ -496,14 +498,15 @@ class TestFetchDocumentArchives:
     async def test_what_was_downloaded_is_what_was_archived(self, downloaded):
         url = "https://funder.example/csr/report.pdf"
         result = await research.fetch_document.ainvoke({"url": url})
-        assert "Saved report.pdf" in result
+        name = f"{fetch.url_tag(url)}-report.pdf"
+        assert f"Saved {name}" in result
 
         assert len(downloaded) == 1, "the download was not archived"
         bucket, key, data, content_type = downloaded[0]
         assert bucket == storage.SOURCE_ARCHIVE
         assert data == b"%PDF-1.4 annual report"
         assert content_type == "application/pdf"
-        assert key == storage.archive_key(url, data, "report.pdf")
+        assert key == storage.archive_key(url, data, "report.pdf"), "the archive keeps the publisher's name"
 
     async def test_a_refused_url_is_never_archived(self, monkeypatch):
         monkeypatch.setattr(fetch, "check_url", lambda url: _text("held source"))
@@ -512,6 +515,76 @@ class TestFetchDocumentArchives:
         result = await research.fetch_document.ainvoke({"url": "https://held.example/x.pdf"})
         assert result.startswith("REFUSED:")
         assert called == [], "the access gate must run before anything is stored"
+
+
+class TestFullDisk:
+    @pytest.mark.parametrize("code", [errno.ENOSPC, errno.EDQUOT])
+    async def test_a_full_disk_is_the_servers_fault_and_leaves_no_partial_file(self, monkeypatch, tmp_path, code):
+        monkeypatch.setattr(fetch, "check_url", lambda url: _none())
+        monkeypatch.setattr(fetch, "downloads_dir", lambda: tmp_path)
+        monkeypatch.setattr(fetch.httpx, "AsyncClient", lambda **kw: _FakeClient(b"%PDF-1.4", "application/pdf"))
+
+        class FullFile:
+            def __init__(self, path, mode):
+                self._fh = open(path, mode)  # noqa: SIM115
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                self._fh.close()
+
+            def write(self, chunk):
+                raise OSError(code, "No space left on device")
+
+            def close(self):
+                self._fh.close()
+
+        monkeypatch.setattr(fetch, "open", FullFile, raising=False)
+        result = await research.fetch_document.ainvoke({"url": "https://funder.example/csr/report.pdf"})
+        assert "ran out of disk space" in result and "do not record this as a gap" in result
+        assert list(tmp_path.iterdir()) == []
+
+
+class TestSharedDownloads:
+    @pytest.fixture(autouse=True)
+    def folder(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(fetch, "check_url", lambda url: _none())
+        monkeypatch.setattr(fetch, "downloads_dir", lambda: tmp_path)
+        return tmp_path
+
+    def serve(self, monkeypatch, body: bytes):
+        monkeypatch.setattr(fetch.httpx, "AsyncClient", lambda **kw: _FakeClient(body, "application/pdf"))
+
+    async def test_two_sources_with_the_same_file_name_keep_both(self, monkeypatch, folder):
+        self.serve(monkeypatch, b"%PDF-1.4 first")
+        a = await fetch.download("https://one.example/annual-report.pdf", None)
+        self.serve(monkeypatch, b"%PDF-1.4 second")
+        b = await fetch.download("https://two.example/annual-report.pdf", None)
+        assert a.path != b.path
+        assert (a.path.read_bytes(), b.path.read_bytes()) == (b"%PDF-1.4 first", b"%PDF-1.4 second")
+
+    async def test_the_same_url_twice_at_once_is_one_whole_file(self, monkeypatch, folder):
+        self.serve(monkeypatch, b"%PDF-1.4 body")
+        url = "https://one.example/annual-report.pdf"
+        a, b = await asyncio.gather(fetch.download(url, None), fetch.download(url, None))
+        assert a.path == b.path and a.path.read_bytes() == b"%PDF-1.4 body"
+        assert [p.name for p in folder.iterdir()] == [a.path.name], "no .part file is left behind"
+
+    async def test_a_filename_with_a_folder_keeps_its_url_tag(self, monkeypatch, folder):
+        self.serve(monkeypatch, b"%PDF-1.4 a")
+        a = await fetch.download("https://one.example/a", "reports/annual.pdf")
+        self.serve(monkeypatch, b"%PDF-1.4 b")
+        b = await fetch.download("https://two.example/b", "reports/annual.pdf")
+        assert a.path.name == f"{fetch.url_tag('https://one.example/a')}-annual.pdf"
+        assert (a.path.read_bytes(), b.path.read_bytes()) == (b"%PDF-1.4 a", b"%PDF-1.4 b")
+
+    async def test_another_runs_part_file_is_not_offered(self, monkeypatch, folder):
+        monkeypatch.setattr(research, "downloads_dir", lambda: folder)
+        (folder / "1a2b3c4d-report.pdf.9f8e7d6c.part").write_bytes(b"half")
+        (folder / "1a2b3c4d-whole.pdf").write_bytes(b"%PDF")
+        reply = await research.read_document_pages.ainvoke({"filename": "missing.pdf"})
+        assert "1a2b3c4d-whole.pdf" in reply and ".part" not in reply
 
 
 class _FakeClient:
