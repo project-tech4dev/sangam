@@ -16,11 +16,13 @@ vi.mock("@copilotkit/react-core/v2", () => ({
 import { RememberCard, memoryDecision, proposedMemory } from "../RememberCard";
 
 const remember = (args: Record<string, unknown>) => ({ value: { action_requests: [{ name: "remember", args }] } });
+const paused = vi.fn();
 const index = { orgs: new Map([[9, { slug: "kabil", name: "KABIL" }]]) } as never;
 
 beforeEach(() => {
   pause.event = null;
   pause.resolve.mockReset();
+  paused.mockReset();
 });
 
 describe("proposedMemory", () => {
@@ -45,8 +47,9 @@ describe("proposedMemory", () => {
 describe("RememberCard", () => {
   it("names who will see an org memory and saves the edited text", async () => {
     pause.event = remember({ kind: "org_profile", text: "health camps", org_id: 9 });
-    render(<RememberCard agentId="sangam-chat-t" index={index} />);
+    render(<RememberCard agentId="sangam-chat-t" index={index} onPaused={paused} />);
     expect(screen.getByText(/Everyone in KABIL will see this/)).toBeInTheDocument();
+    expect(paused).toHaveBeenLastCalledWith(true);
     const box = screen.getByRole("textbox", { name: "What Ask will remember" });
     await userEvent.type(box, " in Udalguri");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -57,7 +60,7 @@ describe("RememberCard", () => {
 
   it("says a personal memory is private, and No writes nothing", async () => {
     pause.event = remember({ kind: "preference", text: "short tables" });
-    render(<RememberCard agentId="sangam-chat-t" index={null} />);
+    render(<RememberCard agentId="sangam-chat-t" index={null} onPaused={paused} />);
     expect(screen.getByText(/Only you will see this/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "No, don't save" }));
     expect(pause.resolve).toHaveBeenCalledWith({ decisions: [{ type: "reject" }] });
@@ -66,8 +69,16 @@ describe("RememberCard", () => {
 
   it("will not save an emptied memory", async () => {
     pause.event = remember({ kind: "preference", text: "x" });
-    render(<RememberCard agentId="sangam-chat-t" index={null} />);
+    render(<RememberCard agentId="sangam-chat-t" index={null} onPaused={paused} />);
     await userEvent.clear(screen.getByRole("textbox", { name: "What Ask will remember" }));
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("tells the chat it is open, and closed once it goes", () => {
+    pause.event = remember({ kind: "preference", text: "x" });
+    const { unmount } = render(<RememberCard agentId="sangam-chat-t" index={null} onPaused={paused} />);
+    expect(paused).toHaveBeenLastCalledWith(true);
+    unmount();
+    expect(paused).toHaveBeenLastCalledWith(false);
   });
 });

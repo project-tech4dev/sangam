@@ -480,7 +480,10 @@ Each is one PR, stacked, and stops for review.
 - **Built, backend (2026-12-07)**: `0076_ask_memory.sql` (0075 is taken on another branch), `remember` in
   `INTERRUPT_ON`, `AskMemory` middleware (block per call, `remember` dropped on a shared or anonymous chat), trace masking
   that fails closed, and `GET/PATCH/DELETE /api/ask-memory`. `tests/test_ask_memory.py` and the RLS integration tests
-  pass. The chat card and Settings screen are M6b; the memory eval and rubric need paid runs.
+  pass. Screens (2026-12-07): a Save / No card under the chat (sending waits while it is open) and "What Ask
+  remembers" in Settings, with Edit and Delete only where RLS allows. Left: the browser test, the design-system sync,
+  and the memory eval and rubric, which need paid runs. A past chat reopened while paused shows the card only once
+  a question is sent, and that question is dropped.
 - **Acceptance criteria**:
   - the RLS integration tests above pass;
   - a memory eval of 8 follow-up pairs ("any new funders for us?" a week after describing the org): Ask asks the

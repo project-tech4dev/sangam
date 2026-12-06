@@ -9,8 +9,14 @@ const chat = vi.hoisted(() => ({
   send: vi.fn(),
   args: [] as unknown[],
 }));
-// ChatPane mounts the remember card; no interrupt is open in these tests.
-vi.mock("@copilotkit/react-core/v2", () => ({ useInterrupt: () => null }));
+// ChatPane mounts the remember card; it is open only where a test sets remembering.
+const remembering = vi.hoisted(() => ({ open: false }));
+vi.mock("@copilotkit/react-core/v2", () => ({
+  useInterrupt: (cfg: { render: (p: { event: { value: unknown }; resolve: () => void }) => unknown }) =>
+    remembering.open
+      ? cfg.render({ event: { value: { action_requests: [{ name: "remember", args: { kind: "preference", text: "short tables" } }] } }, resolve: () => {} })
+      : null,
+}));
 vi.mock("@/features/ask/lib/useSangamChat", () => ({
   useSangamChat: (...args: unknown[]) => ((chat.args = args), { send: chat.send, ...chat.state }),
 }));
@@ -212,6 +218,22 @@ describe("ChatPane", () => {
     expect(screen.getByText("7 of 10 free questions used")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "What grants has KABIL received?" }));
     expect(onRunEnd).toHaveBeenCalledOnce();
+  });
+
+  it("holds a question while the remember card waits for Save or No", async () => {
+    chat.state.turns = [{ id: "x", question: "Who works in Assam?", steps: [], answer: "KABIL.", streaming: false }];
+    remembering.open = true;
+    try {
+      render(<ChatPane {...props()} resume />);
+      expect(screen.getByRole("region", { name: "Save this to what Ask remembers" })).toBeInTheDocument();
+      expect(screen.getByText("Answer Save or No above first")).toBeInTheDocument();
+      await userEvent.type(screen.getByPlaceholderText(/Ask about an organisation/), "Next{Meta>}{Enter}{/Meta}");
+      expect(chat.send).not.toHaveBeenCalledWith("Next");
+      expect(screen.getByRole("button", { name: "Ask Sangam" })).toBeDisabled();
+    } finally {
+      remembering.open = false;
+      chat.state.turns = [];
+    }
   });
 
   it("replaces the question box once the free questions are used, keeping past turns", () => {

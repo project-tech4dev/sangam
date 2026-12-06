@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useInterrupt } from "@copilotkit/react-core/v2";
 import type { RegistryIndex } from "../lib/citations";
 
@@ -43,8 +43,15 @@ export function memoryDecision(p: Proposal, text: string | null) {
     : { type: "edit" as const, edited_action: { name: "remember", args: { ...p, text: edited } } };
 }
 
-function Card({ p, index, onDecide }: { p: Proposal; index: RegistryIndex | null; onDecide: (text: string | null) => void }) {
+type Props = { p: Proposal; index: RegistryIndex | null; onDecide: (text: string | null) => void; onPaused: (open: boolean) => void };
+
+function Card({ p, index, onDecide, onPaused }: Props) {
   const [text, setText] = useState(p.text);
+  // A question sent while the run waits here is dropped by the server, so the chat holds it until this closes.
+  useEffect(() => {
+    onPaused(true);
+    return () => onPaused(false);
+  }, [onPaused]);
   const [sent, setSent] = useState(false);
   const decide = (value: string | null) => {
     setSent(true);
@@ -86,7 +93,11 @@ function Card({ p, index, onDecide }: { p: Proposal; index: RegistryIndex | null
 }
 
 /** Shows the card while Ask's run is paused on remember. */
-export function RememberCard({ agentId, index }: { agentId: string; index: RegistryIndex | null }) {
+export function RememberCard({ agentId, index, onPaused }: {
+  agentId: string;
+  index: RegistryIndex | null;
+  onPaused: (open: boolean) => void;
+}) {
   return useInterrupt({
     agentId,
     renderInChat: false,
@@ -98,6 +109,7 @@ export function RememberCard({ agentId, index }: { agentId: string; index: Regis
           key={JSON.stringify(event.value)}
           p={p}
           index={index}
+          onPaused={onPaused}
           onDecide={(text) => void resolve({ decisions: [memoryDecision(p, text)] })}
         />
       ) : (
