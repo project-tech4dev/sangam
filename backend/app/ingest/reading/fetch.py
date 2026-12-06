@@ -321,11 +321,12 @@ async def download(url: str, filename: str | None, directory: Path | None = None
                 client.stream("GET", url) as response:
             response.raise_for_status()
             # Runs share the folder: the URL's hash keeps two sources' report.pdf apart.
-            name = f"{url_tag(url)}-{safe_name(filename or url.split('?')[0].rstrip('/').rsplit('/', 1)[-1])}"
+            base = safe_name(filename or url.split('?')[0].rstrip('/').rsplit('/', 1)[-1])
+            name = safe_name(f"{url_tag(url)}-{base}")
             content_type = response.headers.get("content-type", "application/octet-stream")
             # A Word file served from a link without its extension is still paged by paragraph.
             if WORD in content_type.lower() and not name.lower().endswith(".docx"):
-                name = f"{name}.docx"
+                name = safe_name(f"{name}.docx")
             destination = (directory or downloads_dir()) / name
             # Written aside and renamed into place, so a run reading the same URL never sees half a file.
             part = destination.with_name(f"{name}.{uuid.uuid4().hex[:8]}.part")

@@ -19,6 +19,7 @@ from app.ingest.refresh import compare, fetch_status
 from app.ingest.refresh.baseline import Baseline
 from app.ingest.refresh.discover import Lead
 from app.ingest.refresh.fetch_status import DEAD, OK, UNVERIFIED, classify
+from app.integrations.storage import safe_name
 
 URL = "https://funder.example/about"
 REAL_CLIENT = fetch._client
@@ -229,6 +230,13 @@ class TestFetchingWritesNothing:
         got = await fetch.download("https://funder.example/ar.pdf", None, tmp_path)
         name = f"{fetch.url_tag('https://funder.example/ar.pdf')}-ar.pdf"
         assert got.path == tmp_path / name and got.path.read_bytes() == b"%PDF-1.4"
+
+    async def test_a_long_name_is_saved_under_the_name_the_reader_looks_up(self, monkeypatch, tmp_path):
+        self.serve(monkeypatch, lambda r: httpx.Response(200, content=b"%PDF-1.4",
+                                                         headers={"content-type": "application/pdf"}))
+        got = await fetch.download(f"https://funder.example/{'a' * 118}.pdf", None, tmp_path)
+        assert len(got.path.name) <= 120 and got.path.suffix == ".pdf"
+        assert safe_name(got.path.name) == got.path.name and got.path.exists()
 
     async def test_a_gone_document_keeps_its_status(self, monkeypatch, tmp_path):
         self.serve(monkeypatch, lambda r: httpx.Response(410))
