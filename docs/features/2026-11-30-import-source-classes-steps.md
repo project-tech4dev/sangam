@@ -271,8 +271,7 @@ The design is §8 of `2026-11-30-import-source-classes.md`. Steps, each with its
    Tests: a third-party-only identity creates the funder; a class 3 CSR year is written with 3.
 3. **Stronger wins** (the writers' update paths): class 1 or 2 replaces class 3 for the same fact; class 3 never replaces
    1 or 2. Tests for both directions.
-4. **Funder Match** (`repositories/matching.py`, `matching/rules.py`): a class 3 value is read as unknown.
-   Test: a funder whose only CSR figure is class 3 scores the same as one with no figure.
+4. **Funder Match:** no change for now; it uses class 3 values as it did before this PR. .
 5. **Coverage** (`research/coverage.py`): a class 3 value in the tables counts as "third-party only".
 6. **Profile** (`repositories/profile_facts.py` and the funder profile screen): a "Third party · unverified" label with
    the source. Design system updated in the same PR.

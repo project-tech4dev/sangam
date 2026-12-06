@@ -79,8 +79,15 @@ def test_a_stamped_row_still_validates():
 
 
 async def test_own_domains_are_the_catalog_site_and_its_parents():
-    conn = ScriptConn([("FROM funders", {"website": "https://www.axisbankfoundation.org", "parent": "axisbank.com"})])
+    conn = ScriptConn([("FROM funders", {"website": "https://www.axisbankfoundation.org", "parent": "axisbank.com",
+                                         "site_claimed": False, "parent_claimed": False})])
     assert await own_domains(conn, "funder", "Axis Bank Foundation") == ["axisbankfoundation.org", "axisbank.com"]
+
+
+async def test_a_site_only_a_third_party_gave_is_not_an_own_domain():
+    conn = ScriptConn([("FROM funders", {"website": "https://news.example", "parent": "axisbank.com",
+                                         "site_claimed": True, "parent_claimed": False})])
+    assert await own_domains(conn, "funder", "Axis Bank Foundation") == ["axisbank.com"]
 
 
 async def test_no_catalog_match_has_no_own_domains():
@@ -88,7 +95,8 @@ async def test_no_catalog_match_has_no_own_domains():
 
 
 async def test_research_goals_gives_the_draft_its_own_domains_and_restamps(monkeypatch):
-    conn = ScriptConn([("t.website", {"website": "https://www.coalindia.in", "parent": None})])
+    conn = ScriptConn([("t.website", {"website": "https://www.coalindia.in", "parent": None,
+                                           "site_claimed": False, "parent_claimed": False})])
     patch_catalog(monkeypatch, "get_pool", lambda: ScriptPool(conn))
     with draft.drafting() as current:
         draft.record(current, [spend("https://www.coalindia.in/csr")], None, None)

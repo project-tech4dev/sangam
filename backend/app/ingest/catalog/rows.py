@@ -123,6 +123,8 @@ class Provenance(BaseModel):
     # a table without them simply do not pass them.
     content_hash: str | None = None
     extractor_version: str | None = None
+    # 1 official, 2 own, 3 third party (#512); None for a record no finding classed.
+    source_class: Literal[1, 2, 3] | None = None
 
     @field_validator("source_url")
     @classmethod
@@ -294,6 +296,8 @@ class FunderRecord(Provenance, Tags):
     resolve: Axis Bank Foundation and Axis Bank Limited are two rows and a link,
     never one row, and a placeholder parent is a fact nobody sourced."""
     external_ids: dict[ExternalIdKey, str] = Field(default_factory=dict)
+    match_ids: dict[ExternalIdKey, str] = Field(default_factory=dict)
+    """Registry numbers only a third party gave: they find or rule out a funder, and are never written."""
     cin: str | None = None
     """Corporate funders only. Normalised here and refused on the finding, so a malformed CIN costs
     one field at save time rather than the whole funder at promotion."""
@@ -306,13 +310,15 @@ class FunderRecord(Provenance, Tags):
     legal_form: str | None = None
     founded_year: int | None = None
     registered_address: str | None = None
+    claimed_fields: dict[str, str] = Field(default_factory=dict)
+    """Each identity field only a third party gave, with that source's host (funders.claimed_fields)."""
 
     @field_validator("cin")
     @classmethod
     def _one_spelling(cls, v: str | None) -> str | None:
         return normalise_cin(v) if v else None
 
-    @field_validator("external_ids")
+    @field_validator("external_ids", "match_ids")
     @classmethod
     def _one_id_spelling(cls, v: dict[str, str]) -> dict[str, str]:
         return normalise_external_ids(v)

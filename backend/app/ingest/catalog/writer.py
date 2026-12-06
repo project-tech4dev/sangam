@@ -84,7 +84,7 @@ def plain(v: Any) -> Any:
 
 # A change confined to these is the same fact re-read, never a question.
 NOT_FACTS = frozenset({"source_url", "source_name", "fetched_at", "as_of", "content_hash",
-                       "extractor_version", "notes", "classification_note"})
+                       "extractor_version", "notes", "classification_note", "source_class"})
 
 
 # Tables whose rows carry an id, so a question can cite the row and a close match can name it.
@@ -191,6 +191,13 @@ class Gate:
             item["outcome"] = "planned"
         return choice or "ask"
 
+    def on_stronger(self, table: str, key: dict[str, Any], existing: dict[str, Any], changes: dict[str, Any]) -> str:
+        """An official or own source replacing a third party's row: written without asking (#512)."""
+        facts = {c: v for c, v in changes.items() if c not in NOT_FACTS}
+        self._item(2, table, key, row=_cite(table, existing.get("id")), changes=facts, reason="a stronger source",
+                   outcome="planned" if self.plan else "written")
+        return "update"
+
     async def on_new(
         self, conn: Any, table: str, key: dict[str, Any], proposed: dict[str, Any]
     ) -> tuple[str, int | None]:
@@ -284,7 +291,7 @@ async def ensure_document(
     mine = f" AND {owner.column} = %s" if kind and owner else ""
     row = await (
         await conn.execute(
-            "SELECT id, storage_path, content_hash, doc_type, title FROM documents WHERE source_url = %s "
+            "SELECT id, storage_path, content_hash, doc_type, title, source_class FROM documents WHERE source_url = %s "
             "AND (CASE WHEN doc_type = ANY(%s) THEN doc_type ELSE '' END) = %s" + mine
             + " ORDER BY id LIMIT 1",
             (rec.source_url, sorted(RESERVED_DOC_TYPES), kind, *([owner.id] if mine else [])),
@@ -301,6 +308,10 @@ async def ensure_document(
             fill["title"] = rec.title
         if row["doc_type"] in UNTYPED and doc_type not in UNTYPED:
             fill |= {"doc_type": doc_type, "title": getattr(rec, "title", None) or row["title"]}
+        # One URL can be one funder's own site and a third party to another: the stronger class stands.
+        source_class = getattr(rec, "source_class", None)
+        if source_class and (row["source_class"] is None or source_class < row["source_class"]):
+            fill["source_class"] = source_class
         if not fill:
             return row["id"], "matched"
         sets = ", ".join(f"{c} = %s" for c in fill)
@@ -314,10 +325,11 @@ async def ensure_document(
     row = await (
         await conn.execute(
             f"INSERT INTO documents ({column}, title, doc_type, source_url, source_name, "
-            "fetched_at, as_of, storage_path, content_hash, is_public, status) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, true, 'read') RETURNING id",
+            "fetched_at, as_of, storage_path, content_hash, source_class, is_public, status) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, true, 'read') RETURNING id",
             (owner.id if owner else None, getattr(rec, "title", None), doc_type, rec.source_url,
-             rec.source_name, rec.fetched_at, rec.as_of, storage_path, content_hash),
+             rec.source_name, rec.fetched_at, rec.as_of, storage_path, content_hash,
+             getattr(rec, "source_class", None)),
         )
     ).fetchone()
     return row["id"], "added"
@@ -345,6 +357,17 @@ async def free_slug(conn: Any, base: str, table: str = "funders") -> str:
 
 
 CLASSIFICATION = ("domain_tag_id", "theme_tag_id", "classified_by", "classification_note")
+
+
+def by_class(
+    existing: dict[str, Any], proposed: dict[str, Any], changes: dict[str, dict[str, Any]]
+) -> tuple[dict[str, dict[str, Any]], bool]:
+    """(changes to write, whether a stronger source takes the row) under #512's source classes.
+    A third party only fills blanks on a row it did not write; a class 1 or 2 source replaces a class 3 row."""
+    old, new = existing.get("source_class"), proposed.get("source_class")
+    if new == 3 and old != 3:
+        return {c: v for c, v in changes.items() if c != "source_class" and existing.get(c) is None}, False
+    return changes, new in (1, 2) and old == 3
 
 
 async def upsert(
@@ -393,12 +416,14 @@ async def upsert(
     for c in clear:
         if proposed.get(c) is None and existing[c] is not None:
             changes[c] = {"old": plain(existing[c]), "new": None}
+    changes, stronger = by_class(dict(existing), proposed, changes)
     if not changes:
         if gate:
             gate.same += 1
         return "matched", {}
     if gate:
-        verdict = gate.on_change(table, key, dict(existing), changes, proposed)
+        verdict = gate.on_stronger(table, key, dict(existing), changes) if stronger \
+            else gate.on_change(table, key, dict(existing), changes, proposed)
         if verdict != "update":
             return ("kept" if verdict == "keep" else "asked"), {}
         if gate.plan:
@@ -446,6 +471,8 @@ async def _rename_into(
     for c in clear:
         if wanted.get(c) is None and existing[c] is not None:
             changes[c] = {"old": plain(existing[c]), "new": None}
+    kept, _ = by_class(existing, wanted, changes)
+    changes = {**{c: v for c, v in changes.items() if c in key}, **kept}  # the key a person confirmed is always written
     if not changes:
         return "matched", {}
     sets = ", ".join(f"{c} = %s" for c in changes)
@@ -499,7 +526,8 @@ SOURCE_PRECEDENCE: Mapping[str, int] = MappingProxyType({
 
 
 # Provenance moves with the tier, only when the incoming source takes the row.
-RANKED_PROVENANCE = ("source_url", "source_name", "fetched_at", "as_of", "content_hash", "extractor_version")
+RANKED_PROVENANCE = ("source_url", "source_name", "fetched_at", "as_of", "content_hash", "extractor_version",
+                     "source_class")
 
 
 class Tier(NamedTuple):
