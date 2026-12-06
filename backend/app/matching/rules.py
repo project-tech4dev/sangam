@@ -104,6 +104,8 @@ class OrgProfile:
     total_income: Decimal | None = None  # the latest year that records one, INR
     doc_types: list[str] = field(default_factory=list)
     partner_lines: list[PartnerLine] = field(default_factory=list)
+    # Described in chat rather than recorded: what Sangam does not hold about it was never asked, not missing.
+    described: bool = False
 
 
 @dataclass
@@ -337,9 +339,11 @@ def _audits(org: OrgProfile) -> tuple[str, str]:
 
 def checks(org: OrgProfile, funder: FunderProfile, *, today: date) -> tuple[list[Check], list[str]]:
     """The checks this funder's type calls for, and the lines left unjudged."""
-    states = {"12a": _credential("12a", org, today), "80g": _credential("80g", org, today), "audits": _audits(org)}
     not_judged = [f"The funder's own bar (document {doc_id}) [funder:{funder.id}]: {text}"
                   for doc_id, text in funder.bars]
+    if org.described:
+        return [], not_judged
+    states = {"12a": _credential("12a", org, today), "80g": _credential("80g", org, today), "audits": _audits(org)}
     # CSR-1 follows the money, not the type: a foreign company's foundation is typed csr_foundation too.
     if funder.india_csr:
         states["csr1"] = _credential("csr1", org, today)
@@ -358,6 +362,8 @@ def checks(org: OrgProfile, funder: FunderProfile, *, today: date) -> tuple[list
 
 
 def relationship(org: OrgProfile, funder: FunderProfile) -> Finding:
+    if org.described:
+        return _found("relationship", None, "not asked: the organisation was described, not looked up", [])
     lines = [p for p in org.partner_lines if p.funder_id == funder.id]
     confirmed = [p for p in lines if p.relationship_status != "unconfirmed"]
     if confirmed:

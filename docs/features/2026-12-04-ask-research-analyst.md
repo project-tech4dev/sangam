@@ -453,6 +453,11 @@ Each is one PR, stacked, and stops for review.
 #### Milestone 3: `compare_fit` for a described organisation
 - **Deliverable**: §4.3.
 - **Touches**: backend (`rules.py`, `match.py`, `matching_tools.py`, `repositories/matching.py`), prompt.
+- **Built (2026-12-07)**: `compare_fit(places=, themes=, populations=)` without `org_id`; `load_described` reads
+  funders as the caller (a member never sees a hidden funder; integration test), refuses an anonymous caller and
+  unknown or wrong-kind ids. The reply opens with `read as:` and gives statuses only. Relationship is unknown and the
+  credential checks are skipped for a described org. Rule 15 and the two matching skills name the path. The
+  `test_quick_scan.py` line waits for M4, which brings quick scan into this stack. The re-run waits for M1b's baseline.
 - **Acceptance criteria**:
   - `pytest tests/test_matching_rules.py tests/test_quick_scan.py` plus a new `tests/test_compare_fit_profile.py`;
   - the 8 described-org questions re-run on arm 3: each calls `compare_fit` once, prints no score, and names only

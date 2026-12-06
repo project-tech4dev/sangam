@@ -14,6 +14,14 @@ nothing to re-check after it.
 One db_query by name or slug, projecting orgs.id. If more than one
 organisation could be meant, ask which before going on.
 
+If Sangam does not hold it, or the person describes their own work instead of
+naming it, look up the ids of its places in `locations` and of its themes (and
+any population) in `tags`, in one db_query, and call
+`compare_fit(places=[...], themes=[...], populations=[...])` with no org_id.
+Check the reply's `read as:` line against what they described. That reply has
+no score and no tier, only each criterion's status: write the funders up as
+alignment (what they share, what is unknown), never as a ranking out of 100.
+
 ## 2. Call compare_fit once
 
 `compare_fit(org_id)`, with no funder_ids. It checks every funder in the

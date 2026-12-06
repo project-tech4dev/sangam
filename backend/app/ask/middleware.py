@@ -100,8 +100,11 @@ COMPARE_FIT = "compare_fit"
 
 
 def _fit_key(args: dict) -> tuple:
-    ids = args.get("funder_ids")
-    return args.get("org_id"), tuple(sorted(ids)) if isinstance(ids, list) else ids
+    def key(name: str):
+        ids = args.get(name)
+        return tuple(sorted(ids)) if isinstance(ids, list) else ids
+
+    return args.get("org_id"), *(key(n) for n in ("funder_ids", "places", "themes", "populations"))
 
 
 def compare_fit_refusal(messages: list[BaseMessage], call: dict) -> str | None:

@@ -8,7 +8,7 @@ from langchain_core.tools import tool
 
 from app.core.config import get_settings
 from app.core.security import chat_user_id
-from app.db.pool import get_pool
+from app.db.pool import agent_caller, get_pool
 from app.matching import rubric
 from app.matching.assessment import Match
 from app.matching.match import match
@@ -104,6 +104,65 @@ def render(result: dict, *, shortlist: bool) -> str:
     return "\n".join(lines)
 
 
+# A described organisation has no row to cite, and its judged points rest on what was typed, not recorded.
+NO_ORG_ROW = "[org:0]"
+MAX_DESCRIBED_IDS = 20
+
+
+def render_described(result: dict, read_as: str, *, shortlist: bool) -> str:
+    """Profile mode: each criterion's status, no score or tier, in the order the hidden points give."""
+    matches = [m for m in result["matches"] if m["score"] is not None or not shortlist]
+    lines = [
+        (f"compare_fit · an organisation described in chat · rubric {result['rubric']} · "
+         f"{result['funders_checked']} funders checked"),
+        f"read as: {read_as}",
+        ("no score or tier: what was described is not a record, so each criterion gives its status only; "
+         "relationship and credential checks were not asked"),
+        f"share a place or a theme: {len(matches)}",
+    ]
+    full = matches[:FULL_DETAIL_MAX] if shortlist else matches
+    for n, entry in enumerate(full, 1):
+        kind = f" · {entry['funder_type']}" if entry["funder_type"] else ""
+        lines += ["", f"{n}. {entry['funder']}{kind}", *(f"   {line}" for line in entry["card"])]
+        for c in entry["criteria"]:
+            cites = [x for x in c["cites"] if x != NO_ORG_ROW]
+            lines.append(f"   - {c['criterion']} {c['status']}: {c['note']}{' ' + ' '.join(cites) if cites else ''}")
+        if entry["not_judged"]:
+            lines.append(f"   not judged: {'; '.join(entry['not_judged'])}")
+    if rest := matches[len(full):]:
+        lines += ["", "one line each; compare_fit with their funder_ids gives any of them in full:"]
+        lines += [f"- {e['funder']} · {_gap(e)}" for e in rest]
+    if not_scored := [*result["not_scored"]["nothing_in_common_recorded"],
+                      *result["not_scored"]["funder_has_nothing_recorded"]]:
+        lines += ["", f"nothing in common recorded, or nothing recorded for the funder: {len(not_scored)} funders"]
+    return "\n".join(lines)
+
+
+def _profile_problem(org_id, places, themes, populations) -> str | None:
+    if org_id is not None and (places or themes or populations):
+        return "pass org_id, or places and themes for an organisation described in chat, never both"
+    if org_id is None and not (places or themes):
+        return "pass org_id, or the places and themes the organisation works in"
+    for name, ids in (("places", places), ("themes", themes), ("populations", populations)):
+        if ids and len(ids) > MAX_DESCRIBED_IDS:
+            return f"at most {MAX_DESCRIBED_IDS} {name}"
+    return None
+
+
+async def _described(funder_ids, places, themes, populations) -> str:
+    caller = agent_caller.get()
+    if caller is None or caller[0] == "anon":
+        return "compare_fit refused: matching an organisation described in chat needs a signed-in user."
+    d = await matching.load_described(get_pool(), caller, funder_ids, places or [], themes or [], populations or [],
+                                      timeout_ms=get_settings().sql_timeout_ms)
+    if d.unknown:
+        return f"compare_fit failed: no {', '.join(d.unknown)} (look the ids up in locations and tags)"
+    if funder_ids and (missing := sorted(set(funder_ids) - {f.id for f in d.funders})):
+        return f"compare_fit failed: no funder with id {', '.join(map(str, missing))}"
+    shortlist = funder_ids is None
+    return render_described(compare(d.org, d.funders, d.places, shortlist=shortlist), d.read_as, shortlist=shortlist)
+
+
 def compare(org: OrgProfile, funders: list[FunderProfile], places: Places, *, shortlist: bool) -> dict:
     matches = [match(org, f, places) for f in funders]
     has_data = {f.id: has_places_or_themes(f) for f in funders}
@@ -127,13 +186,23 @@ def compare(org: OrgProfile, funders: list[FunderProfile], places: Places, *, sh
 
 
 @tool
-async def compare_fit(org_id: int, funder_ids: list[int] | None = None) -> str:
+async def compare_fit(
+    org_id: int | None = None,
+    funder_ids: list[int] | None = None,
+    places: list[int] | None = None,
+    themes: list[int] | None = None,
+    populations: list[int] | None = None,
+) -> str:
     """Score one organisation against funders under the match-v3 rubric, from the database, in one call.
 
     Args:
         org_id: the organisation's id (resolve the name with db_query first).
         funder_ids: the funders to score. Omit it to check every funder: those sharing a place or
             a theme are scored, the rest are listed under not_scored.
+        places: for an organisation Sangam does not hold, described in chat: the locations ids it
+            works in (look them up with db_query on locations), up to 20. Never with org_id.
+        themes: its tags ids of kind domain, theme, sub_theme or csr_sector, up to 20.
+        populations: its tags ids of kind population, up to 20.
 
     Returns text, ranked by tier, then score (out of 100), then name. A header gives the funders checked,
     the count per tier (strong >= 75 with at least 65 of 100 points judged, medium 55-74, weak < 55) and which criteria were unknown how
@@ -149,10 +218,19 @@ async def compare_fit(org_id: int, funder_ids: list[int] | None = None) -> str:
     An unknown criterion is left out of the score, never counted as zero. Every figure is
     computed in code from recorded rows: repeat it, never recompute or re-judge it.
 
-    Only Sangam staff and the organisation's stewards and admins may run it. For anyone else it
+    With places/themes instead of org_id (profile mode) the reply opens with "read as:", what the ids
+    were read as: if it is not what the person described, fix the ids rather than going on. It gives no
+    score and no tier, only each criterion's status, in the order fit gives; relationship and the credential
+    checks are not asked. Repeat it as a description of alignment, never as a score.
+
+    With org_id, only Sangam staff and the organisation's stewards and admins may run it. For anyone else it
     returns "compare_fit refused": report that plainly, and never assemble a match from db_query.
     """
     try:
+        if problem := _profile_problem(org_id, places, themes, populations):
+            return f"compare_fit failed: {problem}"
+        if org_id is None:
+            return await _described(funder_ids, places, themes, populations)
         if not await matching.may_run(get_pool(), chat_user_id.get(), org_id):
             return (f"compare_fit refused: running a match for organisation {org_id} is for its stewards, "
                     "admins and Sangam staff.")
