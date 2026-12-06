@@ -73,20 +73,45 @@ def _redact_rows(text: str) -> str:
     return "\n".join(kept)
 
 
+# Ask's memory block sits between these in a model call; what someone told Ask never reaches a trace.
+MEMORY_OPEN, MEMORY_CLOSE = "<ask-memory>", "</ask-memory>"
+MEMORY_REDACTED = "[memory redacted]"
+_MEMORY_BLOCK = re.compile(re.escape(MEMORY_OPEN) + r".*?(?:" + re.escape(MEMORY_CLOSE) + r"|\Z)", re.DOTALL)
+MEMORY_KINDS = ("org_profile", "funder_status", "preference")
+# remember's arguments as a tool span or a streamed tool call prints them: a dict's repr or its JSON.
+_REMEMBER_ARGS = re.compile(r"""['"]kind['"]\s*:\s*['"](?:""" + "|".join(MEMORY_KINDS) + r""")['"]""")
+
+
+def _redact_memory(data: Any) -> Any:
+    if isinstance(data, str):
+        return MEMORY_REDACTED if _REMEMBER_ARGS.search(data) else _MEMORY_BLOCK.sub(MEMORY_REDACTED, data)
+    if isinstance(data, dict):
+        if data.get("kind") in MEMORY_KINDS and "text" in data:
+            return {**data, "text": MEMORY_REDACTED}
+        return {k: _redact_memory(v) for k, v in data.items()}
+    if isinstance(data, list | tuple):
+        return [_redact_memory(v) for v in data]
+    return data
+
+
 def mask_payload(*, data: Any, **_: Any) -> Any:
     """Langfuse v3 mask hook: runs over every input/output before it is sent."""
     try:
+        # Memory first, whatever the row flag says; anything the mask cannot read is dropped, not sent.
         if isinstance(data, str):
-            text = _redact_rows(data) if masking_enabled() else data
+            text = _redact_memory(data)
+            text = _redact_rows(text) if masking_enabled() else text
             return text[:MAX_IO_CHARS] if len(text) > MAX_IO_CHARS else text
         if isinstance(data, dict):
-            return {k: mask_payload(data=v) for k, v in data.items()}
-        if isinstance(data, list):
+            return {k: mask_payload(data=v) for k, v in _redact_memory(data).items()}
+        if isinstance(data, list | tuple):
             return [mask_payload(data=v) for v in data]
-        return data
+        # A message or other object is sent as it is unless its text carries a memory.
+        text = str(data)
+        return MEMORY_REDACTED if MEMORY_OPEN in text or _REMEMBER_ARGS.search(text) else data
     except Exception:
-        logger.debug("mask failed; sending the payload unmasked", exc_info=True)
-        return data
+        logger.warning("mask failed; the payload is dropped", exc_info=True)
+        return "[redacted: the trace mask failed]"
 
 
 def export_span(span: Any) -> bool:

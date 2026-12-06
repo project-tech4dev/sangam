@@ -477,6 +477,10 @@ Each is one PR, stacked, and stops for review.
 - **Deliverable**: §4.6. Can start once M3 lands; independent of M4 and M5.
 - **Touches**: migration, backend (repository, route, schema, `remember`, turn-start read), Ask chat interrupt card,
   settings screen, prompt, `toolLabels.ts`, `CLAUDE.md`, design system.
+- **Built, backend (2026-12-07)**: `0076_ask_memory.sql` (0075 is taken on another branch), `remember` in
+  `INTERRUPT_ON`, `AskMemory` middleware (block per call, `remember` dropped on a shared or anonymous chat), trace masking
+  that fails closed, and `GET/PATCH/DELETE /api/ask-memory`. `tests/test_ask_memory.py` and the RLS integration tests
+  pass. The chat card and Settings screen are M6b; the memory eval and rubric need paid runs.
 - **Acceptance criteria**:
   - the RLS integration tests above pass;
   - a memory eval of 8 follow-up pairs ("any new funders for us?" a week after describing the org): Ask asks the

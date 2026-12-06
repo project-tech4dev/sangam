@@ -252,9 +252,10 @@ once, under a lock, when `/agent` or `/ingest` is first posted to. Those two rou
 route that needs a graph calls `get_graph(app, "ask_graph" | "ingest_graph")`; a REST module that
 imports agent code at the top undoes this, so `routes/` imports it inside the function that uses it.
 
-**The agent has exactly six tools, and there is ONE open path to the database.**
+**The agent has exactly seven tools, and there is ONE open path to the database.**
 `app/ask/agent.py` registers `db_list_tables`, `db_describe_table`, `db_profile_column`,
-`db_query`, `search_graph` and `compare_fit`. Nothing else, and no subagent, so there
+`db_query`, `search_graph`, `compare_fit` and `remember`. `remember` is its one interrupt: it saves a line
+to `ask_memory` only after the person clicks Save, as the caller, on a private chat (`app/ask/memory.py`). Nothing else, and no subagent, so there
 is no `task` tool. `compare_fit` is the one exception to "the model writes its own SELECT": funder
 matching is a fixed checklist, so its queries are fixed too (`app/repositories/matching.py`, in a
 read-only transaction with the same `statement_timeout`).
@@ -301,9 +302,9 @@ two different mechanisms, and the difference matters: a `HarnessProfile` is regi
 **provider**, so it is global to every agent sharing a model — right for the subagent, wrong for
 tools, since both supervisors need `ls` to find a skill and no subagent may hold it. So
 `install()` disables the subagent globally, and `filesystem(backend, keep=...)` replaces the
-preset's `FilesystemMiddleware` **per agent**. Ask Sangam ends at its six plus
+preset's `FilesystemMiddleware` **per agent**. Ask Sangam ends at its seven plus
 `read_file` and `ls`; a subagent keeps only `read_file`, which `FilesystemMiddleware` refuses to
-be built without. Nothing that writes survives on any of them. A third deep agent, the news verifier
+be built without. Nothing that writes survives on any of them; `remember` writes one row, and only once the person approves. A third deep agent, the news verifier
 (`app/ingest/news/verify.py`, `RESEARCH_MODEL`), runs inside a news pull with `read_page`,
 `search_public_sources` and that `read_file` floor; it is off until `NEWS_VERIFY_MAX` is above 0.
 

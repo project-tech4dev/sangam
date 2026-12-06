@@ -1077,6 +1077,8 @@ KNOWN_EXCLUDED: frozenset[str] = frozenset(
         "catalog_writes",
         # Every deleted document row, private uploads included, kept for a staff restore.
         "deleted_documents",
+        # What people told Ask about themselves: read only by its own middleware, as the caller, never by db_query.
+        "ask_memory",
         # Serialized conversation history — every user's full chat, in this same
         # database. The single most sensitive thing here.
         "checkpoints",

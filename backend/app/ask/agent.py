@@ -16,10 +16,12 @@ from app.agentkit.harness import filesystem as filesystem_tools
 from app.agentkit.harness import install as install_harness
 from app.agentkit.middleware import cheap_summarizer, clear_old_tool_results, fallback, tool_errors
 from app.agentkit.models import resolve_model
+from app.ask.memory import AskMemory
 from app.ask.middleware import CompareFitBudget, answer_audit, model_call_cap, sql_retry_limiter
 from app.ask.prompt import render_prompt
 from app.ask.tools.graph_tools import search_graph
 from app.ask.tools.matching_tools import compare_fit
+from app.ask.tools.memory_tools import remember
 from app.ask.tools.sql_tools import (
     db_describe_table,
     db_list_tables,
@@ -39,7 +41,11 @@ TOOLS = [
     db_query,
     search_graph,
     compare_fit,
+    remember,
 ]
+# The one write Ask has: the person sees what would be saved and clicks Save, Edit or No.
+INTERRUPT_ON = {"remember": {"allowed_decisions": ["approve", "edit", "reject"],
+                             "description": "Save this to what Ask remembers?"}}
 
 # Procedures the supervisor loads on demand; the rules they rely on stay in instructions.md.
 SKILLS_DIR = Path(str(files("app.ask") / "skills"))
@@ -71,6 +77,8 @@ def build_agent(settings: Settings, checkpointer: BaseCheckpointSaver):
         sql_retry_limiter,
         model_call_cap(settings.ask_model_call_limit),
         CompareFitBudget(),
+        # Memory is added to each call's request, never to state, so no checkpoint holds it.
+        AskMemory(),
         clear_old_tool_results(answered_turns=True),
         # Import and Pitch already have both: the next tier when a call fails, and summaries on the cheap tier.
         *fallback(settings.model, settings.research_model),
@@ -89,6 +97,7 @@ def build_agent(settings: Settings, checkpointer: BaseCheckpointSaver):
         # end of the graph. The filesystem only adds tools, so its place is free.
         middleware=middleware,
         system_prompt=render_prompt(settings),
+        interrupt_on=INTERRUPT_ON,
         checkpointer=checkpointer,
     )
     # The handler at graph level traces every run, tool call and generation without touching the AG-UI
