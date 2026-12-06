@@ -229,15 +229,17 @@ class TestFetchDocument:
         web(monkeypatch, lambda r: httpx.Response(200, content=b"%PDF-1.4 body",
                                                   headers={"content-type": "application/pdf"}))
         out = await research_tools.fetch_document.ainvoke({"url": "https://example.org/r/ar.pdf?v=2"})
-        assert out == "Saved ar.pdf (13 bytes). Read it with read_document_pages('ar.pdf')."
-        assert (downloads / "ar.pdf").read_bytes() == b"%PDF-1.4 body"
+        name = f"{fetch.url_tag('https://example.org/r/ar.pdf?v=2')}-ar.pdf"
+        assert out == f"Saved {name} (13 bytes). Read it with read_document_pages('{name}')."
+        assert [p.name for p in downloads.iterdir()] == [name] and (downloads / name).read_bytes() == b"%PDF-1.4 body"
         assert offline.uploads[0][3] == "application/pdf"
 
     async def test_a_word_file_without_its_extension_gets_one(self, monkeypatch, downloads, offline):
         web(monkeypatch, lambda r: httpx.Response(200, content=b"PK body", headers={"content-type": DOCX}))
         out = await research_tools.fetch_document.ainvoke({"url": "https://example.org/download/form"})
-        assert out == "Saved form.docx (7 bytes). Read it with read_document_pages('form.docx')."
-        assert (downloads / "form.docx").read_bytes() == b"PK body" and not (downloads / "form").exists()
+        name = f"{fetch.url_tag('https://example.org/download/form')}-form.docx"
+        assert out == f"Saved {name} (7 bytes). Read it with read_document_pages('{name}')."
+        assert [p.name for p in downloads.iterdir()] == [name] and (downloads / name).read_bytes() == b"PK body"
 
     async def test_a_refused_url(self, monkeypatch):
         async def refuse(url):

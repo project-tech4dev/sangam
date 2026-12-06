@@ -68,6 +68,10 @@ class TestClassify:
         today = classify(got, "")
         assert (today.status, today.reason) == (UNVERIFIED, "now serves a web page, not a document")
 
+    def test_a_full_disk_is_unverified_with_a_plain_reason(self):
+        today = classify(Fetched(URL, refused="ERROR: ...", disk_full=True), "")
+        assert (today.status, today.reason) == (UNVERIFIED, "Sangam's disk was full")
+
     def test_a_scanned_document_is_ok_by_its_file(self, tmp_path):
         got = Fetched(URL, final_url=URL, status=200, path=tmp_path / "scan.pdf")
         assert classify(got, "").status == OK
@@ -223,7 +227,8 @@ class TestFetchingWritesNothing:
         self.serve(monkeypatch, lambda r: httpx.Response(200, content=b"%PDF-1.4",
                                                          headers={"content-type": "application/pdf"}))
         got = await fetch.download("https://funder.example/ar.pdf", None, tmp_path)
-        assert got.path == tmp_path / "ar.pdf" and got.path.read_bytes() == b"%PDF-1.4"
+        name = f"{fetch.url_tag('https://funder.example/ar.pdf')}-ar.pdf"
+        assert got.path == tmp_path / name and got.path.read_bytes() == b"%PDF-1.4"
 
     async def test_a_gone_document_keeps_its_status(self, monkeypatch, tmp_path):
         self.serve(monkeypatch, lambda r: httpx.Response(410))

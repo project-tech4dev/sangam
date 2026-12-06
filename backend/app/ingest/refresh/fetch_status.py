@@ -67,6 +67,8 @@ def classify(got: Fetched, text: str, known: str | None = None) -> Today:
     """A failure is unverified, never a change; only a 404, a 410 or a fall back to the home page is dead.
     `known` is the baseline's fingerprint: a URL that already landed on the home page when it was read is not dead."""
     url = got.url
+    if got.disk_full:
+        return Today(url, UNVERIFIED, "Sangam's disk was full")
     if got.refused:
         return Today(url, UNVERIFIED, got.refused)
     if got.status in GONE:

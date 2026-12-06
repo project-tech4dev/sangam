@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import errno
+import hashlib
 import json
+import shutil
 import time
+import uuid
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -31,6 +35,33 @@ def downloads_dir() -> Path:
     directory = Path(get_settings().downloads_dir)
     directory.mkdir(parents=True, exist_ok=True)
     return directory
+
+
+def free_disk_mb() -> int:
+    return shutil.disk_usage(downloads_dir()).free // (1024 * 1024)
+
+
+def prune_downloads(max_age_min: int) -> int:
+    """Delete downloads older than max_age_min; runs share the folder, so age is the only safe test."""
+    cutoff = time.time() - max_age_min * 60
+    removed = 0
+    for path in downloads_dir().iterdir():
+        try:
+            if path.is_file() and path.stat().st_mtime < cutoff:
+                path.unlink()
+                removed += 1
+        except OSError:  # another worker removed it first
+            continue
+    return removed
+
+
+def url_tag(url: str) -> str:
+    return hashlib.sha256(url.encode()).hexdigest()[:8]
+
+
+DISK_FULL_LEAD = "ERROR: Sangam's server ran out of disk space"
+DISK_FULL = (DISK_FULL_LEAD + " while saving {url}. The source is fine: "
+             "do not record this as a gap in it. Move on without this document.")
 
 
 MAX_DOWNLOAD_MB = 60
@@ -103,6 +134,7 @@ class Fetched:
     error: str | None = None  # "<ExceptionType>: <message>" when no usable answer came back
     too_large: bool = False
     timed_out: bool = False
+    disk_full: bool = False  # Sangam's own disk, not the source
     links: tuple[tuple[str, str], ...] = ()  # (text, url) same-site links, most wanted first
 
 
@@ -264,8 +296,8 @@ async def archive_page(url: str, text: str) -> str | None:
 
 async def archive_document(url: str, path: Path, content_type: str | None) -> str | None:
     data = path.read_bytes()
-    return await storage.upload(storage.SOURCE_ARCHIVE, storage.archive_key(url, data, path.name), data,
-                                content_type or "application/octet-stream")
+    return await storage.upload(storage.SOURCE_ARCHIVE, storage.archive_key(url, data, path.name.removeprefix(f"{url_tag(url)}-")),
+                                data, content_type or "application/octet-stream")
 
 
 def page_name(url: str) -> str:
@@ -283,34 +315,44 @@ async def download(url: str, filename: str | None, directory: Path | None = None
     if refusal:
         return Fetched(url, refused=f"REFUSED: {refusal}")
     limit = MAX_DOWNLOAD_MB * 1024 * 1024
+    part: Path | None = None
     try:
         async with _client(url, timeout=DOCUMENT_TIMEOUT, headers=PAGE_HEADERS) as client, \
                 client.stream("GET", url) as response:
             response.raise_for_status()
-            name = safe_name(filename or url.split("?")[0].rstrip("/").rsplit("/", 1)[-1])
+            # Runs share the folder: the URL's hash keeps two sources' report.pdf apart.
+            name = f"{url_tag(url)}-{safe_name(filename or url.split('?')[0].rstrip('/').rsplit('/', 1)[-1])}"
+            content_type = response.headers.get("content-type", "application/octet-stream")
+            # A Word file served from a link without its extension is still paged by paragraph.
+            if WORD in content_type.lower() and not name.lower().endswith(".docx"):
+                name = f"{name}.docx"
             destination = (directory or downloads_dir()) / name
+            # Written aside and renamed into place, so a run reading the same URL never sees half a file.
+            part = destination.with_name(f"{name}.{uuid.uuid4().hex[:8]}.part")
             size = 0
             # Blocking write of a bounded download, behind the run gate.
             # An async file layer would cost more than it saves here.
-            with open(destination, "wb") as fh:  # noqa: ASYNC230
+            with open(part, "wb") as fh:  # noqa: ASYNC230
                 async for chunk in response.aiter_bytes():
                     size += len(chunk)
                     if size > limit:
-                        fh.close()
-                        destination.unlink(missing_ok=True)
                         return Fetched(url, status=response.status_code, too_large=True)
                     fh.write(chunk)
-            content_type = response.headers.get("content-type", "application/octet-stream")
             final_url = str(response.url)
-        # A Word file served from a link without its extension is still paged by paragraph.
-        if WORD in content_type.lower() and not name.lower().endswith(".docx"):
-            destination = destination.rename(destination.with_name(f"{name}.docx"))
+        part.replace(destination)
     except _Stop as stop:
         return Fetched(url, refused=stop.reply)
     except httpx.HTTPStatusError as exc:
         return Fetched(url, status=exc.response.status_code, error=f"{type(exc).__name__}: {exc}")
     except httpx.HTTPError as exc:
         return Fetched(url, error=f"{type(exc).__name__}: {exc}", timed_out=isinstance(exc, httpx.TimeoutException))
+    except OSError as exc:
+        if exc.errno not in (errno.ENOSPC, errno.EDQUOT):
+            raise
+        return Fetched(url, refused=DISK_FULL.format(url=url), disk_full=True)
+    finally:
+        if part is not None:
+            part.unlink(missing_ok=True)  # already gone once renamed into place
     return Fetched(url, final_url=final_url, status=200, content_type=content_type, path=destination, size=size)
 
 
