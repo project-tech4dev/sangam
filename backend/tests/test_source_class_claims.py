@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from app.ingest.catalog.promote import _replaces_claim
+from app.ingest.catalog.promote import _match_ids, _replaces_claim
 from app.ingest.catalog.promote_records import merged_identity
 from app.ingest.catalog.writer import RANKED_PROVENANCE, ranked_values
 from app.ingest.catalog.writer_funder import by_claims
@@ -62,3 +62,8 @@ async def test_a_confirmed_rename_keeps_its_key_when_a_third_party_proposes_it()
     )
     assert status == "updated" and set(changes) == {"name"}
     assert sql[-1][0].startswith("UPDATE programs SET name = %s")
+
+
+def test_an_official_registry_number_is_tried_before_a_third_partys():
+    record = SimpleNamespace(external_ids={"iati_org_id": "GB-1"}, match_ids={"ein": "12-3456789", "iati_org_id": "X"})
+    assert list(_match_ids(record)) == ["iati_org_id", "ein"] and _match_ids(record)["iati_org_id"] == "GB-1"

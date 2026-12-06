@@ -272,6 +272,11 @@ async def org_match(conn: Any, row: dict[str, Any], asking: Gate | None = None) 
     return _answered(asking, "orgs", name, match, {"reasons": []}) if match.method == "trigram" else match
 
 
+def _match_ids(record: Any) -> dict[str, str]:
+    """Every number the record holds, an official one tried before one only a third party gave."""
+    return {**record.external_ids, **{k: v for k, v in record.match_ids.items() if k not in record.external_ids}}
+
+
 async def _promote_funder(
     conn: Any, row: dict[str, Any], findings: list[dict[str, Any]], report: dict[str, Any],
     asking: Gate | None = None,
@@ -282,7 +287,7 @@ async def _promote_funder(
         return
 
     match = await _resolved(conn, row) or await resolve_funder(
-        conn, record.name, record.cin, record.website, {**record.match_ids, **record.external_ids}
+        conn, record.name, record.cin, record.website, _match_ids(record)
     )
     if match.method == "trigram":
         match = _answered(asking, "funders", record.name, match, report)
