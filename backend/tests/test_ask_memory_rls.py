@@ -39,6 +39,14 @@ async def _visible(db, caller) -> set[str]:
     return texts
 
 
+async def _changeable(db, caller) -> dict[str, bool]:
+    async with db.transaction():
+        await db.execute("SELECT set_config('role', %s, true), set_config('request.jwt.claims', %s, true)", caller)
+        rows = await repo.list_mine(_PoolOf(db))
+        await db.execute("RESET ROLE")
+    return {r["text"]: r["can_change"] for r in rows}
+
+
 async def test_org_memory_is_read_by_members_and_written_only_by_stewards_and_admins(db):
     x = await org(db, f"Zz Mem Org {tag()}")
     steward = await _person(db, roles={x: "steward"})
@@ -52,6 +60,9 @@ async def test_org_memory_is_read_by_members_and_written_only_by_stewards_and_ad
 
     assert await _visible(db, member) == {"health camps in Udalguri", "member's own note"}
     assert await _visible(db, steward) == {"health camps in Udalguri"}
+    # Settings offers Edit and Delete only where the update and delete policies allow them.
+    assert await _changeable(db, member) == {"health camps in Udalguri": False, "member's own note": True}
+    assert await _changeable(db, steward) == {"health camps in Udalguri": True}
     # Someone's memory is not catalogue data: staff and strangers see none of it.
     assert await _visible(db, stranger) == set() and await _visible(db, staff) == set()
 

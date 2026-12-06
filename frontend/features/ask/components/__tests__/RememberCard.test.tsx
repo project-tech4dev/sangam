@@ -1,0 +1,73 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+type Config = {
+  enabled: (e: { value: unknown }) => boolean;
+  render: (p: { event: { value: unknown }; resolve: (v: unknown) => void }) => ReactElement;
+};
+const pause = vi.hoisted(() => ({ event: null as { value: unknown } | null, resolve: vi.fn() }));
+
+vi.mock("@copilotkit/react-core/v2", () => ({
+  useInterrupt: (cfg: Config) => (pause.event && cfg.enabled(pause.event) ? cfg.render({ event: pause.event, resolve: pause.resolve }) : null),
+}));
+
+import { RememberCard, memoryDecision, proposedMemory } from "../RememberCard";
+
+const remember = (args: Record<string, unknown>) => ({ value: { action_requests: [{ name: "remember", args }] } });
+const index = { orgs: new Map([[9, { slug: "kabil", name: "KABIL" }]]) } as never;
+
+beforeEach(() => {
+  pause.event = null;
+  pause.resolve.mockReset();
+});
+
+describe("proposedMemory", () => {
+  it("reads remember's arguments and ignores any other interrupt", () => {
+    expect(proposedMemory(JSON.stringify(remember({ kind: "preference", text: "short tables" }).value))).toEqual({
+      kind: "preference", text: "short tables", org_id: null,
+    });
+    expect(proposedMemory({ action_requests: [{ name: "choose_sources", args: {} }] })).toBeNull();
+    expect(proposedMemory("not json")).toBeNull();
+  });
+
+  it("approves unchanged text, edits changed text, and rejects No", () => {
+    const p = { kind: "preference", text: "short tables", org_id: null };
+    expect(memoryDecision(p, "short tables ")).toEqual({ type: "approve" });
+    expect(memoryDecision(p, "tables under 10 rows")).toEqual({
+      type: "edit", edited_action: { name: "remember", args: { ...p, text: "tables under 10 rows" } },
+    });
+    expect(memoryDecision(p, null)).toEqual({ type: "reject" });
+  });
+});
+
+describe("RememberCard", () => {
+  it("names who will see an org memory and saves the edited text", async () => {
+    pause.event = remember({ kind: "org_profile", text: "health camps", org_id: 9 });
+    render(<RememberCard agentId="sangam-chat-t" index={index} />);
+    expect(screen.getByText(/Everyone in KABIL will see this/)).toBeInTheDocument();
+    const box = screen.getByRole("textbox", { name: "What Ask will remember" });
+    await userEvent.type(box, " in Udalguri");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(pause.resolve).toHaveBeenCalledWith({ decisions: [{
+      type: "edit", edited_action: { name: "remember", args: { kind: "org_profile", text: "health camps in Udalguri", org_id: 9 } },
+    }] });
+  });
+
+  it("says a personal memory is private, and No writes nothing", async () => {
+    pause.event = remember({ kind: "preference", text: "short tables" });
+    render(<RememberCard agentId="sangam-chat-t" index={null} />);
+    expect(screen.getByText(/Only you will see this/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "No, don't save" }));
+    expect(pause.resolve).toHaveBeenCalledWith({ decisions: [{ type: "reject" }] });
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("will not save an emptied memory", async () => {
+    pause.event = remember({ kind: "preference", text: "x" });
+    render(<RememberCard agentId="sangam-chat-t" index={null} />);
+    await userEvent.clear(screen.getByRole("textbox", { name: "What Ask will remember" }));
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+});

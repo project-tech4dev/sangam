@@ -9,6 +9,8 @@ const chat = vi.hoisted(() => ({
   send: vi.fn(),
   args: [] as unknown[],
 }));
+// ChatPane mounts the remember card; no interrupt is open in these tests.
+vi.mock("@copilotkit/react-core/v2", () => ({ useInterrupt: () => null }));
 vi.mock("@/features/ask/lib/useSangamChat", () => ({
   useSangamChat: (...args: unknown[]) => ((chat.args = args), { send: chat.send, ...chat.state }),
 }));

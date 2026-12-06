@@ -13,7 +13,9 @@ MAX_TEXT = 500
 MAX_ROWS = 50  # a person's saved rows, personal and organisation
 SHARED = ("team", "team_and_stewards")
 
-COLUMNS = "m.id, m.org_id, o.name AS org_name, m.kind, m.text, m.saved_at, m.updated_at"
+# can_change mirrors the update and delete policies, so Settings offers only what RLS allows.
+COLUMNS = ("m.id, m.org_id, o.name AS org_name, m.kind, m.text, m.saved_at, m.updated_at, "
+           "(m.org_id IS NULL OR m.org_id IN (SELECT app.my_match_org_ids())) AS can_change")
 FROM = "FROM ask_memory m LEFT JOIN orgs o ON o.id = m.org_id"
 
 

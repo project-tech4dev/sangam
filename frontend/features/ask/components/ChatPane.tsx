@@ -9,6 +9,7 @@ import { useSangamChat } from "../lib/useSangamChat";
 import { AnswerCard } from "./AnswerCard";
 import { ComposerNotice } from "./ComposerNotice";
 import { FreeQuestionsLine, FreeQuestionsSpent } from "./FreeQuestions";
+import { RememberCard } from "./RememberCard";
 import { TraceCard } from "./TraceCard";
 
 const SUGGESTIONS = [
@@ -141,6 +142,8 @@ export function ChatPane({
                 {turn.answer && <AnswerCard answer={turn.answer} index={index} />}
               </div>
             ))}
+            {/* Mounted once the agent is registered: useInterrupt looks it up by id. */}
+            {agentReady && <RememberCard agentId={`sangam-chat-${threadId}`} index={index} />}
             <div ref={bottomRef} />
           </div>
         </div>

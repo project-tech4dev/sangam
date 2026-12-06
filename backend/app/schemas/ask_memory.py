@@ -17,6 +17,7 @@ class AskMemoryOut(ReadModel):
     text: str
     saved_at: datetime
     updated_at: datetime
+    can_change: bool = False
 
 
 class AskMemoryUpdate(BaseModel):
