@@ -282,7 +282,7 @@ async def _promote_funder(
         return
 
     match = await _resolved(conn, row) or await resolve_funder(
-        conn, record.name, record.cin, record.website, record.external_ids
+        conn, record.name, record.cin, record.website, {**record.match_ids, **record.external_ids}
     )
     if match.method == "trigram":
         match = _answered(asking, "funders", record.name, match, report)
