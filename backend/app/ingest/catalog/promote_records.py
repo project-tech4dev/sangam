@@ -386,6 +386,8 @@ def merged_identity(
         for k, v in f.items():
             if k in _IDENTITY_META or v is None or v == "" or v == [] or v == {}:
                 continue
+            if concept == "identity" and f.get("source_class") == 3 and (k == "external_ids" or k in TAG_KINDS):
+                continue  # no unverified mark on a tag or a registry number, so a third party's stays unwritten
             if k == "external_ids":  # each number from the strongest source naming it
                 fields[k] = {**v, **fields.get(k, {})}
                 continue

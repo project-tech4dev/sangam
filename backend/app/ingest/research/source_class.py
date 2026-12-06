@@ -73,7 +73,7 @@ def classed(findings: list[dict[str, Any]], sites: Iterable[str] = ()) -> list[d
 
 _TABLES = {"funder": "funders", "org": "orgs"}
 OWN_SQL = """
-    SELECT t.website, p.website AS parent FROM {table} t LEFT JOIN {table} p ON p.id = t.parent_id
+    SELECT t.website, p.website AS parent, {own} FROM {table} t LEFT JOIN {table} p ON p.id = t.parent_id
      WHERE t.name ILIKE %s OR similarity(t.name, %s) >= 0.4
      ORDER BY similarity(t.name, %s) DESC LIMIT 1
 """
@@ -84,7 +84,11 @@ async def own_domains(conn: Any, entity_kind: str | None, name: str) -> list[str
     table = _TABLES.get(entity_kind or "")
     if not table:
         return []
-    row = await (await conn.execute(OWN_SQL.format(table=table), (f"%{name}%", name, name))).fetchone()
+    # A site only a third party gave never vouches for itself; only funders carry that mark.
+    own = ("(t.claimed_fields ? 'website') AS site_claimed, (p.claimed_fields ? 'website') AS parent_claimed"
+           if table == "funders" else "false AS site_claimed, false AS parent_claimed")
+    row = await (await conn.execute(OWN_SQL.format(table=table, own=own), (f"%{name}%", name, name))).fetchone()
     if not row:
         return []
-    return list(dict.fromkeys(d for d in (domain(row["website"]), domain(row["parent"])) if d))
+    sites = (None if row["site_claimed"] else row["website"], None if row["parent_claimed"] else row["parent"])
+    return list(dict.fromkeys(d for d in map(domain, sites) if d))

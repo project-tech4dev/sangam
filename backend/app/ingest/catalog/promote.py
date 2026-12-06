@@ -143,6 +143,11 @@ async def _reconcile_org_aliases(
     return record.model_copy(update={"aliases": kept})
 
 
+def _replaces_claim(stored: Any, record: Any, field: str) -> bool:
+    """A stored value only a third party gave, and a record that states it from a stronger source."""
+    return field in (stored["claimed_fields"] or {}) and field not in record.claimed_fields
+
+
 async def _reconcile_with_stored(
     conn: Any, record: FunderRecord, match: Match, report: dict[str, Any]
 ) -> FunderRecord:
@@ -156,7 +161,7 @@ async def _reconcile_with_stored(
     if match.entity_id is not None:
         stored = await (
             await conn.execute(
-                "SELECT cin, external_ids, grant_size_min, grant_size_max FROM funders WHERE id = %s",
+                "SELECT cin, external_ids, grant_size_min, grant_size_max, claimed_fields FROM funders WHERE id = %s",
                 (match.entity_id,),
             )
         ).fetchone()
@@ -174,7 +179,7 @@ async def _reconcile_with_stored(
                 f"so it is not written on {record.name!r}. One CIN is one company."
             )
             update["cin"] = None
-        elif stored and stored["cin"] and stored["cin"] != record.cin:
+        elif stored and stored["cin"] and stored["cin"] != record.cin and not _replaces_claim(stored, record, "cin"):
             report["held"].append(
                 f"CIN {record.cin} differs from {stored['cin']} already stored on "
                 f"{record.name!r}. Not written — a person decides which is current."
