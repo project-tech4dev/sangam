@@ -437,6 +437,10 @@ Each is one PR, stacked, and stops for review.
 #### Milestone 2: prompt v2 (arm 3)
 - **Deliverable**: §4.2's rules; the audit prompt accepts labelled inference.
 - **Touches**: prompt.
+- **Built (2026-12-07)**: rules 1, 10 and 12 rewritten in place, 17 (fact, inference, unknown) and 18 (one turn for
+  independent calls) added; the audit accepts a labelled inference or a funder labelled wider. Arm `ask-v2` runs this
+  prompt; `ask-v1` runs master's, frozen in `tests/evals/prompts/ask-v1.md`. The acceptance criteria wait for M1b's
+  baseline.
 - **Acceptance criteria**, against arm 2:
   - discovery: verified leads per answer up;
   - unsupported claims: not up;

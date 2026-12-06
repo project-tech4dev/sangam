@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from app.core.config import Settings
-from tests.evals.arms import ARMS, WEB_MODEL, WEB_RESUMES, run_ask, run_web
+from tests.evals.arms import ARMS, PROMPTS, WEB_MODEL, WEB_RESUMES, run_ask, run_web
 from tests.evals.claims import CHECK_MODEL, check
 from tests.evals.conftest import DSN, agent_pool, load_analyst_cases
 from tests.evals.experiment import run_cases
@@ -55,7 +55,7 @@ def _make_task(arm: str, settings: Settings, users: dict):
                 allowed, model = (WEB_MODEL,), WEB_MODEL
             else:
                 async with agent_pool():
-                    run = await run_ask(case["question"], settings, user=users[who(case)])
+                    run = await run_ask(case["question"], settings, user=users[who(case)], prompt=PROMPTS[arm])
                 allowed, model = ALLOWED, ASK_MODEL
             # A fallback or a compat tier answered: this is not the Opus baseline, and its price is wrong.
             # Prefix, not equality: a provider may report a dated snapshot of the same model.
@@ -129,7 +129,7 @@ def analyst_outputs(request, eval_settings) -> dict[str, dict[str, dict]]:
             chosen.setdefault(p["arm"], []).append(p["analyst_case"])
     results, urls = {}, []
     # Only Ask reads Sangam's rows, so only its cases need a caller.
-    wanted = {who(c) for c in chosen.get("ask-v1", [])}
+    wanted = {who(c) for arm, cases in chosen.items() if arm != "web" for c in cases}
     with planted(DSN, wanted) as users:
         for arm, cases in chosen.items():
             results[arm], url = run_cases(

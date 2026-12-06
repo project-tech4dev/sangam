@@ -7,12 +7,15 @@ import re
 from collections import Counter
 from dataclasses import asdict, dataclass, field
 from typing import Any
+from unittest.mock import patch
 
 from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
+from app.ask import agent as ask_agent
 from app.ask.agent import build_agent
 from app.ask.audit import CAVEAT_PREFIX, executed_sql
+from app.ask.tools.sql.catalog import TABLE_MAP
 from app.core.config import Settings
 from app.core.security import DEV_USER, CurrentUser, _db_identity, chat_user_id
 from app.db.pool import agent_caller, caveats_given
@@ -119,9 +122,15 @@ def message_text(message: Any) -> str:
 
 async def run_agent(
     question: str, settings: Settings, *, timeout: float = CASE_TIMEOUT_SECONDS, user: CurrentUser = DEV_USER,
+    prompt: str | None = None,
 ) -> AgentRun:
     """The answer, the SQL the agent actually ran, the citations it emitted and what it cost."""
-    graph = build_agent(settings, InMemorySaver())
+    if prompt is None:
+        graph = build_agent(settings, InMemorySaver())
+    else:
+        # Another prompt version, rendered as the live one is; building is synchronous, so no case sees it.
+        with patch.object(ask_agent, "render_prompt", lambda _: prompt.replace("{{TABLE_MAP}}", TABLE_MAP)):
+            graph = build_agent(settings, InMemorySaver())
     # The staff dev user by default, so the agent reads what the gold SQL (run as the owner) reads.
     agent_caller.set(_db_identity(user))
     caveats_given.set(set())

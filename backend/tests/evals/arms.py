@@ -16,7 +16,9 @@ from app.core.security import DEV_USER, CurrentUser
 from app.ingest.reading.fetch import document_text, download, fetch_page
 from tests.evals.harness import CASE_TIMEOUT_SECONDS, run_agent
 
-ARMS = ("ask-v1", "web")
+ARMS = ("ask-v1", "ask-v2", "web")
+# ask-v1 is master's prompt when the eval began, frozen; ask-v2 is the prompt on this branch.
+PROMPTS = {"ask-v1": (Path(__file__).parent / "prompts" / "ask-v1.md").read_text(), "ask-v2": None}
 WEB_MODEL = "claude-opus-5-5"
 # Ask's Opus runs at the model's default effort, which is medium on Opus 5.5.
 WEB_EFFORT = "medium"
@@ -180,9 +182,10 @@ async def read_named(answer: str, evidence: list[Evidence]) -> tuple[list[Eviden
 
 async def run_ask(
     question: str, settings: Settings, timeout: float = CASE_TIMEOUT_SECONDS, user: CurrentUser = DEV_USER,
+    prompt: str | None = None,
 ) -> ArmRun:
     started = time.monotonic()
-    run = await run_agent(question, settings, timeout=timeout, user=user)
+    run = await run_agent(question, settings, timeout=timeout, user=user, prompt=prompt)
     evidence = [Evidence(f"tool:{name}", text) for name, text in run.tool_results]
     stats = {**run.stats.as_dict(), "models": sorted(run.models), "seconds": round(time.monotonic() - started, 1)}
     return ArmRun(run.answer, evidence, stats)

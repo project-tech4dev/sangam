@@ -53,7 +53,8 @@ The answer given:
 A fact in the answer is supported if ANY result above supports it. A result marked (no data) failed \
 or was empty; an answer may say so. A result marked (cut) has more rows than shown: do not warn that a fact \
 is missing when it could be in the part not shown. compare_fit's scores, tiers \
-and statuses are computed in code: they are evidence, not claims to re-judge.
+and statuses are computed in code: they are evidence, not claims to re-judge. An inference worded as one \
+("likely", "may") with its reason, or a funder labelled as found by a wider search, is not an unsupported fact.
 
 Check exactly these four things. Checks 1-3 are about SQL: skip them when no db_query ran.
 1. GRAIN — if the question asks "how many <entities>", does the SQL count that entity, or is \

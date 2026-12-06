@@ -94,7 +94,7 @@ make evals TAG=canary               # the cheap subset
 make evals TAG=import               # Import canaries, only by tag: one funder, one NGO, ~15 min (needs TAVILY_API_KEY)
 make evals TAG=cost                 # cases with call budgets (Better Life Foundation, ~$0.90 a run)
 make evals K=org-count              # one case, by pytest -k
-make evals TAG=analyst ARM=web,ask-v1  # analyst eval: arms, each claim checked against its evidence (ANALYST_CASES)
+make evals TAG=analyst ARM=web,ask-v1,ask-v2  # analyst eval: arms, each claim checked against its evidence (ANALYST_CASES)
 ```
 
 `asyncio_mode = "auto"` — async tests need no `@pytest.mark.asyncio`. **Unit tests never

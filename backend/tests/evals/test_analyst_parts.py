@@ -254,3 +254,29 @@ def test_planted_staff_needs_no_database_and_others_only_a_local_one():
     shared = personas.planted("postgresql://u:p@aws-0.pooler.supabase.com/x", {("no_org", None)})
     with pytest.raises(RuntimeError, match="local database"), shared:
         pass
+
+
+def test_ask_v1_is_the_frozen_prompt_and_v2_the_live_one():
+    from app.ask.prompt import _INSTRUCTIONS_MD
+
+    assert arms.PROMPTS["ask-v2"] is None
+    v1 = arms.PROMPTS["ask-v1"]
+    assert "{{TABLE_MAP}}" in v1 and v1 != _INSTRUCTIONS_MD
+    assert "17. Keep fact, inference and unknown apart" in _INSTRUCTIONS_MD and "17." not in v1
+
+
+async def test_run_agent_builds_with_the_prompt_it_is_given(monkeypatch):
+    from app.ask.tools.sql.catalog import TABLE_MAP
+    from tests.evals import harness
+
+    built = []
+
+    def build(settings, saver):
+        built.append(harness.ask_agent.render_prompt(settings))
+        raise RuntimeError("stop")
+
+    monkeypatch.setattr(harness, "build_agent", build)
+    for prompt in ("v1 {{TABLE_MAP}}", None):
+        with pytest.raises(RuntimeError, match="stop"):
+            await harness.run_agent("q", harness.Settings(), prompt=prompt)
+    assert built[0] == f"v1 {TABLE_MAP}" and "17. Keep fact" in built[1]
