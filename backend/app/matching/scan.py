@@ -90,22 +90,22 @@ def slug(name: str) -> str:
     return slugify(name)
 
 
-def name_problem(name: str) -> str | None:
-    """Why a funder name is refused: the name is the one thing a scan sends out."""
+def name_problem(name: str, what: str = "funder") -> str | None:
+    """Why a name is refused: the name is the one thing a scan sends out."""
     if not name.strip():
-        return "a funder name is needed"
+        return f"a {what} name is needed"
     if len(name) > MAX_NAME:
-        return f"a funder name is at most {MAX_NAME} characters"
+        return f"a {what} name is at most {MAX_NAME} characters"
     if any(mark in name.lower() for mark in REFUSED_IN_NAME):
-        return "give the funder's name, not a web address or an email"
+        return f"give the {what}'s name, not a web address or an email"
     return None
 
 
-async def search(name: str, api_key: str) -> list[dict[str, Any]]:
+async def search(name: str, api_key: str, queries: tuple[str, ...] = QUERIES) -> list[dict[str, Any]]:
     """Both queries at once; the pages, each once, in the order found."""
     tavily = TavilySearch(max_results=RESULTS, tavily_api_key=api_key, include_raw_content=True,
                           search_depth="basic")
-    found = await asyncio.gather(*(tavily.ainvoke({"query": q.format(name=name)}) for q in QUERIES))
+    found = await asyncio.gather(*(tavily.ainvoke({"query": q.format(name=name)}) for q in queries))
     seen, results = set(), []
     for reply in found:
         for r in reply.get("results", []) if isinstance(reply, dict) else []:
@@ -142,18 +142,18 @@ async def read(model: Any, name: str, results: list[dict[str, Any]]) -> Scan:
     return lenient(calls[0]["args"] if calls else {})
 
 
-def lenient(args: dict[str, Any]) -> Scan:
+def lenient(args: dict[str, Any], model: type[BaseModel] = Scan, flag: str = "is_this_funder") -> Any:
     """Each field validated alone, so one bad field drops itself rather than the whole read."""
-    kept: dict[str, Any] = {"is_this_funder": bool(args.get("is_this_funder"))}
-    for key in Scan.model_fields:
-        if key in args and key != "is_this_funder":
+    kept: dict[str, Any] = {flag: bool(args.get(flag))}
+    for key in model.model_fields:
+        if key in args and key != flag:
             try:
-                Scan.model_validate({"is_this_funder": True, key: args[key]})
+                model.model_validate({flag: True, key: args[key]})
                 kept[key] = args[key]
             except ValidationError:
                 if key == "places" and isinstance(args[key], list):
                     kept[key] = [p for p in args[key] if _valid(Place, p)]
-    return Scan.model_validate(kept)
+    return model.model_validate(kept)
 
 
 def _valid(model: type[BaseModel], data: Any) -> bool:

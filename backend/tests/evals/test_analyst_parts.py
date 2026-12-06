@@ -286,7 +286,10 @@ def test_ask_v1_keeps_masters_compare_fit_schema_and_v2_the_live_one():
     from app.ask import agent as ask_agent
 
     v1 = {t.name: t for t in arms.TOOLS["ask-v1"]}
-    assert list(v1) == [t.name for t in ask_agent.TOOLS] and arms.TOOLS["ask-v2"] is None
+    live = [t.name for t in ask_agent.TOOLS]
+    assert list(v1) == [n for n in live if n not in {*arms.SCANS, "remember"}]
+    assert [t.name for t in arms.TOOLS["ask-v2"]] == list(v1)
+    assert [t.name for t in arms.TOOLS["ask-v2-quick"]] == [n for n in live if n != "remember"]
     fit = v1["compare_fit"]
     assert list(fit.args) == ["org_id", "funder_ids"]
     assert fit.args_schema.model_json_schema()["required"] == ["org_id"]

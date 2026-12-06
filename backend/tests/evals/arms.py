@@ -21,9 +21,10 @@ from app.core.security import DEV_USER, CurrentUser
 from app.ingest.reading.fetch import document_text, download, fetch_page
 from tests.evals.harness import CASE_TIMEOUT_SECONDS, run_agent
 
-ARMS = ("ask-v1", "ask-v2", "web")
+ARMS = ("ask-v1", "ask-v2", "ask-v2-quick", "web")
 # ask-v1 is master's prompt when the eval began, frozen; ask-v2 is the prompt on this branch.
-PROMPTS = {"ask-v1": (Path(__file__).parent / "prompts" / "ask-v1.md").read_text(), "ask-v2": None}
+PROMPTS = {"ask-v1": (Path(__file__).parent / "prompts" / "ask-v1.md").read_text(), "ask-v2": None,
+           "ask-v2-quick": None}
 
 
 class _V1FitArgs(BaseModel):
@@ -40,7 +41,11 @@ V1_COMPARE_FIT = StructuredTool.from_function(
     coroutine=_v1_fit, name="compare_fit", args_schema=_V1FitArgs,
     description=(Path(__file__).parent / "prompts" / "ask-v1-compare_fit.md").read_text().strip(),
 )
-TOOLS = {"ask-v1": [V1_COMPARE_FIT if t.name == "compare_fit" else t for t in ask_agent.TOOLS], "ask-v2": None}
+# Only ask-v2-quick may search the web; no arm may remember, since a one-question run cannot click Save.
+SCANS = {"quick_scan_funder", "quick_scan_org"}
+_LIVE = [t for t in ask_agent.TOOLS if t.name != "remember"]
+TOOLS = {"ask-v1": [V1_COMPARE_FIT if t.name == "compare_fit" else t for t in _LIVE if t.name not in SCANS],
+         "ask-v2": [t for t in _LIVE if t.name not in SCANS], "ask-v2-quick": _LIVE}
 WEB_MODEL = "claude-opus-5-5"
 # Ask's Opus runs at the model's default effort, which is medium on Opus 5.5.
 WEB_EFFORT = "medium"

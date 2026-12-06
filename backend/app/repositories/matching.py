@@ -147,6 +147,17 @@ async def taxonomy(pool: AsyncConnectionPool, *, timeout_ms: int = 5_000) -> Tax
         return await _taxonomy(conn)
 
 
+async def scan_reference(pool: AsyncConnectionPool, *,
+                         timeout_ms: int = 5_000) -> tuple[Taxonomy, Places, dict[str, int]]:
+    """What an organisation's quick scan resolves its findings against: themes, places and population tags."""
+    async with pool.connection() as conn, conn.transaction():
+        await _read_only(conn, timeout_ms)
+        tax = await _taxonomy(conn)
+        places = Places([Location(**r) for r in await _rows(conn, "SELECT id, kind, name, parent_id FROM locations")])
+        pops = {r["slug"]: r["id"] for r in await _rows(conn, "SELECT id, slug FROM tags WHERE kind = 'population'")}
+    return tax, places, pops
+
+
 async def _org(conn: Any, org_id: int, tax: Taxonomy) -> OrgProfile | None:
     head = await _rows(conn, "SELECT id, name FROM orgs WHERE id = %s", (org_id,))
     if not head:
@@ -314,6 +325,20 @@ def _bars(content_md: str) -> list[str]:
         elif para and keep:
             bars.append(para)
     return bars
+
+
+async def may_scan(pool: AsyncConnectionPool, user_id: Any) -> bool:
+    """Staff, or an admin or steward of any organisation: a scan with no org is held to the same people."""
+    if user_id is None:
+        return False
+    async with pool.connection() as conn:
+        row = await (await conn.execute(
+            """SELECT EXISTS (SELECT 1 FROM users WHERE id = %(u)s AND is_staff)
+                   OR EXISTS (SELECT 1 FROM org_members WHERE user_id = %(u)s
+                              AND role IN ('admin', 'steward')) AS ok""",
+            {"u": user_id},
+        )).fetchone()
+    return bool(row["ok"])
 
 
 async def may_run(pool: AsyncConnectionPool, user_id: Any, org_id: int) -> bool:

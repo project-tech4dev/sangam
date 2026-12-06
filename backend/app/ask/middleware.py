@@ -127,20 +127,22 @@ def compare_fit_refusal(messages: list[BaseMessage], call: dict) -> str | None:
 
 
 QUICK_SCAN = "quick_scan_funder"
+QUICK_SCAN_ORG = "quick_scan_org"
 
 
 def quick_scan_refusal(messages: list[BaseMessage], call: dict) -> str | None:
     """A second scan in one question is refused: page text from the first must not be able to send out another."""
     for message in _this_turn(messages):
         for tc in getattr(message, "tool_calls", None) or []:
-            if tc["name"] == QUICK_SCAN:
+            if tc["name"] == call.get("name", QUICK_SCAN):
                 if tc["id"] == call.get("id"):
                     return None
-                return "quick_scan_funder refused: one quick scan per question. Answer from the one you have."
+                return (f"{tc['name']} refused: one quick scan of each kind per question. "
+                        "Answer from the one you have.")
     return None
 
 
-REFUSALS = {COMPARE_FIT: compare_fit_refusal, QUICK_SCAN: quick_scan_refusal}
+REFUSALS = {COMPARE_FIT: compare_fit_refusal, QUICK_SCAN: quick_scan_refusal, QUICK_SCAN_ORG: quick_scan_refusal}
 
 
 class CompareFitBudget(AgentMiddleware):

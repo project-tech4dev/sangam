@@ -7,7 +7,7 @@ from typing import Any
 
 from psycopg_pool import AsyncConnectionPool
 
-from app.ingest.catalog.matcher import resolve_funder
+from app.ingest.catalog.matcher import resolve_funder, resolve_org
 from app.ingest.research.finding_types import SCHEMA_VERSION
 from app.ingest.research.findings import EntityResearch
 
@@ -25,24 +25,35 @@ async def held_funder(pool: AsyncConnectionPool, name: str) -> dict[str, Any] | 
     return {**row, "method": match.method} if row else None
 
 
-async def recent_brief(pool: AsyncConnectionPool, slugs: list[str], reason: str) -> dict[str, Any] | None:
+async def held_org(pool: AsyncConnectionPool, name: str) -> dict[str, Any] | None:
+    """The organisation Sangam already holds under this name; a trigram hit is a likely match only."""
+    async with pool.connection() as conn:
+        match = await resolve_org(conn, name)
+        if match.method == "none" or match.entity_id is None:
+            return None
+        row = await (await conn.execute("SELECT id, name FROM orgs WHERE id = %s", (match.entity_id,))).fetchone()
+    return {**row, "method": match.method} if row else None
+
+
+async def recent_brief(pool: AsyncConnectionPool, slugs: list[str], reason: str,
+                       kind: str = "funder") -> dict[str, Any] | None:
     """A recent brief with findings, or today's quick scan that found none, so a retry does not search again."""
     async with pool.connection() as conn:
         return await (await conn.execute(
             """SELECT id, entity_name, canonical_name, findings, researched_on, status
                  FROM entity_research
-                WHERE slug = ANY(%s) AND entity_kind = 'funder'
+                WHERE slug = ANY(%s) AND entity_kind = %s
                   AND ((status IN ('complete', 'partial') AND researched_on >= current_date - %s)
                        OR (stopped_reason = %s AND researched_on = current_date))
-                ORDER BY researched_on DESC, id DESC LIMIT 1""", (slugs, REUSE_DAYS, reason))).fetchone()
+                ORDER BY researched_on DESC, id DESC LIMIT 1""", (slugs, kind, REUSE_DAYS, reason))).fetchone()
 
 
-async def scans_today(pool: AsyncConnectionPool, reason: str) -> int:
-    """Every search today leaves a row, found or not, so this counts the searches the cap bounds."""
+async def scans_today(pool: AsyncConnectionPool, reasons: list[str]) -> int:
+    """Every search today leaves a row, found or not, so this counts the searches the cap bounds; both scans share it."""
     async with pool.connection() as conn:
         row = await (await conn.execute(
-            "SELECT count(*) AS n FROM entity_research WHERE researched_on = current_date AND stopped_reason = %s",
-            (reason,))).fetchone()
+            "SELECT count(*) AS n FROM entity_research WHERE researched_on = current_date AND stopped_reason = ANY(%s)",
+            (reasons,))).fetchone()
     return row["n"]
 
 

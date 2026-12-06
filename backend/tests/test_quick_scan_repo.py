@@ -6,8 +6,8 @@ import pytest
 
 from app.ingest.research.findings import EntityResearch
 from app.matching import scan
-from app.repositories import quick_scan
-from tests.test_cov_promote import funder, one, tag
+from app.repositories import matching, quick_scan
+from tests.test_cov_promote import funder, one, org, tag
 from tests.test_storage import _PoolOf
 
 pytestmark = pytest.mark.integration
@@ -33,7 +33,7 @@ async def test_every_search_counts_and_a_failed_one_is_found_only_today(db):
     found, missed = f"zz-qs-{tag()}", f"zz-qs-{tag()}"
     assert await quick_scan.save_brief(pool, _brief("Zz", reason=reason), found, None)
     assert await quick_scan.save_brief(pool, _brief("Zz", "wrong_entity", reason), missed, None)
-    assert await quick_scan.scans_today(pool, reason) == 2
+    assert await quick_scan.scans_today(pool, [reason]) == 2
     assert (await quick_scan.recent_brief(pool, [missed], reason))["status"] == "wrong_entity"
     await db.execute("UPDATE entity_research SET researched_on = current_date - 1 WHERE slug = ANY(%s)",
                      ([found, missed],))
@@ -46,3 +46,26 @@ async def test_a_funder_sangam_holds_is_found_by_its_name(db):
     fid = await funder(db, name)
     assert await quick_scan.held_funder(_PoolOf(db), name) == {"id": fid, "name": name, "method": "exact"}
     assert await quick_scan.held_funder(_PoolOf(db), f"Nothing Like It {tag()}") is None
+
+
+async def test_only_staff_and_any_orgs_stewards_and_admins_may_scan(db):
+    x = await org(db, f"Zz Scan Org {tag()}")
+    people = {}
+    for who, staff, role in (("staff", True, None), ("steward", False, "steward"), ("admin", False, "admin"),
+                             ("member", False, "member"), ("stranger", False, None)):
+        uid = (await one(db, "INSERT INTO users (email, is_staff) VALUES (%s, %s) RETURNING id",
+                         f"zz-{who}-{tag()}@zz.test", staff))["id"]
+        if role:
+            await db.execute("INSERT INTO org_members (user_id, org_id, role) VALUES (%s, %s, %s)", (uid, x, role))
+        people[who] = await matching.may_scan(_PoolOf(db), uid)
+    assert people == {"staff": True, "steward": True, "admin": True, "member": False, "stranger": False}
+    assert await matching.may_scan(_PoolOf(db), None) is False
+
+
+async def test_an_org_sangam_holds_is_found_by_its_name_and_reference_ids_load(db):
+    name = f"Zz Quick Scan Org {tag()}"
+    x = await org(db, name)
+    assert (await quick_scan.held_org(_PoolOf(db), name))["id"] == x
+    assert await quick_scan.held_org(_PoolOf(db), f"Zz Nobody {tag()}") is None
+    tax, places, pops = await matching.scan_reference(_PoolOf(db))
+    assert tax.by_id and places.by_id and all(isinstance(i, int) for i in pops.values())

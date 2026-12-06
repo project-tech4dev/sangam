@@ -52,7 +52,7 @@ Built by hand from `ask/tools/sql/catalog.py`, `CLAUDE.md` and the quick-scan pl
 | `matching/service.py`, Funder Match screen, `0042` saved runs | take an `org_id` only; profile mode never saves | unaffected |
 | `matching/scan.py`, new `matching/scan_org.py` | NGO quick scan | in scope, M4 |
 | `entity_research` | `quick_scan_org` saves a `partial` NGO brief | in scope, M4 |
-| `ask/agent.py` `TOOLS`, `tests/test_harness.py` | seven tools become eight | in scope, M4 |
+| `ask/agent.py` `TOOLS`, `tests/test_harness.py` | eight tools become nine | in scope, M4 |
 | `frontend/features/ask/lib/toolLabels.ts` | label for `quick_scan_org` | in scope, M4 |
 | quick-scan daily cap (`quick_scan_daily_cap`) | one global cap shared by both scans | in scope, M4 (question 2) |
 | free-question limit (`threads.questions`) | most described-org users have no org, so 10 questions | unaffected; noted |
@@ -465,13 +465,19 @@ Each is one PR, stacked, and stops for review.
   - rubric on described-org questions: completeness and usefulness up against M2, no critical failure.
 
 #### Milestone 4: `quick_scan_org` (arm 4)
-- **Deliverable**: §4.4; eight tools.
+- **Deliverable**: §4.4; nine tools.
 - **Touches**: backend, prompt, `toolLabels.ts`, `CLAUDE.md`.
 - **Acceptance criteria**, arm 4 against arm 3:
   - verified leads up on fit and described-org questions;
   - every scan fact's quote found on its page (the existing `scan.findings` check);
   - rubric groundedness not down, no new critical failure;
   - p50 under 30 s, reported.
+- **Built (2026-12-07)**: `quick_scan_org(org_name)` returns cited facts and `places=… themes=… populations=…` for
+  `compare_fit`; an organisation Sangam holds is sent to `compare_fit(org_id)`. `quick_scan_funder` takes the same
+  profile ids instead of `org_id`, read as the caller and shown with statuses only. Both scans share one daily cap
+  (`scan_org.ALL_SCANS`) and allow one call of each kind per question. Question 1 answered as staff and stewards:
+  `may_scan` is staff or an admin or steward of any organisation. Rule 22 in `instructions.md`; nine tools. Eval arm
+  `ask-v2-quick` is the only arm with the scans; no arm has `remember`. The acceptance numbers wait for the paid run.
 
 #### Milestone 6: Ask remembers the person
 - **Deliverable**: §4.6. Can start once M3 lands; independent of M4 and M5.
