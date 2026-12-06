@@ -123,6 +123,8 @@ class Provenance(BaseModel):
     # a table without them simply do not pass them.
     content_hash: str | None = None
     extractor_version: str | None = None
+    # 1 official, 2 own, 3 third party (#512); None for a record no finding classed.
+    source_class: Literal[1, 2, 3] | None = None
 
     @field_validator("source_url")
     @classmethod
@@ -306,6 +308,8 @@ class FunderRecord(Provenance, Tags):
     legal_form: str | None = None
     founded_year: int | None = None
     registered_address: str | None = None
+    claimed_fields: dict[str, str] = Field(default_factory=dict)
+    """Each identity field only a third party gave, with that source's host (funders.claimed_fields)."""
 
     @field_validator("cin")
     @classmethod

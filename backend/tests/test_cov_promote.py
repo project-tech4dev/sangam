@@ -342,11 +342,48 @@ async def test_an_aggregator_value_on_a_funder_is_held_by_the_source_guard(db):
     assert not await one(db, "SELECT 1 FROM metrics WHERE funder_id = %s", report["entity"]["id"])
 
 
+async def test_a_third_party_only_identity_creates_the_funder_marked(db):
+    t = tag()
+    name = f"Zz Claimed Ltd {t}"
+    report = await promote(db, await research(db, name, [
+        finding("identity", f"https://www.zaubacorp.com/zz{t}", name=name, founded_year=2016, source_class=3),
+        finding("csr_year", f"https://indiacsr.in/zz{t}", fiscal_year="FY2023-24",
+                prescribed_csr=money(12.5), source_class=3),
+    ]))
+    fid = report["entity"]["id"]
+    stored = await one(db, "SELECT founded_year, claimed_fields FROM funders WHERE id = %s", fid)
+    assert stored["founded_year"] == 2016
+    assert stored["claimed_fields"] == {"name": "zaubacorp.com", "founded_year": "zaubacorp.com"}
+    year = await one(db, "SELECT source_class FROM funder_csr_years WHERE funder_id = %s", fid)
+    assert year["source_class"] == 3
+
+
+async def test_an_own_source_replaces_a_third_partys_value_and_a_third_party_never_replaces_it(db):
+    t = tag()
+    name, own = f"Zz Stronger Ltd {t}", f"https://zzstronger{t}.example.org"
+    third = finding("csr_year", f"https://indiacsr.in/zz{t}", fiscal_year="FY2023-24",
+                    prescribed_csr=money(9), source_class=3)
+    ident = finding("identity", f"{own}/about", name=name, website=own, founded_year=1990)
+    report = await promote(db, await research(db, name, [ident, third]))
+    fid = report["entity"]["id"]
+    report = await promote(db, await research(db, name, [
+        {**ident, "founded_year": None},
+        finding("identity", f"https://www.zaubacorp.com/zz{t}", name=name, founded_year=1991, source_class=3),
+        finding("csr_year", f"{own}/ar.pdf", fiscal_year="FY2023-24", prescribed_csr=money(12.5))]))
+    year = await one(db, "SELECT prescribed_csr, source_class FROM funder_csr_years WHERE funder_id = %s", fid)
+    assert float(year["prescribed_csr"]) == 125_000_000 and year["source_class"] == 2
+    await promote(db, await research(db, name, [ident, third]))
+    year = await one(db, "SELECT prescribed_csr, source_class FROM funder_csr_years WHERE funder_id = %s", fid)
+    assert float(year["prescribed_csr"]) == 125_000_000 and year["source_class"] == 2
+    stored = await one(db, "SELECT founded_year, claimed_fields FROM funders WHERE id = %s", fid)
+    assert stored["founded_year"] == 1990 and "founded_year" not in stored["claimed_fields"]
+
+
 async def test_a_held_subject_identity_does_not_let_the_parents_stand_in_for_it(db):
     t = tag()
     name, parent = f"Zz Held Foundation {t}", f"Zz Held Parent Ltd {t}"
     report = await promote(db, await research(db, name, [
-        finding("identity", "https://en.wikipedia.org/wiki/Zz", name=name, parent_name=parent, source_class=3),
+        finding("identity", "https://en.wikipedia.org/wiki/Zz", name=name, parent_name=parent, legal_form="Company", source_class=3),
         finding("identity", f"https://zzheld{t}.example.org/about", name=parent,
                 website=f"https://zzheld{t}.example.org"),
         finding("csr_year", f"https://zzheld{t}.example.org/ar.pdf", fiscal_year="FY2023-24",
@@ -361,8 +398,8 @@ async def test_a_held_link_in_the_parent_chain_does_not_let_the_grandparent_stan
     t = tag()
     name, parent, grand = f"Zz Chain Foundation {t}", f"Zz Chain Ltd {t}", f"Zz Chain Holdings {t}"
     report = await promote(db, await research(db, name, [
-        finding("identity", "https://en.wikipedia.org/wiki/Zz1", name=name, parent_name=parent, source_class=3),
-        finding("identity", "https://en.wikipedia.org/wiki/Zz2", name=parent, parent_name=grand, source_class=3),
+        finding("identity", "https://en.wikipedia.org/wiki/Zz1", name=name, parent_name=parent, legal_form="Company", source_class=3),
+        finding("identity", "https://en.wikipedia.org/wiki/Zz2", name=parent, parent_name=grand, legal_form="Company", source_class=3),
         finding("identity", f"https://zzchain{t}.example.org/about", name=grand,
                 website=f"https://zzchain{t}.example.org"),
     ]))
@@ -374,8 +411,8 @@ async def test_a_held_subject_leaves_a_sibling_under_the_same_parent_to_build_th
     t = tag()
     name, parent, sib = f"Zz Sib Foundation {t}", f"Zz Sib Ltd {t}", f"Zz Sib CSR Foundation {t}"
     report = await promote(db, await research(db, name, [
-        finding("identity", "https://en.wikipedia.org/wiki/Zz3", name=name, parent_name=parent, source_class=3),
-        finding("identity", "https://en.wikipedia.org/wiki/Zz4", name=parent, source_class=3),
+        finding("identity", "https://en.wikipedia.org/wiki/Zz3", name=name, parent_name=parent, legal_form="Company", source_class=3),
+        finding("identity", "https://en.wikipedia.org/wiki/Zz4", name=parent, legal_form="Company", source_class=3),
         finding("identity", f"https://zzsib{t}.example.org/about", name=sib, parent_name=parent,
                 website=f"https://zzsib{t}.example.org"),
     ]))
@@ -386,7 +423,7 @@ async def test_a_held_subject_identity_leaves_an_unlinked_one_to_build_the_funde
     t = tag()
     name, other = f"Zz Held Name {t}", f"Zz Held Name Trust {t}"
     report = await promote(db, await research(db, name, [
-        finding("identity", "https://en.wikipedia.org/wiki/Zz", name=name, source_class=3),
+        finding("identity", "https://en.wikipedia.org/wiki/Zz", name=name, legal_form="Company", source_class=3),
         finding("identity", f"https://zzunlinked{t}.example.org/about", name=other,
                 website=f"https://zzunlinked{t}.example.org"),
     ]))
