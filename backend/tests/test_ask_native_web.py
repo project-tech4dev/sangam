@@ -1,77 +1,115 @@
-"""ASK_WEB=native: Anthropic's own search and fetch in place of public_research, behind a setting."""
+"""Ask's web: Anthropic's own search and fetch, on by default, off by ASK_WEB=off or a compat: model."""
 
 from types import SimpleNamespace
 
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+import pytest
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
 from app.ask import middleware as mw
 from app.ask.agent import NATIVE_WEB, build_agent
-from app.ask.prompt import render_prompt
+from app.ask.prompt import NO_WEB, render_prompt
 from app.core.config import get_settings
 from app.db.pool import agent_caller
 
-NATIVE = get_settings().model_copy(update={"ask_web": "native"})
+NATIVE = get_settings().model_copy(update={"ask_web": "native", "model": "anthropic:claude-opus-5-5"})
+OFF = NATIVE.model_copy(update={"ask_web": "off"})
 SEARCHED = AIMessage([{"type": "server_tool_use", "id": "srv1", "name": "web_search", "input": {"query": "q"}},
                       {"type": "web_search_tool_result", "tool_use_id": "srv1", "content": []}])
 
 
 class TestTheSetting:
-    def test_the_default_keeps_public_research(self):
-        tools = build_agent(get_settings(), None).nodes["tools"].bound.tools_by_name
-        assert "public_research" in tools
-        assert "public_research(" in render_prompt(get_settings())
-
-    def test_native_drops_public_research_and_its_rule(self):
-        tools = build_agent(NATIVE, None).nodes["tools"].bound.tools_by_name
-        assert "public_research" not in tools
+    def test_native_has_the_web_rule(self):
         prompt = render_prompt(NATIVE)
-        assert "public_research" not in prompt and "web_search and web_fetch" in prompt
+        assert "web_search and web_fetch" in prompt and NO_WEB not in prompt
+        assert "public_research" not in prompt
+
+    def test_off_says_there_is_no_web(self):
+        prompt = render_prompt(OFF)
+        assert NO_WEB in prompt and "web_search and web_fetch" not in prompt
+
+    def test_a_compat_model_runs_without_it(self):
+        compat = NATIVE.model_copy(update={"model": "compat:some-open-model"})
+        assert not compat.ask_web_enabled and NO_WEB in render_prompt(compat)
+
+    @pytest.mark.parametrize(("settings", "has_web"), [(NATIVE, True), (OFF, False)])
+    def test_the_middleware_follows_the_setting(self, settings, has_web, monkeypatch):
+        seen = {}
+        monkeypatch.setattr("app.ask.agent.create_deep_agent",
+                            lambda **kw: seen.update(kw) or SimpleNamespace(with_config=lambda c: None))
+        build_agent(settings, None)
+        assert any(isinstance(m, mw.NativeWeb) for m in seen["middleware"]) is has_web
+        assert [t for t in seen["tools"] if isinstance(t, dict)] == (NATIVE_WEB if has_web else [])
 
     def test_fetch_is_capped_in_uses_and_page_size(self):
         fetch = next(t for t in NATIVE_WEB if t["name"] == "web_fetch")
         assert fetch["max_uses"] and fetch["max_content_tokens"]
 
 
-class TestSignedOut:
-    def _request(self):
-        seen = {}
-        request = SimpleNamespace(tools=["db_query", *NATIVE_WEB])
-        request.override = lambda **kw: SimpleNamespace(**{**vars(request), **kw})
-        return request, seen
+def _request(messages=(), system="rules\n\n23. The web. You have web_search and web_fetch.\n\n24. More."):
+    request = SimpleNamespace(tools=["db_query", *NATIVE_WEB], messages=list(messages),
+                              system_message=SystemMessage(system))
+    request.override = lambda **kw: SimpleNamespace(**{**vars(request), **kw})
+    return request
 
-    def test_anon_gets_no_web_tools(self):
-        request, _ = self._request()
-        token = agent_caller.set(("anon", ""))
-        try:
-            got = mw.NativeWeb().wrap_model_call(request, lambda r: r.tools)
-        finally:
-            agent_caller.reset(token)
-        assert got == ["db_query"]
+
+def _as(role, request):
+    token = agent_caller.set((role, "{}"))
+    try:
+        return mw.NativeWeb().wrap_model_call(request, lambda r: r)
+    finally:
+        agent_caller.reset(token)
+
+
+class TestSignedOut:
+    def test_anon_gets_no_web_tools_and_no_web_rule(self):
+        got = _as("anon", _request())
+        assert got.tools == ["db_query"]
+        assert NO_WEB in got.system_message.content and "24. More." in got.system_message.content
+
+    def test_the_rule_is_swapped_in_a_text_block_too(self):
+        request = _request()
+        request.system_message = SystemMessage([{"type": "text", "text": "23. The web. Search away."}])
+        assert _as("anon", request).system_message.content[0]["text"] == NO_WEB
 
     def test_a_signed_in_caller_keeps_them(self):
-        request, _ = self._request()
-        token = agent_caller.set(("authenticated", "{}"))
-        try:
-            got = mw.NativeWeb().wrap_model_call(request, lambda r: r.tools)
-        finally:
-            agent_caller.reset(token)
-        assert got == ["db_query", *NATIVE_WEB]
+        got = _as("authenticated", _request())
+        assert [t if isinstance(t, str) else t["name"] for t in got.tools] == ["db_query", "web_search", "web_fetch"]
 
     async def test_the_async_path_strips_them_too(self):
-        request, _ = self._request()
-        token = agent_caller.set(None)
-
-        async def handler(r):
-            return r.tools
-
+        token = agent_caller.set(("anon", ""))
         try:
-            got = await mw.NativeWeb().awrap_model_call(request, handler)
+            async def handler(r):
+                return r.tools
+            assert await mw.NativeWeb().awrap_model_call(_request(), handler) == ["db_query"]
         finally:
             agent_caller.reset(token)
-        assert got == ["db_query"]
 
 
-class TestPauseTurn:
+class TestOneQuestionsBudget:
+    def _uses(self, got):
+        return {t["name"]: t["max_uses"] for t in got.tools if isinstance(t, dict)}
+
+    def test_a_fresh_question_has_the_full_budget(self):
+        assert self._uses(_as("authenticated", _request([HumanMessage("q")]))) == {"web_search": 8, "web_fetch": 5}
+
+    def test_searches_this_question_come_off_the_next_call(self):
+        got = _as("authenticated", _request([HumanMessage("q"), SEARCHED, SEARCHED, SEARCHED]))
+        assert self._uses(got) == {"web_search": 5, "web_fetch": 5}
+
+    def test_a_spent_budget_leaves_one_and_keeps_the_tool_declared(self):
+        got = _as("authenticated", _request([HumanMessage("q"), *[SEARCHED] * 9]))
+        assert self._uses(got)["web_search"] == 1
+
+    def test_an_earlier_question_does_not_count(self):
+        got = _as("authenticated", _request([HumanMessage("old"), *[SEARCHED] * 8, AIMessage("a"), HumanMessage("q")]))
+        assert self._uses(got)["web_search"] == 8
+
+    def test_the_declared_tools_are_not_changed(self):
+        _as("authenticated", _request([HumanMessage("q"), SEARCHED]))
+        assert NATIVE_WEB[0]["max_uses"] == 8
+
+
+class TestAfterTheModel:
     def _paused(self):
         return AIMessage("", response_metadata={"stop_reason": "pause_turn"})
 
@@ -79,13 +117,31 @@ class TestPauseTurn:
         state = {"messages": [HumanMessage("q"), self._paused()]}
         assert mw.NativeWeb().after_model(state, None) == {"jump_to": "model"}
 
-    def test_it_resumes_at_most_three_times(self):
+    def test_after_three_resumes_it_says_it_stopped(self):
         state = {"messages": [HumanMessage("q"), *[self._paused() for _ in range(mw.WEB_RESUMES + 1)]]}
-        assert mw.NativeWeb().after_model(state, None) is None
+        out = mw.NativeWeb().after_model(state, None)
+        assert out["jump_to"] == "end" and out["messages"][0].content == mw._WEB_STOPPED
+
+    def test_a_blank_reply_gets_words(self):
+        state = {"messages": [HumanMessage("q"), AIMessage("", response_metadata={"stop_reason": "refusal"})]}
+        assert mw.NativeWeb().after_model(state, None)["messages"][0].content == mw._EMPTY
 
     def test_a_finished_answer_is_left_alone(self):
         state = {"messages": [HumanMessage("q"), AIMessage("done", response_metadata={"stop_reason": "end_turn"})]}
         assert mw.NativeWeb().after_model(state, None) is None
+
+    def test_a_tool_call_is_left_alone(self):
+        call = AIMessage("", tool_calls=[{"name": "db_query", "args": {}, "id": "c1"}],
+                         response_metadata={"stop_reason": "tool_use"})
+        assert mw.NativeWeb().after_model({"messages": [HumanMessage("q"), call]}, None) is None
+
+    def test_canned_stops_are_not_audited(self, monkeypatch):
+        audited = []
+        monkeypatch.setattr(mw, "audit_turn", lambda *a: audited.append(a))
+        audit = mw.answer_audit("anthropic:claude-haiku-5-5")
+        for text in (mw._WEB_STOPPED, mw._EMPTY):
+            audit.after_agent({"messages": [HumanMessage("q"), AIMessage(text)]}, None)
+        assert audited == []
 
 
 class TestPageTextTaintsAScan:

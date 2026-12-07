@@ -11,15 +11,15 @@ from app.ingest.research.contract import unanswered
 from app.ingest.research.finding_types import IdentityFinding, StatedGeographyFinding
 from app.ingest.research.findings import EntityResearch, Gap
 from app.ingest.taxonomy import TAG_SLUGS, VOCABULARY
-from app.matching import research, scan
+from app.matching import scan
 from app.matching.rules import Places
 
 log = logging.getLogger(__name__)
 
 QUERIES = ("{name} NGO programmes states districts", "{name} annual report beneficiaries women children")
 QUICK_SCAN_ORG = "Quick scan from Ask: an organisation's places, themes and who it serves, from two web searches."
-# One daily cap covers every scan: each search, and each lead public research saves, costs the same.
-ALL_SCANS = [scan.QUICK_SCAN, QUICK_SCAN_ORG, research.PUBLIC_RESEARCH]
+# One daily cap covers both scans: every search, funder or organisation, costs the same.
+ALL_SCANS = [scan.QUICK_SCAN, QUICK_SCAN_ORG]
 
 
 class OrgScan(BaseModel):

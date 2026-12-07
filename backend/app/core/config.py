@@ -118,9 +118,8 @@ class Settings(BaseSettings):
     # Model calls one Ask question may make before it stops and says so. Trace 5bfdbc85 made 21; the target
     # is under 8. A cap, not a target: it ends a runaway turn long before recursion_limit does.
     ask_model_call_limit: int = 25
-    # Ask's web path: "public_research" (two searches from Sangam's labels) or "native" (Anthropic's own web
-    # search and fetch, which Ask drives itself). Experimental; the default is the rollback.
-    ask_web: Literal["public_research", "native"] = "public_research"
+    # "native" gives Ask Anthropic's own web search and fetch; "off" leaves it the quick scans alone.
+    ask_web: Literal["native", "off"] = "native"
     # Ask questions a signed-in person outside every organisation may ask in all (#314); 0 lifts the limit.
     free_questions: int = 10
     # Quick scans of unheld funders Ask may run in a day, across everyone: each is one search and one utility read.
@@ -234,6 +233,11 @@ class Settings(BaseSettings):
     @property
     def auth_enabled(self) -> bool:
         return bool(self.supabase_url)
+
+    @property
+    def ask_web_enabled(self) -> bool:
+        """Anthropic's web tools exist only on its own API, so a compat: model runs Ask without them."""
+        return self.ask_web == "native" and self.model.startswith("anthropic:")
 
     @property
     def graph_enabled(self) -> bool:

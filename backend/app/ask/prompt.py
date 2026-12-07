@@ -19,19 +19,23 @@ if not _INSTRUCTIONS_MD.strip():
     raise RuntimeError(f"agent instructions are empty: {_INSTRUCTIONS}")
 
 
-_WEB_RULE = (Path(__file__).parent / "web.md").read_text(encoding="utf-8").strip()
-_PUBLIC_RESEARCH_RULE = re.compile(r"^23\. Beyond the catalog\..*$", re.MULTILINE)
+_WEB_RULE = re.compile(r"^23\. The web\..*$", re.MULTILINE)
+NO_WEB = ("23. The web. You have no web search here. Answer from Sangam's records and the quick scans, "
+          "and say plainly what they leave open.")
+# Checked at import, so swapping it out per call never has to fail.
+if len(_WEB_RULE.findall(_INSTRUCTIONS_MD)) != 1:
+    raise RuntimeError("rule 23, The web, must appear once in instructions.md")
+
+
+def without_web(text: str) -> str:
+    """The prompt for an Ask with no web tools, so it never claims a search it cannot make."""
+    return _WEB_RULE.sub(lambda _: NO_WEB, text)
 
 
 def render_prompt(settings: Settings) -> str:
     """The prompt with the catalog's table list in it; .replace, not .format, as the file is full of braces."""
     text = _INSTRUCTIONS_MD.replace("{{TABLE_MAP}}", TABLE_MAP)
-    if settings.ask_web == "native":
-        # With Anthropic's own search and fetch, Ask decides when to search; rule 23 is public_research's.
-        text, swapped = _PUBLIC_RESEARCH_RULE.subn(lambda _: _WEB_RULE, text)
-        if swapped != 1:
-            raise RuntimeError("rule 23 not found in instructions.md; web.md has nothing to replace")
-    return text
+    return text if settings.ask_web_enabled else without_web(text)
 
 
 # For tests and tooling; build_agent renders from the Settings it was given.

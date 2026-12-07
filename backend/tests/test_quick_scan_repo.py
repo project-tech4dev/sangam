@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from app.ingest.research.findings import EntityResearch
-from app.matching import research, scan
+from app.matching import scan
 from app.repositories import matching, quick_scan
 from tests.test_cov_promote import funder, one, org, tag
 from tests.test_storage import _PoolOf
@@ -41,19 +41,6 @@ async def test_every_search_counts_and_a_failed_one_is_found_only_today(db):
     assert await quick_scan.recent_brief(pool, [missed], reason) is None
 
 
-
-async def test_a_public_research_lead_is_counted_but_never_reused_by_a_scan(db):
-    await db.execute("SELECT 1")
-    pool, slug = _PoolOf(db), f"zz-qs-{tag()}"
-    before = await quick_scan.scans_today(pool, [research.PUBLIC_RESEARCH])
-    assert await quick_scan.save_brief(pool, _brief("Zz", reason=research.PUBLIC_RESEARCH), slug, None)
-    assert await quick_scan.scans_today(pool, [research.PUBLIC_RESEARCH]) == before + 1
-    assert await quick_scan.recent_brief(pool, [slug], scan.QUICK_SCAN) is None
-    # A quick scan the same day replaces the thin lead with its own brief.
-    assert await quick_scan.save_brief(pool, _brief("Zz", reason=scan.QUICK_SCAN), slug, None)
-    assert (await one(db, "SELECT stopped_reason FROM entity_research WHERE slug = %s", slug))["stopped_reason"] \
-        == scan.QUICK_SCAN
-    assert await quick_scan.save_brief(pool, _brief("Zz", reason=research.PUBLIC_RESEARCH), slug, None) is None
 
 async def test_a_funder_sangam_holds_is_found_by_its_name(db):
     name = f"Zz Quick Scan Funder {tag()}"

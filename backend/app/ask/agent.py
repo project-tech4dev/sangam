@@ -22,7 +22,6 @@ from app.ask.prompt import render_prompt
 from app.ask.tools.graph_tools import search_graph
 from app.ask.tools.matching_tools import compare_fit, quick_scan_funder, quick_scan_org
 from app.ask.tools.memory_tools import remember
-from app.ask.tools.public_tools import public_research
 from app.ask.tools.sql_tools import (
     db_describe_table,
     db_list_tables,
@@ -36,7 +35,6 @@ from app.integrations.tracing import trace_config
 # four hand-written tools alongside these (search_orgs, get_funder, get_grants, get_fit_scores) wrapping.
 # compare_fit is the one exception: funder matching is a fixed checklist, so its queries are fixed too.
 # The quick scans read a funder or an organisation Sangam lacks from two web searches; they send out a name only.
-# public_research searches by theme and place ids, so it sends out only Sangam's own labels.
 TOOLS = [
     db_list_tables,
     db_describe_table,
@@ -46,12 +44,10 @@ TOOLS = [
     compare_fit,
     quick_scan_funder,
     quick_scan_org,
-    public_research,
     remember,
 ]
-# ASK_WEB=native swaps public_research for Anthropic's own search and fetch, which run inside the model call.
-# Fetch opens only a URL the user gave or a search or fetch returned, so Ask cannot write a row into a URL.
-# The basic versions, as Pitch's brief: the 20260209 ones filter in server code whose results LangChain drops (a 400).
+# Anthropic's own search and fetch, run inside the model call; fetch opens only a URL the user or a result gave.
+# The basic versions: the 20260209 ones filter in server code whose results LangChain drops (a 400).
 NATIVE_WEB = [
     {"type": "web_search_20250305", "name": "web_search", "max_uses": 8},
     {"type": "web_fetch_20250910", "name": "web_fetch", "max_uses": 5, "max_content_tokens": 15000},
@@ -102,8 +98,8 @@ def build_agent(settings: Settings, checkpointer: BaseCheckpointSaver):
         middleware.append(answer_audit(settings.sql_audit_model))
 
     tools = TOOLS
-    if settings.ask_web == "native":
-        tools = [t for t in TOOLS if t.name != "public_research"] + NATIVE_WEB
+    if settings.ask_web_enabled:
+        tools = [*TOOLS, *NATIVE_WEB]
         middleware.insert(0, NativeWeb())
 
     agent = create_deep_agent(

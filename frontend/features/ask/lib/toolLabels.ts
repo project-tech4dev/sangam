@@ -48,7 +48,6 @@ const TOOL_LABELS: Record<string, ToolLabel> = {
   },
   quick_scan_funder: { label: "Quick-scanning the funder", detail: (a) => (a?.funder_name ? String(a.funder_name) : "") },
   quick_scan_org: { label: "Quick-scanning the organisation", detail: (a) => (a?.org_name ? String(a.org_name) : "") },
-  public_research: { label: "Searching the web for funders", detail: (a) => (a?.ask ? String(a.ask).replace(/_/g, " ") : "") },
   remember: { label: "Asking to remember this", detail: (a) => (a?.kind ? `remember · ${a.kind}` : "remember") },
 };
 

@@ -88,12 +88,16 @@ Generated detail (tools, skills, middleware order, prompt rules): [ask-sangam](.
   answers 429 before the agent runs. Every chat counts whatever its id, since the browser picks the id, and the count can't
   go negative, since `authenticated` may insert its own `threads` rows. Staff and members' turns are never counted, so a
   removed member starts at 0. A question counts when it starts, even if the run fails. No new table, by decision: hence no reset.
-- **`ASK_WEB=native` is an experiment, off by default.** Ask gets Anthropic's own `web_search` and `web_fetch` in place of
-  `public_research` and decides when to search; simple questions made no search in tests. Three things keep Sangam's data
-  in: fetch refuses a URL the model built (`url_not_in_prior_context`), so a row cannot be written into a link; rule 23
-  (`app/ask/web.md`) keeps Sangam's results out of queries; and a quick scan after any web result runs only on a typed name.
-  Signed-out callers get neither tool. The basic tool versions only: the dynamic-filtering ones run code whose results
-  LangChain drops, a 400. Searches are not in Langfuse and show no step in the chat; both must change before it is a default.
+- **Ask searches the web with Anthropic's own `web_search` and `web_fetch`, and decides when.** They replaced
+  `public_research`, which searched only from Sangam's labels and found less than Claude with web search on four of five
+  research questions. Simple questions made no search in tests. Three things keep Sangam's data in: fetch refuses a URL
+  the model built (`url_not_in_prior_context`), so a row cannot be written into a link; rule 23 keeps Sangam's results out
+  of queries; and a quick scan after any web result runs only on a typed name. The query itself is the accepted risk: only
+  the prompt keeps a row out of it, and it goes to Anthropic's search, not to a site Ask picks.
+  Signed-out callers get neither tool, and their prompt says so. `max_uses` binds one model call, so `NativeWeb` takes what
+  the question has used off it; the tools stay declared with a floor of one, because the turn's history holds their blocks,
+  so a question can make at most one more search per later model call. The basic tool versions only: the
+  dynamic-filtering ones run code whose results LangChain drops, a 400. `ASK_WEB=off` is the rollback.
 
 ## 4. Sangam Import / Scout
 

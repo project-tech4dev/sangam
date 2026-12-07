@@ -517,6 +517,10 @@ Each is one PR, stacked, and stops for review.
   questions, with no new critical failure and rubric groundedness not down.
 - **Touches**: `matching/research.py`, `ask/tools/public_tools.py`, prompt rule 23, `toolLabels.ts`, `CLAUDE.md`; ten
   tools.
+- **Outcome (2026-12-08)**: replaced before merge. On five research questions `public_research` kept no lead, while
+  Anthropic's own `web_search` and `web_fetch` drew even with Claude + web on three at $0.29 a question. Ask now has
+  those, on by default for signed-in callers (`ASK_WEB=off` is the rollback), and rule 23 is the web rule. The `ask-v1`
+  and `ask-v2-research` arms went with it; `ask-web` is Ask as it ships.
 
 ## 8. Open questions and risks
 

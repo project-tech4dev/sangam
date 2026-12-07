@@ -94,7 +94,7 @@ make evals TAG=canary               # the cheap subset
 make evals TAG=import               # Import canaries, only by tag: one funder, one NGO, ~15 min (needs TAVILY_API_KEY)
 make evals TAG=cost                 # cases with call budgets (Better Life Foundation, ~$0.90 a run)
 make evals K=org-count              # one case, by pytest -k
-make evals TAG=analyst ARM=web,ask-v1,ask-v2  # analyst eval: arms, each claim checked against its evidence (ANALYST_CASES)
+make evals TAG=analyst ARM=web,ask-web,ask-v2  # analyst eval: arms, each claim checked against its evidence (ANALYST_CASES)
 ```
 
 `asyncio_mode = "auto"` — async tests need no `@pytest.mark.asyncio`. **Unit tests never
@@ -252,9 +252,9 @@ once, under a lock, when `/agent` or `/ingest` is first posted to. Those two rou
 route that needs a graph calls `get_graph(app, "ask_graph" | "ingest_graph")`; a REST module that
 imports agent code at the top undoes this, so `routes/` imports it inside the function that uses it.
 
-**The agent has exactly ten tools, and there is ONE open path to the database.**
+**The agent has exactly nine tools, and there is ONE open path to the database.**
 `app/ask/agent.py` registers `db_list_tables`, `db_describe_table`, `db_profile_column`,
-`db_query`, `search_graph`, `compare_fit`, `quick_scan_funder`, `quick_scan_org`, `public_research` and `remember`. `remember` is its one interrupt: it saves a line
+`db_query`, `search_graph`, `compare_fit`, `quick_scan_funder`, `quick_scan_org` and `remember`, plus Anthropic's own `web_search` and `web_fetch` (below). `remember` is its one interrupt: it saves a line
 to `ask_memory` only after the person clicks Save, as the caller, on a private chat (`app/ask/memory.py`). Nothing else, and no subagent, so there
 is no `task` tool. `compare_fit` is the one exception to "the model writes its own SELECT": funder
 matching is a fixed checklist, so its queries are fixed too (`app/repositories/matching.py`, in a
@@ -328,17 +328,15 @@ relationships and answered seven. Two paths to the same rows also meant two plac
 correct — a data caveat added to the catalog reached `db_query` and not `search_orgs`. The cost
 is latency: a curated lookup was one tool call, the same question in SQL is three to five.
 
-Ask's one web path is its two quick scans and `public_research`: `quick_scan_org` (`app/matching/scan_org.py`) reads an organisation Sangam
+Ask reaches the web two ways, its two quick scans and Anthropic's web tools. `quick_scan_org` (`app/matching/scan_org.py`) reads an organisation Sangam
 does not hold into compare_fit's place, theme and population ids, and `quick_scan_funder` (`app/matching/scan.py`), for a funder Sangam does not hold, two basic
 Tavily searches on the name only, run at once and read in one `UTILITY_MODEL` call into a fixed schema within
 `SCAN_SECONDS`, scored by `match()`, and kept as a partial `entity_research` brief. Ask sees each fact with its quoted sentence, capped; once any web result is in a turn, a scan runs only on a name the person typed (`quick_scan_refusal`), so page text cannot choose what is sent out. An amount
 counts only from the funder's own site or a page that is not a directory or the press, and a scanned funder with no
-place found is unknown on geography, not 0. `public_research` (`app/matching/research.py`) sends only Sangam's labels and
-place names for the ids it is given, keeps a lead only when its sentence names the funder and is on the page it cites,
-and saves at most five leads Sangam lacks as briefs under the same cap. `ASK_WEB=native` (experimental, off by default) swaps
-`public_research` for Anthropic's own `web_search` and `web_fetch`, which run inside the model call: Ask picks its own queries
-and pages, fetch opens only a URL the person gave or a search returned (`url_not_in_prior_context`), signed-out callers get
-neither (`NativeWeb`), and rule 23 comes from `app/ask/web.md`. Sangam Import's `search_public_sources`
+place found is unknown on geography, not 0. `web_search` and `web_fetch` (`NATIVE_WEB`, on unless `ASK_WEB=off`) run
+inside the model call: Ask picks its own queries and pages, fetch opens only a URL the person gave or a result returned
+(`url_not_in_prior_context`), `NativeWeb` gives them only to signed-in callers and spends each one's `max_uses` once per
+question, and a `compat:` model runs without them. With no web tools rule 23 becomes `NO_WEB` (`app/ask/prompt.py`). Sangam Import's `search_public_sources`
 (`research_tools.make_web_search`) and the news pipeline call Tavily too, so `tavily_api_key` matters.
 
 **The SQL tools let the model write its own SELECT, behind four layers.** Full design in

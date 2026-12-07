@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections import Counter
 
 from langchain.agents.middleware import (
     AgentMiddleware,
@@ -11,9 +12,10 @@ from langchain.agents.middleware import (
     before_model,
     hook_config,
 )
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
 from app.ask.audit import audit_turn
+from app.ask.prompt import without_web
 from app.ask.tools.sql.errors import (
     FAILED_PREFIX,
     PROFILE_FAILED_PREFIX,
@@ -131,8 +133,7 @@ def compare_fit_refusal(messages: list[BaseMessage], call: dict) -> str | None:
 
 QUICK_SCAN = "quick_scan_funder"
 QUICK_SCAN_ORG = "quick_scan_org"
-PUBLIC_RESEARCH = "public_research"
-WEB_TOOLS = {QUICK_SCAN, QUICK_SCAN_ORG, PUBLIC_RESEARCH}
+WEB_TOOLS = {QUICK_SCAN, QUICK_SCAN_ORG}
 NAME_ARG = {QUICK_SCAN: "funder_name", QUICK_SCAN_ORG: "org_name"}
 
 
@@ -145,10 +146,7 @@ def quick_scan_refusal(messages: list[BaseMessage], call: dict) -> str | None:
     so a page cannot steer the name to carry a row db_query read."""
     turn = _this_turn(messages)
     name = call.get("name", QUICK_SCAN)
-    unrun = {m.tool_call_id for m in turn if isinstance(m, ToolMessage) and str(m.content).startswith(
-        f"{name} could not run")}
-    same = [tc for m in turn for tc in getattr(m, "tool_calls", None) or []
-            if tc["name"] == name and tc["id"] not in unrun]
+    same = [tc for m in turn for tc in getattr(m, "tool_calls", None) or [] if tc["name"] == name]
     if same and same[0]["id"] != call.get("id"):
         return f"{name} refused: it runs once per question. Answer from the result you have."
     arg = NAME_ARG.get(call.get("name", QUICK_SCAN))
@@ -171,8 +169,7 @@ def read_web_natively(messages: list[BaseMessage]) -> bool:
         isinstance(b, dict) and b.get("type") in NATIVE_RESULTS for b in m.content) for m in messages)
 
 
-REFUSALS = {COMPARE_FIT: compare_fit_refusal, QUICK_SCAN: quick_scan_refusal, QUICK_SCAN_ORG: quick_scan_refusal,
-            PUBLIC_RESEARCH: quick_scan_refusal}
+REFUSALS = {COMPARE_FIT: compare_fit_refusal, QUICK_SCAN: quick_scan_refusal, QUICK_SCAN_ORG: quick_scan_refusal}
 
 
 class CompareFitBudget(AgentMiddleware):
@@ -202,7 +199,7 @@ def answer_audit(model_spec: str):
     @after_agent(name="answer_audit")
     def _audit(state, runtime):
         last = state["messages"][-1] if state["messages"] else None
-        if isinstance(last, AIMessage) and last.content in (_GIVE_UP, _CAPPED):
+        if isinstance(last, AIMessage) and last.content in (_GIVE_UP, _CAPPED, _WEB_STOPPED, _EMPTY):
             return  # a canned stop, not an answer: scoring it would mix runaway turns into answer quality
         verdict = audit_turn(state["messages"], model_spec)
         if verdict is None:
@@ -224,28 +221,59 @@ def answer_audit(model_spec: str):
 
 # A long server-side search loop stops with pause_turn; Ask resumes it at most this many times per question.
 WEB_RESUMES = 3
+_WEB_STOPPED = ("I searched the web as far as one question allows and did not finish. Could you ask a narrower "
+                "question, or one part of it at a time?")
+_EMPTY = "I have no answer to give to that. Could you put the question another way?"
+
+
+def _without_web(message: SystemMessage | None) -> SystemMessage | None:
+    if message is None:
+        return None
+    if isinstance(message.content, str):
+        return SystemMessage(without_web(message.content))
+    return SystemMessage([{**b, "text": without_web(b["text"])} if isinstance(b, dict) and b.get("type") == "text"
+                          else b for b in message.content])
+
+
+def _web_used(messages: list[BaseMessage]) -> Counter:
+    return Counter(b.get("name") for m in _this_turn(messages) if isinstance(m, AIMessage) and isinstance(m.content, list)
+                   for b in m.content if isinstance(b, dict) and b.get("type") == "server_tool_use")
 
 
 class NativeWeb(AgentMiddleware):
-    """Resumes a paused web search, and keeps the web tools from a signed-out caller, whose questions cost the same."""
+    """Keeps the web tools to signed-in callers, spends each tool's max_uses once per question, and resumes a pause."""
 
-    def _signed_in(self, request):
+    def _request(self, request):
         caller = agent_caller.get()
-        if caller and caller[0] == "authenticated":
-            return request
-        return request.override(tools=[t for t in request.tools if not isinstance(t, dict)])
+        if not (caller and caller[0] == "authenticated"):
+            # A signed-out caller's question costs the same, and the prompt must not promise a search.
+            return request.override(tools=[t for t in request.tools if not isinstance(t, dict)],
+                                    system_message=_without_web(request.system_message))
+        # max_uses binds one model call; what the question has used comes off it. The tools stay declared, as
+        # the turn's history holds their blocks, so the floor is one.
+        used = _web_used(request.messages)
+        return request.override(tools=[
+            {**t, "max_uses": max(t["max_uses"] - used[t["name"]], 1)} if isinstance(t, dict) and "max_uses" in t
+            else t for t in request.tools])
 
     def wrap_model_call(self, request, handler):
-        return handler(self._signed_in(request))
+        return handler(self._request(request))
 
     async def awrap_model_call(self, request, handler):
-        return await handler(self._signed_in(request))
+        return await handler(self._request(request))
 
-    @hook_config(can_jump_to=["model"])
+    @hook_config(can_jump_to=["model", "end"])
     def after_model(self, state, runtime):
         turn = _this_turn(state["messages"])
         last = turn[-1] if turn else None
-        if not isinstance(last, AIMessage) or (last.response_metadata or {}).get("stop_reason") != "pause_turn":
+        if not isinstance(last, AIMessage):
             return None
+        stop = (last.response_metadata or {}).get("stop_reason")
+        if stop != "pause_turn":
+            # A refusal mid-search ends with no text, and the person would see a blank reply.
+            blank = not last.tool_calls and not last.text.strip()
+            return {"messages": [AIMessage(_EMPTY)], "jump_to": "end"} if blank else None
         paused = sum(isinstance(m, AIMessage) and m.response_metadata.get("stop_reason") == "pause_turn" for m in turn)
-        return {"jump_to": "model"} if paused <= WEB_RESUMES else None
+        if paused <= WEB_RESUMES:
+            return {"jump_to": "model"}
+        return {"messages": [AIMessage(_WEB_STOPPED)], "jump_to": "end"}
