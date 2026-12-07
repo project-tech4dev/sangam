@@ -322,3 +322,23 @@ async def test_run_agent_builds_with_the_tools_it_is_given(monkeypatch):
         with pytest.raises(RuntimeError, match="stop"):
             await harness.run_agent("q", harness.Settings(), tools=tools)
     assert built == [arms.TOOLS["ask-v1"], live] and harness.ask_agent.TOOLS is live
+
+
+def test_research_gains_are_bucketed_by_the_funders_sangam_held():
+    def out(answer, funders, searched=False, intent="discover"):
+        return {"intent": intent, "answer": answer, "claims": [claim(f) for f in funders], "failures": [],
+                "stats": {"seconds": 1}, "sources": ["tool:public_research"] if searched else []}
+    results = {
+        "ask-v2-quick": {"thin": out("Axis [funder:1] [funder:1]", ["Axis"]),
+                         "rich": out("[funder:1] [funder:2] [funder:3] [funder:4]", ["A", "B", "C", "D"]),
+                         "exact": out("", [], intent="exact")},
+        "ask-v2-research": {"thin": out("", ["Axis", "Example Foundation", "Other Trust"], searched=True),
+                            "rich": out("", ["A", "B", "C", "D"]),
+                            "exact": out("", ["New"], searched=True, intent="exact")},
+    }
+    s = summarize(results)
+    assert s["ask-v2-research"]["by_held"] == {
+        "1": {"questions": 1, "searched": 1, "gained": 1, "new_leads": 2},
+        "4-5": {"questions": 1, "searched": 0, "gained": 0, "new_leads": 0}}
+    assert any(line.startswith("  held 1") for line in lines(s))
+    assert "by_held" not in summarize({"ask-v2-research": results["ask-v2-research"]})["ask-v2-research"]

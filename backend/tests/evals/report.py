@@ -24,6 +24,9 @@ SEARCH_USD = 0.01
 CACHE_WRITE = 1.25
 MUST_NOT = ("will fund", "guaranteed")
 DIMENSIONS = ("correctness", "groundedness", "completeness", "relevance", "usefulness")
+HELD = re.compile(r"\[funder:(\d+)\]")
+# Buckets of how many Sangam funders the quick arm cited, to tune rule 23's "fewer than 3".
+HELD_BUCKETS = ((0, 0), (1, 1), (2, 2), (3, 3), (4, 5), (6, 10_000))
 
 
 def cost(stats: dict[str, Any], model: str) -> float:
@@ -74,7 +77,31 @@ def summarize(results: dict[str, dict[str, dict[str, Any]]]) -> dict[str, dict[s
             row["own_only_leads"] = sum(len(leads(outputs[c]) - leads(web[c])) for c in shared)
             row["web_only_leads"] = sum(len(leads(web[c]) - leads(outputs[c])) for c in shared)
         summary[arm] = row
+    if (by := research_by_held(results)) is not None:
+        summary["ask-v2-research"]["by_held"] = by
     return summary
+
+
+def research_by_held(results: dict[str, dict[str, dict[str, Any]]]) -> dict[str, dict[str, int]] | None:
+    """Discovery questions bucketed by the Sangam funders the quick arm cited: searches run, and new leads found."""
+    quick, research = results.get("ask-v2-quick"), results.get("ask-v2-research")
+    if not quick or not research:
+        return None
+    by: dict[str, dict[str, int]] = {}
+    for case, out in research.items():
+        before = quick.get(case, {})
+        if out.get("intent") != "discover" or "claims" not in out or "claims" not in before:
+            continue
+        held = len(set(HELD.findall(before.get("answer", ""))))
+        low, high = next(b for b in HELD_BUCKETS if b[0] <= held <= b[1])
+        row = by.setdefault(f"{low}" if low == high else f"{low}-{high}" if high < 10_000 else f"{low}+",
+                            {"questions": 0, "searched": 0, "gained": 0, "new_leads": 0})
+        new = len(leads(out) - leads(before))
+        row["questions"] += 1
+        row["searched"] += "tool:public_research" in out.get("sources", [])
+        row["gained"] += new > 0
+        row["new_leads"] += new
+    return by
 
 
 def rubric_means(rubrics: list[dict[str, Any]]) -> dict[str, Any]:
@@ -97,6 +124,11 @@ def lines(summary: dict[str, dict[str, Any]]) -> list[str]:
         out.append(f"{arm:<8} " + " ".join(f"{row.get(c, '-'):>12}" for c in rubric))
         for intent, means in row.get("by_intent", {}).items():
             out.append(f"  {intent:<6} " + " ".join(f"{means.get(c, '-'):>12}" for c in rubric))
+    if by := summary.get("ask-v2-research", {}).get("by_held"):
+        out.append("discovery questions by Sangam funders held (quick arm's citations): questions searched gained new")
+        for held, row in by.items():
+            out.append(f"  held {held:<5} {row['questions']:>9} {row['searched']:>8} {row['gained']:>6} "
+                       f"{row['new_leads']:>4}")
     out.append("own only = verified leads this arm names and the web arm does not; estimates in USD; "
                "rubric = the judge's mean 0-5 score per dimension.")
     return out

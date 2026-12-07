@@ -39,8 +39,8 @@ async def _search_and_read(ask: str, labels: str, names: str, settings: Any) -> 
 async def public_research(themes: list[int], places: list[int], ask: research.Ask = "funders") -> str:
     """Find funders, open calls, government schemes or CSR reports on the open web, for themes and places.
 
-    Call it only when the user asks who funds a kind of work or a place, and the catalog answer from db_query
-    is thin or the user asks beyond it. Call it once per question, after the catalog. It builds two web searches
+    Call it when the user asks who funds a kind of work or a place, after db_query, and either the user asks for
+    what is on the web or fewer than 3 funders Sangam holds share the place or theme. Call it once per question. It builds two web searches
     from Sangam's own names for the ids you give, reads the pages, and keeps only leads whose sentence is on
     the page it cites. A funder Sangam holds comes back with its [funder:N]: use compare_fit for its fit.
 

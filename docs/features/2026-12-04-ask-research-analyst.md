@@ -253,6 +253,11 @@ A copy of `quick_scan_funder`'s shape in `matching/scan_org.py`:
 
 ### 4.5 Broader public research (M5)
 
+When it runs (rule 23): after `db_query`, when the user asks for the web, open calls, schemes or CSR reports, or
+when fewer than 3 funders Sangam holds share the place or theme. The canary (2026-12-07) ran it 0 times in 8 under
+"when the answer is thin". The 3 is a starting guess: the full run reports new verified leads by how many funders
+Sangam held (0, 1, 2, 3, 4–5, 6+), and the number moves to where the gains stop.
+
 `public_research(themes, places, ask)`, in `matching/research.py` with the tool in `ask/tools/public_tools.py`:
 - `ask` is an enum: `funders`, `open_calls`, `government_schemes`, `csr_reports`.
 - `themes` and `places` are at most three ids each, checked against the taxonomy and `locations` before anything is
