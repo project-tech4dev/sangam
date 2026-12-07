@@ -93,7 +93,8 @@ Scout (unchanged): Review shows the brief; staff save it, or research the funder
 - `recent_brief(slug)`: the newest brief under 30 days old that isn't `wrong_entity`.
 - `save_brief(...)`: `INSERT ... ON CONFLICT (slug, researched_on) DO NOTHING`, so a same-day full brief is never
   replaced.
-- `scans_today()`: counts today's scans against the daily cap.
+- `record_attempt(...)` and `scans_today()`: one `quick_scan_attempts` row per search that ran, found, missed or failed,
+  counted against the daily cap. No research save replaces it.
 
 **The draft.** It is an `EntityResearch` with these values:
 - `status='partial'`

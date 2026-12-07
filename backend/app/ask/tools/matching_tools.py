@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import re
-import uuid
 from collections import Counter
 from typing import Any
 
@@ -178,13 +177,14 @@ async def compare_fit(org_id: int, funder_ids: list[int] | None = None) -> str:
 NO_ROW = re.compile(r" ?\[(?:funder|activity):0\]")
 
 
-async def _keep_attempt(pool: Any, funder_name: str, user: Any, research: Any = None, failed: bool = False) -> None:
-    """Every search leaves a row under the typed name so a repeat finds it; a failed one gets a slug of its own."""
-    reason = scan.QUICK_SCAN_FAILED if failed else scan.QUICK_SCAN
-    research = research or scan.brief(funder_name, None, [], [], status="not_found", reason=reason)
+async def _keep_attempt(pool: Any, funder_name: str, user: Any, outcome: str, research: Any = None) -> None:
+    """Every search is counted for the cap; one that finished also leaves a brief under the typed name."""
+    await quick_scan.record_attempt(pool, scan.slug(funder_name), outcome)
+    if outcome == "failed":
+        return
+    research = research or scan.brief(funder_name, None, [], [], status="not_found")
     if research:
-        key = f"{scan.slug(funder_name)}-failed-{uuid.uuid4().hex[:8]}" if failed else scan.slug(funder_name)
-        await quick_scan.save_brief(pool, research, key, user)
+        await quick_scan.save_brief(pool, research, scan.slug(funder_name), user)
 
 
 async def _search_and_read(name: str, settings: Any) -> tuple[list[dict[str, Any]], scan.Scan | None]:
@@ -236,30 +236,31 @@ async def quick_scan_funder(funder_name: str, org_id: int) -> str:
             found, name = prior["findings"] or [], prior["canonical_name"] or prior["entity_name"]
             origin = f"a research brief saved on {prior['researched_on']:%d %b %Y}, reused with no new search"
         else:
-            if await quick_scan.scans_today(pool, scan.QUICK_SCANS) >= settings.quick_scan_daily_cap:
+            if await quick_scan.scans_today(pool) >= settings.quick_scan_daily_cap:
                 return "quick_scan_funder refused: today's quick scans are used up. Try again tomorrow."
             if not settings.tavily_api_key:
                 return "quick_scan_funder failed: web search is not configured here."
             try:
                 results, read = await asyncio.wait_for(_search_and_read(funder_name, settings), scan.SCAN_SECONDS)
             except TimeoutError:
-                await _keep_attempt(pool, funder_name, user, failed=True)
+                await _keep_attempt(pool, funder_name, user, "failed")
                 return (f"quick_scan_funder: the quick scan of {funder_name!r} did not finish in "
                         f"{scan.SCAN_SECONDS} s. Say so; it counts toward today's cap.")
             except Exception:
-                await _keep_attempt(pool, funder_name, user, failed=True)
+                await _keep_attempt(pool, funder_name, user, "failed")
                 raise
             urls = [r["url"] for r in results]
             found = scan.findings(funder_name, read, set(urls)) if read and read.is_this_funder else []
             if not found:
                 status = "wrong_entity" if read and not read.is_this_funder else "not_found"
-                await _keep_attempt(pool, funder_name, user, scan.brief(funder_name, read, [], urls, status=status))
+                await _keep_attempt(pool, funder_name, user, status,
+                                    scan.brief(funder_name, read, [], urls, status=status))
                 if status == "wrong_entity":
                     return (f"quick_scan_funder: the pages found are about a different organisation, not "
                             f"{funder_name!r}. Ask the user for the funder's full name.")
                 return f"quick_scan_funder: a web search for {funder_name!r} found none of the facts a fit needs."
             name = read.canonical_name or funder_name
-            await _keep_attempt(pool, funder_name, user, scan.brief(funder_name, read, found, urls))
+            await _keep_attempt(pool, funder_name, user, "found", scan.brief(funder_name, read, found, urls))
             origin = "two web searches today, not yet checked by a person"
         tax = await matching.taxonomy(pool, timeout_ms=settings.sql_timeout_ms)
         funder, unplaced = scan.profile(name, found, tax, places)

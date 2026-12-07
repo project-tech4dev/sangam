@@ -39,9 +39,6 @@ PAGES, PAGE_CHARS = 8, 4_000
 # Search and read together; past this the scan reports it did not finish rather than holding Ask up.
 SCAN_SECONDS = 15
 QUICK_SCAN = "Quick scan from Ask: identity, places, populations, money and how to apply, from two web searches."
-# A search that errored or ran out of time: it counts toward the cap, but a retry may search again.
-QUICK_SCAN_FAILED = "Quick scan from Ask: the search did not finish."
-QUICK_SCANS = (QUICK_SCAN, QUICK_SCAN_FAILED)
 # What reaches Ask from a page is capped; the full sentence stays in the brief.
 SHOWN_CHARS = 200
 # AG-UI streams every model call in the run; the read stays out of the chat, and Langfuse still traces it.
@@ -222,13 +219,13 @@ def findings(name: str, scan: Scan, sources: set[str]) -> list[dict[str, Any]]:
 
 
 def brief(name: str, scan: Scan | None, found: list[dict[str, Any]], sources: list[str],
-          status: str = "partial", reason: str = QUICK_SCAN) -> EntityResearch | None:
+          status: str = "partial") -> EntityResearch | None:
     """A partial brief like a researcher's that stopped early; a scan that found nothing is kept too, for the cap."""
     shown = (scan and scan.canonical_name) or name
     try:
         research = EntityResearch(
             entity_name=name, canonical_name=scan and scan.canonical_name, entity_kind="funder",
-            website=scan and scan.website, status=status, stopped_reason=reason, findings=found,
+            website=scan and scan.website, status=status, stopped_reason=QUICK_SCAN, findings=found,
             sources_read=sources, summary=f"A quick scan of {shown} from two web searches, run from Ask.")
         if status == "partial":
             research.gaps.extend(Gap.model_validate(g) for h in unanswered(research) for g in h.gaps())
