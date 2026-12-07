@@ -325,16 +325,15 @@ async def test_run_agent_builds_with_the_tools_it_is_given(monkeypatch):
 
 
 def test_research_gains_are_bucketed_by_the_funders_sangam_held():
-    def out(answer, funders, searched=False, intent="discover"):
-        return {"intent": intent, "answer": answer, "claims": [claim(f) for f in funders], "failures": [],
+    def out(held, funders, searched=False, intent="discover"):
+        return {"intent": intent, "held": held, "claims": [claim(f) for f in funders], "failures": [],
                 "stats": {"seconds": 1}, "sources": ["tool:public_research"] if searched else []}
     results = {
-        "ask-v2-quick": {"thin": out("Axis [funder:1] [funder:1]", ["Axis"]),
-                         "rich": out("[funder:1] [funder:2] [funder:3] [funder:4]", ["A", "B", "C", "D"]),
-                         "exact": out("", [], intent="exact")},
-        "ask-v2-research": {"thin": out("", ["Axis", "Example Foundation", "Other Trust"], searched=True),
-                            "rich": out("", ["A", "B", "C", "D"]),
-                            "exact": out("", ["New"], searched=True, intent="exact")},
+        "ask-v2-quick": {"thin": out(1, ["Axis"]), "rich": out(4, ["A", "B", "C", "D"]),
+                         "unknown": out(None, []), "exact": out(0, [], intent="exact")},
+        "ask-v2-research": {"thin": out(1, ["Axis", "Example Foundation", "Other Trust"], searched=True),
+                            "rich": out(4, ["A", "B", "C", "D"]), "unknown": out(None, ["New"], searched=True),
+                            "exact": out(0, ["New"], searched=True, intent="exact")},
     }
     s = summarize(results)
     assert s["ask-v2-research"]["by_held"] == {

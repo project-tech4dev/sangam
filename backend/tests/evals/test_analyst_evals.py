@@ -76,6 +76,7 @@ def _make_task(arm: str, settings: Settings, users: dict):
         return {
             **verdict,
             "intent": case.get("intent", "discover"),
+            "held": case.get("held"),
             "answer": run.answer,
             "claims": [c.model_dump() for c in claims],
             "sources": sorted({e.source for e in run.evidence}),

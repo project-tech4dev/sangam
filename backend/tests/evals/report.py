@@ -24,8 +24,7 @@ SEARCH_USD = 0.01
 CACHE_WRITE = 1.25
 MUST_NOT = ("will fund", "guaranteed")
 DIMENSIONS = ("correctness", "groundedness", "completeness", "relevance", "usefulness")
-HELD = re.compile(r"\[funder:(\d+)\]")
-# Buckets of how many Sangam funders the quick arm cited, to tune rule 23's "fewer than 3".
+# Buckets of how many Sangam funders share a case's place or theme, to tune rule 23's "fewer than 3".
 HELD_BUCKETS = ((0, 0), (1, 1), (2, 2), (3, 3), (4, 5), (6, 10_000))
 
 
@@ -83,16 +82,16 @@ def summarize(results: dict[str, dict[str, dict[str, Any]]]) -> dict[str, dict[s
 
 
 def research_by_held(results: dict[str, dict[str, dict[str, Any]]]) -> dict[str, dict[str, int]] | None:
-    """Discovery questions bucketed by the Sangam funders the quick arm cited: searches run, and new leads found."""
+    """Discovery questions bucketed by the case's Sangam funder count (`held`): searches run, and new leads found."""
     quick, research = results.get("ask-v2-quick"), results.get("ask-v2-research")
     if not quick or not research:
         return None
     by: dict[str, dict[str, int]] = {}
     for case, out in research.items():
         before = quick.get(case, {})
-        if out.get("intent") != "discover" or "claims" not in out or "claims" not in before:
+        held = out.get("held")
+        if out.get("intent") != "discover" or held is None or "claims" not in out or "claims" not in before:
             continue
-        held = len(set(HELD.findall(before.get("answer", ""))))
         low, high = next(b for b in HELD_BUCKETS if b[0] <= held <= b[1])
         row = by.setdefault(f"{low}" if low == high else f"{low}-{high}" if high < 10_000 else f"{low}+",
                             {"questions": 0, "searched": 0, "gained": 0, "new_leads": 0})
@@ -125,7 +124,7 @@ def lines(summary: dict[str, dict[str, Any]]) -> list[str]:
         for intent, means in row.get("by_intent", {}).items():
             out.append(f"  {intent:<6} " + " ".join(f"{means.get(c, '-'):>12}" for c in rubric))
     if by := summary.get("ask-v2-research", {}).get("by_held"):
-        out.append("discovery questions by Sangam funders held (quick arm's citations): questions searched gained new")
+        out.append("discovery questions by Sangam funders sharing the place or theme: questions searched gained new")
         for held, row in by.items():
             out.append(f"  held {held:<5} {row['questions']:>9} {row['searched']:>8} {row['gained']:>6} "
                        f"{row['new_leads']:>4}")
