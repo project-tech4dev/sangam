@@ -48,13 +48,14 @@ async def test_a_funder_sangam_holds_is_found_by_its_name(db):
     assert await quick_scan.held_funder(_PoolOf(db), f"Nothing Like It {tag()}") is None
 
 
-async def test_a_failed_search_counts_but_is_not_reused_and_a_retry_replaces_it(db):
+async def test_every_failed_search_counts_and_none_is_reused(db):
     await db.execute("SELECT 1")
     pool, slug = _PoolOf(db), f"zz-qs-{tag()}"
     before = await quick_scan.scans_today(pool, scan.QUICK_SCANS)
-    assert await quick_scan.save_brief(pool, _brief("Zz", "not_found", scan.QUICK_SCAN_FAILED), slug, None)
-    assert await quick_scan.scans_today(pool, scan.QUICK_SCANS) == before + 1
+    for n in (1, 2):
+        assert await quick_scan.save_brief(pool, _brief("Zz", "not_found", scan.QUICK_SCAN_FAILED), f"{slug}-failed-{n}", None)
+    assert await quick_scan.scans_today(pool, scan.QUICK_SCANS) == before + 2
     assert await quick_scan.recent_brief(pool, [slug], scan.QUICK_SCAN) is None
     assert await quick_scan.save_brief(pool, _brief("Zz"), slug, None)
-    assert await quick_scan.scans_today(pool, scan.QUICK_SCANS) == before + 1
+    assert await quick_scan.scans_today(pool, scan.QUICK_SCANS) == before + 3
     assert (await quick_scan.recent_brief(pool, [slug], scan.QUICK_SCAN))["status"] == "partial"

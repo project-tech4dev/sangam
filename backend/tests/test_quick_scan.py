@@ -301,8 +301,8 @@ class TestTool:
 
         monkeypatch.setattr(scan, "search", slow)
         out = await _run()
-        assert "did not finish" in out and calls.saved == [("example-foundation", "not_found")]
-        assert calls.reasons == [scan.QUICK_SCAN_FAILED]
+        assert "did not finish" in out and calls.reasons == [scan.QUICK_SCAN_FAILED]
+        assert calls.saved[0][0].startswith("example-foundation-failed-") and calls.saved[0][1] == "not_found"
 
     async def test_a_search_that_fails_still_counts_toward_the_cap(self, monkeypatch):
         calls = _tool_env(monkeypatch)
@@ -312,8 +312,10 @@ class TestTool:
 
         monkeypatch.setattr(scan, "search", broken)
         out = await _run()
-        assert "tavily down" in out and calls.saved == [("example-foundation", "not_found")]
-        assert calls.reasons == [scan.QUICK_SCAN_FAILED]
+        assert "tavily down" in out and calls.reasons == [scan.QUICK_SCAN_FAILED]
+        assert calls.saved[0][0].startswith("example-foundation-failed-")
+        await _run()
+        assert len({slug for slug, _ in calls.saved}) == 2
 
     async def test_a_scan_is_kept_under_the_typed_name_so_a_repeat_finds_it(self, monkeypatch):
         calls = _tool_env(monkeypatch, read=_scan(canonical_name="Example Foundation Trust"))

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import uuid
 from collections import Counter
 from typing import Any
 
@@ -178,11 +179,12 @@ NO_ROW = re.compile(r" ?\[(?:funder|activity):0\]")
 
 
 async def _keep_attempt(pool: Any, funder_name: str, user: Any, research: Any = None, failed: bool = False) -> None:
-    """Every search leaves a row, saved under the typed name so a repeat finds it; a failed one is not reused."""
+    """Every search leaves a row under the typed name so a repeat finds it; a failed one gets a slug of its own."""
     reason = scan.QUICK_SCAN_FAILED if failed else scan.QUICK_SCAN
     research = research or scan.brief(funder_name, None, [], [], status="not_found", reason=reason)
     if research:
-        await quick_scan.save_brief(pool, research, scan.slug(funder_name), user)
+        key = f"{scan.slug(funder_name)}-failed-{uuid.uuid4().hex[:8]}" if failed else scan.slug(funder_name)
+        await quick_scan.save_brief(pool, research, key, user)
 
 
 async def _search_and_read(name: str, settings: Any) -> tuple[list[dict[str, Any]], scan.Scan | None]:
