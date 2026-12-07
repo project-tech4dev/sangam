@@ -291,7 +291,7 @@ class TestTool:
         out = await _run("Example")
         assert says in out and calls.saved == [("example", status)]
 
-    async def test_a_scan_that_runs_long_stops_and_saves_nothing(self, monkeypatch):
+    async def test_a_scan_that_runs_long_still_counts_toward_the_cap(self, monkeypatch):
         calls = _tool_env(monkeypatch)
         monkeypatch.setattr(scan, "SCAN_SECONDS", 0.01)
 
@@ -300,7 +300,27 @@ class TestTool:
 
         monkeypatch.setattr(scan, "search", slow)
         out = await _run()
-        assert "did not finish" in out and not calls.saved
+        assert "did not finish" in out and calls.saved == [("example-foundation", "not_found")]
+
+    async def test_a_search_that_fails_still_counts_toward_the_cap(self, monkeypatch):
+        calls = _tool_env(monkeypatch)
+
+        async def broken(name, key):
+            raise RuntimeError("tavily down")
+
+        monkeypatch.setattr(scan, "search", broken)
+        out = await _run()
+        assert "tavily down" in out and calls.saved == [("example-foundation", "not_found")]
+
+    async def test_a_scan_is_kept_under_the_typed_name_so_a_repeat_finds_it(self, monkeypatch):
+        calls = _tool_env(monkeypatch, read=_scan(canonical_name="Example Foundation Trust"))
+        await _run("Example CSR")
+        assert calls.saved == [("example-csr", "partial")]
+
+    async def test_a_name_with_no_latin_letters_is_refused(self, monkeypatch):
+        calls = _tool_env(monkeypatch)
+        out = await _run("टाटा ट्रस्ट")
+        assert "refused" in out and calls.searched == 0 and not calls.saved
 
     async def test_no_placeholder_id_reaches_ask(self, monkeypatch):
         _tool_env(monkeypatch, read=_scan(annual_giving={

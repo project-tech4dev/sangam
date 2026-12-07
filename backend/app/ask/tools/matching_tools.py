@@ -177,6 +177,13 @@ async def compare_fit(org_id: int, funder_ids: list[int] | None = None) -> str:
 NO_ROW = re.compile(r" ?\[(?:funder|activity):0\]")
 
 
+async def _keep_attempt(pool: Any, funder_name: str, user: Any, research: Any = None) -> None:
+    """Every search leaves a row, saved under the typed name so a repeat finds it; a bare one when no brief built."""
+    research = research or scan.brief(funder_name, None, [], [], status="not_found")
+    if research:
+        await quick_scan.save_brief(pool, research, scan.slug(funder_name), user)
+
+
 async def _search_and_read(name: str, settings: Any) -> tuple[list[dict[str, Any]], scan.Scan | None]:
     results = await scan.search(name, settings.tavily_api_key)
     return results, (await scan.read(resolve_model(settings.utility_model), name, results) if results else None)
@@ -220,8 +227,8 @@ async def quick_scan_funder(funder_name: str, org_id: int) -> str:
             return f"quick_scan_funder failed: no organisation with id {org_id}"
         prior = await quick_scan.recent_brief(pool, [scan.slug(funder_name)], scan.QUICK_SCAN)
         if prior and prior["status"] not in ("complete", "partial"):
-            return (f"quick_scan_funder: a quick scan of {funder_name!r} today found no usable facts. "
-                    "Ask the user for the funder's full name.")
+            return (f"quick_scan_funder: a quick scan of {funder_name!r} today found no usable facts or did "
+                    "not finish. Ask the user for the funder's full name, or try again tomorrow.")
         if prior:
             found, name = prior["findings"] or [], prior["canonical_name"] or prior["entity_name"]
             origin = f"a research brief saved on {prior['researched_on']:%d %b %Y}, reused with no new search"
@@ -233,21 +240,23 @@ async def quick_scan_funder(funder_name: str, org_id: int) -> str:
             try:
                 results, read = await asyncio.wait_for(_search_and_read(funder_name, settings), scan.SCAN_SECONDS)
             except TimeoutError:
+                await _keep_attempt(pool, funder_name, user)
                 return (f"quick_scan_funder: the quick scan of {funder_name!r} did not finish in "
-                        f"{scan.SCAN_SECONDS} s. Say so; the user may try again.")
+                        f"{scan.SCAN_SECONDS} s. Say so; it counts toward today's cap, so try again tomorrow.")
+            except Exception:
+                await _keep_attempt(pool, funder_name, user)
+                raise
             urls = [r["url"] for r in results]
             found = scan.findings(funder_name, read, set(urls)) if read and read.is_this_funder else []
             if not found:
                 status = "wrong_entity" if read and not read.is_this_funder else "not_found"
-                if missed := scan.brief(funder_name, read, [], urls, status=status):
-                    await quick_scan.save_brief(pool, missed, scan.slug(funder_name), user)
+                await _keep_attempt(pool, funder_name, user, scan.brief(funder_name, read, [], urls, status=status))
                 if status == "wrong_entity":
                     return (f"quick_scan_funder: the pages found are about a different organisation, not "
                             f"{funder_name!r}. Ask the user for the funder's full name.")
                 return f"quick_scan_funder: a web search for {funder_name!r} found none of the facts a fit needs."
             name = read.canonical_name or funder_name
-            if research := scan.brief(funder_name, read, found, urls):
-                await quick_scan.save_brief(pool, research, scan.slug(name), user)
+            await _keep_attempt(pool, funder_name, user, scan.brief(funder_name, read, found, urls))
             origin = "two web searches today, not yet checked by a person"
         tax = await matching.taxonomy(pool, timeout_ms=settings.sql_timeout_ms)
         funder, unplaced = scan.profile(name, found, tax, places)

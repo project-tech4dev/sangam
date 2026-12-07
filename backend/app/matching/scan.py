@@ -98,6 +98,8 @@ def name_problem(name: str) -> str | None:
         return f"a funder name is at most {MAX_NAME} characters"
     if any(mark in name.lower() for mark in REFUSED_IN_NAME):
         return "give the funder's name, not a web address or an email"
+    if not slug(name):
+        return "the funder's name needs letters a-z or digits; spell it in English"
     return None
 
 

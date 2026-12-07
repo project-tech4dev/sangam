@@ -30,6 +30,7 @@ IST = ZoneInfo("Asia/Kolkata")  # the people asking are in India
 CAVEAT_PREFIX = "\u26a0\ufe0f"
 # compare_fit's refusal for a caller who may not run a match (matching_tools.py); a test holds the two together.
 COMPARE_FIT_REFUSED = "compare_fit refused: running a match"
+QUICK_SCAN_REFUSED = "quick_scan_funder refused: a fit for organisation"  # the same caller refusal
 DATA_TOOLS = {"db_query", "db_profile_column", "search_graph", "compare_fit", "quick_scan_funder"}
 NO_DATA = ("The knowledge graph is not available", "No graph facts found")  # search_graph's empty replies
 LARGE_RESULTS = "/large_tool_results/"  # where FilesystemMiddleware moves a result too big to keep inline
@@ -111,7 +112,7 @@ def _evidence(message: ToolMessage, turn: Turn) -> str | None:
     name, content = message.name, message.content
     if name not in DATA_TOOLS and not (name == "read_file" and message.tool_call_id in turn.paged):
         return None
-    if content.startswith(COMPARE_FIT_REFUSED):
+    if content.startswith((COMPARE_FIT_REFUSED, QUICK_SCAN_REFUSED)):
         turn.refused = True
     sql = f"\nSQL: {chr(10).join(executed_sql(message)) or '(not recorded)'}" if name == "db_query" else ""
     if content.startswith((f"{name} failed", f"{name} rejected", f"{name} refused", *NO_DATA)):
