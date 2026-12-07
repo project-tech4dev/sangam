@@ -293,6 +293,7 @@ def free_questions_spent(limit: int) -> str:
 
 
 MAX_MEMORY_TEXT = 500
+REMEMBER_KINDS = ("org_profile", "funder_status", "preference")  # remember's own; a test keeps tracing in step
 
 
 def _card_decision(d) -> bool:
@@ -306,8 +307,8 @@ def _card_decision(d) -> bool:
         return False
     args = edited.get("args")
     return (set(edited) == {"name", "args"} and edited["name"] == "remember" and isinstance(args, dict)
-            and set(args) <= {"kind", "text", "org_id"} and isinstance(args.get("text"), str) and len(args["text"]) <= MAX_MEMORY_TEXT
-            and isinstance(args.get("kind", ""), str) and len(args.get("kind", "")) <= 40
+            and set(args) <= {"kind", "text", "org_id"} and isinstance(args.get("text"), str)
+            and len(args["text"]) <= MAX_MEMORY_TEXT and args.get("kind") in REMEMBER_KINDS
             and (args.get("org_id") is None or type(args["org_id"]) is int))
 
 
