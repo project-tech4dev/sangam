@@ -339,7 +339,7 @@ async def quick_scan_funder(
         key = scan.slug(funder_name)
         prior = await quick_scan.recent_brief(pool, [key], scan.QUICK_SCAN)
         if prior and prior["status"] not in ("complete", "partial"):
-            if prior["canonical_name"] and (held := await quick_scan.held_funder(
+            if prior["status"] == "not_found" and prior["canonical_name"] and (held := await quick_scan.held_funder(
                     pool, prior["canonical_name"], prior["website"])):
                 return _held_reply("quick_scan_funder", funder_name, held, f"funder:{held['id']}", how_funder(held))
             return (f"quick_scan_funder: a quick scan of {funder_name!r} today found no usable facts. "
@@ -440,7 +440,7 @@ async def quick_scan_org(org_name: str) -> str:
         key = scan.slug(org_name)
         prior = await quick_scan.recent_brief(pool, [key], scan_org.QUICK_SCAN_ORG, kind="org")
         if prior and prior["status"] not in ("complete", "partial"):
-            if prior["canonical_name"] and (held := await quick_scan.held_org(
+            if prior["status"] == "not_found" and prior["canonical_name"] and (held := await quick_scan.held_org(
                     pool, prior["canonical_name"], prior["website"])):
                 return _held_reply("quick_scan_org", org_name, held, f"org:{held['id']}", f"compare_fit(org_id={held['id']})")
             return (f"quick_scan_org: a quick scan of {org_name!r} today found nothing usable. Ask the user "

@@ -155,6 +155,12 @@ class TestOrgTool:
         out = await _run_org("ET")
         assert "compare_fit(org_id=4)" in out and calls.searched == 0
 
+    async def test_a_repeat_after_a_wrong_entity_read_never_points_at_the_other_organisation(self, monkeypatch):
+        _org_env(monkeypatch, held_after={"id": 4, "name": "Other Trust", "method": "name"},
+                 prior={"status": "wrong_entity", "canonical_name": "Other Trust", "website": None})
+        out = await _run_org("ET")
+        assert "[org:4]" not in out
+
     async def test_the_brief_is_filed_under_the_name_typed_so_a_repeat_finds_it(self, monkeypatch):
         calls = _org_env(monkeypatch, read=_org_scan(canonical_name="Example Charitable Trust"))
         await _run_org("Example Trust")

@@ -317,6 +317,12 @@ class TestTool:
         out = await _run("EF")
         assert "compare_fit(9, [7])" in out and calls.searched == 0
 
+    async def test_a_repeat_after_a_wrong_entity_read_never_points_at_the_other_funder(self, monkeypatch):
+        _tool_env(monkeypatch, held_after={"id": 7, "name": "Other Foundation", "method": "name"},
+                  prior={"status": "wrong_entity", "canonical_name": "Other Foundation", "website": None})
+        out = await _run("EF")
+        assert "[funder:7]" not in out and "found no usable facts" in out
+
     async def test_a_name_in_another_script_is_keyed_by_a_hash_not_an_empty_slug(self, monkeypatch):
         calls = _tool_env(monkeypatch)
         await _run("अज़ीम प्रेमजी फाउंडेशन")
@@ -363,6 +369,10 @@ class TestSlug:
     def test_a_plain_name_keeps_its_slug_and_the_same_name_the_same_hash(self):
         assert scan.slug("Azim Premji Foundation") == "azim-premji-foundation"
         assert scan.slug("टाटा ट्रस्ट") == scan.slug("  टाटा   ट्रस्ट ") != scan.slug("अज़ीम प्रेमजी")
+
+    def test_a_name_mixing_scripts_is_hashed_so_it_does_not_share_a_slug_with_another(self):
+        a, b = scan.slug("आशा Trust"), scan.slug("प्रथम Trust")
+        assert a.startswith("scan-") and b.startswith("scan-") and a != b
 
     def test_a_name_too_long_to_keep_whole_is_hashed_not_cut(self):
         a, b = "Foundation " * 9 + "North", "Foundation " * 9 + "South"

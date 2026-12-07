@@ -88,9 +88,9 @@ class Scan(BaseModel):
 
 
 def slug(name: str) -> str:
-    """The key Scout files a brief under; a name with no a-z0-9, or too long to keep whole, gets a hash instead."""
+    """The key Scout files a brief under; a name slugify would drop letters from, or too long to keep, gets a hash."""
     key = slugify(name)
-    if key and len(key) < SLUG_MAX:
+    if key and len(key) < SLUG_MAX and not any(c.isalnum() and not c.isascii() for c in name):
         return key
     return "scan-" + hashlib.sha1(" ".join(name.casefold().split()).encode()).hexdigest()[:16]
 
