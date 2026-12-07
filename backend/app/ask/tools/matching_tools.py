@@ -120,8 +120,10 @@ def render_described(result: dict, read_as: str, *, shortlist: bool) -> str:
         f"read as: {read_as}",
         ("no score or tier: what was described is not a record, so each criterion gives its status only; "
          "relationship and credential checks were not asked"),
-        f"share a place or a theme: {len(matches)}",
+        f"share a place or a theme: {sum(m['score'] is not None for m in matches)}",
     ]
+    if nothing := [m for m in matches if m["score"] is None]:
+        lines.append(f"named, sharing no place or theme: {len(nothing)}")
     full = matches[:FULL_DETAIL_MAX] if shortlist else matches
     for n, entry in enumerate(full, 1):
         kind = f" · {entry['funder_type']}" if entry["funder_type"] else ""
