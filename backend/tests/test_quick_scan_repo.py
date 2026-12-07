@@ -32,9 +32,10 @@ async def test_every_search_is_claimed_before_it_runs_and_a_failed_one_is_found_
     pool, reason = _PoolOf(db), f"{scan.QUICK_SCAN} {tag()}"
     found, missed, lost = f"zz-qs-{tag()}", f"zz-qs-{tag()}", f"zz-qs-{tag()}"
     ids = [await quick_scan.claim(pool, "Zz", "funder", slug, reason, None) for slug in (found, missed, lost)]
-    assert all(ids) and await quick_scan.claim(pool, "Zz", "funder", found, reason, None) is None
+    assert all(ids)
     await quick_scan.finish(pool, ids[0], _brief("Zz", reason=reason))
     await quick_scan.finish(pool, ids[1], _brief("Zz", "wrong_entity", reason))
+    assert await quick_scan.claim(pool, "Zz", "funder", found, reason, None) is None  # a finished scan is not retaken
     assert await quick_scan.scans_today(pool, [reason]) == 3  # the search that never finished counts too
     assert (await quick_scan.recent_brief(pool, [missed], reason))["status"] == "wrong_entity"
     await db.execute("UPDATE entity_research SET researched_on = current_date - 1 WHERE slug = ANY(%s)",
