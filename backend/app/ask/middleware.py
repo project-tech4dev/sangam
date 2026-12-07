@@ -12,6 +12,7 @@ from langchain.agents.middleware import (
     before_model,
     hook_config,
 )
+from langchain_core.exceptions import ContextOverflowError
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
 from app.ask.audit import audit_turn
@@ -236,6 +237,24 @@ def _without_web(message: SystemMessage | None) -> SystemMessage | None:
                           else b for b in message.content])
 
 
+WEB_BLOCKS = {"server_tool_use", "web_search_tool_result", "web_fetch_tool_result"}
+
+
+def _answered_without_web_blocks(messages: list[BaseMessage]) -> list[BaseMessage]:
+    """Earlier questions' fetched pages and results: the edits clear ToolMessages only, so these would be resent."""
+    last = next((i for i in range(len(messages) - 1, -1, -1) if isinstance(messages[i], HumanMessage)), 0)
+    out: list[BaseMessage] = []
+    for i, m in enumerate(messages):
+        if i >= last or not isinstance(m, AIMessage) or not isinstance(m.content, list):
+            out.append(m)
+            continue
+        kept = [{k: v for k, v in b.items() if k != "citations"} if isinstance(b, dict) else b
+                for b in m.content if not (isinstance(b, dict) and b.get("type") in WEB_BLOCKS)]
+        if kept or m.tool_calls:
+            out.append(m.model_copy(update={"content": kept}))
+    return out
+
+
 def _web_used(messages: list[BaseMessage]) -> Counter:
     return Counter(b.get("name") for m in _this_turn(messages) if isinstance(m, AIMessage) and isinstance(m.content, list)
                    for b in m.content if isinstance(b, dict) and b.get("type") == "server_tool_use")
@@ -246,6 +265,7 @@ class NativeWeb(AgentMiddleware):
 
     def _request(self, request):
         caller = agent_caller.get()
+        request = request.override(messages=_answered_without_web_blocks(request.messages))
         if not (caller and caller[0] == "authenticated"):
             # A signed-out caller's question costs the same, and the prompt must not promise a search.
             return request.override(tools=[t for t in request.tools if not isinstance(t, dict)],
@@ -257,11 +277,27 @@ class NativeWeb(AgentMiddleware):
             {**t, "max_uses": max(t["max_uses"] - used[t["name"]], 1)} if isinstance(t, dict) and "max_uses" in t
             else t for t in request.tools])
 
+    @staticmethod
+    def _without_fetch(request):
+        return request.override(tools=[t for t in request.tools
+                                       if not (isinstance(t, dict) and t.get("name") == "web_fetch")])
+
     def wrap_model_call(self, request, handler):
-        return handler(self._request(request))
+        request = self._request(request)
+        try:
+            return handler(request)
+        except ContextOverflowError:
+            # A fetched PDF can come back whole, past the context: ask again with search alone, as the brief does.
+            logger.warning("Ask's web_fetch overflowed the context; asking again without fetch")
+            return handler(self._without_fetch(request))
 
     async def awrap_model_call(self, request, handler):
-        return await handler(self._request(request))
+        request = self._request(request)
+        try:
+            return await handler(request)
+        except ContextOverflowError:
+            logger.warning("Ask's web_fetch overflowed the context; asking again without fetch")
+            return await handler(self._without_fetch(request))
 
     @hook_config(can_jump_to=["model", "end"])
     def after_model(self, state, runtime):

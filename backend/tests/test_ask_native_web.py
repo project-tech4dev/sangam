@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 import pytest
+from langchain_core.exceptions import ContextOverflowError
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
@@ -33,6 +34,14 @@ class TestTheSetting:
         compat = NATIVE.model_copy(update={"model": "compat:some-open-model"})
         assert not compat.ask_web_enabled and NO_WEB in render_prompt(compat)
 
+    def test_a_spare_tier_off_anthropic_runs_without_it(self):
+        spare = NATIVE.model_copy(update={"research_model": "openai:gpt-5"})
+        assert not spare.ask_web_enabled and NO_WEB in render_prompt(spare)
+
+    @pytest.mark.parametrize("raw", ["OFF", " Off ", "off"])
+    def test_off_in_any_case_is_off(self, raw):
+        assert get_settings().__class__(ask_web=raw).ask_web == "off"
+
     @pytest.mark.parametrize(("settings", "has_web"), [(NATIVE, True), (OFF, False)])
     def test_the_middleware_follows_the_setting(self, settings, has_web, monkeypatch):
         seen = {}
@@ -47,11 +56,14 @@ class TestTheSetting:
         assert fetch["max_uses"] and fetch["max_content_tokens"]
 
 
-def _request(messages=(), system="rules\n\n23. The web. You have web_search and web_fetch.\n\n24. More."):
-    request = SimpleNamespace(tools=["db_query", *NATIVE_WEB], messages=list(messages),
-                              system_message=SystemMessage(system))
-    request.override = lambda **kw: SimpleNamespace(**{**vars(request), **kw})
+def _with_override(request):
+    request.override = lambda **kw: _with_override(SimpleNamespace(**{**vars(request), **kw}))
     return request
+
+
+def _request(messages=(), system="rules\n\n23. The web. You have web_search and web_fetch.\n\n24. More."):
+    return _with_override(SimpleNamespace(tools=["db_query", *NATIVE_WEB], messages=list(messages),
+                                          system_message=SystemMessage(system)))
 
 
 def _as(role, request):
@@ -115,6 +127,68 @@ class TestOneQuestionsBudget:
     def test_the_declared_tools_are_not_changed(self):
         _as("authenticated", _request([HumanMessage("q"), SEARCHED]))
         assert NATIVE_WEB[0]["max_uses"] == 8
+
+
+class TestAnsweredQuestionsDropTheirWebBlocks:
+    FETCHED = AIMessage([{"type": "text", "text": "Let me look."}, *SEARCHED.content,
+                         {"type": "text", "text": "Found it.", "citations": [{"url": "u"}]}])
+
+    def _sent(self, messages):
+        return _as("authenticated", _request(messages)).messages
+
+    def test_an_earlier_questions_blocks_and_citations_go(self):
+        sent = self._sent([HumanMessage("old"), self.FETCHED, HumanMessage("q")])
+        assert sent[1].content == [{"type": "text", "text": "Let me look."}, {"type": "text", "text": "Found it."}]
+
+    def test_this_questions_blocks_stay(self):
+        messages = [HumanMessage("q"), SEARCHED]
+        assert self._sent(messages) == messages
+
+    def test_a_message_of_nothing_else_is_dropped_unless_it_calls_a_tool(self):
+        call = AIMessage(SEARCHED.content, tool_calls=[{"name": "db_query", "args": {}, "id": "c1"}])
+        sent = self._sent([HumanMessage("old"), SEARCHED, call, HumanMessage("q")])
+        assert [m.content for m in sent[1:-1]] == [[]]
+
+    def test_the_stored_messages_are_not_changed(self):
+        self._sent([HumanMessage("old"), self.FETCHED, HumanMessage("q")])
+        assert len(self.FETCHED.content) == 4
+
+
+class TestAHugeFetch:
+    def _ask(self, tools):
+        calls = []
+
+        def handler(request):
+            calls.append([t["name"] for t in request.tools if isinstance(t, dict)])
+            if len(calls) == 1:
+                raise ContextOverflowError("prompt is too long")
+            return "answered"
+
+        token = agent_caller.set(("authenticated", "{}"))
+        try:
+            return mw.NativeWeb().wrap_model_call(_request(), handler), calls
+        finally:
+            agent_caller.reset(token)
+
+    def test_an_overflow_is_asked_again_without_fetch(self):
+        got, calls = self._ask(NATIVE_WEB)
+        assert got == "answered" and calls == [["web_search", "web_fetch"], ["web_search"]]
+
+    async def test_the_async_path_does_too(self):
+        calls = []
+
+        async def handler(request):
+            calls.append([t["name"] for t in request.tools if isinstance(t, dict)])
+            if len(calls) == 1:
+                raise ContextOverflowError("prompt is too long")
+            return "answered"
+
+        token = agent_caller.set(("authenticated", "{}"))
+        try:
+            assert await mw.NativeWeb().awrap_model_call(_request(), handler) == "answered"
+        finally:
+            agent_caller.reset(token)
+        assert calls[1] == ["web_search"]
 
 
 class TestAfterTheModel:

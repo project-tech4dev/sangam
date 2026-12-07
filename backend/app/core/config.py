@@ -179,6 +179,11 @@ class Settings(BaseSettings):
             return cls.model_fields[info.field_name].default
         return v
 
+    @field_validator("ask_web", mode="before")
+    @classmethod
+    def _ask_web_any_case(cls, v: object) -> object:
+        return v.strip().lower() if isinstance(v, str) else v
+
     @field_validator("sql_audit_model", mode="after")
     @classmethod
     def _off_disables_the_audit(cls, v: str) -> str:
@@ -236,8 +241,8 @@ class Settings(BaseSettings):
 
     @property
     def ask_web_enabled(self) -> bool:
-        """Anthropic's web tools exist only on its own API, so a compat: model runs Ask without them."""
-        return self.ask_web == "native" and self.model.startswith("anthropic:")
+        """Anthropic's web tools exist only on its own API: a compat: model, or a spare tier off it, runs Ask without them."""
+        return self.ask_web == "native" and all(m.startswith("anthropic:") for m in (self.model, self.research_model))
 
     @property
     def graph_enabled(self) -> bool:
