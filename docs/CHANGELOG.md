@@ -78,6 +78,7 @@ Which PR brought each remaining migration: `0011`–`0019` #58 · `0020` #61 · 
 - 2026-11-20 · #467 · Every Ask citation chip says its record's name: `/api/orgs`, `/api/scores` and `/api/partner-lines` take `?ids=` (up to 100), and the workspace looks up the cited rows its page did not load (it holds 500 of 1,925 orgs); the chip no longer turns into "source" beside a written name (#466).
 - 2026-11-20 · (unmerged) · #453 · Ask clears the tool results of questions already answered before each new one (answers, SQL and `compare_fit` stay); on the two 19 Nov chats the history sent with a question's first call fell by about half (30.3k → 16.4k tokens at question 10, 36.0k → 21.3k at 15).
 - 2026-12-01 · (unmerged) · Ask reads `us_foundations` (catalog entry, two defects: no grants or amounts in it, and absence is not proof), and `funder_activity` gains a defect: an `iati_d_portal` line is a whole project's total, and a loan is not a grant.
+- 2026-12-08 · (unmerged) · `ASK_WEB=native`, off by default: Ask uses Anthropic's own web search and fetch instead of `public_research`, chooses when to search, and loses both when signed out. On the five research questions it matched Claude + web on three at $0.29 a question.
 
 ## Knowledge graph
 
@@ -350,6 +351,7 @@ Plans that shipped in part, and what is left. Check here before assuming a plan 
 | `features-plans/access/auth-plan.md` | Phase 1 (#74, #92, #97) | Phase 2 (email-domain matching, join requests). Ask's SQL and Import still run on the owner pool (branch `fix/ask-sql-runs-as-caller`, unmerged). |
 | `features-plans/roadmap/2026-10-04-ui-roadmap.md` | D1 (#98), B1 (#92) | A4–A10, R1–R6. |
 | #503, funder pool worker | queue, loader, worker (unmerged) | An admin screen for the settings and status (SQL until then); Celery is #504. |
+| `2026-12-04-ask-research-analyst.md` | (unmerged) `ASK_WEB=native` | Searches are not in Langfuse and show no step in the chat; a refusal leaves an empty answer; Assam and KABIL need a rerun without the injection probe's rows. |
 
 Plan docs whose status line is out of date (the work did ship): `2026-09-30-supabase-storage.md` (#61),
 `2026-10-10-import-for-every-role.md` (#136–#139), and the "Draft v1" docs for #120, #125, #127, #130.

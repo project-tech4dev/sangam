@@ -335,7 +335,10 @@ Tavily searches on the name only, run at once and read in one `UTILITY_MODEL` ca
 counts only from the funder's own site or a page that is not a directory or the press, and a scanned funder with no
 place found is unknown on geography, not 0. `public_research` (`app/matching/research.py`) sends only Sangam's labels and
 place names for the ids it is given, keeps a lead only when its sentence names the funder and is on the page it cites,
-and saves at most five leads Sangam lacks as briefs under the same cap. Sangam Import's `search_public_sources`
+and saves at most five leads Sangam lacks as briefs under the same cap. `ASK_WEB=native` (experimental, off by default) swaps
+`public_research` for Anthropic's own `web_search` and `web_fetch`, which run inside the model call: Ask picks its own queries
+and pages, fetch opens only a URL the person gave or a search returned (`url_not_in_prior_context`), signed-out callers get
+neither (`NativeWeb`), and rule 23 comes from `app/ask/web.md`. Sangam Import's `search_public_sources`
 (`research_tools.make_web_search`) and the news pipeline call Tavily too, so `tavily_api_key` matters.
 
 **The SQL tools let the model write its own SELECT, behind four layers.** Full design in

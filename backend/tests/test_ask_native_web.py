@@ -57,6 +57,19 @@ class TestSignedOut:
             agent_caller.reset(token)
         assert got == ["db_query", *NATIVE_WEB]
 
+    async def test_the_async_path_strips_them_too(self):
+        request, _ = self._request()
+        token = agent_caller.set(None)
+
+        async def handler(r):
+            return r.tools
+
+        try:
+            got = await mw.NativeWeb().awrap_model_call(request, handler)
+        finally:
+            agent_caller.reset(token)
+        assert got == ["db_query"]
+
 
 class TestPauseTurn:
     def _paused(self):
