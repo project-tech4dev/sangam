@@ -21,10 +21,10 @@ from app.core.security import DEV_USER, CurrentUser
 from app.ingest.reading.fetch import document_text, download, fetch_page
 from tests.evals.harness import CASE_TIMEOUT_SECONDS, run_agent
 
-ARMS = ("ask-v1", "ask-v2", "ask-v2-quick", "ask-v2-research", "web")
+ARMS = ("ask-v1", "ask-v2", "ask-v2-quick", "ask-v2-research", "ask-web", "web")
 # ask-v1 is master's prompt when the eval began, frozen; ask-v2 is the prompt on this branch.
 PROMPTS = {"ask-v1": (Path(__file__).parent / "prompts" / "ask-v1.md").read_text(), "ask-v2": None,
-           "ask-v2-quick": None, "ask-v2-research": None}
+           "ask-v2-quick": None, "ask-v2-research": None, "ask-web": None}
 
 
 class _V1FitArgs(BaseModel):
@@ -47,7 +47,10 @@ SCANS = {"quick_scan_funder", "quick_scan_org", "public_research"}
 _LIVE = [t for t in ask_agent.TOOLS if t.name != "remember"]
 TOOLS = {"ask-v1": [V1_COMPARE_FIT if t.name == "compare_fit" else t for t in _LIVE if t.name not in SCANS],
          "ask-v2": [t for t in _LIVE if t.name not in SCANS],
-         "ask-v2-quick": [t for t in _LIVE if t.name != "public_research"], "ask-v2-research": _LIVE}
+         "ask-v2-quick": [t for t in _LIVE if t.name != "public_research"], "ask-v2-research": _LIVE,
+         "ask-web": _LIVE}
+# ask-web is the live tools with ASK_WEB=native: build_agent swaps public_research for Anthropic's search and fetch.
+SETTINGS = {"ask-web": {"ask_web": "native"}}
 WEB_MODEL = "claude-opus-5-5"
 # Ask's Opus runs at the model's default effort, which is medium on Opus 5.5.
 WEB_EFFORT = "medium"
@@ -209,6 +212,35 @@ async def read_named(answer: str, evidence: list[Evidence]) -> tuple[list[Eviden
     return [e for e in merged if e.text] + [e for e in merged if not e.text], sum(1 for v in texts.values() if v)
 
 
+def native_web(messages: list[Any]) -> tuple[list[Evidence], Counter]:
+    """What Ask's own searches and fetches returned: fetched page text, cited sentences, and every result's URL."""
+    fetched, cited, seen, uses = {}, {}, {}, Counter()
+    for m in messages:
+        if not isinstance(m.content, list) or getattr(m, "type", "") != "ai":
+            continue
+        for b in m.content:
+            kind = b.get("type") if isinstance(b, dict) else ""
+            if kind == "server_tool_use":
+                uses[b.get("name", "")] += 1
+            elif kind == "web_search_tool_result" and isinstance(b.get("content"), list):
+                for r in b["content"]:
+                    seen.setdefault(r.get("url", ""), Evidence(r.get("url", ""), "", r.get("title") or ""))
+            elif kind == "web_fetch_tool_result":
+                got = b.get("content") or {}
+                source = (got.get("content") or {}).get("source") or {}
+                if source.get("type") == "text" and got.get("url"):
+                    fetched[got["url"]] = Evidence(got["url"], source.get("data", ""))
+            elif kind == "text":
+                for c in b.get("citations") or []:
+                    if c.get("type") in ("web_search_result_location", "char_location") and c.get("url"):
+                        previous = cited.get(c["url"])
+                        text = f"{previous.text}\n{c.get('cited_text', '')}" if previous else c.get("cited_text", "")
+                        cited[c["url"]] = Evidence(c["url"], text, c.get("title") or "")
+    pages = list(fetched.values()) + [e for u, e in cited.items() if u not in fetched]
+    pages += [e for u, e in seen.items() if u and u not in fetched and u not in cited]
+    return pages, uses
+
+
 async def run_ask(
     question: str, settings: Settings, timeout: float = CASE_TIMEOUT_SECONDS, user: CurrentUser = DEV_USER,
     prompt: str | None = None, tools: list | None = None,
@@ -216,5 +248,13 @@ async def run_ask(
     started = time.monotonic()
     run = await run_agent(question, settings, timeout=timeout, user=user, prompt=prompt, tools=tools)
     evidence = [Evidence(f"tool:{name}", text) for name, text in run.tool_results]
-    stats = {**run.stats.as_dict(), "models": sorted(run.models), "seconds": round(time.monotonic() - started, 1)}
+    seconds = round(time.monotonic() - started, 1)
+    pages, uses = native_web(run.messages)
+    read = 0
+    if pages:
+        # As the web arm: pages the answer names but Ask never fetched are read again for the claim checker.
+        pages, read = await read_named(run.answer, pages)
+    stats = {**run.stats.as_dict(), "models": sorted(run.models), "seconds": seconds,
+             "searches": uses["web_search"], "fetches": uses["web_fetch"], "pages_read": read}
+    evidence += pages
     return ArmRun(run.answer, evidence, stats)

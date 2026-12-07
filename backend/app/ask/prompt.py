@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from app.ask.tools.sql.catalog import TABLE_MAP
@@ -18,9 +19,19 @@ if not _INSTRUCTIONS_MD.strip():
     raise RuntimeError(f"agent instructions are empty: {_INSTRUCTIONS}")
 
 
+_WEB_RULE = (Path(__file__).parent / "web.md").read_text(encoding="utf-8").strip()
+_PUBLIC_RESEARCH_RULE = re.compile(r"^23\. Beyond the catalog\..*$", re.MULTILINE)
+
+
 def render_prompt(settings: Settings) -> str:
     """The prompt with the catalog's table list in it; .replace, not .format, as the file is full of braces."""
-    return _INSTRUCTIONS_MD.replace("{{TABLE_MAP}}", TABLE_MAP)
+    text = _INSTRUCTIONS_MD.replace("{{TABLE_MAP}}", TABLE_MAP)
+    if settings.ask_web == "native":
+        # With Anthropic's own search and fetch, Ask decides when to search; rule 23 is public_research's.
+        text, swapped = _PUBLIC_RESEARCH_RULE.subn(lambda _: _WEB_RULE, text)
+        if swapped != 1:
+            raise RuntimeError("rule 23 not found in instructions.md; web.md has nothing to replace")
+    return text
 
 
 # For tests and tooling; build_agent renders from the Settings it was given.

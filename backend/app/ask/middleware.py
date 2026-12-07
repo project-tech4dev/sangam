@@ -9,6 +9,7 @@ from langchain.agents.middleware import (
     AgentMiddleware,
     after_agent,
     before_model,
+    hook_config,
 )
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 
@@ -19,6 +20,7 @@ from app.ask.tools.sql.errors import (
     PROFILE_REJECTED_PREFIX,
     REJECTED_PREFIX,
 )
+from app.db.pool import agent_caller
 from app.integrations.tracing import score_answer
 
 logger = logging.getLogger(__name__)
@@ -150,7 +152,7 @@ def quick_scan_refusal(messages: list[BaseMessage], call: dict) -> str | None:
     if same and same[0]["id"] != call.get("id"):
         return f"{name} refused: it runs once per question. Answer from the result you have."
     arg = NAME_ARG.get(call.get("name", QUICK_SCAN))
-    read_the_web = any(isinstance(m, ToolMessage) and m.name in WEB_TOOLS for m in turn)
+    read_the_web = any(isinstance(m, ToolMessage) and m.name in WEB_TOOLS for m in turn) or read_web_natively(turn)
     if arg and read_the_web:
         asked = next((m for m in reversed(messages) if isinstance(m, HumanMessage)), None)
         name = _letters(str((call.get("args") or {}).get(arg, "")))
@@ -158,6 +160,15 @@ def quick_scan_refusal(messages: list[BaseMessage], call: dict) -> str | None:
             return (f"{call['name']} refused: after a web result, a scan runs only on a name the user typed. "
                     "Ask the user to name it.")
     return None
+
+
+# Anthropic's own search and fetch run inside the model call: their results are blocks of the AIMessage.
+NATIVE_RESULTS = {"web_search_tool_result", "web_fetch_tool_result"}
+
+
+def read_web_natively(messages: list[BaseMessage]) -> bool:
+    return any(isinstance(m, AIMessage) and isinstance(m.content, list) and any(
+        isinstance(b, dict) and b.get("type") in NATIVE_RESULTS for b in m.content) for m in messages)
 
 
 REFUSALS = {COMPARE_FIT: compare_fit_refusal, QUICK_SCAN: quick_scan_refusal, QUICK_SCAN_ORG: quick_scan_refusal,
@@ -209,3 +220,32 @@ def answer_audit(model_spec: str):
             logger.info("answer audit flagged: %s", verdict.caveat)
 
     return _audit
+
+
+# A long server-side search loop stops with pause_turn; Ask resumes it at most this many times per question.
+WEB_RESUMES = 3
+
+
+class NativeWeb(AgentMiddleware):
+    """Resumes a paused web search, and keeps the web tools from a signed-out caller, whose questions cost the same."""
+
+    def _signed_in(self, request):
+        caller = agent_caller.get()
+        if caller and caller[0] == "authenticated":
+            return request
+        return request.override(tools=[t for t in request.tools if not isinstance(t, dict)])
+
+    def wrap_model_call(self, request, handler):
+        return handler(self._signed_in(request))
+
+    async def awrap_model_call(self, request, handler):
+        return await handler(self._signed_in(request))
+
+    @hook_config(can_jump_to=["model"])
+    def after_model(self, state, runtime):
+        turn = _this_turn(state["messages"])
+        last = turn[-1] if turn else None
+        if not isinstance(last, AIMessage) or (last.response_metadata or {}).get("stop_reason") != "pause_turn":
+            return None
+        paused = sum(isinstance(m, AIMessage) and m.response_metadata.get("stop_reason") == "pause_turn" for m in turn)
+        return {"jump_to": "model"} if paused <= WEB_RESUMES else None

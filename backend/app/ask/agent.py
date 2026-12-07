@@ -17,7 +17,7 @@ from app.agentkit.harness import install as install_harness
 from app.agentkit.middleware import cheap_summarizer, clear_old_tool_results, fallback, tool_errors
 from app.agentkit.models import resolve_model
 from app.ask.memory import AskMemory
-from app.ask.middleware import CompareFitBudget, answer_audit, model_call_cap, sql_retry_limiter
+from app.ask.middleware import CompareFitBudget, NativeWeb, answer_audit, model_call_cap, sql_retry_limiter
 from app.ask.prompt import render_prompt
 from app.ask.tools.graph_tools import search_graph
 from app.ask.tools.matching_tools import compare_fit, quick_scan_funder, quick_scan_org
@@ -48,6 +48,13 @@ TOOLS = [
     quick_scan_org,
     public_research,
     remember,
+]
+# ASK_WEB=native swaps public_research for Anthropic's own search and fetch, which run inside the model call.
+# Fetch opens only a URL the user gave or a search or fetch returned, so Ask cannot write a row into a URL.
+# The basic versions, as Pitch's brief: the 20260209 ones filter in server code whose results LangChain drops (a 400).
+NATIVE_WEB = [
+    {"type": "web_search_20250305", "name": "web_search", "max_uses": 8},
+    {"type": "web_fetch_20250910", "name": "web_fetch", "max_uses": 5, "max_content_tokens": 15000},
 ]
 # The one write Ask has: the person sees what would be saved and clicks Save, Edit or No.
 INTERRUPT_ON = {"remember": {"allowed_decisions": ["approve", "edit", "reject"],
@@ -94,9 +101,14 @@ def build_agent(settings: Settings, checkpointer: BaseCheckpointSaver):
         # Its verdict is only a Langfuse score, so without Langfuse the call would buy nothing.
         middleware.append(answer_audit(settings.sql_audit_model))
 
+    tools = TOOLS
+    if settings.ask_web == "native":
+        tools = [t for t in TOOLS if t.name != "public_research"] + NATIVE_WEB
+        middleware.insert(0, NativeWeb())
+
     agent = create_deep_agent(
         model=strong,
-        tools=TOOLS,
+        tools=tools,
         backend=backend,
         skills=[SKILLS_ROUTE],
         # sql_retry_limiter and the model-call cap come before the hooks that do work: both can jump to the

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
 from urllib.parse import urlparse
 
 from psycopg.conninfo import conninfo_to_dict
@@ -117,6 +118,9 @@ class Settings(BaseSettings):
     # Model calls one Ask question may make before it stops and says so. Trace 5bfdbc85 made 21; the target
     # is under 8. A cap, not a target: it ends a runaway turn long before recursion_limit does.
     ask_model_call_limit: int = 25
+    # Ask's web path: "public_research" (two searches from Sangam's labels) or "native" (Anthropic's own web
+    # search and fetch, which Ask drives itself). Experimental; the default is the rollback.
+    ask_web: Literal["public_research", "native"] = "public_research"
     # Ask questions a signed-in person outside every organisation may ask in all (#314); 0 lifts the limit.
     free_questions: int = 10
     # Quick scans of unheld funders Ask may run in a day, across everyone: each is one search and one utility read.
@@ -160,7 +164,7 @@ class Settings(BaseSettings):
         "research_judge_model",
         "identity_model",
         "max_parallel_research", "research_page_limit", "research_model_call_limit", "ask_model_call_limit",
-        "free_questions", "quick_scan_daily_cap", "scout_auto_save", "auto_save_floor",
+        "ask_web", "free_questions", "quick_scan_daily_cap", "scout_auto_save", "auto_save_floor",
         "db_pool_max_size", "db_pool_timeout_s", "db_connect_timeout_s", "db_statement_timeout_ms",
         mode="before",
     )
