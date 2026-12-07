@@ -331,7 +331,7 @@ is latency: a curated lookup was one tool call, the same question in SQL is thre
 Ask reaches the web two ways, its two quick scans and Anthropic's web tools. `quick_scan_org` (`app/matching/scan_org.py`) reads an organisation Sangam
 does not hold into compare_fit's place, theme and population ids, and `quick_scan_funder` (`app/matching/scan.py`), for a funder Sangam does not hold, two basic
 Tavily searches on the name only, run at once and read in one `UTILITY_MODEL` call into a fixed schema within
-`SCAN_SECONDS`, scored by `match()`, and kept as a partial `entity_research` brief. Ask sees each fact with its quoted sentence, capped; once any web result is in a turn, a scan runs only on a name the person typed (`quick_scan_refusal`), so page text cannot choose what is sent out. An amount
+`SCAN_SECONDS`, scored by `match()`, and kept as a partial `entity_research` brief. Ask sees each fact with its quoted sentence, capped; once any web result is in the thread, a scan runs only on a name the person typed (`quick_scan_refusal`), so page text cannot choose what is sent out. An amount
 counts only from the funder's own site or a page that is not a directory or the press, and a scanned funder with no
 place found is unknown on geography, not 0. `web_search` and `web_fetch` (`NATIVE_WEB`, on unless `ASK_WEB=off`) run
 inside the model call: Ask picks its own queries and pages, fetch opens only a URL the person gave or a result returned
