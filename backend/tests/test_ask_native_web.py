@@ -106,6 +106,12 @@ class TestOneQuestionsBudget:
         got = _as("authenticated", _request([HumanMessage("old"), *[SEARCHED] * 8, AIMessage("a"), HumanMessage("q")]))
         assert self._uses(got)["web_search"] == 8
 
+    def test_a_summary_does_not_reset_the_budget(self):
+        summary = HumanMessage("summary", additional_kwargs={"lc_source": "summarization"})
+        request = _request([summary])
+        request.state = {"messages": [HumanMessage("q"), *[SEARCHED] * 3]}
+        assert self._uses(_as("authenticated", request))["web_search"] == 5
+
     def test_the_declared_tools_are_not_changed(self):
         _as("authenticated", _request([HumanMessage("q"), SEARCHED]))
         assert NATIVE_WEB[0]["max_uses"] == 8
@@ -131,6 +137,12 @@ class TestAfterTheModel:
         reply = mw.NativeWeb().after_model(state, None)["messages"][0]
         assert reply.content == mw._EMPTY and reply.id == "r1"
 
+    def test_an_empty_close_after_words_is_left_alone(self):
+        said = AIMessage("I'll save that.", tool_calls=[{"name": "remember", "args": {}, "id": "c1"}])
+        state = {"messages": [HumanMessage("remember Bihar"), said, ToolMessage("saved", tool_call_id="c1"),
+                              AIMessage([], id="r2", response_metadata={"stop_reason": "end_turn"})]}
+        assert mw.NativeWeb().after_model(state, None) is None
+
     def test_a_finished_answer_is_left_alone(self):
         state = {"messages": [HumanMessage("q"), AIMessage("done", response_metadata={"stop_reason": "end_turn"})]}
         assert mw.NativeWeb().after_model(state, None) is None
@@ -155,6 +167,12 @@ class TestPageTextTaintsAScan:
 
     def test_after_a_native_search_a_scan_needs_a_typed_name(self):
         messages = [HumanMessage("who funds health in Perambalur?"), SEARCHED, self._scan("Secret Trust")]
+        assert "a name the user typed" in mw.quick_scan_refusal(messages, {"id": "s1", "name": "quick_scan_funder",
+                                                                           "args": {"funder_name": "Secret Trust"}})
+
+    def test_a_search_in_an_earlier_question_still_counts(self):
+        messages = [HumanMessage("who funds health?"), SEARCHED, AIMessage("a"), HumanMessage("scan that one"),
+                    self._scan("Secret Trust")]
         assert "a name the user typed" in mw.quick_scan_refusal(messages, {"id": "s1", "name": "quick_scan_funder",
                                                                            "args": {"funder_name": "Secret Trust"}})
 

@@ -438,8 +438,9 @@ product depends on and that a new tool silently breaks:
 - *Every database and graph row carries a citation marker* — `[org:N]`, `[funder:N]`,
   `[activity:N]`, `[score:N]`, `[news:N]`, `[graph:<uuid8>]` — because `app/ask/instructions.md` requires the
   model to repeat it inline next to each fact. A tool that returns uncited rows produces
-  uncitable answers. Ask fetches no URL: `fetch_url` was removed so a page it read could not steer
-  `db_query` rows out to a URL, and the quick scans send only a name (no `://`, `www.` or `@`).
+  uncitable answers. Ask fetches only through Anthropic's `web_fetch`, which refuses a URL that is not already
+  in the conversation (`url_not_in_prior_context`), so a page it read cannot steer `db_query` rows out in a
+  link; `fetch_url` stays removed, and the quick scans send only a name (no `://`, `www.` or `@`).
 
 Adding a tool: write the async function in `app/ask/tools/` with both conventions, register it
 in `app/ask/agent.py`, describe it in `app/ask/instructions.md` (a test asserts every

@@ -150,7 +150,8 @@ def quick_scan_refusal(messages: list[BaseMessage], call: dict) -> str | None:
     if same and same[0]["id"] != call.get("id"):
         return f"{name} refused: it runs once per question. Answer from the result you have."
     arg = NAME_ARG.get(call.get("name", QUICK_SCAN))
-    read_the_web = any(isinstance(m, ToolMessage) and m.name in WEB_TOOLS for m in turn) or read_web_natively(turn)
+    # The whole thread: page text from an earlier question is still in the model's context.
+    read_the_web = any(isinstance(m, ToolMessage) and m.name in WEB_TOOLS for m in messages) or read_web_natively(messages)
     if arg and read_the_web:
         asked = next((m for m in reversed(messages) if isinstance(m, HumanMessage)), None)
         name = _letters(str((call.get("args") or {}).get(arg, "")))
@@ -250,8 +251,8 @@ class NativeWeb(AgentMiddleware):
             return request.override(tools=[t for t in request.tools if not isinstance(t, dict)],
                                     system_message=_without_web(request.system_message))
         # max_uses binds one model call; what the question has used comes off it. The tools stay declared, as
-        # the turn's history holds their blocks, so the floor is one.
-        used = _web_used(request.messages)
+        # the turn's history holds their blocks, so the floor is one. State, not the request: a summary resets neither.
+        used = _web_used((getattr(request, "state", None) or {}).get("messages", request.messages))
         return request.override(tools=[
             {**t, "max_uses": max(t["max_uses"] - used[t["name"]], 1)} if isinstance(t, dict) and "max_uses" in t
             else t for t in request.tools])
@@ -270,8 +271,9 @@ class NativeWeb(AgentMiddleware):
             return None
         stop = (last.response_metadata or {}).get("stop_reason")
         if stop != "pause_turn":
-            # A refusal mid-search ends with no text. The same id replaces it, so no later turn replays it.
-            blank = not last.tool_calls and not last.text.strip()
+            # A refusal mid-search ends with no text. A closing call after a tool may add none, so only a turn
+            # that said nothing at all is blank. The same id replaces it, so no later turn replays it.
+            blank = not last.tool_calls and not any(isinstance(m, AIMessage) and m.text.strip() for m in turn)
             return {"messages": [AIMessage(_EMPTY, id=last.id)], "jump_to": "end"} if blank else None
         paused = sum(isinstance(m, AIMessage) and m.response_metadata.get("stop_reason") == "pause_turn" for m in turn)
         if paused <= WEB_RESUMES:
