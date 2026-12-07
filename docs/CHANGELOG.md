@@ -78,6 +78,7 @@ Which PR brought each remaining migration: `0011`–`0019` #58 · `0020` #61 · 
 - 2026-11-20 · #467 · Every Ask citation chip says its record's name: `/api/orgs`, `/api/scores` and `/api/partner-lines` take `?ids=` (up to 100), and the workspace looks up the cited rows its page did not load (it holds 500 of 1,925 orgs); the chip no longer turns into "source" beside a written name (#466).
 - 2026-11-20 · (unmerged) · #453 · Ask clears the tool results of questions already answered before each new one (answers, SQL and `compare_fit` stay); on the two 19 Nov chats the history sent with a question's first call fell by about half (30.3k → 16.4k tokens at question 10, 36.0k → 21.3k at 15).
 - 2026-12-01 · (unmerged) · Ask reads `us_foundations` (catalog entry, two defects: no grants or amounts in it, and absence is not proof), and `funder_activity` gains a defect: an `iati_d_portal` line is a whole project's total, and a loan is not a grant.
+- 2026-12-07 · (unmerged) · M6 Ask memory: `0076` adds `ask_memory` under RLS (`UPDATE` granted on `text` and `updated_at` only); `remember`, Ask's one interrupt, saves a line only after the person clicks Save, Edit or No; memory is added to each model call, never to state, and personal rows are used only on private threads. A resume that only answers `remember` is not a free question. The Save card is in chat and "What Ask remembers" in Settings.
 
 ## Knowledge graph
 

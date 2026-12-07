@@ -122,7 +122,7 @@ export function ChatPane({
   // A past chat that is still loading is not a new one: no greeting or suggestions while it arrives.
   const empty = turns.length === 0 && !isLoadingHistory;
 
-  // One tree for both states, with the question box always the second child, so React keeps
+  // One tree for both states, with the remember card and question box always the next children, so React keeps
   // the same textarea when the first question is sent and the cursor stays in it.
   return (
     <div className={empty ? "chat-pane is-empty" : "chat-pane"}>
@@ -143,12 +143,12 @@ export function ChatPane({
                 {turn.answer && <AnswerCard answer={turn.answer} index={index} />}
               </div>
             ))}
-            {/* Mounted once the agent is registered: useInterrupt looks it up by id. */}
-            {agentReady && <RememberCard agentId={`sangam-chat-${threadId}`} index={index} onPaused={setPaused} />}
             <div ref={bottomRef} />
           </div>
         </div>
       )}
+      {/* Always mounted once the agent is registered, so a first-question run starts with its listener. */}
+      {agentReady && <RememberCard agentId={`sangam-chat-${threadId}`} index={index} onPaused={setPaused} />}
       {composer}
       {empty && !spent && (
         <div className="chat-suggestions">

@@ -88,6 +88,10 @@ Generated detail (tools, skills, middleware order, prompt rules): [ask-sangam](.
   answers 429 before the agent runs. Every chat counts whatever its id, since the browser picks the id, and the count can't
   go negative, since `authenticated` may insert its own `threads` rows. Staff and members' turns are never counted, so a
   removed member starts at 0. A question counts when it starts, even if the run fails. No new table, by decision: hence no reset.
+- **Ask's memory is added per model call, never to state, and `remember` is the one write Ask has** (M6, `0076`
+  `ask_memory`). `AskMemory` middleware prepends the caller's rows (an `<ask-memory>` block, which tracing redacts) and, on a
+  shared chat, removes `remember` and rebuilds any reply that still calls it. `remember` pauses on `HumanInTheLoopMiddleware`;
+  Save, Edit and No resume the run, and one decision is sent per paused call. A resume that only answers it is not metered.
 
 ## 4. Sangam Import / Scout
 
