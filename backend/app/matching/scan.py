@@ -282,7 +282,7 @@ def place_id(places: Places, state: str, district: str | None) -> int | None:
 
 
 def facts(found: list[dict[str, Any]], unplaced: list[str]) -> list[str]:
-    """One line per fact for Ask: the value and the site it came from, capped."""
+    """One line per fact for Ask: the value, the site and the sentence it came from, capped."""
     lines = []
     for f in found:
         site = urlparse(f["source_url"]).netloc
@@ -299,7 +299,8 @@ def facts(found: list[dict[str, Any]], unplaced: list[str]) -> list[str]:
             value = f"who may apply and how: {f.get('own_bar', '')}"
         else:
             value = f"says it works in {', '.join(p for p in (f.get('district'), f['state']) if p)}"
-        lines.append(f"- {value[:SHOWN_CHARS]} (source: {site})")
+        quote = "" if f["concept"] == "eligibility_guideline" else f': "{f["evidence"][:SHOWN_CHARS]}"'
+        lines.append(f"- {value[:SHOWN_CHARS]} (source: {site}{quote})")
     if unplaced:
         lines.append(f"- places not in Sangam's location list, left out of geography: {'; '.join(unplaced)}")
     return lines

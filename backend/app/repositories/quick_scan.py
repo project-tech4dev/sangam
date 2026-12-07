@@ -10,6 +10,7 @@ from psycopg_pool import AsyncConnectionPool
 from app.ingest.catalog.matcher import resolve_funder, resolve_org
 from app.ingest.research.finding_types import SCHEMA_VERSION
 from app.ingest.research.findings import EntityResearch
+from app.matching.research import PUBLIC_RESEARCH
 
 # A brief this recent stands in for a new search.
 REUSE_DAYS = 30

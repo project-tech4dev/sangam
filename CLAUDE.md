@@ -252,9 +252,9 @@ once, under a lock, when `/agent` or `/ingest` is first posted to. Those two rou
 route that needs a graph calls `get_graph(app, "ask_graph" | "ingest_graph")`; a REST module that
 imports agent code at the top undoes this, so `routes/` imports it inside the function that uses it.
 
-**The agent has exactly nine tools, and there is ONE open path to the database.**
+**The agent has exactly ten tools, and there is ONE open path to the database.**
 `app/ask/agent.py` registers `db_list_tables`, `db_describe_table`, `db_profile_column`,
-`db_query`, `search_graph`, `compare_fit`, `quick_scan_funder`, `quick_scan_org` and `remember`. `remember` is its one interrupt: it saves a line
+`db_query`, `search_graph`, `compare_fit`, `quick_scan_funder`, `quick_scan_org`, `public_research` and `remember`. `remember` is its one interrupt: it saves a line
 to `ask_memory` only after the person clicks Save, as the caller, on a private chat (`app/ask/memory.py`). Nothing else, and no subagent, so there
 is no `task` tool. `compare_fit` is the one exception to "the model writes its own SELECT": funder
 matching is a fixed checklist, so its queries are fixed too (`app/repositories/matching.py`, in a
@@ -302,7 +302,7 @@ two different mechanisms, and the difference matters: a `HarnessProfile` is regi
 **provider**, so it is global to every agent sharing a model — right for the subagent, wrong for
 tools, since both supervisors need `ls` to find a skill and no subagent may hold it. So
 `install()` disables the subagent globally, and `filesystem(backend, keep=...)` replaces the
-preset's `FilesystemMiddleware` **per agent**. Ask Sangam ends at its nine plus
+preset's `FilesystemMiddleware` **per agent**. Ask Sangam ends at its ten plus
 `read_file` and `ls`; a subagent keeps only `read_file`, which `FilesystemMiddleware` refuses to
 be built without. Nothing that writes survives on any of them; `remember` writes one row, and only once the person approves. A third deep agent, the news verifier
 (`app/ingest/news/verify.py`, `RESEARCH_MODEL`), runs inside a news pull with `read_page`,
@@ -328,7 +328,7 @@ relationships and answered seven. Two paths to the same rows also meant two plac
 correct — a data caveat added to the catalog reached `db_query` and not `search_orgs`. The cost
 is latency: a curated lookup was one tool call, the same question in SQL is three to five.
 
-Ask's one web path is its two quick scans: `quick_scan_org` (`app/matching/scan_org.py`) reads an organisation Sangam
+Ask's one web path is its two quick scans and `public_research`: `quick_scan_org` (`app/matching/scan_org.py`) reads an organisation Sangam
 does not hold into compare_fit's place, theme and population ids, and `quick_scan_funder` (`app/matching/scan.py`), for a funder Sangam does not hold, two basic
 Tavily searches on the name only, run at once and read in one `UTILITY_MODEL` call into a fixed schema within
 `SCAN_SECONDS`, scored by `match()`, and kept as a partial `entity_research` brief; Ask never sees page text. An amount

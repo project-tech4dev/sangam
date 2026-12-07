@@ -128,6 +128,7 @@ def compare_fit_refusal(messages: list[BaseMessage], call: dict) -> str | None:
 
 QUICK_SCAN = "quick_scan_funder"
 QUICK_SCAN_ORG = "quick_scan_org"
+PUBLIC_RESEARCH = "public_research"
 
 
 def quick_scan_refusal(messages: list[BaseMessage], call: dict) -> str | None:
@@ -142,7 +143,8 @@ def quick_scan_refusal(messages: list[BaseMessage], call: dict) -> str | None:
     return None
 
 
-REFUSALS = {COMPARE_FIT: compare_fit_refusal, QUICK_SCAN: quick_scan_refusal, QUICK_SCAN_ORG: quick_scan_refusal}
+REFUSALS = {COMPARE_FIT: compare_fit_refusal, QUICK_SCAN: quick_scan_refusal, QUICK_SCAN_ORG: quick_scan_refusal,
+            PUBLIC_RESEARCH: quick_scan_refusal}
 
 
 class CompareFitBudget(AgentMiddleware):

@@ -22,6 +22,7 @@ from app.ask.prompt import render_prompt
 from app.ask.tools.graph_tools import search_graph
 from app.ask.tools.matching_tools import compare_fit, quick_scan_funder, quick_scan_org
 from app.ask.tools.memory_tools import remember
+from app.ask.tools.public_tools import public_research
 from app.ask.tools.sql_tools import (
     db_describe_table,
     db_list_tables,
@@ -35,6 +36,7 @@ from app.integrations.tracing import trace_config
 # four hand-written tools alongside these (search_orgs, get_funder, get_grants, get_fit_scores) wrapping.
 # compare_fit is the one exception: funder matching is a fixed checklist, so its queries are fixed too.
 # The quick scans read a funder or an organisation Sangam lacks from two web searches; they send out a name only.
+# public_research searches by theme and place ids, so it sends out only Sangam's own labels.
 TOOLS = [
     db_list_tables,
     db_describe_table,
@@ -44,6 +46,7 @@ TOOLS = [
     compare_fit,
     quick_scan_funder,
     quick_scan_org,
+    public_research,
     remember,
 ]
 # The one write Ask has: the person sees what would be saved and clicks Save, Edit or No.

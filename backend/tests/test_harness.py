@@ -113,7 +113,7 @@ class TestTheBuiltAgentsAdvertiseOnlyWhatWeDeclared:
         tools = set(build_agent(get_settings(), None).nodes["tools"].bound.tools_by_name)
         assert tools == {
             "db_list_tables", "db_describe_table", "db_profile_column", "db_query",
-            "search_graph", "compare_fit", "quick_scan_funder", "quick_scan_org", "remember", "read_file", "ls",
+            "search_graph", "compare_fit", "quick_scan_funder", "quick_scan_org", "public_research", "remember", "read_file", "ls",
         }
 
     def test_neither_agent_can_write_a_file_or_run_a_command(self):
