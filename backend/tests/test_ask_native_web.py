@@ -3,7 +3,9 @@
 from types import SimpleNamespace
 
 import pytest
+from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.outputs import ChatGeneration, ChatResult
 
 from app.ask import middleware as mw
 from app.ask.agent import NATIVE_WEB, build_agent
@@ -110,21 +112,24 @@ class TestOneQuestionsBudget:
 
 
 class TestAfterTheModel:
-    def _paused(self):
-        return AIMessage("", response_metadata={"stop_reason": "pause_turn"})
+    def _paused(self, id=None):
+        return AIMessage("", id=id, response_metadata={"stop_reason": "pause_turn"})
 
     def test_a_paused_search_resumes(self):
         state = {"messages": [HumanMessage("q"), self._paused()]}
         assert mw.NativeWeb().after_model(state, None) == {"jump_to": "model"}
 
     def test_after_three_resumes_it_says_it_stopped(self):
-        state = {"messages": [HumanMessage("q"), *[self._paused() for _ in range(mw.WEB_RESUMES + 1)]]}
+        state = {"messages": [HumanMessage("q"), *[self._paused(f"p{i}") for i in range(mw.WEB_RESUMES + 1)]]}
         out = mw.NativeWeb().after_model(state, None)
         assert out["jump_to"] == "end" and out["messages"][0].content == mw._WEB_STOPPED
+        # It replaces the paused message, whose trailing search must not be replayed next turn.
+        assert out["messages"][0].id == f"p{mw.WEB_RESUMES}"
 
     def test_a_blank_reply_gets_words(self):
-        state = {"messages": [HumanMessage("q"), AIMessage("", response_metadata={"stop_reason": "refusal"})]}
-        assert mw.NativeWeb().after_model(state, None)["messages"][0].content == mw._EMPTY
+        state = {"messages": [HumanMessage("q"), AIMessage("", id="r1", response_metadata={"stop_reason": "refusal"})]}
+        reply = mw.NativeWeb().after_model(state, None)["messages"][0]
+        assert reply.content == mw._EMPTY and reply.id == "r1"
 
     def test_a_finished_answer_is_left_alone(self):
         state = {"messages": [HumanMessage("q"), AIMessage("done", response_metadata={"stop_reason": "end_turn"})]}
@@ -158,3 +163,65 @@ class TestPageTextTaintsAScan:
                     self._scan("Secret Trust")]
         assert mw.quick_scan_refusal(messages, {"id": "s1", "name": "quick_scan_funder",
                                                 "args": {"funder_name": "Secret Trust"}}) is None
+
+
+CALLS: list[dict] = []
+PAUSE: list = []
+
+
+class _Recorder(BaseChatModel):
+    """A chat model that records each call's tools and system prompt, and answers at once."""
+
+    @property
+    def _llm_type(self) -> str:
+        return "recorder"
+
+    def bind_tools(self, tools, **kwargs):
+        return self.model_copy(update={"bound": list(tools)})
+
+    bound: list = []
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        system = next((m.text for m in messages if isinstance(m, SystemMessage)), "")
+        CALLS.append({"tools": self.bound, "system": system})
+        # With PAUSE set, the first call searches once and pauses, as a long server-side search loop does.
+        reply = AIMessage(SEARCHED.content, response_metadata={"stop_reason": "pause_turn"}) \
+            if PAUSE and len(CALLS) == 1 else AIMessage("done")
+        return ChatResult(generations=[ChatGeneration(message=reply)])
+
+
+class TestThroughTheRealAgent:
+    """The built graph, its real ModelRequest and middleware order, with a model that records what it was sent."""
+
+    async def _ask(self, role, monkeypatch, pause=False):
+        CALLS.clear()
+        PAUSE[:] = [True] if pause else []
+        monkeypatch.setattr("app.ask.agent.resolve_model", lambda spec: _Recorder())
+        monkeypatch.setattr("app.ask.memory.ask_memory.for_turn", _private_and_empty)
+        monkeypatch.setattr("app.ask.memory.get_pool", lambda: None)
+        graph = build_agent(NATIVE.model_copy(update={"sql_audit_model": ""}), None)
+        token = agent_caller.set((role, "{}"))
+        try:
+            await graph.ainvoke({"messages": [HumanMessage("who funds health in Perambalur?")]})
+        finally:
+            agent_caller.reset(token)
+        return CALLS[-1]
+
+    def _web(self, call):
+        return {t["name"]: t["max_uses"] for t in call["tools"] if isinstance(t, dict) and "max_uses" in t}
+
+    async def test_a_signed_out_call_has_no_web_and_says_so(self, monkeypatch):
+        call = await self._ask("anon", monkeypatch)
+        assert self._web(call) == {} and NO_WEB in call["system"]
+
+    async def test_a_signed_in_call_has_both_tools_and_the_rule(self, monkeypatch):
+        call = await self._ask("authenticated", monkeypatch)
+        assert self._web(call) == {"web_search": 8, "web_fetch": 5} and NO_WEB not in call["system"]
+
+    async def test_a_paused_search_resumes_with_one_search_fewer(self, monkeypatch):
+        call = await self._ask("authenticated", monkeypatch, pause=True)
+        assert len(CALLS) == 2 and self._web(call) == {"web_search": 7, "web_fetch": 5}
+
+
+async def _private_and_empty(pool, caller, thread):
+    return False, []

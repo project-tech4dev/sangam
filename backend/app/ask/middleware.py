@@ -270,10 +270,10 @@ class NativeWeb(AgentMiddleware):
             return None
         stop = (last.response_metadata or {}).get("stop_reason")
         if stop != "pause_turn":
-            # A refusal mid-search ends with no text, and the person would see a blank reply.
+            # A refusal mid-search ends with no text. The same id replaces it, so no later turn replays it.
             blank = not last.tool_calls and not last.text.strip()
-            return {"messages": [AIMessage(_EMPTY)], "jump_to": "end"} if blank else None
+            return {"messages": [AIMessage(_EMPTY, id=last.id)], "jump_to": "end"} if blank else None
         paused = sum(isinstance(m, AIMessage) and m.response_metadata.get("stop_reason") == "pause_turn" for m in turn)
         if paused <= WEB_RESUMES:
             return {"jump_to": "model"}
-        return {"messages": [AIMessage(_WEB_STOPPED)], "jump_to": "end"}
+        return {"messages": [AIMessage(_WEB_STOPPED, id=last.id)], "jump_to": "end"}
