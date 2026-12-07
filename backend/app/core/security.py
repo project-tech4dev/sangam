@@ -292,13 +292,19 @@ def free_questions_spent(limit: int) -> str:
     return f"You've used your {limit} free questions. You can't ask new questions."
 
 
+def _answers_interrupt(run: RunAgentInput) -> bool:
+    """A resume only answers an open interrupt (Save, Edit, No); it carries no new question."""
+    command = run.forwarded_props.get("command") if isinstance(run.forwarded_props, dict) else None
+    return isinstance(command, dict) and command.get("resume") is not None
+
+
 async def _own_thread(request: Request, pool: OwnerPoolDep, principal: CurrentUser, *, metered: bool = False) -> None:
     try:
         run = RunAgentInput.model_validate(await request.json())
     except (ValueError, ValidationError):
         return  # the endpoint's own body validation answers 422
     scope = await caller_scope(pool, principal)
-    limit = free_question_limit(scope) if metered else None
+    limit = free_question_limit(scope) if metered and not _answers_interrupt(run) else None
     owner = await threads.claim_thread(
         pool, thread_id=run.thread_id, user_id=principal.id, title=_thread_title(run), limit=limit
     )

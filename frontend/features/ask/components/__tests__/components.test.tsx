@@ -236,6 +236,17 @@ describe("ChatPane", () => {
     }
   });
 
+  it("has the remember card listening before the first question of a new chat is sent", () => {
+    remembering.open = true;
+    try {
+      render(<ChatPane {...props()} />);
+      expect(chat.state.turns).toHaveLength(0);
+      expect(screen.getByRole("region", { name: "Save this to what Ask remembers" })).toBeInTheDocument();
+    } finally {
+      remembering.open = false;
+    }
+  });
+
   it("replaces the question box once the free questions are used, keeping past turns", () => {
     chat.state.turns = [{ id: "x", question: "Who works in Assam?", steps: [], answer: "KABIL.", streaming: false }];
     render(<ChatPane {...props()} resume freeQuestions={{ used: 10, limit: 10 }} />);

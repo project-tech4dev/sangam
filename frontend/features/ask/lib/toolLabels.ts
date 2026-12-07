@@ -43,8 +43,7 @@ const TOOL_LABELS: Record<string, ToolLabel> = {
   read_org_record: { label: "Reading the organisation's record", detail: () => "" },
   compare_fit: {
     label: "Comparing funders",
-    detail: (a) => (a?.org_id != null ? `org ${a.org_id}` : "the organisation as described")
-      + (a?.funder_ids?.length ? ` · funders ${a.funder_ids.join(", ")}` : " · every funder"),
+    detail: (a) => (a?.org_id == null ? "a described organisation" : `org ${a.org_id}`) + (a?.funder_ids?.length ? ` · funders ${a.funder_ids.join(", ")}` : " · every funder"),
   },
   quick_scan_funder: { label: "Quick-scanning the funder", detail: (a) => (a?.funder_name ? String(a.funder_name) : "") },
   quick_scan_org: { label: "Quick-scanning the organisation", detail: (a) => (a?.org_name ? String(a.org_name) : "") },

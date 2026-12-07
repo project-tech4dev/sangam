@@ -12,7 +12,7 @@ from app.matching.rules import PartnerLine, checks, relationship
 from app.repositories import matching
 from app.repositories.matching import Described
 from tests.test_compare_fit import SHORTLIST_BUDGET_CHARS, funders  # noqa: F401 - a fixture
-from tests.test_matching_rules import PLACES, SHG, TODAY, funder, org
+from tests.test_matching_rules import PLACES, SHG, TODAY, funder, org, themes
 
 CALLER = ("authenticated", '{"sub": "00000000-0000-0000-0000-000000000001", "role": "authenticated"}')
 
@@ -53,6 +53,20 @@ def test_profile_mode_gives_statuses_with_no_score_tier_or_org_marker():
     assert "Theme alignment met" in reply and "Relationship unknown" in reply
     for leak in ("/100", "[org:0]", "strong", "medium", "weak", "judged on", "to raise the score"):
         assert leak not in reply
+
+
+def test_named_funders_sharing_nothing_are_not_counted_as_sharing():
+    m = matching_tools
+    apart = funder(id=8, name="Elsewhere", location_ids={5}, themes=themes({"theme-health"}))
+    d = Described(described(), [funder(), apart], PLACES, [], "")
+    reply = m.render_described(m.compare(d.org, d.funders, d.places, shortlist=False), d.read_as, shortlist=False)
+    assert "share a place or a theme: 1" in reply and "named, sharing no place or theme: 1" in reply
+
+
+def test_a_described_org_is_never_told_its_income_or_population_is_missing_from_a_record():
+    reply = _reply()
+    assert "no annual income recorded" not in reply and "no population recorded" not in reply
+    assert "not asked: the organisation was described" in reply
 
 
 async def test_arguments_are_checked_before_anything_is_read(monkeypatch):

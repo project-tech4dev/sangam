@@ -190,14 +190,15 @@ class TestLenient:
         assert out.funder_type == "private_foundation" and [p.state for p in out.places] == ["Assam"]
 
 
-def _tool_env(monkeypatch, *, may_run=True, held=None, prior=None, today=0, read=None):
-    calls = SimpleNamespace(saved=[], searched=0)
+def _tool_env(monkeypatch, *, may_run=True, held=None, prior=None, today=0, read=None, taken=False, held_after=None):
+    calls = SimpleNamespace(saved=[], searched=0, claimed=[], held_checks=0)
 
     async def _may_run(pool, user, org_id):
         return may_run
 
-    async def _held(pool, name):
-        return held
+    async def _held(pool, name, website=None):
+        calls.held_checks += 1
+        return held if calls.held_checks == 1 else held_after
 
     async def _load(pool, org_id, ids, **kw):
         return OrgProfile(id=9, name="KABIL", location_ids={11}, themes=TAX.themes([2])), [], PLACES
@@ -215,9 +216,12 @@ def _tool_env(monkeypatch, *, may_run=True, held=None, prior=None, today=0, read
     async def _read(model, name, results):
         return read or _scan()
 
-    async def _save(pool, research, slug, user):
-        calls.saved.append((slug, research.status))
-        return 1
+    async def _claim(pool, name, kind, slug, reason, user):
+        calls.claimed.append((slug, kind))
+        return None if taken else 41
+
+    async def _finish(pool, row, research):
+        calls.saved.append((calls.claimed[-1][0], research.status))
 
     async def _taxonomy(pool, **kw):
         return TAX
@@ -230,7 +234,7 @@ def _tool_env(monkeypatch, *, may_run=True, held=None, prior=None, today=0, read
     for target, name, fn in ((matching, "may_run", _may_run), (quick_scan, "held_funder", _held),
                              (matching, "load", _load), (quick_scan, "recent_brief", _recent),
                              (quick_scan, "scans_today", _today), (scan, "search", _search), (scan, "read", _read),
-                             (quick_scan, "save_brief", _save), (matching, "taxonomy", _taxonomy)):
+                             (quick_scan, "claim", _claim), (quick_scan, "finish", _finish), (matching, "taxonomy", _taxonomy)):
         monkeypatch.setattr(target, name, fn)
     return calls
 
@@ -285,7 +289,7 @@ class TestTool:
         out = await _run("Example")
         assert says in out and calls.saved == [("example", status)]
 
-    async def test_a_scan_that_runs_long_stops_and_saves_nothing(self, monkeypatch):
+    async def test_a_scan_that_runs_long_stops_but_was_claimed_so_it_counts(self, monkeypatch):
         calls = _tool_env(monkeypatch)
         monkeypatch.setattr(scan, "SCAN_SECONDS", 0.01)
 
@@ -294,7 +298,22 @@ class TestTool:
 
         monkeypatch.setattr(scan, "search", slow)
         out = await _run()
-        assert "did not finish" in out and not calls.saved
+        assert "did not finish" in out and not calls.saved and calls.claimed == [("example-foundation", "funder")]
+
+    async def test_a_name_with_a_row_today_that_is_not_a_scan_is_not_searched(self, monkeypatch):
+        calls = _tool_env(monkeypatch, taken=True)
+        out = await _run()
+        assert "already on file and is not a quick scan" in out and calls.searched == 0 and not calls.saved
+
+    async def test_a_funder_found_only_by_the_name_on_its_site_goes_to_compare_fit(self, monkeypatch):
+        calls = _tool_env(monkeypatch, held_after={"id": 7, "name": "Example Foundation", "method": "name"})
+        out = await _run("EF")
+        assert "compare_fit(9, [7])" in out and "[funder:7]" in out and not calls.saved
+
+    async def test_the_brief_is_filed_under_the_name_typed_so_a_repeat_finds_it(self, monkeypatch):
+        calls = _tool_env(monkeypatch, read=_scan(canonical_name="Azim Premji Foundation"))
+        await _run("Premji Foundation")
+        assert calls.saved == [("premji-foundation", "partial")]
 
     async def test_no_placeholder_id_reaches_ask(self, monkeypatch):
         _tool_env(monkeypatch, read=_scan(annual_giving={

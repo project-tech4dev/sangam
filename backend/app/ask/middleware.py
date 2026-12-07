@@ -145,20 +145,22 @@ def _letters(text: str) -> str:
 def quick_scan_refusal(messages: list[BaseMessage], call: dict) -> str | None:
     """One web call of each kind per question; after page text, a scan sends only a name the user typed,
     so a page cannot steer the name to carry a row db_query read."""
-    turn = _this_turn(messages)
-    name = call.get("name", QUICK_SCAN)
-    same = [tc for m in turn for tc in getattr(m, "tool_calls", None) or [] if tc["name"] == name]
+    calls = [tc for m in _this_turn(messages) for tc in getattr(m, "tool_calls", None) or []]
+    tool = call.get("name", QUICK_SCAN)
+    before = calls[:next((i for i, tc in enumerate(calls) if tc["id"] == call.get("id")), len(calls))]
+    same = [tc for tc in calls if tc["name"] == tool]
     if same and same[0]["id"] != call.get("id"):
-        return f"{name} refused: it runs once per question. Answer from the result you have."
-    arg = NAME_ARG.get(call.get("name", QUICK_SCAN))
+        return f"{tool} refused: it runs once per question. Answer from the result you have."
     # The whole thread: page text from an earlier question is still in the model's context.
-    read_the_web = any(isinstance(m, ToolMessage) and m.name in WEB_TOOLS for m in messages) or read_web_natively(messages)
-    if arg and read_the_web:
+    read_the_web = (any(isinstance(m, ToolMessage) and m.name in WEB_TOOLS for m in messages)
+                    or any(tc["name"] in WEB_TOOLS for tc in before)
+                    or read_web_natively(messages))
+    if tool in NAME_ARG and read_the_web:
+        args = call.get("args") or next((tc["args"] for tc in calls if tc["id"] == call.get("id")), {})
         asked = next((m for m in reversed(messages) if isinstance(m, HumanMessage)), None)
-        name = _letters(str((call.get("args") or {}).get(arg, "")))
+        name = _letters(str((args or {}).get(NAME_ARG[tool], "")))
         if not name or asked is None or name not in _letters(str(asked.content)):
-            return (f"{call['name']} refused: after a web result, a scan runs only on a name the user typed. "
-                    "Ask the user to name it.")
+            return f"{tool} refused: after a web result, a scan runs only on a name the user typed. Ask the user to name it."
     return None
 
 
