@@ -65,6 +65,8 @@ services:
       TAVILY_API_KEY: ${TAVILY_API_KEY:-}
       # Post-answer audit of SQL answers; off = disabled. See docs/SQL_AGENT.md.
       SQL_AUDIT_MODEL: ${SQL_AUDIT_MODEL:-}
+      # Ask's web path: public_research (default) or native (Anthropic's own search and fetch).
+      ASK_WEB: ${ASK_WEB:-}
       # make source-check's relevance judge, one call per changed page.
       SOURCE_CHECK_JUDGE_MODEL: ${SOURCE_CHECK_JUDGE_MODEL:-}
       SOURCE_CHECK_GAP_MODEL: ${SOURCE_CHECK_GAP_MODEL:-}
