@@ -251,16 +251,23 @@ A copy of `quick_scan_funder`'s shape in `matching/scan_org.py`:
 - It returns the facts with their sites, and the ids to pass to `compare_fit(places=, themes=)`.
 - `quick_scan_funder` gains the same profile arguments, for "would Wipro fund us?" from a described organisation.
 
-### 4.5 Broader public research (M5, gated, not built)
+### 4.5 Broader public research (M5)
 
-If the eval shows enough web-only leads, `public_research(themes, places, ask)`:
+`public_research(themes, places, ask)`, in `matching/research.py` with the tool in `ask/tools/public_tools.py`:
 - `ask` is an enum: `funders`, `open_calls`, `government_schemes`, `csr_reports`.
-- Code builds the query from taxonomy labels and place names; the model passes ids only.
-- `UTILITY_MODEL` reads the results into a fixed schema (funder, what, where, year, amount, URL, a quote of up to 300
-  characters).
-- Ask sees only that.
-
-No argument is free text, so no private row can ride in a query.
+- `themes` and `places` are at most three ids each, checked against the taxonomy and `locations` before anything is
+  sent; code builds two Tavily queries from their labels and names. No argument is free text, so no private row can
+  ride in a query.
+- `UTILITY_MODEL` reads the results into a fixed schema: funder, what, where, year, deadline, amount, URL and a quote
+  of up to 300 characters.
+- Code drops a lead whose URL was not searched or whose quote is not on that page, a call whose deadline has passed,
+  and an amount from a directory or the press (`scan.trusted_money`).
+- A lead Sangam holds is shown with `[funder:N]`; one it does not is labelled "not in Sangam" with its site and saved,
+  at most five a call, as a `partial` funder brief Scout can finish. A quick scan never reuses such a brief: it holds
+  a name and a sentence, too thin to score.
+- Gates as the scans: staff or a steward or admin (`may_scan`), signed in, `SCAN_SECONDS`, one call per question.
+  The daily cap counts its saved briefs with the scans' (`ALL_SCANS`); a call that saves nothing is not counted, which
+  the one call per question bounds.
 
 ### 4.6 Ask remembers the person (M6, option B)
 
@@ -497,9 +504,14 @@ Each is one PR, stacked, and stops for review.
   - rubric on described-org follow-ups: completeness and usefulness up against M3, no critical failure;
   - browser test per role and at phone width: member cannot save org memory, the card's No writes nothing.
 
-#### Milestone 5: decide on broader public research
-- **Deliverable**: a one-page decision from the arm 1 vs arm 4 numbers; §4.5 is built in a later plan only on a yes.
-- **Proposed bar**: build it if arm 1 finds a verified lead arm 4 misses on at least a quarter of discovery questions.
+#### Milestone 5: broader public research (arm 5)
+- **Built before the numbers (2026-12-07)**: the canary stopped at the API's usage limit after five web answers;
+  24 of the 27 funders the web verified were not in the local catalogue, all on discovery questions. §4.5 is built
+  now, on its own branch, and **merges only if** the full run clears the bar.
+- **Bar**: arm `ask-v2-research` finds a verified lead arm `ask-v2-quick` misses on at least a quarter of discovery
+  questions, with no new critical failure and rubric groundedness not down.
+- **Touches**: `matching/research.py`, `ask/tools/public_tools.py`, prompt rule 23, `toolLabels.ts`, `CLAUDE.md`; ten
+  tools.
 
 ## 8. Open questions and risks
 
