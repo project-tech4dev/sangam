@@ -95,3 +95,16 @@ async def test_the_cap_holds_at_fifty_rows_a_person(db, monkeypatch):
     assert await _save(db, me, kind="preference", text="one")
     assert await _save(db, me, kind="preference", text="two")
     assert await _save(db, me, kind="preference", text="three") is None
+
+
+async def test_an_edit_cannot_move_a_row_to_another_author(db):
+    x = await org(db, f"Zz Mem Org {tag()}")
+    steward = await _person(db, roles={x: "steward"})
+    member = await _person(db, roles={x: "member"})
+    await _save(db, steward, kind="org_profile", text="runs health camps", org_id=x)
+    other = await (await db.execute("SELECT id FROM users WHERE auth_user_id::text = %s::jsonb->>'sub'",
+                                    (member[1],))).fetchone()
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        async with db.transaction():
+            await db.execute("SELECT set_config('role', %s, true), set_config('request.jwt.claims', %s, true)", steward)
+            await db.execute("UPDATE ask_memory SET user_id = %s WHERE org_id = %s", (other["id"], x))

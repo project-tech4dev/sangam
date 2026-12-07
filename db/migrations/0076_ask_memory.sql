@@ -14,7 +14,9 @@ CREATE TABLE ask_memory (
 CREATE INDEX ask_memory_user ON ask_memory (user_id, saved_at DESC);
 CREATE INDEX ask_memory_org ON ask_memory (org_id, saved_at DESC) WHERE org_id IS NOT NULL;
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON ask_memory TO authenticated;
+GRANT SELECT, INSERT, DELETE ON ask_memory TO authenticated;
+-- An edit changes the text only: a row's author, org and dates stay as saved.
+GRANT UPDATE (text, updated_at) ON ask_memory TO authenticated;
 GRANT USAGE ON SEQUENCE ask_memory_id_seq TO authenticated;
 ALTER TABLE ask_memory ENABLE ROW LEVEL SECURITY;
 
