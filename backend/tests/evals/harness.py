@@ -87,6 +87,8 @@ class AgentRun:
     tool_results: list[tuple[str, str]] = field(default_factory=list)
     # Every model that answered a step, from the provider's own response metadata.
     models: set[str] = field(default_factory=set)
+    # The run's messages, for evidence that is not a tool result (Anthropic's own web search and fetch).
+    messages: list[Any] = field(default_factory=list)
 
 
 @dataclass
@@ -164,7 +166,7 @@ async def run_agent(
             if text.strip() and not text.startswith(CAVEAT_PREFIX):
                 answer = text
     cites = {f"{k}:{v}" for k, v in CITATION.findall(answer)}
-    return AgentRun(answer, sqls, cites, run_stats(state["messages"]), results, models - {""})
+    return AgentRun(answer, sqls, cites, run_stats(state["messages"]), results, models - {""}, state["messages"])
 
 
 def score(case: dict[str, Any], result: CaseResult, *, gold_rows, agent_rows) -> CaseResult:
