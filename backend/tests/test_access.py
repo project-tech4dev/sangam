@@ -251,11 +251,39 @@ async def test_answering_an_open_interrupt_is_not_a_question(ledger, monkeypatch
     assert ledger == [None, None, None]
 
 
+def resume_of(payload):
+    return {"forwardedProps": {"command": {"resume": payload}}}
+
+
+EDIT = {"type": "edit", "edited_action": {"name": "remember", "args": {"kind": "preference", "text": "short", "org_id": None}}}
+
+
+@pytest.mark.parametrize("extra", [
+    resume_of({"decisions": [{"type": "reject"}]}),
+    resume_of({"decisions": [{"type": "approve"}, EDIT]}),
+    {"resume": [{"interruptId": "i1", "status": "resolved", "payload": {"decisions": [{"type": "approve"}]}}]},
+], ids=["bare reject", "approve and edit", "AG-UI resume entry"])
+async def test_the_save_cards_own_answers_are_free(ledger, monkeypatch, extra):
+    memberships(monkeypatch)
+    await run(paused_thread(chat_app(MEMBER, ask_access)), "t", **extra)
+    assert ledger == [None]
+
+
 @pytest.mark.parametrize("extra", [
     {}, {"forwardedProps": {"command": {}}},
-    *({"forwardedProps": {"command": {"resume": v}}} for v in ("", 0, False, {})),
-], ids=["none", "empty command", "empty string", "zero", "false", "empty dict"])
-async def test_a_request_that_is_not_a_resume_is_counted(ledger, monkeypatch, extra):
+    *(resume_of(v) for v in ("", 0, False, {}, None, "approve", {"decisions": []}, {"decisions": "approve"})),
+    resume_of({"decisions": [{"type": "reject", "message": "a new question"}]}),
+    resume_of({"decisions": [{"type": "approve", "message": "a new question"}]}),
+    resume_of({"decisions": [{"type": "respond"}]}),
+    resume_of({"decisions": [{"type": "approve"}], "extra": 1}),
+    resume_of({"decisions": [{**EDIT, "edited_action": {"name": "db_query", "args": {"text": "x"}}}]}),
+    resume_of({"decisions": [{**EDIT, "edited_action": {"name": "remember", "args": {"text": "x", "sql": "y"}}}]}),
+    resume_of({"decisions": [{**EDIT, "edited_action": {"name": "remember", "args": {"text": "x" * 501}}}]}),
+    resume_of({"decisions": [{**EDIT, "message": "a new question"}]}),
+    {"resume": [{"interruptId": "i1", "status": "cancelled"}]},
+    {"resume": [{"interruptId": "i1", "status": "resolved", "payload": "a new question"}]},
+], ids=lambda x: None)
+async def test_a_request_that_is_not_the_save_cards_answer_is_counted(ledger, monkeypatch, extra):
     memberships(monkeypatch)
     await run(paused_thread(chat_app(MEMBER, ask_access)), "t", **extra)
     assert ledger == [2]
