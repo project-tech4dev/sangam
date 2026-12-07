@@ -22,23 +22,35 @@ async def test_a_scan_never_replaces_a_researchers_brief_saved_the_same_day(db):
     slug = f"zz-qs-{tag()}"
     await db.execute("INSERT INTO entity_research (entity_name, entity_kind, slug, status, summary, findings) "
                      "VALUES ('Zz', 'funder', %s, 'complete', 'full research', '[]'::jsonb)", (slug,))
-    assert await quick_scan.save_brief(_PoolOf(db), _brief("Zz"), slug, None) is None
+    assert await quick_scan.claim(_PoolOf(db), "Zz", "funder", slug, scan.QUICK_SCAN, None) is None
     row = await one(db, "SELECT summary, status FROM entity_research WHERE slug = %s", slug)
     assert row == {"summary": "full research", "status": "complete"}
 
 
-async def test_every_search_counts_and_a_failed_one_is_found_only_today(db):
-    await db.execute("SELECT 1")  # opens the test's transaction, so save_brief's nests in it and rolls back
+async def test_every_search_is_claimed_before_it_runs_and_a_failed_one_is_found_only_today(db):
+    await db.execute("SELECT 1")  # opens the test's transaction, so the repository's nests in it and rolls back
     pool, reason = _PoolOf(db), f"{scan.QUICK_SCAN} {tag()}"
-    found, missed = f"zz-qs-{tag()}", f"zz-qs-{tag()}"
-    assert await quick_scan.save_brief(pool, _brief("Zz", reason=reason), found, None)
-    assert await quick_scan.save_brief(pool, _brief("Zz", "wrong_entity", reason), missed, None)
-    assert await quick_scan.scans_today(pool, [reason]) == 2
+    found, missed, lost = f"zz-qs-{tag()}", f"zz-qs-{tag()}", f"zz-qs-{tag()}"
+    ids = [await quick_scan.claim(pool, "Zz", "funder", slug, reason, None) for slug in (found, missed, lost)]
+    assert all(ids) and await quick_scan.claim(pool, "Zz", "funder", found, reason, None) is None
+    await quick_scan.finish(pool, ids[0], _brief("Zz", reason=reason))
+    await quick_scan.finish(pool, ids[1], _brief("Zz", "wrong_entity", reason))
+    assert await quick_scan.scans_today(pool, [reason]) == 3  # the search that never finished counts too
     assert (await quick_scan.recent_brief(pool, [missed], reason))["status"] == "wrong_entity"
     await db.execute("UPDATE entity_research SET researched_on = current_date - 1 WHERE slug = ANY(%s)",
                      ([found, missed],))
     assert (await quick_scan.recent_brief(pool, [found], reason))["status"] == "partial"
     assert await quick_scan.recent_brief(pool, [missed], reason) is None
+
+
+async def test_a_researchers_save_over_a_claimed_row_is_not_overwritten_by_the_scan_finishing(db):
+    await db.execute("SELECT 1")
+    pool, slug = _PoolOf(db), f"zz-qs-{tag()}"
+    row = await quick_scan.claim(pool, "Zz", "funder", slug, scan.QUICK_SCAN, None)
+    await db.execute("UPDATE entity_research SET stopped_reason = 'researched', summary = 'full research' "
+                     "WHERE id = %s", (row,))
+    await quick_scan.finish(pool, row, _brief("Zz"))
+    assert (await one(db, "SELECT summary FROM entity_research WHERE id = %s", row))["summary"] == "full research"
 
 
 async def test_a_funder_sangam_holds_is_found_by_its_name(db):

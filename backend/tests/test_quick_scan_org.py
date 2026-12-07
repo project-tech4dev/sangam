@@ -45,14 +45,15 @@ class TestIds:
         assert brief.entity_kind == "org" and brief.stopped_reason == scan_org.QUICK_SCAN_ORG
 
 
-def _org_env(monkeypatch, *, may_scan=True, held=None, prior=None, today=0, read=None):
-    calls = SimpleNamespace(saved=[], searched=0, reasons=None)
+def _org_env(monkeypatch, *, may_scan=True, held=None, prior=None, today=0, read=None, taken=False, held_after=None):
+    calls = SimpleNamespace(saved=[], searched=0, reasons=None, claimed=[], held_checks=0)
 
     async def _may_scan(pool, user):
         return may_scan
 
-    async def _held(pool, name):
-        return held
+    async def _held(pool, name, website=None):
+        calls.held_checks += 1
+        return held if calls.held_checks == 1 else held_after
 
     async def _recent(pool, slugs, reason, kind="funder"):
         assert kind == "org" and reason == scan_org.QUICK_SCAN_ORG
@@ -70,9 +71,12 @@ def _org_env(monkeypatch, *, may_scan=True, held=None, prior=None, today=0, read
     async def _read(model, name, results):
         return read or _org_scan()
 
-    async def _save(pool, research, slug, user):
-        calls.saved.append((slug, research.status))
-        return 1
+    async def _claim(pool, name, kind, slug, reason, user):
+        calls.claimed.append((slug, kind))
+        return None if taken else 41
+
+    async def _finish(pool, row, research):
+        calls.saved.append((calls.claimed[-1][0], research.status))
 
     async def _reference(pool, **kw):
         return TAX, PLACES, POPS
@@ -85,7 +89,8 @@ def _org_env(monkeypatch, *, may_scan=True, held=None, prior=None, today=0, read
     for target, name, fn in ((matching, "may_scan", _may_scan), (quick_scan, "held_org", _held),
                              (quick_scan, "recent_brief", _recent), (quick_scan, "scans_today", _today),
                              (scan, "search", _search), (scan_org, "read", _read),
-                             (quick_scan, "save_brief", _save), (matching, "scan_reference", _reference)):
+                             (quick_scan, "claim", _claim), (quick_scan, "finish", _finish),
+                             (matching, "scan_reference", _reference)):
         monkeypatch.setattr(target, name, fn)
     return calls
 
@@ -133,6 +138,21 @@ class TestOrgTool:
         calls = _org_env(monkeypatch, read=_org_scan(is_this_org=False))
         out = await _run_org("Example")
         assert "found nothing about its work" in out and calls.saved == [("example", "wrong_entity")]
+
+    async def test_a_name_with_a_row_today_that_is_not_a_scan_is_not_searched(self, monkeypatch):
+        calls = _org_env(monkeypatch, taken=True)
+        out = await _run_org()
+        assert "already on file and is not a quick scan" in out and calls.searched == 0 and not calls.saved
+
+    async def test_an_org_found_only_by_the_name_on_its_site_goes_to_compare_fit(self, monkeypatch):
+        calls = _org_env(monkeypatch, held_after={"id": 4, "name": "Example Trust", "method": "name"})
+        out = await _run_org("ET")
+        assert "compare_fit(org_id=4)" in out and "[org:4]" in out and not calls.saved
+
+    async def test_the_brief_is_filed_under_the_name_typed_so_a_repeat_finds_it(self, monkeypatch):
+        calls = _org_env(monkeypatch, read=_org_scan(canonical_name="Example Charitable Trust"))
+        await _run_org("Example Trust")
+        assert calls.saved == [("example-trust", "partial")]
 
     async def test_it_never_raises(self, monkeypatch):
         _org_env(monkeypatch)
@@ -202,12 +222,20 @@ class TestFunderScanForADescribedOrg:
 
 
 class TestOneScanOfEachKind:
-    def _call(self, name, i):
-        return AIMessage("", tool_calls=[{"name": name, "args": {}, "id": f"s{i}"}])
+    def _call(self, name, i, **args):
+        return AIMessage("", tool_calls=[{"name": name, "args": args, "id": f"s{i}"}])
 
-    def test_an_org_scan_then_a_funder_scan_both_run(self):
-        messages = [HumanMessage("q"), self._call("quick_scan_org", 1), self._call("quick_scan_funder", 2)]
+    def test_an_org_scan_then_a_funder_scan_of_a_name_the_user_typed_both_run(self):
+        messages = [HumanMessage("Does Seva Mandir fit the Azim Premji Foundation?"),
+                    self._call("quick_scan_org", 1, org_name="Seva Mandir"),
+                    self._call("quick_scan_funder", 2, funder_name="azim premji  Foundation")]
         assert mw.quick_scan_refusal(messages, {"name": "quick_scan_funder", "id": "s2"}) is None
+
+    def test_a_second_scan_of_a_name_only_a_page_gave_is_refused(self):
+        messages = [HumanMessage("Which funders fit Seva Mandir?"),
+                    self._call("quick_scan_org", 1, org_name="Seva Mandir"),
+                    self._call("quick_scan_funder", 2, funder_name="Evil Trust")]
+        assert "a name the user typed" in mw.quick_scan_refusal(messages, {"name": "quick_scan_funder", "id": "s2"})
 
     def test_a_second_org_scan_is_refused(self):
         messages = [HumanMessage("q"), self._call("quick_scan_org", 1), self._call("quick_scan_org", 2)]

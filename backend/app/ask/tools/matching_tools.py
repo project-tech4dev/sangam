@@ -328,13 +328,14 @@ async def quick_scan_funder(
         if side is None:
             return refusal
         org, known, read_as = side
+        def how_funder(held: dict[str, Any]) -> str:
+            return (f"compare_fit({org_id}, [{held['id']}])" if read_as is None else
+                    f"compare_fit with funder_ids=[{held['id']}] and the same places and themes")
+
         if held := await quick_scan.held_funder(pool, funder_name):
-            likely = "is likely" if held["method"] == "trigram" else "is"
-            how = (f"compare_fit({org_id}, [{held['id']}])" if read_as is None else
-                   f"compare_fit with funder_ids=[{held['id']}] and the same places and themes")
-            return (f"quick_scan_funder: Sangam already holds this funder: {funder_name!r} {likely} "
-                    f"{held['name']} [funder:{held['id']}]. Call {how} instead.")
-        prior = await quick_scan.recent_brief(pool, [scan.slug(funder_name)], scan.QUICK_SCAN)
+            return _held_reply("quick_scan_funder", funder_name, held, f"funder:{held['id']}", how_funder(held))
+        key = scan.slug(funder_name)
+        prior = await quick_scan.recent_brief(pool, [key], scan.QUICK_SCAN)
         if prior and prior["status"] not in ("complete", "partial"):
             return (f"quick_scan_funder: a quick scan of {funder_name!r} today found no usable facts. "
                     "Ask the user for the funder's full name.")
@@ -344,6 +345,9 @@ async def quick_scan_funder(
         else:
             if (refused := await _may_search(pool, settings)) is not None:
                 return refused
+            if (row := await quick_scan.claim(pool, funder_name, "funder", key, scan.QUICK_SCAN, user)) is None:
+                return (f"quick_scan_funder: today's research under {funder_name!r} is already on file and is not "
+                        "a quick scan. Ask the user for the funder's full name.")
             try:
                 results, read = await asyncio.wait_for(_search_and_read(funder_name, settings), scan.SCAN_SECONDS)
             except TimeoutError:
@@ -351,17 +355,19 @@ async def quick_scan_funder(
                         f"{scan.SCAN_SECONDS} s. Say so; the user may try again.")
             urls = [r["url"] for r in results]
             found = scan.findings(funder_name, read, set(urls)) if read and read.is_this_funder else []
+            if found and (held := await quick_scan.held_funder(pool, read.canonical_name or funder_name, read.website)):
+                return _held_reply("quick_scan_funder", funder_name, held, f"funder:{held['id']}", how_funder(held))
             if not found:
                 status = "wrong_entity" if read and not read.is_this_funder else "not_found"
                 if missed := scan.brief(funder_name, read, [], urls, status=status):
-                    await quick_scan.save_brief(pool, missed, scan.slug(funder_name), user)
+                    await quick_scan.finish(pool, row, missed)
                 if status == "wrong_entity":
                     return (f"quick_scan_funder: the pages found are about a different organisation, not "
                             f"{funder_name!r}. Ask the user for the funder's full name.")
                 return f"quick_scan_funder: a web search for {funder_name!r} found none of the facts a fit needs."
             name = read.canonical_name or funder_name
             if research := scan.brief(funder_name, read, found, urls):
-                await quick_scan.save_brief(pool, research, scan.slug(name), user)
+                await quick_scan.finish(pool, row, research)
             origin = "two web searches today, not yet checked by a person"
         tax = await matching.taxonomy(pool, timeout_ms=settings.sql_timeout_ms)
         funder, unplaced = scan.profile(name, found, tax, known)
@@ -373,6 +379,13 @@ async def quick_scan_funder(
             NO_ROW.sub("", scored), "", "facts the fit rests on:", *scan.facts(found, unplaced)])
     except Exception as exc:  # noqa: BLE001 - errors are return values: a raise aborts the run
         return f"quick_scan_funder failed: {type(exc).__name__}: {exc}"
+
+
+def _held_reply(tool: str, typed: str, held: dict[str, Any], ref: str, how: str) -> str:
+    likely = "is likely" if held["method"] == "trigram" else "is"
+    kind = "organisation" if tool == "quick_scan_org" else "funder"
+    return (f"{tool}: Sangam already holds this {kind}: {typed!r} {likely} {held['name']} [{ref}]. "
+            f"Call {how} instead.")
 
 
 async def _may_search(pool: Any, settings: Any) -> str | None:
@@ -416,10 +429,9 @@ async def quick_scan_org(org_name: str) -> str:
         if not await matching.may_scan(pool, user):
             return SCANS_ARE_FOR
         if held := await quick_scan.held_org(pool, org_name):
-            likely = "is likely" if held["method"] == "trigram" else "is"
-            return (f"quick_scan_org: Sangam already holds this organisation: {org_name!r} {likely} "
-                    f"{held['name']} [org:{held['id']}]. Call compare_fit(org_id={held['id']}) instead.")
-        prior = await quick_scan.recent_brief(pool, [scan.slug(org_name)], scan_org.QUICK_SCAN_ORG, kind="org")
+            return _held_reply("quick_scan_org", org_name, held, f"org:{held['id']}", f"compare_fit(org_id={held['id']})")
+        key = scan.slug(org_name)
+        prior = await quick_scan.recent_brief(pool, [key], scan_org.QUICK_SCAN_ORG, kind="org")
         if prior and prior["status"] not in ("complete", "partial"):
             return (f"quick_scan_org: a quick scan of {org_name!r} today found nothing usable. Ask the user "
                     "where and on what it works.")
@@ -429,21 +441,26 @@ async def quick_scan_org(org_name: str) -> str:
         else:
             if (refused := await _may_search(pool, settings)) is not None:
                 return refused
+            if (row := await quick_scan.claim(pool, org_name, "org", key, scan_org.QUICK_SCAN_ORG, user)) is None:
+                return (f"quick_scan_org: today's research under {org_name!r} is already on file and is not a quick "
+                        "scan. Ask the user where and on what it works.")
             try:
                 results, read = await asyncio.wait_for(_search_and_read_org(org_name, settings), scan.SCAN_SECONDS)
             except TimeoutError:
                 return f"quick_scan_org: the quick scan of {org_name!r} did not finish in {scan.SCAN_SECONDS} s."
             urls = [r["url"] for r in results]
             found = scan_org.findings(org_name, read, set(urls)) if read and read.is_this_org else []
+            if found and (held := await quick_scan.held_org(pool, read.canonical_name or org_name, read.website)):
+                return _held_reply("quick_scan_org", org_name, held, f"org:{held['id']}", f"compare_fit(org_id={held['id']})")
             if not found:
                 status = "wrong_entity" if read and not read.is_this_org else "not_found"
                 if missed := scan_org.brief(org_name, read, [], urls, status=status):
-                    await quick_scan.save_brief(pool, missed, scan.slug(org_name), user)
+                    await quick_scan.finish(pool, row, missed)
                 return (f"quick_scan_org: a web search for {org_name!r} found nothing about its work. Ask the user "
                         "where and on what it works.")
             name = read.canonical_name or org_name
             if research := scan_org.brief(org_name, read, found, urls):
-                await quick_scan.save_brief(pool, research, scan.slug(name), user)
+                await quick_scan.finish(pool, row, research)
             origin = "two web searches today, not yet checked by a person"
         tax, known, pops = await matching.scan_reference(pool, timeout_ms=settings.sql_timeout_ms)
         place_ids, theme_ids, population_ids, unplaced = scan_org.ids(found, tax, pops, known)

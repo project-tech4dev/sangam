@@ -130,15 +130,33 @@ QUICK_SCAN = "quick_scan_funder"
 QUICK_SCAN_ORG = "quick_scan_org"
 
 
+def _asked(messages: list[BaseMessage]) -> str:
+    """The user's latest question, lower-cased with spaces collapsed."""
+    for message in reversed(messages):
+        if isinstance(message, HumanMessage):
+            text = message.content if isinstance(message.content, str) else " ".join(
+                b.get("text", "") if isinstance(b, dict) else str(b) for b in message.content)
+            return " ".join(text.lower().split())
+    return ""
+
+
 def quick_scan_refusal(messages: list[BaseMessage], call: dict) -> str | None:
-    """A second scan in one question is refused: page text from the first must not be able to send out another."""
+    """A repeat scan is refused, and so is a scan of the other kind whose name the user did not type this turn."""
+    mine = call.get("name", QUICK_SCAN)
+    other_ran = False
     for message in _this_turn(messages):
         for tc in getattr(message, "tool_calls", None) or []:
-            if tc["name"] == call.get("name", QUICK_SCAN):
-                if tc["id"] == call.get("id"):
-                    return None
-                return (f"{tc['name']} refused: one quick scan of each kind per question. "
-                        "Answer from the one you have.")
+            if tc["name"] == mine:
+                if tc["id"] != call.get("id"):
+                    return (f"{tc['name']} refused: one quick scan of each kind per question. "
+                            "Answer from the one you have.")
+                name = " ".join(str((tc.get("args") or {}).get("funder_name" if mine == QUICK_SCAN else "org_name",
+                                                                  "")).lower().split())
+                if other_ran and (not name or name not in _asked(messages)):
+                    return (f"{mine} refused: after one quick scan, a second may only search a name the user "
+                            "typed in this question. Answer from the one you have.")
+                return None
+            other_ran = other_ran or tc["name"] in (QUICK_SCAN, QUICK_SCAN_ORG)
     return None
 
 

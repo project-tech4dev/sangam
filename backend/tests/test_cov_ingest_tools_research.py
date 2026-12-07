@@ -18,6 +18,7 @@ from app.ingest.reading import fetch, snapshots
 from app.ingest.research import draft
 from app.ingest.research.expectations import concepts_for
 from app.ingest.tools import research_tools
+from app.matching.scan_org import ALL_SCANS
 from tests.cov_ingest_fakes import BrokenPool, ScriptConn, ScriptPool, prior_row, running_as, save_in_run
 from tests.test_import_roles import ARPAN_STEWARD, KABIL_STEWARD, MEMBER, STAFF
 
@@ -653,6 +654,12 @@ class TestSaveResearch:
     async def test_someone_elses_save_today_is_refused(self, saving):
         saving.conn.on("SELECT fact_count", prior_row(researched_by=UUID(int=9)))
         assert (await self.save(research(), scope=MEMBER)).startswith("REFUSED: example-foundation was already")
+
+    async def test_a_quick_scan_row_of_another_user_is_replaced_and_built_on_by_nothing(self, saving):
+        draft = [{"kind": "identity", "quote": "An unchecked scan fact.", "source_url": URL}]
+        saving.conn.on("SELECT fact_count", prior_row(draft, researched_by=UUID(int=9), stopped_reason=ALL_SCANS[0]))
+        out = await self.save(research(), scope=MEMBER)
+        assert out.startswith("Saved as") and "Merged with" not in out
 
     async def test_a_cited_page_no_tool_read_is_named(self, saving, monkeypatch):
         async def unfetched(slug, ids, cited):

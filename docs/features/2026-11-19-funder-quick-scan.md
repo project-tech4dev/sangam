@@ -91,8 +91,9 @@ Scout (unchanged): Review shows the brief; staff save it, or research the funder
 **`backend/app/repositories/quick_scan.py`** (new)
 - `find_funder(name)`: an exact or alias match, then a trigram match over `funders`.
 - `recent_brief(slug)`: the newest brief under 30 days old that isn't `wrong_entity`.
-- `save_brief(...)`: `INSERT ... ON CONFLICT (slug, researched_on) DO NOTHING`, so a same-day full brief is never
-  replaced.
+- `claim(...)`: takes the day's row for the typed name (`ON CONFLICT (slug, researched_on) DO NOTHING`) before a
+  search runs, so every search counts toward the cap and a same-day full brief is never replaced. `finish(...)`
+  fills the claimed row. Scout's `save_research` replaces a scan row, and builds on none of it.
 - `scans_today()`: counts today's scans against the daily cap.
 
 **The draft.** It is an `EntityResearch` with these values:
