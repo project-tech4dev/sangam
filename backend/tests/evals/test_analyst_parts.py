@@ -148,17 +148,17 @@ def test_summarize_counts_leads_and_what_only_one_arm_found():
     out = lambda cs, s: {"claims": cs, "failures": [], "stats": {"seconds": s}, "usd": 0.5}
     results = {
         "web": {"q1": out([claim("A Foundation"), claim("B", "unsupported")], 10)},
-        "ask-v1": {"q1": out([claim("A"), claim("C Trust"), claim("D", "contradicted")], 30),
+        "ask-v2": {"q1": out([claim("A"), claim("C Trust"), claim("D", "contradicted")], 30),
                    "q2": {"failures": ["boom"]}},
     }
     s = summarize(results)
     assert s["web"]["verified_leads"] == 1 and s["web"]["unsupported_claims"] == 1
-    ask = s["ask-v1"]
+    ask = s["ask-v2"]
     assert (ask["verified_leads"], ask["contradicted_claims"], ask["failed"]) == (2, 1, 1)
     assert (ask["own_only_leads"], ask["web_only_leads"]) == (1, 0)
     results["web"]["q3"] = {"failures": ["boom"]}
-    results["ask-v1"]["q3"] = out([claim("E")], 5)
-    assert summarize(results)["ask-v1"]["own_only_leads"] == 1
+    results["ask-v2"]["q3"] = out([claim("E")], 5)
+    assert summarize(results)["ask-v2"]["own_only_leads"] == 1
     assert ask["p50_seconds"] == 30 and ask["usd_per_question"] == 0.5
     assert len(lines(s)) == 7
 
@@ -197,7 +197,7 @@ def test_judge_prompt_is_blind_and_filled_once():
     assert "Who funds {answer} in Assam?" in text and '{"id": 3}' in text and "schools {question}" in text
     assert "- Tata: funds schools (theme) → supported" in text and "- names evidence" in text
     assert "Reference facts: (none)" in text
-    for name in ("ask-v1", "arm", "claude-", "Ask Sangam"):
+    for name in ("ask-v2", "arm", "claude-", "Ask Sangam"):
         assert name not in text
 
 
@@ -256,57 +256,6 @@ def test_planted_staff_needs_no_database_and_others_only_a_local_one():
         pass
 
 
-def test_ask_v1_is_the_frozen_prompt_and_v2_the_live_one():
-    from app.ask.prompt import _INSTRUCTIONS_MD
-
-    assert arms.PROMPTS["ask-v2"] is None
-    v1 = arms.PROMPTS["ask-v1"]
-    assert "{{TABLE_MAP}}" in v1 and v1 != _INSTRUCTIONS_MD
-    assert "17. Keep fact, inference and unknown apart" in _INSTRUCTIONS_MD and "17." not in v1
-
-
-async def test_run_agent_builds_with_the_prompt_it_is_given(monkeypatch):
-    from app.ask.tools.sql.catalog import TABLE_MAP
-    from tests.evals import harness
-
-    built = []
-
-    def build(settings, saver):
-        built.append(harness.ask_agent.render_prompt(settings))
-        raise RuntimeError("stop")
-
-    monkeypatch.setattr(harness, "build_agent", build)
-    for prompt in ("v1 {{TABLE_MAP}}", None):
-        with pytest.raises(RuntimeError, match="stop"):
-            await harness.run_agent("q", harness.Settings(), prompt=prompt)
-    assert built[0] == f"v1 {TABLE_MAP}" and "17. Keep fact" in built[1]
-
-
-def test_ask_v1_keeps_masters_compare_fit_schema_and_v2_the_live_one():
-    from app.ask import agent as ask_agent
-
-    v1 = {t.name: t for t in arms.TOOLS["ask-v1"]}
-    live = [t.name for t in ask_agent.TOOLS]
-    assert list(v1) == [n for n in live if n not in {*arms.SCANS, "remember"}]
-    assert [t.name for t in arms.TOOLS["ask-v2"]] == list(v1)
-    assert [t.name for t in arms.TOOLS["ask-v2-quick"]] == [n for n in live if n not in {"public_research", "remember"}]
-    assert [t.name for t in arms.TOOLS["ask-v2-research"]] == [n for n in live if n != "remember"]
-    fit = v1["compare_fit"]
-    assert list(fit.args) == ["org_id", "funder_ids"]
-    assert fit.args_schema.model_json_schema()["required"] == ["org_id"]
-    assert "places" not in fit.description and "read as" not in fit.description
-
-
-async def test_ask_v1s_compare_fit_runs_the_live_tool(monkeypatch):
-    from app.ask.tools import matching_tools
-
-    async def live(org_id, funder_ids=None, places=None, themes=None, populations=None):
-        return f"live {org_id} {funder_ids} {places}"
-
-    monkeypatch.setattr(matching_tools.compare_fit, "coroutine", live)
-    assert await arms.V1_COMPARE_FIT.ainvoke({"org_id": 9, "funder_ids": [3]}) == "live 9 [3] None"
-
-
 async def test_run_agent_builds_with_the_tools_it_is_given(monkeypatch):
     from tests.evals import harness
 
@@ -318,28 +267,14 @@ async def test_run_agent_builds_with_the_tools_it_is_given(monkeypatch):
 
     monkeypatch.setattr(harness, "build_agent", build)
     live = harness.ask_agent.TOOLS
-    for tools in (arms.TOOLS["ask-v1"], None):
+    for tools in (arms.TOOLS["ask-v2"], None):
         with pytest.raises(RuntimeError, match="stop"):
             await harness.run_agent("q", harness.Settings(), tools=tools)
-    assert built == [arms.TOOLS["ask-v1"], live] and harness.ask_agent.TOOLS is live
+    assert built == [arms.TOOLS["ask-v2"], live] and harness.ask_agent.TOOLS is live
 
 
-def test_research_gains_are_bucketed_by_the_funders_sangam_held():
-    def out(held, funders, searched=False, intent="discover"):
-        return {"intent": intent, "held": held, "claims": [claim(f) for f in funders], "failures": [],
-                "stats": {"seconds": 1}, "sources": ["tool:public_research"] if searched else []}
-    results = {
-        "ask-v2-quick": {"thin": out(1, ["Axis"]), "rich": out(4, ["A", "B", "C", "D"]),
-                         "unknown": out(None, []), "exact": out(0, [], intent="exact")},
-        "ask-v2-research": {"thin": out(1, ["Axis", "Example Foundation", "Other Trust"], searched=True),
-                            "rich": out(4, ["A", "B", "C", "D", "E"]), "unknown": out(None, ["New"], searched=True),
-                            "exact": out(0, ["New"], searched=True, intent="exact")},
-    }
-    for c in results["ask-v2-research"]["thin"]["claims"][1:]:
-        c["source"] = "tool:public_research"
-    s = summarize(results)
-    assert s["ask-v2-research"]["by_held"] == {
-        "1": {"questions": 1, "searched": 1, "gained": 1, "new_leads": 2},
-        "4-5": {"questions": 1, "searched": 0, "gained": 0, "new_leads": 0}}
-    assert any(line.startswith("  held 1") for line in lines(s))
-    assert "by_held" not in summarize({"ask-v2-research": results["ask-v2-research"]})["ask-v2-research"]
+def test_each_ask_arm_pins_its_web_setting():
+    assert set(arms.SETTINGS) == {a for a in arms.ARMS if a != "web"} == set(arms.TOOLS)
+    assert arms.SETTINGS["ask-web"] == {"ask_web": "native"}
+    assert [t.name for t in arms.TOOLS["ask-v2-quick"]] == [t.name for t in arms.TOOLS["ask-web"]]
+    assert not arms.SCANS & {t.name for t in arms.TOOLS["ask-v2"]}

@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from app.core.config import Settings
-from tests.evals.arms import ARMS, PROMPTS, SETTINGS, TOOLS, WEB_MODEL, WEB_RESUMES, run_ask, run_web
+from tests.evals.arms import ARMS, SETTINGS, TOOLS, WEB_MODEL, WEB_RESUMES, run_ask, run_web
 from tests.evals.claims import CHECK_MODEL, check
 from tests.evals.conftest import DSN, agent_pool, load_analyst_cases
 from tests.evals.experiment import run_cases
@@ -56,8 +56,7 @@ def _make_task(arm: str, settings: Settings, users: dict):
             else:
                 async with agent_pool():
                     arm_settings = settings.model_copy(update=SETTINGS.get(arm, {}))
-                    run = await run_ask(case["question"], arm_settings, user=users[who(case)], prompt=PROMPTS[arm],
-                                        tools=TOOLS[arm])
+                    run = await run_ask(case["question"], arm_settings, user=users[who(case)], tools=TOOLS[arm])
                 allowed, model = ALLOWED, ASK_MODEL
             # A fallback or a compat tier answered: this is not the Opus baseline, and its price is wrong.
             # Prefix, not equality: a provider may report a dated snapshot of the same model.
@@ -77,7 +76,6 @@ def _make_task(arm: str, settings: Settings, users: dict):
         return {
             **verdict,
             "intent": case.get("intent", "discover"),
-            "held": case.get("held"),
             "answer": run.answer,
             "claims": [c.model_dump() for c in claims],
             "sources": sorted({e.source for e in run.evidence}),

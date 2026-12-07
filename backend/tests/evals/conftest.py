@@ -51,8 +51,8 @@ def pytest_addoption(parser):
     parser.addoption(
         "--arm",
         action="store",
-        default="ask-v1",
-        help="analyst eval arms, comma-separated: ask-v1, ask-v2, ask-v2-quick, ask-v2-research, web",
+        default="ask-web",
+        help="analyst eval arms, comma-separated: ask-v2, ask-v2-quick, ask-web, web",
     )
 
 

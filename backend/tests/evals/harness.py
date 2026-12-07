@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import re
 from collections import Counter
-from contextlib import ExitStack
 from dataclasses import asdict, dataclass, field
 from typing import Any
 from unittest.mock import patch
@@ -16,7 +15,6 @@ from langgraph.checkpoint.memory import InMemorySaver
 from app.ask import agent as ask_agent
 from app.ask.agent import build_agent
 from app.ask.audit import CAVEAT_PREFIX, executed_sql
-from app.ask.tools.sql.catalog import TABLE_MAP
 from app.core.config import Settings
 from app.core.security import DEV_USER, CurrentUser, _db_identity, chat_user_id
 from app.db.pool import agent_caller, caveats_given
@@ -125,16 +123,11 @@ def message_text(message: Any) -> str:
 
 async def run_agent(
     question: str, settings: Settings, *, timeout: float = CASE_TIMEOUT_SECONDS, user: CurrentUser = DEV_USER,
-    prompt: str | None = None, tools: list | None = None,
+    tools: list | None = None,
 ) -> AgentRun:
     """The answer, the SQL the agent actually ran, the citations it emitted and what it cost."""
-    # Another prompt or tool version; building is synchronous, so no other case sees the patch.
-    with ExitStack() as patched:
-        if prompt is not None:
-            patched.enter_context(patch.object(
-                ask_agent, "render_prompt", lambda _: prompt.replace("{{TABLE_MAP}}", TABLE_MAP)))
-        if tools is not None:
-            patched.enter_context(patch.object(ask_agent, "TOOLS", tools))
+    # Another tool list; building is synchronous, so no other case sees the patch.
+    with patch.object(ask_agent, "TOOLS", tools if tools is not None else ask_agent.TOOLS):
         graph = build_agent(settings, InMemorySaver())
     # The staff dev user by default, so the agent reads what the gold SQL (run as the owner) reads.
     agent_caller.set(_db_identity(user))

@@ -11,46 +11,19 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from langchain_core.tools import StructuredTool
-from pydantic import BaseModel
-
 from app.ask import agent as ask_agent
-from app.ask.tools.matching_tools import compare_fit
 from app.core.config import Settings
 from app.core.security import DEV_USER, CurrentUser
 from app.ingest.reading.fetch import document_text, download, fetch_page
 from tests.evals.harness import CASE_TIMEOUT_SECONDS, run_agent
 
-ARMS = ("ask-v1", "ask-v2", "ask-v2-quick", "ask-v2-research", "ask-web", "web")
-# ask-v1 is master's prompt when the eval began, frozen; ask-v2 is the prompt on this branch.
-PROMPTS = {"ask-v1": (Path(__file__).parent / "prompts" / "ask-v1.md").read_text(), "ask-v2": None,
-           "ask-v2-quick": None, "ask-v2-research": None, "ask-web": None}
-
-
-class _V1FitArgs(BaseModel):
-    org_id: int
-    funder_ids: list[int] | None = None
-
-
-async def _v1_fit(org_id: int, funder_ids: list[int] | None = None) -> str:
-    return await compare_fit.coroutine(org_id, funder_ids)
-
-
-# The model reads tool schemas as well as the prompt: ask-v1 keeps master's compare_fit, with no profile mode.
-V1_COMPARE_FIT = StructuredTool.from_function(
-    coroutine=_v1_fit, name="compare_fit", args_schema=_V1FitArgs,
-    description=(Path(__file__).parent / "prompts" / "ask-v1-compare_fit.md").read_text().strip(),
-)
-# Only the quick arms may search the web, and only ask-v2-research by theme and place; no arm may remember,
-# since a one-question run cannot click Save.
-SCANS = {"quick_scan_funder", "quick_scan_org", "public_research"}
+ARMS = ("ask-v2", "ask-v2-quick", "ask-web", "web")
+# ask-v2 has neither scans nor web, ask-v2-quick adds the quick scans, and ask-web is Ask as it ships.
+# No arm may remember, since a one-question run cannot click Save.
+SCANS = {"quick_scan_funder", "quick_scan_org"}
 _LIVE = [t for t in ask_agent.TOOLS if t.name != "remember"]
-TOOLS = {"ask-v1": [V1_COMPARE_FIT if t.name == "compare_fit" else t for t in _LIVE if t.name not in SCANS],
-         "ask-v2": [t for t in _LIVE if t.name not in SCANS],
-         "ask-v2-quick": [t for t in _LIVE if t.name != "public_research"], "ask-v2-research": _LIVE,
-         "ask-web": _LIVE}
-# ask-web is the live tools with ASK_WEB=native: build_agent swaps public_research for Anthropic's search and fetch.
-SETTINGS = {"ask-web": {"ask_web": "native"}}
+TOOLS = {"ask-v2": [t for t in _LIVE if t.name not in SCANS], "ask-v2-quick": _LIVE, "ask-web": _LIVE}
+SETTINGS = {"ask-v2": {"ask_web": "off"}, "ask-v2-quick": {"ask_web": "off"}, "ask-web": {"ask_web": "native"}}
 WEB_MODEL = "claude-opus-5-5"
 # Ask's Opus runs at the model's default effort, which is medium on Opus 5.5.
 WEB_EFFORT = "medium"
@@ -243,10 +216,10 @@ def native_web(messages: list[Any]) -> tuple[list[Evidence], Counter]:
 
 async def run_ask(
     question: str, settings: Settings, timeout: float = CASE_TIMEOUT_SECONDS, user: CurrentUser = DEV_USER,
-    prompt: str | None = None, tools: list | None = None,
+    tools: list | None = None,
 ) -> ArmRun:
     started = time.monotonic()
-    run = await run_agent(question, settings, timeout=timeout, user=user, prompt=prompt, tools=tools)
+    run = await run_agent(question, settings, timeout=timeout, user=user, tools=tools)
     evidence = [Evidence(f"tool:{name}", text) for name, text in run.tool_results]
     seconds = round(time.monotonic() - started, 1)
     pages, uses = native_web(run.messages)
