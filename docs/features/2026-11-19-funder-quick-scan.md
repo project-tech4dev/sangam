@@ -93,7 +93,7 @@ Scout (unchanged): Review shows the brief; staff save it, or research the funder
 - `recent_brief(slug)`: the newest brief under 30 days old that isn't `wrong_entity`.
 - `claim(...)`: takes the day's row for the typed name before a search runs, so every search counts toward the cap
   and a same-day full brief is never replaced. A row still holding `PENDING` (a timeout or error) is no result:
-  the retry takes it over. The key is `scan.slug`, a hash when the name has no a-z0-9. `finish(...)` fills the row.
+  the retry takes it over. The key is `scan.slug`, a hash when the name has a letter slugify would drop (any non-Latin script) or is long. `finish(...)` fills the row.
   `held_org` ignores the website when it is on a shared host (Facebook, LinkedIn). Scout's `save_research` replaces a scan row, and builds on none of it.
 - `scans_today()`: counts today's scans against the daily cap.
 
