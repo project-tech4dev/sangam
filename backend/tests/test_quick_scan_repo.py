@@ -69,3 +69,18 @@ async def test_an_org_sangam_holds_is_found_by_its_name_and_reference_ids_load(d
     assert await quick_scan.held_org(_PoolOf(db), f"Zz Nobody {tag()}") is None
     tax, places, pops = await matching.scan_reference(_PoolOf(db))
     assert tax.by_id and places.by_id and all(isinstance(i, int) for i in pops.values())
+
+
+async def test_a_researchers_brief_is_never_reused_by_a_scan(db):
+    slug = f"zz-qs-{tag()}"
+    await db.execute("INSERT INTO entity_research (entity_name, entity_kind, slug, status, summary, findings) "
+                     "VALUES ('Zz', 'funder', %s, 'complete', 'staff-only research', '[]'::jsonb)", (slug,))
+    assert await quick_scan.recent_brief(_PoolOf(db), [slug], scan.QUICK_SCAN) is None
+
+
+async def test_a_hidden_funder_or_org_is_not_named(db):
+    name, oname = f"Zz Hidden Trust {tag()}", f"Zz Hidden Org {tag()}"
+    await funder(db, name, registry_status="hidden")
+    await org(db, oname, registry_status="hidden")
+    assert await quick_scan.held_funder(_PoolOf(db), name) is None
+    assert await quick_scan.held_org(_PoolOf(db), oname) is None
