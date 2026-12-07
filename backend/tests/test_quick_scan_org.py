@@ -127,7 +127,7 @@ class TestOrgTool:
         ({"may_scan": False}, "Example", "refused"),
         ({}, "www.example.org", "refused"),
         ({"today": 5}, "Example", "used up"),
-        ({"prior": {"status": "not_found"}}, "Example", "found nothing usable"),
+        ({"prior": {"status": "not_found", "canonical_name": None, "website": None}}, "Example", "found nothing usable"),
     ])
     async def test_it_refuses_without_searching(self, monkeypatch, env, name, says):
         calls = _org_env(monkeypatch, **env)
@@ -147,7 +147,13 @@ class TestOrgTool:
     async def test_an_org_found_only_by_the_name_on_its_site_goes_to_compare_fit(self, monkeypatch):
         calls = _org_env(monkeypatch, held_after={"id": 4, "name": "Example Trust", "method": "name"})
         out = await _run_org("ET")
-        assert "compare_fit(org_id=4)" in out and "[org:4]" in out and not calls.saved
+        assert "compare_fit(org_id=4)" in out and "[org:4]" in out and calls.saved == [("et", "not_found")]
+
+    async def test_a_repeat_after_that_match_gets_the_same_pointer(self, monkeypatch):
+        calls = _org_env(monkeypatch, held_after={"id": 4, "name": "Example Trust", "method": "name"},
+                         prior={"status": "not_found", "canonical_name": "Example Trust", "website": None})
+        out = await _run_org("ET")
+        assert "compare_fit(org_id=4)" in out and calls.searched == 0
 
     async def test_the_brief_is_filed_under_the_name_typed_so_a_repeat_finds_it(self, monkeypatch):
         calls = _org_env(monkeypatch, read=_org_scan(canonical_name="Example Charitable Trust"))

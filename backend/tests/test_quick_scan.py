@@ -272,7 +272,7 @@ class TestTool:
         ({"may_run": False}, "Example", "refused"),
         ({}, "https://evil.example", "refused"),
         ({"today": 5}, "Example", "used up"),
-        ({"prior": {"status": "wrong_entity"}}, "Example", "today found no usable facts"),
+        ({"prior": {"status": "wrong_entity", "canonical_name": None, "website": None}}, "Example", "today found no usable facts"),
     ])
     async def test_it_refuses_without_searching(self, monkeypatch, env, name, says):
         calls = _tool_env(monkeypatch, **env)
@@ -308,7 +308,20 @@ class TestTool:
     async def test_a_funder_found_only_by_the_name_on_its_site_goes_to_compare_fit(self, monkeypatch):
         calls = _tool_env(monkeypatch, held_after={"id": 7, "name": "Example Foundation", "method": "name"})
         out = await _run("EF")
-        assert "compare_fit(9, [7])" in out and "[funder:7]" in out and not calls.saved
+        assert "compare_fit(9, [7])" in out and "[funder:7]" in out and calls.saved == [("ef", "not_found")]
+
+    async def test_a_repeat_after_that_match_gets_the_same_pointer(self, monkeypatch):
+        calls = _tool_env(monkeypatch, held_after={"id": 7, "name": "Example Foundation", "method": "name"},
+                          prior={"status": "not_found", "canonical_name": "Example Foundation",
+                                 "website": "https://example.org"})
+        out = await _run("EF")
+        assert "compare_fit(9, [7])" in out and calls.searched == 0
+
+    async def test_a_name_in_another_script_is_keyed_by_a_hash_not_an_empty_slug(self, monkeypatch):
+        calls = _tool_env(monkeypatch)
+        await _run("अज़ीम प्रेमजी फाउंडेशन")
+        key = calls.claimed[0][0]
+        assert key.startswith("scan-") and key != scan.slug("टाटा ट्रस्ट")
 
     async def test_the_brief_is_filed_under_the_name_typed_so_a_repeat_finds_it(self, monkeypatch):
         calls = _tool_env(monkeypatch, read=_scan(canonical_name="Azim Premji Foundation"))
@@ -344,3 +357,13 @@ class TestOneScanPerQuestion:
     def test_a_new_question_may_scan_again(self):
         messages = [HumanMessage("q"), self._call(1), HumanMessage("q2"), self._call(2)]
         assert mw.quick_scan_refusal(messages, {"id": "s2"}) is None
+
+
+class TestSlug:
+    def test_a_plain_name_keeps_its_slug_and_the_same_name_the_same_hash(self):
+        assert scan.slug("Azim Premji Foundation") == "azim-premji-foundation"
+        assert scan.slug("टाटा ट्रस्ट") == scan.slug("  टाटा   ट्रस्ट ") != scan.slug("अज़ीम प्रेमजी")
+
+    def test_a_name_too_long_to_keep_whole_is_hashed_not_cut(self):
+        a, b = "Foundation " * 9 + "North", "Foundation " * 9 + "South"
+        assert scan.slug(a).startswith("scan-") and scan.slug(a) != scan.slug(b)

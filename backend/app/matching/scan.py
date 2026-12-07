@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 from decimal import Decimal
 from typing import Any, Literal
@@ -30,6 +31,7 @@ from app.matching.rules import FunderProfile, Places
 log = logging.getLogger(__name__)
 
 MAX_NAME = 120
+SLUG_MAX = 80  # slugify cuts here, so a slug this long may be a prefix of another
 REFUSED_IN_NAME = ("://", "www.", "@")
 # Two basic searches at once: one for what it funds and where, one for its money.
 QUERIES = ("{name} funding focus areas states grants eligibility", "{name} CSR spend annual report grant size budget")
@@ -86,8 +88,11 @@ class Scan(BaseModel):
 
 
 def slug(name: str) -> str:
-    """The key Scout's save_research files a brief under."""
-    return slugify(name)
+    """The key Scout files a brief under; a name with no a-z0-9, or too long to keep whole, gets a hash instead."""
+    key = slugify(name)
+    if key and len(key) < SLUG_MAX:
+        return key
+    return "scan-" + hashlib.sha1(" ".join(name.casefold().split()).encode()).hexdigest()[:16]
 
 
 def name_problem(name: str, what: str = "funder") -> str | None:
