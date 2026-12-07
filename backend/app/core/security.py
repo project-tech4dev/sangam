@@ -292,10 +292,19 @@ def free_questions_spent(limit: int) -> str:
     return f"You've used your {limit} free questions. You can't ask new questions."
 
 
-def _answers_interrupt(run: RunAgentInput) -> bool:
-    """A resume only answers an open interrupt (Save, Edit, No); it carries no new question."""
+async def _answers_interrupt(request: Request, run: RunAgentInput) -> bool:
+    """True when this is a real resume of a thread that is paused on an interrupt; it carries no new question."""
     command = run.forwarded_props.get("command") if isinstance(run.forwarded_props, dict) else None
-    return isinstance(command, dict) and command.get("resume") is not None
+    if not (isinstance(command, dict) and command.get("resume")):  # falsy is no resume to the adapter
+        return False
+    saver = getattr(request.app.state, "checkpointer", None)
+    try:
+        found = await saver.aget_tuple({"configurable": {"thread_id": run.thread_id}}) if saver else None
+    except Exception:  # unreadable means metered
+        logger.warning("could not read the thread's checkpoint; counting the request", exc_info=True)
+        return False
+    # A paused run is a pending write on langgraph's "__interrupt__" channel; the literal avoids importing langgraph here.
+    return any(write[1] == "__interrupt__" for write in (found.pending_writes if found else None) or [])
 
 
 async def _own_thread(request: Request, pool: OwnerPoolDep, principal: CurrentUser, *, metered: bool = False) -> None:
@@ -304,7 +313,9 @@ async def _own_thread(request: Request, pool: OwnerPoolDep, principal: CurrentUs
     except (ValueError, ValidationError):
         return  # the endpoint's own body validation answers 422
     scope = await caller_scope(pool, principal)
-    limit = free_question_limit(scope) if metered and not _answers_interrupt(run) else None
+    limit = free_question_limit(scope) if metered else None
+    if limit is not None and await _answers_interrupt(request, run):
+        limit = None
     owner = await threads.claim_thread(
         pool, thread_id=run.thread_id, user_id=principal.id, title=_thread_title(run), limit=limit
     )

@@ -232,13 +232,41 @@ async def test_the_question_after_the_limit_is_refused_before_the_agent_runs(led
     assert refused.json()["detail"] == "You've used your 2 free questions. You can't ask new questions."
 
 
+def paused_thread(app, *, writes=(("t1", "__interrupt__", ("remember",)),), saver=True):
+    class Saver:
+        async def aget_tuple(self, config):
+            return SimpleNamespace(pending_writes=list(writes))
+
+    app.state.checkpointer = Saver() if saver else None
+    return app
+
+
+RESUME = {"forwardedProps": {"command": {"resume": {"decisions": [{"type": "approve"}]}}}}
+
+
 async def test_answering_an_open_interrupt_is_not_a_question(ledger, monkeypatch):
     memberships(monkeypatch)
-    app = chat_app(MEMBER, ask_access)
-    resume = {"forwardedProps": {"command": {"resume": {"decisions": [{"type": "approve"}]}}}}
-    assert [(await run(app, "t", **resume)).status_code for _ in range(3)] == [200, 200, 200]
-    await run(app, "t", forwardedProps={"command": {}})  # no resume: counted like any question
-    assert ledger == [None, None, None, 2]
+    app = paused_thread(chat_app(MEMBER, ask_access))
+    assert [(await run(app, "t", **RESUME)).status_code for _ in range(3)] == [200, 200, 200]
+    assert ledger == [None, None, None]
+
+
+@pytest.mark.parametrize("extra", [
+    {}, {"forwardedProps": {"command": {}}},
+    *({"forwardedProps": {"command": {"resume": v}}} for v in ("", 0, False, {})),
+], ids=["none", "empty command", "empty string", "zero", "false", "empty dict"])
+async def test_a_request_that_is_not_a_resume_is_counted(ledger, monkeypatch, extra):
+    memberships(monkeypatch)
+    await run(paused_thread(chat_app(MEMBER, ask_access)), "t", **extra)
+    assert ledger == [2]
+
+
+@pytest.mark.parametrize("pause", [{"writes": [("t1", "messages", [])]}, {"saver": False}],
+                         ids=["no interrupt", "no checkpointer"])
+async def test_a_resume_with_nothing_to_answer_is_counted(ledger, monkeypatch, pause):
+    memberships(monkeypatch)
+    await run(paused_thread(chat_app(MEMBER, ask_access), **pause), "t", **RESUME)
+    assert ledger == [2]
 
 
 async def test_import_chats_are_not_metered(ledger, monkeypatch):
