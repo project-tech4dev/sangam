@@ -302,10 +302,11 @@ def _card_decision(d) -> bool:
     if d.get("type") in ("approve", "reject"):
         return set(d) == {"type"}
     edited = d.get("edited_action")
-    args = edited.get("args") if isinstance(edited, dict) else None
-    return (d.get("type") == "edit" and set(d) == {"type", "edited_action"} and set(edited) == {"name", "args"}
-            and edited["name"] == "remember" and isinstance(args, dict) and set(args) <= {"kind", "text", "org_id"}
-            and isinstance(args.get("text"), str) and len(args["text"]) <= MAX_MEMORY_TEXT
+    if d.get("type") != "edit" or set(d) != {"type", "edited_action"} or not isinstance(edited, dict):
+        return False
+    args = edited.get("args")
+    return (set(edited) == {"name", "args"} and edited["name"] == "remember" and isinstance(args, dict)
+            and set(args) <= {"kind", "text", "org_id"} and isinstance(args.get("text"), str) and len(args["text"]) <= MAX_MEMORY_TEXT
             and isinstance(args.get("kind", ""), str) and len(args.get("kind", "")) <= 40
             and (args.get("org_id") is None or type(args["org_id"]) is int))
 

@@ -280,6 +280,10 @@ async def test_the_save_cards_own_answers_are_free(ledger, monkeypatch, extra):
     resume_of({"decisions": [{**EDIT, "edited_action": {"name": "remember", "args": {"text": "x", "sql": "y"}}}]}),
     resume_of({"decisions": [{**EDIT, "edited_action": {"name": "remember", "args": {"text": "x" * 501}}}]}),
     resume_of({"decisions": [{**EDIT, "message": "a new question"}]}),
+    *(resume_of({"decisions": [{"type": "edit", "edited_action": bad}]}) for bad in ([{}], ["name", "args"], None, "x", 7)),
+    resume_of({"decisions": [{"type": "edit", "edited_action": {"name": ["remember"], "args": {"text": "x"}}}]}),
+    resume_of({"decisions": [{**EDIT, "edited_action": {"name": "remember", "args": {"text": "x", "org_id": "9"}}}]}),
+    resume_of({"decisions": [{"type": ["approve"]}]}),
     {"resume": [{"interruptId": "i1", "status": "cancelled"}]},
     {"resume": [{"interruptId": "i1", "status": "resolved", "payload": "a new question"}]},
 ], ids=lambda x: None)
