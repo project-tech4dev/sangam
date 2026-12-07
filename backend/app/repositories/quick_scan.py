@@ -10,6 +10,7 @@ from psycopg_pool import AsyncConnectionPool
 from app.ingest.catalog.matcher import resolve_funder
 from app.ingest.research.finding_types import SCHEMA_VERSION
 from app.ingest.research.findings import EntityResearch
+from app.matching.scan import QUICK_SCAN_FAILED
 
 # A brief this recent stands in for a new search.
 REUSE_DAYS = 30
@@ -37,19 +38,21 @@ async def recent_brief(pool: AsyncConnectionPool, slugs: list[str], reason: str)
                 ORDER BY researched_on DESC, id DESC LIMIT 1""", (slugs, REUSE_DAYS, reason))).fetchone()
 
 
-async def scans_today(pool: AsyncConnectionPool, reason: str) -> int:
-    """Every search today leaves a row, found or not, so this counts the searches the cap bounds."""
+async def scans_today(pool: AsyncConnectionPool, reasons: tuple[str, ...]) -> int:
+    """Every search today leaves a row, found, missed or failed, so this counts the searches the cap bounds."""
     async with pool.connection() as conn:
         row = await (await conn.execute(
-            "SELECT count(*) AS n FROM entity_research WHERE researched_on = current_date AND stopped_reason = %s",
-            (reason,))).fetchone()
+            "SELECT count(*) AS n FROM entity_research WHERE researched_on = current_date AND stopped_reason = ANY(%s)",
+            (list(reasons),))).fetchone()
     return row["n"]
 
 
 async def save_brief(pool: AsyncConnectionPool, research: EntityResearch, slug: str, user_id: Any) -> int | None:
-    """Kept only when the day has no brief for this funder yet: a scan never replaces a researcher's save."""
+    """Kept only when the day has no brief for this funder yet, a failed scan's row aside: never a researcher's save."""
     stored = [f.model_dump(mode="json") for f in research.findings]
     async with pool.connection() as conn, conn.transaction():
+        await conn.execute("DELETE FROM entity_research WHERE slug = %s AND researched_on = current_date "
+                           "AND stopped_reason = %s", (slug, QUICK_SCAN_FAILED))
         row = await (await conn.execute(
             """INSERT INTO entity_research (
                    entity_name, canonical_name, entity_kind, slug, website, status, stopped_reason, summary,

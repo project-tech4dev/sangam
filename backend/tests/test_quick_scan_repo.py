@@ -33,7 +33,7 @@ async def test_every_search_counts_and_a_failed_one_is_found_only_today(db):
     found, missed = f"zz-qs-{tag()}", f"zz-qs-{tag()}"
     assert await quick_scan.save_brief(pool, _brief("Zz", reason=reason), found, None)
     assert await quick_scan.save_brief(pool, _brief("Zz", "wrong_entity", reason), missed, None)
-    assert await quick_scan.scans_today(pool, reason) == 2
+    assert await quick_scan.scans_today(pool, (reason,)) == 2
     assert (await quick_scan.recent_brief(pool, [missed], reason))["status"] == "wrong_entity"
     await db.execute("UPDATE entity_research SET researched_on = current_date - 1 WHERE slug = ANY(%s)",
                      ([found, missed],))
@@ -46,3 +46,15 @@ async def test_a_funder_sangam_holds_is_found_by_its_name(db):
     fid = await funder(db, name)
     assert await quick_scan.held_funder(_PoolOf(db), name) == {"id": fid, "name": name, "method": "exact"}
     assert await quick_scan.held_funder(_PoolOf(db), f"Nothing Like It {tag()}") is None
+
+
+async def test_a_failed_search_counts_but_is_not_reused_and_a_retry_replaces_it(db):
+    await db.execute("SELECT 1")
+    pool, slug = _PoolOf(db), f"zz-qs-{tag()}"
+    before = await quick_scan.scans_today(pool, scan.QUICK_SCANS)
+    assert await quick_scan.save_brief(pool, _brief("Zz", "not_found", scan.QUICK_SCAN_FAILED), slug, None)
+    assert await quick_scan.scans_today(pool, scan.QUICK_SCANS) == before + 1
+    assert await quick_scan.recent_brief(pool, [slug], scan.QUICK_SCAN) is None
+    assert await quick_scan.save_brief(pool, _brief("Zz"), slug, None)
+    assert await quick_scan.scans_today(pool, scan.QUICK_SCANS) == before + 1
+    assert (await quick_scan.recent_brief(pool, [slug], scan.QUICK_SCAN))["status"] == "partial"

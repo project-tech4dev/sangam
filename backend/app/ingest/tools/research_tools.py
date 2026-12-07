@@ -42,7 +42,7 @@ from app.ingest.research.saved import earlier_rows
 from app.ingest.research.source_guards import is_private_source
 from app.integrations.storage import safe_name
 from app.integrations.tracing import score_answer
-from app.matching.scan import QUICK_SCAN
+from app.matching.scan import QUICK_SCANS
 
 logger = logging.getLogger(__name__)
 
@@ -396,7 +396,7 @@ async def save_research(
         # One row per entity per day is shared, so only staff add to what someone else saved.
         # A quick scan's row from Ask is a draft anyone's research replaces, not someone's save to protect.
         if (prior and not caller.is_staff and prior["researched_by"] != caller.user_id
-                and prior["stopped_reason"] != QUICK_SCAN):
+                and prior["stopped_reason"] not in QUICK_SCANS):
             return (f"REFUSED: {slug} was already researched and saved today. Report back with "
                     f"slug={slug!r} and saved=true, and say the research on file is today's.")
         if status == "wrong_entity" and prior and prior["status"] != "wrong_entity" and prior["fact_count"]:

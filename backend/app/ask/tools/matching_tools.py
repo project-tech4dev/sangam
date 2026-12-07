@@ -177,9 +177,10 @@ async def compare_fit(org_id: int, funder_ids: list[int] | None = None) -> str:
 NO_ROW = re.compile(r" ?\[(?:funder|activity):0\]")
 
 
-async def _keep_attempt(pool: Any, funder_name: str, user: Any, research: Any = None) -> None:
-    """Every search leaves a row, saved under the typed name so a repeat finds it; a bare one when no brief built."""
-    research = research or scan.brief(funder_name, None, [], [], status="not_found")
+async def _keep_attempt(pool: Any, funder_name: str, user: Any, research: Any = None, failed: bool = False) -> None:
+    """Every search leaves a row, saved under the typed name so a repeat finds it; a failed one is not reused."""
+    reason = scan.QUICK_SCAN_FAILED if failed else scan.QUICK_SCAN
+    research = research or scan.brief(funder_name, None, [], [], status="not_found", reason=reason)
     if research:
         await quick_scan.save_brief(pool, research, scan.slug(funder_name), user)
 
@@ -233,18 +234,18 @@ async def quick_scan_funder(funder_name: str, org_id: int) -> str:
             found, name = prior["findings"] or [], prior["canonical_name"] or prior["entity_name"]
             origin = f"a research brief saved on {prior['researched_on']:%d %b %Y}, reused with no new search"
         else:
-            if await quick_scan.scans_today(pool, scan.QUICK_SCAN) >= settings.quick_scan_daily_cap:
+            if await quick_scan.scans_today(pool, scan.QUICK_SCANS) >= settings.quick_scan_daily_cap:
                 return "quick_scan_funder refused: today's quick scans are used up. Try again tomorrow."
             if not settings.tavily_api_key:
                 return "quick_scan_funder failed: web search is not configured here."
             try:
                 results, read = await asyncio.wait_for(_search_and_read(funder_name, settings), scan.SCAN_SECONDS)
             except TimeoutError:
-                await _keep_attempt(pool, funder_name, user)
+                await _keep_attempt(pool, funder_name, user, failed=True)
                 return (f"quick_scan_funder: the quick scan of {funder_name!r} did not finish in "
-                        f"{scan.SCAN_SECONDS} s. Say so; it counts toward today's cap, so try again tomorrow.")
+                        f"{scan.SCAN_SECONDS} s. Say so; it counts toward today's cap.")
             except Exception:
-                await _keep_attempt(pool, funder_name, user)
+                await _keep_attempt(pool, funder_name, user, failed=True)
                 raise
             urls = [r["url"] for r in results]
             found = scan.findings(funder_name, read, set(urls)) if read and read.is_this_funder else []
