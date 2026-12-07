@@ -108,17 +108,24 @@ def _flat(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
+def _recent(year: str | None, today: date) -> bool:
+    """A call with no closing date counts as open only when it names this year or last."""
+    return any(int(y) >= today.year - 1 for y in re.findall(r"\b(20\d\d)\b", year or ""))
+
+
 def checked(leads: Leads, results: list[dict[str, Any]], ask: str, today: date) -> list[Lead]:
-    """Leads whose quote is on the page they cite, among the pages searched; a closed call and an untrusted amount go."""
+    """Leads whose quote names the funder and is on a searched page; a closed or old call and an untrusted amount go."""
     pages = {r["url"]: _flat(r.get("raw_content") or r.get("content") or "") for r in results}
     kept, seen = [], set()
     for lead in leads.leads[:MAX_LEADS]:
         quote = _flat(lead.quote)
         if lead.url not in pages or len(quote) < 20 or len(lead.quote) > QUOTE_CHARS or quote not in pages[lead.url]:
             continue
+        if _flat(lead.funder) not in quote:
+            continue
         if lead.deadline and lead.deadline < today:
             continue
-        if ask == "open_calls" and not lead.deadline and not lead.year:
+        if ask == "open_calls" and not lead.deadline and not _recent(lead.year, today):
             continue
         if lead.amount and not scan.trusted_money(lead.url, None):
             lead = lead.model_copy(update={"amount": None})
@@ -155,7 +162,7 @@ def brief(lead: Lead, sources: list[str]) -> EntityResearch | None:
 
 def line(lead: Lead, held: dict[str, Any] | None) -> str:
     """One lead for Ask: who, what, where, when and how much, its site, and the sentence it rests on."""
-    likely = "likely " if held and held.get("method") == "trigram" else ""
+    likely = "possibly " if held and held.get("method") == "trigram" else ""
     who = f"{likely}{held['name']} [funder:{held['id']}]" if held else f"{lead.funder} (not in Sangam)"
     when = f"closes {lead.deadline:%d %b %Y}" if lead.deadline else (f"year {lead.year}" if lead.year else "")
     parts = [lead.what, lead.where or "", when, lead.amount or ""]

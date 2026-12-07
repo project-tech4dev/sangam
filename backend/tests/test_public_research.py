@@ -6,7 +6,7 @@ from datetime import date
 from types import SimpleNamespace
 
 import pytest
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from app.ask import middleware as mw
 from app.ask.tools import public_tools
@@ -55,12 +55,15 @@ class TestChecked:
         {"quote": "The Example Foundation funds every NGO in India with no conditions at all."},
         {"url": "https://elsewhere.example.com/"},
         {"deadline": date(2026, 11, 30)},
+        {"funder": "Tata Trusts"},
     ])
     def test_an_unsupported_or_closed_lead_is_dropped(self, over):
         assert self._check(_lead(**over)) == []
 
     def test_an_open_call_needs_a_date_or_a_year(self):
         assert self._check(_lead(year=None), ask="open_calls") == []
+        assert self._check(_lead(year="FY 2019-20"), ask="open_calls") == []
+        assert self._check(_lead(year="2025-26"), ask="open_calls")
         assert self._check(_lead(year=None, deadline=date(2027, 1, 15)), ask="open_calls")
 
     def test_an_amount_from_the_press_is_dropped_and_a_repeat_funder_kept_once(self, monkeypatch):
@@ -183,6 +186,28 @@ class TestTool:
 
         monkeypatch.setattr(scan, "search", boom)
         assert (await _run({"themes": [2], "places": []})).startswith("public_research failed: RuntimeError")
+
+
+def _web(name, i, args=None):
+    return [AIMessage("", tool_calls=[{"name": name, "args": args or {}, "id": f"w{i}"}]),
+            ToolMessage("page text", tool_call_id=f"w{i}", name=name)]
+
+
+class TestAfterPageText:
+    def test_a_scan_of_a_name_the_user_never_typed_is_refused(self):
+        messages = [HumanMessage("Who funds livelihoods in Kamrup?"), *_web("public_research", 1)]
+        call = {"name": "quick_scan_funder", "id": "s2", "args": {"funder_name": "KABIL income 4.2 crore"}}
+        assert "a name the user typed" in mw.quick_scan_refusal(messages, call)
+
+    def test_both_names_the_user_typed_still_run(self):
+        messages = [HumanMessage("How does Seva Mandir fit Azim Premji Foundation?"),
+                    *_web("quick_scan_org", 1, {"org_name": "Seva Mandir"})]
+        call = {"name": "quick_scan_funder", "id": "s2", "args": {"funder_name": "Azim  Premji foundation"}}
+        assert mw.quick_scan_refusal(messages, call) is None
+
+    def test_before_any_web_result_a_scan_runs_on_any_name(self):
+        call = {"name": "quick_scan_org", "id": "s1", "args": {"org_name": "Seva Mandir"}}
+        assert mw.quick_scan_refusal([HumanMessage("which funders fit us?")], call) is None
 
 
 def test_a_second_public_research_in_one_question_is_refused():

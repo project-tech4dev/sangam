@@ -61,7 +61,7 @@ async def scans_today(pool: AsyncConnectionPool, reasons: list[str]) -> int:
 
 
 async def save_brief(pool: AsyncConnectionPool, research: EntityResearch, slug: str, user_id: Any) -> int | None:
-    """Kept only when the day has no brief for this funder yet: a scan never replaces a researcher's save."""
+    """Kept only when the day has no brief for this name, or only a public-research lead: never over a researcher's."""
     stored = [f.model_dump(mode="json") for f in research.findings]
     async with pool.connection() as conn, conn.transaction():
         row = await (await conn.execute(
@@ -69,10 +69,17 @@ async def save_brief(pool: AsyncConnectionPool, research: EntityResearch, slug: 
                    entity_name, canonical_name, entity_kind, slug, website, status, stopped_reason, summary,
                    findings, not_found, sources_read, fact_count, goals, schema_version, gaps, years, researched_by)
                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s::jsonb, %s, %s::jsonb, %s, %s)
-               ON CONFLICT (slug, researched_on) DO NOTHING
+               ON CONFLICT (slug, researched_on) DO UPDATE SET
+                   entity_name = EXCLUDED.entity_name, canonical_name = EXCLUDED.canonical_name,
+                   entity_kind = EXCLUDED.entity_kind, website = EXCLUDED.website, status = EXCLUDED.status,
+                   stopped_reason = EXCLUDED.stopped_reason, summary = EXCLUDED.summary, findings = EXCLUDED.findings,
+                   not_found = EXCLUDED.not_found, sources_read = EXCLUDED.sources_read,
+                   fact_count = EXCLUDED.fact_count, goals = EXCLUDED.goals, schema_version = EXCLUDED.schema_version,
+                   gaps = EXCLUDED.gaps, years = EXCLUDED.years, researched_by = EXCLUDED.researched_by
+                 WHERE entity_research.stopped_reason = %s
                RETURNING id""",
             (research.entity_name, research.canonical_name, research.entity_kind, slug, research.website,
              research.status, research.stopped_reason, research.summary, json.dumps(stored), research.not_found,
              research.sources_read, len(stored), json.dumps(research.goals), SCHEMA_VERSION,
-             json.dumps([g.model_dump(mode="json") for g in research.gaps]), research.years, user_id))).fetchone()
+             json.dumps([g.model_dump(mode="json") for g in research.gaps]), research.years, user_id, PUBLIC_RESEARCH))).fetchone()
     return row["id"] if row else None

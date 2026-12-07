@@ -331,9 +331,11 @@ is latency: a curated lookup was one tool call, the same question in SQL is thre
 Ask's one web path is its two quick scans and `public_research`: `quick_scan_org` (`app/matching/scan_org.py`) reads an organisation Sangam
 does not hold into compare_fit's place, theme and population ids, and `quick_scan_funder` (`app/matching/scan.py`), for a funder Sangam does not hold, two basic
 Tavily searches on the name only, run at once and read in one `UTILITY_MODEL` call into a fixed schema within
-`SCAN_SECONDS`, scored by `match()`, and kept as a partial `entity_research` brief; Ask never sees page text. An amount
+`SCAN_SECONDS`, scored by `match()`, and kept as a partial `entity_research` brief. Ask sees each fact with its quoted sentence, capped; once any web result is in a turn, a scan runs only on a name the person typed (`quick_scan_refusal`), so page text cannot choose what is sent out. An amount
 counts only from the funder's own site or a page that is not a directory or the press, and a scanned funder with no
-place found is unknown on geography, not 0. Sangam Import's `search_public_sources`
+place found is unknown on geography, not 0. `public_research` (`app/matching/research.py`) sends only Sangam's labels and
+place names for the ids it is given, keeps a lead only when its sentence names the funder and is on the page it cites,
+and saves at most five leads Sangam lacks as briefs under the same cap. Sangam Import's `search_public_sources`
 (`research_tools.make_web_search`) and the news pipeline call Tavily too, so `tavily_api_key` matters.
 
 **The SQL tools let the model write its own SELECT, behind four layers.** Full design in

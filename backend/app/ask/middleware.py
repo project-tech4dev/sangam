@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 
 from langchain.agents.middleware import (
     AgentMiddleware,
@@ -129,17 +130,29 @@ def compare_fit_refusal(messages: list[BaseMessage], call: dict) -> str | None:
 QUICK_SCAN = "quick_scan_funder"
 QUICK_SCAN_ORG = "quick_scan_org"
 PUBLIC_RESEARCH = "public_research"
+WEB_TOOLS = {QUICK_SCAN, QUICK_SCAN_ORG, PUBLIC_RESEARCH}
+NAME_ARG = {QUICK_SCAN: "funder_name", QUICK_SCAN_ORG: "org_name"}
+
+
+def _letters(text: str) -> str:
+    return " ".join(re.findall(r"[^\W_]+", text.lower()))
 
 
 def quick_scan_refusal(messages: list[BaseMessage], call: dict) -> str | None:
-    """A second scan in one question is refused: page text from the first must not be able to send out another."""
-    for message in _this_turn(messages):
-        for tc in getattr(message, "tool_calls", None) or []:
-            if tc["name"] == call.get("name", QUICK_SCAN):
-                if tc["id"] == call.get("id"):
-                    return None
-                return (f"{tc['name']} refused: one quick scan of each kind per question. "
-                        "Answer from the one you have.")
+    """One web call of each kind per question; after page text, a scan sends only a name the user typed,
+    so a page cannot steer the name to carry a row db_query read."""
+    turn = _this_turn(messages)
+    same = [tc for m in turn for tc in getattr(m, "tool_calls", None) or [] if tc["name"] == call.get("name", QUICK_SCAN)]
+    if same and same[0]["id"] != call.get("id"):
+        return f"{same[0]['name']} refused: one quick scan of each kind per question. Answer from the one you have."
+    arg = NAME_ARG.get(call.get("name", QUICK_SCAN))
+    read_the_web = any(isinstance(m, ToolMessage) and m.name in WEB_TOOLS for m in turn)
+    if arg and read_the_web:
+        asked = next((m for m in reversed(messages) if isinstance(m, HumanMessage)), None)
+        name = _letters(str((call.get("args") or {}).get(arg, "")))
+        if not name or asked is None or name not in _letters(str(asked.content)):
+            return (f"{call['name']} refused: after a web result, a scan runs only on a name the user typed. "
+                    "Ask the user to name it.")
     return None
 
 
