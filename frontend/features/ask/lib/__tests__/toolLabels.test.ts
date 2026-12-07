@@ -39,6 +39,10 @@ describe("humanizeTool", () => {
     expect(d("compare_fit", { org_id: 3, funder_ids: [4, 5] })).toBe("org 3 · funders 4, 5");
     expect(d("compare_fit", { places: [7], themes: [2] })).toBe("the organisation as described · every funder");
     expect(d("remember", { kind: "preference", text: "never shown" })).toBe("remember · preference");
+    expect(d("quick_scan_funder", { funder_name: "Azim Premji Foundation" })).toBe("Azim Premji Foundation");
+    expect(d("quick_scan_funder", {})).toBe("");
+    expect(d("quick_scan_org", { org_name: "Pratham" })).toBe("Pratham");
+    expect(d("quick_scan_org")).toBe("");
     for (const tool of ["ls", "advance_step", "write_section", "suggest_edit", "list_funder_documents", "read_funder_document",
       "read_template", "read_org_file", "read_match", "read_org_record"]) {
       expect(humanizeTool(tool).label, tool).not.toBe(tool);
