@@ -332,9 +332,11 @@ def test_research_gains_are_bucketed_by_the_funders_sangam_held():
         "ask-v2-quick": {"thin": out(1, ["Axis"]), "rich": out(4, ["A", "B", "C", "D"]),
                          "unknown": out(None, []), "exact": out(0, [], intent="exact")},
         "ask-v2-research": {"thin": out(1, ["Axis", "Example Foundation", "Other Trust"], searched=True),
-                            "rich": out(4, ["A", "B", "C", "D"]), "unknown": out(None, ["New"], searched=True),
+                            "rich": out(4, ["A", "B", "C", "D", "E"]), "unknown": out(None, ["New"], searched=True),
                             "exact": out(0, ["New"], searched=True, intent="exact")},
     }
+    for c in results["ask-v2-research"]["thin"]["claims"][1:]:
+        c["source"] = "tool:public_research"
     s = summarize(results)
     assert s["ask-v2-research"]["by_held"] == {
         "1": {"questions": 1, "searched": 1, "gained": 1, "new_leads": 2},

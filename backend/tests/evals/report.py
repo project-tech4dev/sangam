@@ -44,9 +44,10 @@ def percentile(values: list[float], p: float) -> float:
     return ordered[min(len(ordered) - 1, math.ceil(p / 100 * len(ordered)) - 1)]
 
 
-def leads(output: dict[str, Any]) -> set[str]:
-    """The funders an answer ties to the question with evidence behind it."""
-    return {funder_key(c["funder"]) for c in output.get("claims", []) if c["verdict"] == "supported"} - {""}
+def leads(output: dict[str, Any], source: str | None = None) -> set[str]:
+    """The funders an answer ties to the question with evidence behind it, from one source when given."""
+    return {funder_key(c["funder"]) for c in output.get("claims", [])
+            if c["verdict"] == "supported" and source in (None, c.get("source"))} - {""}
 
 
 def summarize(results: dict[str, dict[str, dict[str, Any]]]) -> dict[str, dict[str, Any]]:
@@ -95,7 +96,7 @@ def research_by_held(results: dict[str, dict[str, dict[str, Any]]]) -> dict[str,
         low, high = next(b for b in HELD_BUCKETS if b[0] <= held <= b[1])
         row = by.setdefault(f"{low}" if low == high else f"{low}-{high}" if high < 10_000 else f"{low}+",
                             {"questions": 0, "searched": 0, "gained": 0, "new_leads": 0})
-        new = len(leads(out) - leads(before))
+        new = len(leads(out, "tool:public_research") - leads(before))
         row["questions"] += 1
         row["searched"] += "tool:public_research" in out.get("sources", [])
         row["gained"] += new > 0
