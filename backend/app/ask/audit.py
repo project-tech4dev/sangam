@@ -30,7 +30,7 @@ IST = ZoneInfo("Asia/Kolkata")  # the people asking are in India
 CAVEAT_PREFIX = "\u26a0\ufe0f"
 # compare_fit's refusal for a caller who may not run a match (matching_tools.py); a test holds the two together.
 COMPARE_FIT_REFUSED = "compare_fit refused: running a match"
-DATA_TOOLS = {"db_query", "db_profile_column", "search_graph", "compare_fit"}
+DATA_TOOLS = {"db_query", "db_profile_column", "search_graph", "compare_fit", "quick_scan_funder"}
 NO_DATA = ("The knowledge graph is not available", "No graph facts found")  # search_graph's empty replies
 LARGE_RESULTS = "/large_tool_results/"  # where FilesystemMiddleware moves a result too big to keep inline
 _EXECUTED = re.compile(r"^executed: (.+)$", re.MULTILINE)
@@ -52,7 +52,7 @@ The answer given:
 
 A fact in the answer is supported if ANY result above supports it. A result marked (no data) failed \
 or was empty; an answer may say so. A result marked (cut) has more rows than shown: do not warn that a fact \
-is missing when it could be in the part not shown. compare_fit's scores, tiers \
+is missing when it could be in the part not shown. compare_fit's and quick_scan_funder's scores, tiers \
 and statuses are computed in code: they are evidence, not claims to re-judge. An inference worded as one \
 ("likely", "may") with its reason, or a funder labelled as found by a wider search, is not an unsupported fact.
 
@@ -119,7 +119,7 @@ def _evidence(message: ToolMessage, turn: Turn) -> str | None:
         return f"{name} (no data){sql}\n{_cut(content, FAILURE_CHARS)}"
     turn.has_data = True
     label = "read_file (a large result paged back)" if name == "read_file" else name
-    return f"{label}{sql}\nReturned:\n{_cut(content, COMPARE_FIT_CHARS if name == 'compare_fit' else RESULT_CHARS)}"
+    return f"{label}{sql}\nReturned:\n{_cut(content, COMPARE_FIT_CHARS if name in ('compare_fit', 'quick_scan_funder') else RESULT_CHARS)}"
 
 
 def _cited_rows(block: str, cited: set[str]) -> str | None:

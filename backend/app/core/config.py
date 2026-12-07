@@ -119,6 +119,8 @@ class Settings(BaseSettings):
     ask_model_call_limit: int = 25
     # Ask questions a signed-in person outside every organisation may ask in all (#314); 0 lifts the limit.
     free_questions: int = 10
+    # Quick scans of unheld funders Ask may run in a day, across everyone: each is one search and one utility read.
+    quick_scan_daily_cap: int = 200
 
     # How many organisations Sangam Import researches at once. It is not a ceiling on how many you can
     # ASK for: above this the agent works in waves until the list is done. Raise it and raise
@@ -158,7 +160,7 @@ class Settings(BaseSettings):
         "research_judge_model",
         "identity_model",
         "max_parallel_research", "research_page_limit", "research_model_call_limit", "ask_model_call_limit",
-        "free_questions", "scout_auto_save", "auto_save_floor",
+        "free_questions", "quick_scan_daily_cap", "scout_auto_save", "auto_save_floor",
         "db_pool_max_size", "db_pool_timeout_s", "db_connect_timeout_s", "db_statement_timeout_ms",
         mode="before",
     )
