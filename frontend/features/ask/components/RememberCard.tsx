@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useInterrupt } from "@copilotkit/react-core/v2";
 import type { RegistryIndex } from "../lib/citations";
 
@@ -14,8 +14,8 @@ const KINDS: Record<string, string> = {
 
 type Proposal = { kind: string; text: string; org_id: number | null };
 
-/** What a paused remember call proposes; null when the interrupt is not one (HumanInTheLoopMiddleware's shape). */
-export function proposedMemory(value: unknown): Proposal | null {
+/** What each paused remember call proposes, in order; null when the interrupt is not only remember calls. */
+export function proposedMemories(value: unknown): Proposal[] | null {
   let v = value;
   if (typeof v === "string") {
     try {
@@ -25,13 +25,12 @@ export function proposedMemory(value: unknown): Proposal | null {
     }
   }
   const actions = (v as { action_requests?: { name?: string; args?: Record<string, unknown> }[] } | null)?.action_requests;
-  const args = actions?.find((a) => a?.name === "remember")?.args;
-  if (!args) return null;
-  return {
-    kind: typeof args.kind === "string" ? args.kind : "",
-    text: typeof args.text === "string" ? args.text : "",
-    org_id: typeof args.org_id === "number" ? args.org_id : null,
-  };
+  if (!Array.isArray(actions) || actions.length === 0 || !actions.every((a) => a?.name === "remember" && a.args)) return null;
+  return actions.map(({ args }) => ({
+    kind: typeof args?.kind === "string" ? args.kind : "",
+    text: typeof args?.text === "string" ? args.text : "",
+    org_id: typeof args?.org_id === "number" ? args.org_id : null,
+  }));
 }
 
 /** The person's answer: Save as proposed, Save what they edited, or No. */
@@ -92,7 +91,30 @@ function Card({ p, index, onDecide, onPaused }: Props) {
   );
 }
 
-/** Shows the card while Ask's run is paused on remember. */
+type Decision = ReturnType<typeof memoryDecision>;
+
+/** One card per paused remember call; the run resumes once every one has an answer, in order. */
+function Cards({ proposals, index, onPaused, resolve }: {
+  proposals: Proposal[];
+  index: RegistryIndex | null;
+  onPaused: (open: boolean) => void;
+  resolve: (value: unknown) => void;
+}) {
+  const answers = useRef<Decision[]>([]);
+  const decide = (i: number, text: string | null) => {
+    answers.current[i] = memoryDecision(proposals[i], text);
+    if (proposals.every((_, j) => answers.current[j])) resolve({ decisions: answers.current });
+  };
+  return (
+    <>
+      {proposals.map((p, i) => (
+        <Card key={i} p={p} index={index} onPaused={onPaused} onDecide={(text) => decide(i, text)} />
+      ))}
+    </>
+  );
+}
+
+/** Shows a card for each remember call Ask's run is paused on. */
 export function RememberCard({ agentId, index, onPaused }: {
   agentId: string;
   index: RegistryIndex | null;
@@ -101,17 +123,11 @@ export function RememberCard({ agentId, index, onPaused }: {
   return useInterrupt({
     agentId,
     renderInChat: false,
-    enabled: (event) => proposedMemory(event.value) !== null,
+    enabled: (event) => proposedMemories(event.value) !== null,
     render: ({ event, resolve }) => {
-      const p = proposedMemory(event.value);
-      return p ? (
-        <Card
-          key={JSON.stringify(event.value)}
-          p={p}
-          index={index}
-          onPaused={onPaused}
-          onDecide={(text) => void resolve({ decisions: [memoryDecision(p, text)] })}
-        />
+      const proposals = proposedMemories(event.value);
+      return proposals ? (
+        <Cards key={JSON.stringify(event.value)} proposals={proposals} index={index} onPaused={onPaused} resolve={resolve} />
       ) : (
         <></>
       );

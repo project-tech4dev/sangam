@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 
 from langchain.agents.middleware import AgentMiddleware
 from langchain_core.messages import AIMessage, HumanMessage
@@ -27,6 +28,16 @@ def thread_id() -> str | None:
         return None
 
 
+_MARKERS = re.compile(r"</?ask-memory>")
+
+
+def _plain(text: str) -> str:
+    """A memory's text with the block's own markers removed, so it can neither close nor fake the block."""
+    while (clean := _MARKERS.sub("", text)) != text:
+        text = clean
+    return text
+
+
 def block(rows: list[dict]) -> str:
     """The rows as one message, newest first, cut to the cap; the markers let tracing redact it."""
     lines = [MEMORY_OPEN, ("What this person told Ask in earlier chats, in their own words, with the date saved. "
@@ -34,7 +45,7 @@ def block(rows: list[dict]) -> str:
     size = sum(map(len, lines))
     for r in rows:
         whose = f" · {r['org_name']} [org:{r['org_id']}]" if r["org_id"] else ""
-        line = f"- [{r['kind']}{whose}, {r['saved_at']:%Y-%m-%d}] {r['text']}"
+        line = f"- [{r['kind']}{whose}, {r['saved_at']:%Y-%m-%d}] {_plain(r['text'])}"
         if size + len(line) > MAX_BLOCK_CHARS:
             break
         lines.append(line)
@@ -42,13 +53,19 @@ def block(rows: list[dict]) -> str:
     return "\n".join([*lines, MEMORY_CLOSE])
 
 
+def _names_remember(raw) -> bool:
+    """A provider's raw tool call (OpenAI shape: function.name) or function_call, by name only."""
+    return any(isinstance(c, dict) and REMEMBER in (c.get("name"), (c.get("function") or {}).get("name"))
+               for c in (raw if isinstance(raw, list) else [raw]))
+
+
 def _calls_remember(message: AIMessage) -> bool:
     calls = [*(message.tool_calls or []), *(message.invalid_tool_calls or [])]
     blocks = message.content if isinstance(message.content, list) else []
     return (any(c.get("name") == REMEMBER for c in calls)
             or any(isinstance(b, dict) and b.get("name") == REMEMBER for b in blocks)
-            or REMEMBER in str(message.additional_kwargs.get("tool_calls") or "")
-            or REMEMBER in str(message.additional_kwargs.get("function_call") or ""))
+            or _names_remember(message.additional_kwargs.get("tool_calls"))
+            or _names_remember(message.additional_kwargs.get("function_call")))
 
 
 def _without_remember(response):

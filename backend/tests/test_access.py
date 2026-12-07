@@ -120,9 +120,9 @@ def chat_app(principal: CurrentUser, access=chat_access) -> FastAPI:
     return as_caller(app, principal)
 
 
-async def run(app: FastAPI, thread_id: str) -> httpx.Response:
+async def run(app: FastAPI, thread_id: str, **extra) -> httpx.Response:
     async with client(app) as c:
-        return await c.post("/agent", json={"threadId": thread_id, "runId": "r1", "messages": []})
+        return await c.post("/agent", json={"threadId": thread_id, "runId": "r1", "messages": [], **extra})
 
 
 async def test_a_new_thread_is_claimed_and_the_run_knows_who_asked(owners):
@@ -230,6 +230,15 @@ async def test_the_question_after_the_limit_is_refused_before_the_agent_runs(led
     assert statuses == [200, 200, 429]
     refused = await run(app, "new")
     assert refused.json()["detail"] == "You've used your 2 free questions. You can't ask new questions."
+
+
+async def test_answering_an_open_interrupt_is_not_a_question(ledger, monkeypatch):
+    memberships(monkeypatch)
+    app = chat_app(MEMBER, ask_access)
+    resume = {"forwardedProps": {"command": {"resume": {"decisions": [{"type": "approve"}]}}}}
+    assert [(await run(app, "t", **resume)).status_code for _ in range(3)] == [200, 200, 200]
+    await run(app, "t", forwardedProps={"command": {}})  # no resume: counted like any question
+    assert ledger == [None, None, None, 2]
 
 
 async def test_import_chats_are_not_metered(ledger, monkeypatch):

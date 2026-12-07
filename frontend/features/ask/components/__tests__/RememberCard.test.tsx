@@ -13,7 +13,7 @@ vi.mock("@copilotkit/react-core/v2", () => ({
   useInterrupt: (cfg: Config) => (pause.event && cfg.enabled(pause.event) ? cfg.render({ event: pause.event, resolve: pause.resolve }) : null),
 }));
 
-import { RememberCard, memoryDecision, proposedMemory } from "../RememberCard";
+import { RememberCard, memoryDecision, proposedMemories } from "../RememberCard";
 
 const remember = (args: Record<string, unknown>) => ({ value: { action_requests: [{ name: "remember", args }] } });
 const paused = vi.fn();
@@ -25,13 +25,14 @@ beforeEach(() => {
   paused.mockReset();
 });
 
-describe("proposedMemory", () => {
-  it("reads remember's arguments and ignores any other interrupt", () => {
-    expect(proposedMemory(JSON.stringify(remember({ kind: "preference", text: "short tables" }).value))).toEqual({
+describe("proposedMemories", () => {
+  it("reads every remember call's arguments and ignores any other interrupt", () => {
+    expect(proposedMemories(JSON.stringify(remember({ kind: "preference", text: "short tables" }).value))).toEqual([{
       kind: "preference", text: "short tables", org_id: null,
-    });
-    expect(proposedMemory({ action_requests: [{ name: "choose_sources", args: {} }] })).toBeNull();
-    expect(proposedMemory("not json")).toBeNull();
+    }]);
+    expect(proposedMemories({ action_requests: [{ name: "choose_sources", args: {} }] })).toBeNull();
+    expect(proposedMemories({ action_requests: [] })).toBeNull();
+    expect(proposedMemories("not json")).toBeNull();
   });
 
   it("approves unchanged text, edits changed text, and rejects No", () => {
@@ -65,6 +66,21 @@ describe("RememberCard", () => {
     await userEvent.click(screen.getByRole("button", { name: "No, don't save" }));
     expect(pause.resolve).toHaveBeenCalledWith({ decisions: [{ type: "reject" }] });
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("shows a card for each remember call and resumes with one decision each, in order, once all are answered", async () => {
+    pause.event = { value: { action_requests: [
+      { name: "remember", args: { kind: "org_profile", text: "health camps", org_id: 9 } },
+      { name: "remember", args: { kind: "funder_status", text: "Axis said no" } },
+    ] } };
+    render(<RememberCard agentId="sangam-chat-t" index={index} onPaused={paused} />);
+    const saves = screen.getAllByRole("button", { name: "Save" });
+    expect(saves).toHaveLength(2);
+    await userEvent.click(screen.getAllByRole("button", { name: "No, don't save" })[1]);
+    expect(pause.resolve).not.toHaveBeenCalled();
+    await userEvent.click(saves[0]);
+    expect(pause.resolve).toHaveBeenCalledOnce();
+    expect(pause.resolve).toHaveBeenCalledWith({ decisions: [{ type: "approve" }, { type: "reject" }] });
   });
 
   it("will not save an emptied memory", async () => {
