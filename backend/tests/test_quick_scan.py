@@ -320,7 +320,7 @@ class TestOneScanPerQuestion:
     def test_the_first_runs_and_a_second_is_refused(self):
         messages = [HumanMessage("q"), self._call(1), self._call(2)]
         assert mw.quick_scan_refusal(messages, {"id": "s1"}) is None
-        assert "one quick scan" in mw.quick_scan_refusal(messages, {"id": "s2"})
+        assert "once per question" in mw.quick_scan_refusal(messages, {"id": "s2"})
 
     def test_a_new_question_may_scan_again(self):
         messages = [HumanMessage("q"), self._call(1), HumanMessage("q2"), self._call(2)]

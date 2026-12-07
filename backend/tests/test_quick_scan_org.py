@@ -211,4 +211,4 @@ class TestOneScanOfEachKind:
 
     def test_a_second_org_scan_is_refused(self):
         messages = [HumanMessage("q"), self._call("quick_scan_org", 1), self._call("quick_scan_org", 2)]
-        assert "one quick scan" in mw.quick_scan_refusal(messages, {"name": "quick_scan_org", "id": "s2"})
+        assert "once per question" in mw.quick_scan_refusal(messages, {"name": "quick_scan_org", "id": "s2"})

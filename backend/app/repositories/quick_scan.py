@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any
 
+import psycopg
 from psycopg_pool import AsyncConnectionPool
 
 from app.ingest.catalog.matcher import resolve_funder, resolve_org
 from app.ingest.research.finding_types import SCHEMA_VERSION
 from app.ingest.research.findings import EntityResearch
 from app.matching.research import PUBLIC_RESEARCH
+
+log = logging.getLogger(__name__)
 
 # A brief this recent stands in for a new search.
 REUSE_DAYS = 30
@@ -83,3 +87,12 @@ async def save_brief(pool: AsyncConnectionPool, research: EntityResearch, slug: 
              research.sources_read, len(stored), json.dumps(research.goals), SCHEMA_VERSION,
              json.dumps([g.model_dump(mode="json") for g in research.gaps]), research.years, user_id, PUBLIC_RESEARCH))).fetchone()
     return row["id"] if row else None
+
+
+async def keep_brief(pool: AsyncConnectionPool, research: EntityResearch, slug: str, user_id: Any) -> int | None:
+    """save_brief, but a failed save is logged and the search's result still reaches Ask."""
+    try:
+        return await save_brief(pool, research, slug, user_id)
+    except psycopg.Error as exc:
+        log.warning("brief for %s not kept: %s", slug, type(exc).__name__)
+        return None

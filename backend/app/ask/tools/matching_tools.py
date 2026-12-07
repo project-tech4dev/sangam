@@ -354,14 +354,14 @@ async def quick_scan_funder(
             if not found:
                 status = "wrong_entity" if read and not read.is_this_funder else "not_found"
                 if missed := scan.brief(funder_name, read, [], urls, status=status):
-                    await quick_scan.save_brief(pool, missed, scan.slug(funder_name), user)
+                    await quick_scan.keep_brief(pool, missed, scan.slug(funder_name), user)
                 if status == "wrong_entity":
                     return (f"quick_scan_funder: the pages found are about a different organisation, not "
                             f"{funder_name!r}. Ask the user for the funder's full name.")
                 return f"quick_scan_funder: a web search for {funder_name!r} found none of the facts a fit needs."
             name = read.canonical_name or funder_name
             if research := scan.brief(funder_name, read, found, urls):
-                await quick_scan.save_brief(pool, research, scan.slug(name), user)
+                await quick_scan.keep_brief(pool, research, scan.slug(name), user)
             origin = "two web searches today, not yet checked by a person"
         tax = await matching.taxonomy(pool, timeout_ms=settings.sql_timeout_ms)
         funder, unplaced = scan.profile(name, found, tax, known)
@@ -438,12 +438,12 @@ async def quick_scan_org(org_name: str) -> str:
             if not found:
                 status = "wrong_entity" if read and not read.is_this_org else "not_found"
                 if missed := scan_org.brief(org_name, read, [], urls, status=status):
-                    await quick_scan.save_brief(pool, missed, scan.slug(org_name), user)
+                    await quick_scan.keep_brief(pool, missed, scan.slug(org_name), user)
                 return (f"quick_scan_org: a web search for {org_name!r} found nothing about its work. Ask the user "
                         "where and on what it works.")
             name = read.canonical_name or org_name
             if research := scan_org.brief(org_name, read, found, urls):
-                await quick_scan.save_brief(pool, research, scan.slug(name), user)
+                await quick_scan.keep_brief(pool, research, scan.slug(name), user)
             origin = "two web searches today, not yet checked by a person"
         tax, known, pops = await matching.scan_reference(pool, timeout_ms=settings.sql_timeout_ms)
         place_ids, theme_ids, population_ids, unplaced = scan_org.ids(found, tax, pops, known)

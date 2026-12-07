@@ -142,9 +142,13 @@ def quick_scan_refusal(messages: list[BaseMessage], call: dict) -> str | None:
     """One web call of each kind per question; after page text, a scan sends only a name the user typed,
     so a page cannot steer the name to carry a row db_query read."""
     turn = _this_turn(messages)
-    same = [tc for m in turn for tc in getattr(m, "tool_calls", None) or [] if tc["name"] == call.get("name", QUICK_SCAN)]
+    name = call.get("name", QUICK_SCAN)
+    unrun = {m.tool_call_id for m in turn if isinstance(m, ToolMessage) and str(m.content).startswith(
+        f"{name} could not run")}
+    same = [tc for m in turn for tc in getattr(m, "tool_calls", None) or []
+            if tc["name"] == name and tc["id"] not in unrun]
     if same and same[0]["id"] != call.get("id"):
-        return f"{same[0]['name']} refused: one quick scan of each kind per question. Answer from the one you have."
+        return f"{name} refused: it runs once per question. Answer from the result you have."
     arg = NAME_ARG.get(call.get("name", QUICK_SCAN))
     read_the_web = any(isinstance(m, ToolMessage) and m.name in WEB_TOOLS for m in turn)
     if arg and read_the_web:

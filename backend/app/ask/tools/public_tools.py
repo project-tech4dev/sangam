@@ -15,6 +15,8 @@ from app.matching import research, scan, scan_org
 from app.repositories import matching, quick_scan
 
 REFUSED = "public_research refused: public research is for Sangam staff and organisations' stewards and admins."
+# The middleware lets a call that searched nothing be retried with fixed ids.
+COULD_NOT_RUN = "public_research could not run"
 
 
 def _ids_problem(themes: list[int], places: list[int], ask: str) -> str | None:
@@ -60,7 +62,7 @@ async def public_research(themes: list[int], places: list[int], ask: research.As
     try:
         themes, places = list(themes or []), list(places or [])
         if problem := _ids_problem(themes, places, ask):
-            return f"public_research refused: {problem}."
+            return f"{COULD_NOT_RUN}: {problem}. Nothing was searched; call it again with fixed ids."
         pool, settings, user = get_pool(), get_settings(), chat_user_id.get()
         caller = agent_caller.get()
         if caller is None or caller[0] == "anon" or not await matching.may_scan(pool, user):
@@ -68,7 +70,8 @@ async def public_research(themes: list[int], places: list[int], ask: research.As
         tax, known, _ = await matching.scan_reference(pool, timeout_ms=settings.sql_timeout_ms)
         labels, names, unknown = research.terms(tax, known, themes, places)
         if unknown:
-            return f"public_research failed: no {', '.join(unknown)} (look the ids up in tags and locations)"
+            return (f"{COULD_NOT_RUN}: no {', '.join(unknown)}. Themes are tags ids of kind theme or sub_theme "
+                    "(not sector), places are locations ids. Nothing was searched; call it again with fixed ids.")
         if await quick_scan.scans_today(pool, scan_org.ALL_SCANS) >= settings.quick_scan_daily_cap:
             return "public_research refused: today's quick scans are used up. Try again tomorrow."
         if not settings.tavily_api_key:
@@ -88,7 +91,7 @@ async def public_research(themes: list[int], places: list[int], ask: research.As
         for lead in found:
             held = await quick_scan.held_funder(pool, lead.funder)
             if held is None and saved < research.MAX_SAVED and (kept := research.brief(lead, urls)):
-                saved += await quick_scan.save_brief(pool, kept, scan.slug(lead.funder), user) is not None
+                saved += await quick_scan.keep_brief(pool, kept, scan.slug(lead.funder), user) is not None
             lines.append(research.line(lead, held))
         return "\n".join([
             f"public_research · {ask} · {about} · PUBLIC RESEARCH: two web searches today, not checked by a person.",

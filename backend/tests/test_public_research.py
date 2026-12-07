@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 from types import SimpleNamespace
 
+import psycopg
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
@@ -215,3 +216,25 @@ def test_a_second_public_research_in_one_question_is_refused():
     messages = [HumanMessage("q"), call(1), call(2)]
     assert mw.REFUSALS["public_research"](messages, {"name": "public_research", "id": "p2"})
     assert mw.REFUSALS["public_research"](messages[:2], {"name": "public_research", "id": "p1"}) is None
+
+
+def test_a_call_that_searched_nothing_may_be_retried_once_fixed():
+    first = AIMessage("", tool_calls=[{"name": "public_research", "args": {"themes": [7]}, "id": "p1"}])
+    wrong = ToolMessage(f"{public_tools.COULD_NOT_RUN}: no theme 7.", tool_call_id="p1", name="public_research")
+    retry = AIMessage("", tool_calls=[{"name": "public_research", "args": {"themes": [2]}, "id": "p2"}])
+    messages = [HumanMessage("q"), first, wrong, retry]
+    assert mw.REFUSALS["public_research"](messages, {"name": "public_research", "id": "p2"}) is None
+    ran = ToolMessage("public_research · funders · ...", tool_call_id="p1", name="public_research")
+    assert "once per question" in mw.REFUSALS["public_research"]([HumanMessage("q"), first, ran, retry],
+                                                                 {"name": "public_research", "id": "p2"})
+
+
+async def test_a_failed_save_keeps_the_leads(monkeypatch):
+    _env(monkeypatch)
+
+    async def read_only(pool, brief, slug, user):
+        raise psycopg.errors.ReadOnlySqlTransaction("cannot execute INSERT in a read-only transaction")
+
+    monkeypatch.setattr(quick_scan, "save_brief", read_only)
+    out = await _run({"themes": [2], "places": [11]})
+    assert "(not in Sangam)" in out and "failed" not in out
