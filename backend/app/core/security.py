@@ -292,10 +292,50 @@ def free_questions_spent(limit: int) -> str:
     return f"You've used your {limit} free questions. You can't ask new questions."
 
 
-def _answers_interrupt(run: RunAgentInput) -> bool:
-    """A resume only answers an open interrupt (Save, Edit, No); it carries no new question."""
-    command = run.forwarded_props.get("command") if isinstance(run.forwarded_props, dict) else None
-    return isinstance(command, dict) and command.get("resume") is not None
+MAX_MEMORY_TEXT = 500
+
+
+def _card_decision(d) -> bool:
+    """Exactly what the Save card sends: approve, a bare reject, or an edit of remember's text alone."""
+    if not isinstance(d, dict):
+        return False
+    if d.get("type") in ("approve", "reject"):
+        return set(d) == {"type"}
+    edited = d.get("edited_action")
+    args = edited.get("args") if isinstance(edited, dict) else None
+    return (d.get("type") == "edit" and set(d) == {"type", "edited_action"} and set(edited) == {"name", "args"}
+            and edited["name"] == "remember" and isinstance(args, dict) and set(args) <= {"kind", "text", "org_id"}
+            and isinstance(args.get("text"), str) and len(args["text"]) <= MAX_MEMORY_TEXT
+            and isinstance(args.get("kind", ""), str) and len(args.get("kind", "")) <= 40
+            and (args.get("org_id") is None or type(args["org_id"]) is int))
+
+
+def _card_resume(run: RunAgentInput) -> bool:
+    """True when the body's resume is only the Save card's answer, in either form the adapter reads."""
+    if run.resume:  # AG-UI's own form; it wins over the legacy one
+        payloads = [e.payload for e in run.resume if e.status == "resolved"]
+        if len(payloads) != len(run.resume):
+            return False
+    else:
+        command = run.forwarded_props.get("command") if isinstance(run.forwarded_props, dict) else None
+        payloads = [command.get("resume")] if isinstance(command, dict) else []
+    decisions = [p.get("decisions") if isinstance(p, dict) and set(p) == {"decisions"} else None for p in payloads]
+    return bool(decisions) and all(
+        isinstance(d, list) and 0 < len(d) <= 20 and all(map(_card_decision, d)) for d in decisions)
+
+
+async def _answers_interrupt(request: Request, run: RunAgentInput) -> bool:
+    """True for the Save card's answer to a thread paused on remember: it carries no new question."""
+    if not _card_resume(run):
+        return False
+    saver = getattr(request.app.state, "checkpointer", None)
+    try:
+        found = await saver.aget_tuple({"configurable": {"thread_id": run.thread_id}}) if saver else None
+    except Exception:  # unreadable means metered
+        logger.warning("could not read the thread's checkpoint; counting the request", exc_info=True)
+        return False
+    # A paused run is a pending write on langgraph's "__interrupt__" channel; the literal avoids importing langgraph here.
+    return any(write[1] == "__interrupt__" for write in (found.pending_writes if found else None) or [])
 
 
 async def _own_thread(request: Request, pool: OwnerPoolDep, principal: CurrentUser, *, metered: bool = False) -> None:
@@ -304,7 +344,9 @@ async def _own_thread(request: Request, pool: OwnerPoolDep, principal: CurrentUs
     except (ValueError, ValidationError):
         return  # the endpoint's own body validation answers 422
     scope = await caller_scope(pool, principal)
-    limit = free_question_limit(scope) if metered and not _answers_interrupt(run) else None
+    limit = free_question_limit(scope) if metered else None
+    if limit is not None and await _answers_interrupt(request, run):
+        limit = None
     owner = await threads.claim_thread(
         pool, thread_id=run.thread_id, user_id=principal.id, title=_thread_title(run), limit=limit
     )

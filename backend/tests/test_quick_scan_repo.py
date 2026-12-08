@@ -32,9 +32,10 @@ async def test_every_search_is_claimed_before_it_runs_and_a_failed_one_is_found_
     pool, reason = _PoolOf(db), f"{scan.QUICK_SCAN} {tag()}"
     found, missed, lost = f"zz-qs-{tag()}", f"zz-qs-{tag()}", f"zz-qs-{tag()}"
     ids = [await quick_scan.claim(pool, "Zz", "funder", slug, reason, None) for slug in (found, missed, lost)]
-    assert all(ids) and await quick_scan.claim(pool, "Zz", "funder", found, reason, None) is None
+    assert all(ids)
     await quick_scan.finish(pool, ids[0], _brief("Zz", reason=reason))
     await quick_scan.finish(pool, ids[1], _brief("Zz", "wrong_entity", reason))
+    assert await quick_scan.claim(pool, "Zz", "funder", found, reason, None) is None  # a finished scan is not retaken
     assert await quick_scan.scans_today(pool, [reason]) == 3  # the search that never finished counts too
     assert (await quick_scan.recent_brief(pool, [missed], reason))["status"] == "wrong_entity"
     await db.execute("UPDATE entity_research SET researched_on = current_date - 1 WHERE slug = ANY(%s)",
@@ -96,3 +97,24 @@ async def test_a_hidden_funder_or_org_is_not_named(db):
     await org(db, oname, registry_status="hidden")
     assert await quick_scan.held_funder(_PoolOf(db), name) is None
     assert await quick_scan.held_org(_PoolOf(db), oname) is None
+
+
+async def test_an_unfinished_claim_is_no_result_and_a_retry_takes_it_over(db):
+    await db.execute("SELECT 1")
+    pool, slug, reason = _PoolOf(db), f"zz-qs-{tag()}", f"{scan.QUICK_SCAN} {tag()}"
+    row = await quick_scan.claim(pool, "Zz", "funder", slug, reason, None)
+    assert await quick_scan.recent_brief(pool, [slug], reason) is None
+    assert await quick_scan.claim(pool, "Zz", "funder", slug, reason, None) == row
+    assert await quick_scan.scans_today(pool, [reason]) == 1  # the retry reuses the row the cap already counts
+    await quick_scan.finish(pool, row, _brief("Zz", "wrong_entity", reason))
+    assert await quick_scan.claim(pool, "Zz", "funder", slug, reason, None) is None
+    assert (await quick_scan.recent_brief(pool, [slug], reason))["status"] == "wrong_entity"
+
+
+async def test_a_shared_host_website_names_no_held_organisation(db):
+    t = tag()
+    x = await org(db, f"Zz Shared Host Org {t}", website="https://www.facebook.com/zz-one")
+    y = await org(db, f"Zz Own Site Org {t}", website=f"https://zz-{t}.example.org")
+    assert await quick_scan.held_org(_PoolOf(db), f"Zz Other {t}", "https://facebook.com/zz-two") is None
+    assert (await quick_scan.held_org(_PoolOf(db), f"Zz Other {t}", f"https://www.zz-{t}.example.org/about"))["id"] == y
+    assert x != y

@@ -232,13 +232,69 @@ async def test_the_question_after_the_limit_is_refused_before_the_agent_runs(led
     assert refused.json()["detail"] == "You've used your 2 free questions. You can't ask new questions."
 
 
+def paused_thread(app, *, writes=(("t1", "__interrupt__", ("remember",)),), saver=True):
+    class Saver:
+        async def aget_tuple(self, config):
+            return SimpleNamespace(pending_writes=list(writes))
+
+    app.state.checkpointer = Saver() if saver else None
+    return app
+
+
+RESUME = {"forwardedProps": {"command": {"resume": {"decisions": [{"type": "approve"}]}}}}
+
+
 async def test_answering_an_open_interrupt_is_not_a_question(ledger, monkeypatch):
     memberships(monkeypatch)
-    app = chat_app(MEMBER, ask_access)
-    resume = {"forwardedProps": {"command": {"resume": {"decisions": [{"type": "approve"}]}}}}
-    assert [(await run(app, "t", **resume)).status_code for _ in range(3)] == [200, 200, 200]
-    await run(app, "t", forwardedProps={"command": {}})  # no resume: counted like any question
-    assert ledger == [None, None, None, 2]
+    app = paused_thread(chat_app(MEMBER, ask_access))
+    assert [(await run(app, "t", **RESUME)).status_code for _ in range(3)] == [200, 200, 200]
+    assert ledger == [None, None, None]
+
+
+def resume_of(payload):
+    return {"forwardedProps": {"command": {"resume": payload}}}
+
+
+EDIT = {"type": "edit", "edited_action": {"name": "remember", "args": {"kind": "preference", "text": "short", "org_id": None}}}
+
+
+@pytest.mark.parametrize("extra", [
+    resume_of({"decisions": [{"type": "reject"}]}),
+    resume_of({"decisions": [{"type": "approve"}, EDIT]}),
+    {"resume": [{"interruptId": "i1", "status": "resolved", "payload": {"decisions": [{"type": "approve"}]}}]},
+], ids=["bare reject", "approve and edit", "AG-UI resume entry"])
+async def test_the_save_cards_own_answers_are_free(ledger, monkeypatch, extra):
+    memberships(monkeypatch)
+    await run(paused_thread(chat_app(MEMBER, ask_access)), "t", **extra)
+    assert ledger == [None]
+
+
+@pytest.mark.parametrize("extra", [
+    {}, {"forwardedProps": {"command": {}}},
+    *(resume_of(v) for v in ("", 0, False, {}, None, "approve", {"decisions": []}, {"decisions": "approve"})),
+    resume_of({"decisions": [{"type": "reject", "message": "a new question"}]}),
+    resume_of({"decisions": [{"type": "approve", "message": "a new question"}]}),
+    resume_of({"decisions": [{"type": "respond"}]}),
+    resume_of({"decisions": [{"type": "approve"}], "extra": 1}),
+    resume_of({"decisions": [{**EDIT, "edited_action": {"name": "db_query", "args": {"text": "x"}}}]}),
+    resume_of({"decisions": [{**EDIT, "edited_action": {"name": "remember", "args": {"text": "x", "sql": "y"}}}]}),
+    resume_of({"decisions": [{**EDIT, "edited_action": {"name": "remember", "args": {"text": "x" * 501}}}]}),
+    resume_of({"decisions": [{**EDIT, "message": "a new question"}]}),
+    {"resume": [{"interruptId": "i1", "status": "cancelled"}]},
+    {"resume": [{"interruptId": "i1", "status": "resolved", "payload": "a new question"}]},
+], ids=lambda x: None)
+async def test_a_request_that_is_not_the_save_cards_answer_is_counted(ledger, monkeypatch, extra):
+    memberships(monkeypatch)
+    await run(paused_thread(chat_app(MEMBER, ask_access)), "t", **extra)
+    assert ledger == [2]
+
+
+@pytest.mark.parametrize("pause", [{"writes": [("t1", "messages", [])]}, {"saver": False}],
+                         ids=["no interrupt", "no checkpointer"])
+async def test_a_resume_with_nothing_to_answer_is_counted(ledger, monkeypatch, pause):
+    memberships(monkeypatch)
+    await run(paused_thread(chat_app(MEMBER, ask_access), **pause), "t", **RESUME)
+    assert ledger == [2]
 
 
 async def test_import_chats_are_not_metered(ledger, monkeypatch):

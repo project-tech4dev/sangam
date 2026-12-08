@@ -339,6 +339,9 @@ async def quick_scan_funder(
         key = scan.slug(funder_name)
         prior = await quick_scan.recent_brief(pool, [key], scan.QUICK_SCAN)
         if prior and prior["status"] not in ("complete", "partial"):
+            if prior["status"] == "not_found" and prior["canonical_name"] and (held := await quick_scan.held_funder(
+                    pool, prior["canonical_name"], prior["website"])):
+                return _held_reply("quick_scan_funder", funder_name, held, f"funder:{held['id']}", how_funder(held))
             return (f"quick_scan_funder: a quick scan of {funder_name!r} today found no usable facts. "
                     "Ask the user for the funder's full name.")
         if prior:
@@ -358,6 +361,8 @@ async def quick_scan_funder(
             urls = [r["url"] for r in results]
             found = scan.findings(funder_name, read, set(urls)) if read and read.is_this_funder else []
             if found and (held := await quick_scan.held_funder(pool, read.canonical_name or funder_name, read.website)):
+                if missed := scan.brief(funder_name, read, [], urls, status="not_found"):
+                    await quick_scan.finish(pool, row, missed)  # keeps the name the repeat looks up again
                 return _held_reply("quick_scan_funder", funder_name, held, f"funder:{held['id']}", how_funder(held))
             if not found:
                 status = "wrong_entity" if read and not read.is_this_funder else "not_found"
@@ -435,6 +440,9 @@ async def quick_scan_org(org_name: str) -> str:
         key = scan.slug(org_name)
         prior = await quick_scan.recent_brief(pool, [key], scan_org.QUICK_SCAN_ORG, kind="org")
         if prior and prior["status"] not in ("complete", "partial"):
+            if prior["status"] == "not_found" and prior["canonical_name"] and (held := await quick_scan.held_org(
+                    pool, prior["canonical_name"], prior["website"])):
+                return _held_reply("quick_scan_org", org_name, held, f"org:{held['id']}", f"compare_fit(org_id={held['id']})")
             return (f"quick_scan_org: a quick scan of {org_name!r} today found nothing usable. Ask the user "
                     "where and on what it works.")
         if prior:
@@ -453,6 +461,8 @@ async def quick_scan_org(org_name: str) -> str:
             urls = [r["url"] for r in results]
             found = scan_org.findings(org_name, read, set(urls)) if read and read.is_this_org else []
             if found and (held := await quick_scan.held_org(pool, read.canonical_name or org_name, read.website)):
+                if missed := scan_org.brief(org_name, read, [], urls, status="not_found"):
+                    await quick_scan.finish(pool, row, missed)  # keeps the name the repeat looks up again
                 return _held_reply("quick_scan_org", org_name, held, f"org:{held['id']}", f"compare_fit(org_id={held['id']})")
             if not found:
                 status = "wrong_entity" if read and not read.is_this_org else "not_found"
