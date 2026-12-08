@@ -80,6 +80,7 @@ Which PR brought each remaining migration: `0011`–`0019` #58 · `0020` #61 · 
 - 2026-12-01 · (unmerged) · Ask reads `us_foundations` (catalog entry, two defects: no grants or amounts in it, and absence is not proof), and `funder_activity` gains a defect: an `iati_d_portal` line is a whole project's total, and a loan is not a grant.
 - 2026-12-07 · (unmerged) · M6 Ask memory: `0076` adds `ask_memory` under RLS (`UPDATE` granted on `text` and `updated_at` only); `remember`, Ask's one interrupt, saves a line only after the person clicks Save, Edit or No; memory is added to each model call, never to state, and personal rows are used only on private threads. A resume that only answers `remember` is not a free question. The Save card is in chat and "What Ask remembers" in Settings.
 - 2026-12-08 · (unmerged) · Ask searches the web with Anthropic's own web search and fetch, on by default (`ASK_WEB=off` turns it off): it chooses when to search, signed-out callers get neither, and each tool's uses are spent once per question. `public_research` never shipped. On the five research questions it matched Claude + web on three at $0.29 a question.
+- 2026-12-09 · (unmerged) · `funder_activity` gains a defect: a 'partner' (grant) line never has `location_id`, so a place question also looks through the partner organisation's place and the project name. A funder whose only link to a district is a grant to an organisation there is now named, its amount 'not recorded' when none is. First fix kept by the improve-ask gate (#587).
 
 ## Knowledge graph
 
