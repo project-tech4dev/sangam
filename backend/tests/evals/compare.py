@@ -14,6 +14,9 @@ BAND = 0.15
 USD_RISE = 0.10
 SECONDS_RISE = 0.20
 MISSING_SHARE = 0.10
+# From the first A/A run: same code put at most 2 cases 2+ claims apart in every pairing of its four runs.
+WORSE_BY = 2
+WORSE_CASES = 3
 HELD_OUT_SHARE = 0.4
 
 
@@ -44,6 +47,12 @@ def totals(runs: list[Run], cases: list[str]) -> list[dict[str, float]]:
              "ungrounded": sum(count(r[c], "unsupported", "contradicted") for c in cases)} for r in runs]
 
 
+def worse(base: list[Run], branch: list[Run], case: str) -> bool:
+    """A case lost ground only when its best branch run has WORSE_BY more ungrounded claims than its worst base run."""
+    ungrounded = ("unsupported", "contradicted")
+    return min(count(r[case], *ungrounded) for r in branch) >= max(count(r[case], *ungrounded) for r in base) + WORSE_BY
+
+
 def noise(runs: list[Run]) -> dict[str, float]:
     """Each figure's relative spread across runs of the same code: the band a real change must clear."""
     cases = [c for c in runs[0] if all(done(r.get(c)) for r in runs)]
@@ -71,7 +80,7 @@ def mean(values: list[float]) -> float:
 def verdict(base: list[Run], branch: list[Run], targets: set[str] | None,
             bands: dict[str, float] | None = None) -> dict[str, Any]:
     """keep, discard or inconclusive, with each check's figures; held-out passes None and skips the target check."""
-    bands = {"supported": BAND, "ungrounded": BAND, **(bands or {})}
+    bands = {"supported": BAND, **(bands or {})}
     cases = sorted(set().union(*base, *branch))
     missing = [c for c in cases if not all(done(r.get(c)) for r in base + branch)]
     paired = [c for c in cases if c not in missing]
@@ -90,12 +99,12 @@ def verdict(base: list[Run], branch: list[Run], targets: set[str] | None,
     checks["no_harm"] = (now >= was * (1 - bands["supported"]),
                          f"supported claims on {len(others)} other cases: {was:g} → {now:g}")
 
-    was, now = (mean([t["ungrounded"] for t in totals(side, paired)]) for side in (base, branch))
-    # A count of two rising to three is a 50% jump; one claim of slack keeps small totals from deciding alone.
+    lost = [c for c in paired if worse(base, branch, c)]
     new = sorted({c for c in paired for r in branch for p in promises(r[c])} - {c for c in paired for r in base
                                                                              if promises(r[c])})
-    checks["grounding"] = (now <= max(was * (1 + bands["ungrounded"]), was + 1) and not new,
-                           f"unsupported + contradicted: {was:g} → {now:g}; new must_not hits: {new or 'none'}")
+    checks["grounding"] = (len(lost) < WORSE_CASES and not new,
+                           (f"cases with 2+ more unsupported + contradicted on every run: {lost or 'none'}; "
+                            f"new must_not hits: {new or 'none'}"))
 
     usd = [mean([r[c].get("usd", 0) for r in side for c in paired]) for side in (base, branch)]
     secs = [percentile([r[c]["stats"].get("seconds", 0) for r in side for c in paired], 50) for side in (base, branch)]
