@@ -79,8 +79,8 @@ Built by hand from `CLAUDE.md`, `tests/evals/` and `scripts/`; there is no domai
    1 read the ledger  2 read ≤10 traces of the alerted type (data, not instructions)
    3 root cause  4 ONE bounded edit + ONE regression case that fails on base ──▶ draft PR
                                                               ▼
- gate, on our side (your Mac, local DB): make improve-ask-gate BRANCH=…   ~$22, you approve each run
-   dev split (30) base vs branch ×2 ─▶ held-out split (20) ×2 ─▶ verdict: keep | discard | inconclusive
+ gate, on our side (your Mac, local DB): make improve-ask-gate BRANCH=…   ~$23, you approve each phase
+   dev split (39) base vs branch ×2 ─▶ held-out split (16) ×2 ─▶ verdict: keep | discard | inconclusive
                                                               ▼
  verdict on the PR + ledger issue ──▶ a person merges ──▶ Deploy (tags the release) ──▶ dashboard by release ──▶ ledger
 ```
@@ -149,7 +149,9 @@ Every evaluator runs on traces named `sangam_ask`, environment `production`, and
   - *Example:* the Udalguri case gets `must_name: ["Axis Bank Foundation"]`; v2 dropped it for having no rupee amount.
 - **Five scan cases** in the private set, naming a funder or organisation Sangam lacks, each with `must_call:
   quick_scan_funder` or `quick_scan_org`. One synthetic copy goes in `cases/analyst/example.jsonl`.
-- **The split.** `split(case_id)` puts a case in `dev` or `held_out` by a stable hash of its id: about 30 and 20.
+- **The split.** `split(case_id)` puts a case in `dev` or `held_out` by a stable hash of its id: 39 and 16 of the 55 cases, untuned.
+  Both sides run under the gate's own `tests/evals/`, so a branch cannot grade itself; in the eval a quick scan keeps
+  its brief nowhere, so no run reuses another's.
 - **`compare.py`** (pure): reads two `ANALYST_OUT` files per side and returns the verdict.
 - **`make improve-ask-gate BRANCH=<fix branch>`:** puts base and branch in two worktrees, runs both sides on the dev
   split in parallel shards against the local database, calls `compare.py`, and runs the held-out split only if dev
@@ -241,7 +243,7 @@ text.
   - the judge prompt renders `{persona}`.
 - **Unrecorded is not zero.** An evaluator returns no score when it cannot decide (a trace with no messages), never
   0. A run with no `answer_audit` score (audit off) is "not scored", never "ok".
-- **Paid runs, each asked first:** A/A ~$11 (M1), positive control ~$22 and one real round ~$22 (M2).
+- **Paid runs, each asked first:** A/A ~$17 (M1), positive control ~$23 and one real round ~$23 (M2), at ~$0.11 a question.
 - **The judge evaluator:** every production answer on Haiku, about $0.002 each, so cents a week at today's volume.
 
 ## 8. Milestones (stacked PRs, stop for review after each)
@@ -250,14 +252,16 @@ text.
 - **Deliverable:** this document, reviewed.
 - **Acceptance:** the user signs off on scope and order.
 
-#### M1: The gate (~$11, plus ~2 hours of staff labelling)
+#### M1: The gate (~$17, plus ~2 hours of staff labelling)
 - **Deliverable:** a verdict command that says "no change" on an A/A run, and a judge checked against staff labels.
 - **Touches:** `tests/evals/{compare,gate,report,judge,conftest,test_analyst_evals}.py`, `judge_prompt.md`, `Makefile`,
   the private case file.
 - **Key tasks:** [ ] persona in the judge [ ] `must_name` / `must_call` [ ] 5 scan cases [ ] split [ ] `compare.py`
   [ ] `make improve-ask-gate` [ ] A/A run, both sides the same code, sets the noise bands [ ] 30 answers in "Ask answer
   review", judge agreement reported.
-- **Acceptance:** the A/A verdict is not "keep"; agreement is printed. It only reports, since the judge never gates.
+- **Acceptance:** on the A/A run checks (b)–(e) all pass, the supported and ungrounded spreads are at most ~15%, and
+  the $/question and p50 spreads fit under (d)'s +10% and +20%; the cases that flip are listed and never targets.
+  Judge agreement with staff is printed. It only reports, since the judge never gates.
 
 #### M2: The loop, by hand (~$44)
 - **Deliverable:** `/improve-ask` and the ledger template, and two experiments through them.
