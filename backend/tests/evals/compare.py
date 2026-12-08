@@ -1,0 +1,103 @@
+"""The improve-ask gate's verdict: a branch against its base, paired case by case over two runs a side."""
+
+from __future__ import annotations
+
+import hashlib
+from typing import Any
+
+from tests.evals.report import percentile
+
+Run = dict[str, dict[str, Any]]  # {case id: output}, one arm of one ANALYST_OUT file
+
+# Until an A/A run stores its own: the analyst eval's run-to-run spread was about 15%.
+BAND = 0.15
+USD_RISE = 0.10
+SECONDS_RISE = 0.20
+MISSING_SHARE = 0.10
+HELD_OUT_SHARE = 0.4
+
+
+def split(case_id: str) -> str:
+    """dev or held_out, stable for an id whatever the order or count of cases."""
+    bucket = int(hashlib.sha256(case_id.encode()).hexdigest(), 16) % 100
+    return "held_out" if bucket < HELD_OUT_SHARE * 100 else "dev"
+
+
+def done(output: dict[str, Any] | None) -> bool:
+    return bool(output) and "claims" in output
+
+
+def passed(output: dict[str, Any] | None) -> bool:
+    return done(output) and not output["failures"]
+
+
+def count(output: dict[str, Any], *verdicts: str) -> int:
+    return sum(c["verdict"] in verdicts for c in output["claims"])
+
+
+def promises(output: dict[str, Any] | None) -> set[str]:
+    return {f for f in (output or {}).get("failures", []) if f.startswith("the answer says")}
+
+
+def totals(runs: list[Run], cases: list[str]) -> list[dict[str, float]]:
+    return [{"supported": sum(count(r[c], "supported") for c in cases),
+             "ungrounded": sum(count(r[c], "unsupported", "contradicted") for c in cases)} for r in runs]
+
+
+def noise(runs: list[Run]) -> dict[str, float]:
+    """Each total's relative spread across runs of the same code: the band a real change must clear."""
+    cases = [c for c in runs[0] if all(done(r.get(c)) for r in runs)]
+    bands = {}
+    for key, values in ((k, [t[k] for t in totals(runs, cases)]) for k in ("supported", "ungrounded")):
+        mean = sum(values) / len(values)
+        bands[key] = round((max(values) - min(values)) / mean, 3) if mean else 0.0
+    return bands
+
+
+def mean(values: list[float]) -> float:
+    return sum(values) / len(values) if values else 0.0
+
+
+def verdict(base: list[Run], branch: list[Run], targets: set[str],
+            bands: dict[str, float] | None = None) -> dict[str, Any]:
+    """keep, discard or inconclusive, with each check's figures; keep needs every check."""
+    bands = {"supported": BAND, "ungrounded": BAND, **(bands or {})}
+    cases = sorted(set().union(*base, *branch))
+    missing = [c for c in cases if not all(done(r.get(c)) for r in base + branch)]
+    paired = [c for c in cases if c not in missing]
+    checks: dict[str, tuple[bool, str]] = {}
+
+    broken = [t for t in sorted(targets) if not all(passed(r.get(t)) for r in branch)]
+    unfixed = [t for t in sorted(targets) if all(passed(r.get(t)) for r in base)]
+    checks["target"] = (bool(targets) and not broken and not unfixed,
+                        "no target case named" if not targets else
+                        f"fail on branch: {broken or 'none'}; already pass on base: {unfixed or 'none'}")
+
+    others = [c for c in paired if c not in targets]
+    was, now = mean([t["supported"] for t in totals(base, others)]), mean([t["supported"] for t in totals(branch, others)])
+    checks["no_harm"] = (now >= was * (1 - bands["supported"]),
+                         f"supported claims on {len(others)} other cases: {was:g} → {now:g}")
+
+    was, now = (mean([t["ungrounded"] for t in totals(side, paired)]) for side in (base, branch))
+    # A count of two rising to three is a 50% jump; one claim of slack keeps small totals from deciding alone.
+    new = sorted({c for c in paired for r in branch for p in promises(r[c])} - {c for c in paired for r in base
+                                                                             if promises(r[c])})
+    checks["grounding"] = (now <= max(was * (1 + bands["ungrounded"]), was + 1) and not new,
+                           f"unsupported + contradicted: {was:g} → {now:g}; new must_not hits: {new or 'none'}")
+
+    usd = [mean([r[c].get("usd", 0) for r in side for c in paired]) for side in (base, branch)]
+    secs = [percentile([r[c]["stats"].get("seconds", 0) for r in side for c in paired], 50) for side in (base, branch)]
+    checks["cost"] = (usd[1] <= usd[0] * (1 + USD_RISE) and secs[1] <= secs[0] * (1 + SECONDS_RISE),
+                      f"$/question {usd[0]:.3f} → {usd[1]:.3f}; p50 seconds {secs[0]:g} → {secs[1]:g}")
+
+    complete = len(missing) <= MISSING_SHARE * len(cases)
+    checks["complete"] = (complete, f"{len(missing)} of {len(cases)} cases missing on a side: {missing or 'none'}")
+
+    if not complete:
+        result = "inconclusive"
+    elif all(ok for ok, _ in checks.values()):
+        result = "keep"
+    else:
+        result = "discard"
+    return {"verdict": result, "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in checks.items()}}
+
