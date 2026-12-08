@@ -49,11 +49,19 @@ def test_harm_elsewhere_beyond_the_band_is_discarded():
     assert verdict([run(c0=FAILING)] * 2, [run(**slight)] * 2, {"c0"})["checks"]["no_harm"]["ok"]
 
 
-def test_one_more_unsupported_claim_is_slack_but_a_new_promise_is_not():
-    one = verdict([run(c0=FAILING)] * 2, [run(c1=out(unsupported=1))] * 2, {"c0"})
-    assert one["checks"]["grounding"]["ok"]
-    many = verdict([run(c0=FAILING)] * 2, [run(c1=out(unsupported=3))] * 2, {"c0"})
-    assert not many["checks"]["grounding"]["ok"]
+def test_grounding_counts_cases_worse_on_every_run_and_any_new_promise():
+    two = {f"c{i}": out(unsupported=3) for i in (1, 2)}
+    assert verdict([run(c0=FAILING)] * 2, [run(**two)] * 2, {"c0"})["checks"]["grounding"]["ok"]
+    three = {f"c{i}": out(unsupported=3) for i in (1, 2, 3)}
+    result = verdict([run(c0=FAILING)] * 2, [run(**three)] * 2, {"c0"})["checks"]["grounding"]
+    assert not result["ok"] and "c3" in result["detail"]
+    one_more = {f"c{i}": out(unsupported=1) for i in (1, 2, 3)}
+    assert verdict([run(c0=FAILING)] * 2, [run(**one_more)] * 2, {"c0"})["checks"]["grounding"]["ok"]
+    # The A/A swing: 0 and 8 on base, 6 and 1 on the branch, is not worse.
+    swing = verdict([run(c0=FAILING, c1=out(unsupported=0)), run(c0=FAILING, c1=out(unsupported=8))],
+                    [run(c1=out(unsupported=6), c2=out(unsupported=6), c3=out(unsupported=6)),
+                     run(c1=out(unsupported=1), c2=out(unsupported=6), c3=out(unsupported=6))], {"c0"})
+    assert "'c1'" not in swing["checks"]["grounding"]["detail"]
     promise = verdict([run(c0=FAILING)] * 2, [run(c1=out(failures=["the answer says 'will fund'"]))] * 2, {"c0"})
     assert not promise["checks"]["grounding"]["ok"] and "c1" in promise["checks"]["grounding"]["detail"]
 

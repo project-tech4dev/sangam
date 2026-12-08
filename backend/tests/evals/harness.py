@@ -22,9 +22,6 @@ from tests.evals.sql_compare import answer_contains_value, gold_satisfied
 
 CITATION = re.compile(r"\[(org|funder|activity|grant|score|news|graph|mca):([a-zA-Z0-9]+)\]")
 
-# Bounds a runaway case so one bad item cannot burn the whole budget.
-RECURSION_LIMIT = 60
-
 # deepagents writes an oversized tool result here; reading it back means the reply did not fit.
 LARGE_RESULTS_DIR = "/large_tool_results"
 
@@ -139,7 +136,8 @@ async def run_agent(
             {"messages": [("user", question)]},
             config={
                 "configurable": {"thread_id": f"eval-{abs(hash(question))}"},
-                "recursion_limit": RECURSION_LIMIT,
+                # Production's limit: its model-call cap ends a runaway case first, as it does for a person.
+                "recursion_limit": settings.recursion_limit,
             },
         ),
         timeout=timeout,
