@@ -91,6 +91,12 @@ async def load(
     return org, funders, places
 
 
+async def taxonomy(pool: AsyncConnectionPool, *, timeout_ms: int = 5_000) -> Taxonomy:
+    async with pool.connection() as conn, conn.transaction():
+        await _read_only(conn, timeout_ms)
+        return await _taxonomy(conn)
+
+
 async def _org(conn: Any, org_id: int, tax: Taxonomy) -> OrgProfile | None:
     head = await _rows(conn, "SELECT id, name FROM orgs WHERE id = %s", (org_id,))
     if not head:
