@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from tests.evals import judge
 from tests.evals.compare import noise, split, verdict
+from tests.evals.gate import merge, phase_cases, shards
 from tests.evals.report import expected
 
 
@@ -101,3 +102,25 @@ def test_the_judge_is_told_who_asked():
         text = judge.prompt({"question": "q", "persona": persona}, "a", [], [])
         assert f"Asked by: {judge.PERSONA_READS[persona]}" in text and says in text
     assert "Asked by: staff" in judge.prompt({"question": "q"}, "a", [], [])
+
+
+def test_held_out_has_no_target_check():
+    result = verdict([run()] * 2, [run()] * 2, None)
+    assert result["verdict"] == "keep" and "target" not in result["checks"]
+
+
+def test_targets_run_on_dev_and_never_on_held_out():
+    cases = [{"id": f"case-{i}"} for i in range(40)]
+    held = next(c["id"] for c in cases if split(c["id"]) == "held_out")
+    dev = phase_cases(cases, "dev", {held})
+    assert held in {c["id"] for c in dev}
+    assert held not in {c["id"] for c in phase_cases(cases, "held_out", {held})}
+    assert len(dev) + len(phase_cases(cases, "held_out", {held})) == 40
+
+
+def test_shards_cover_every_case_once_and_merge_skips_a_lost_shard(tmp_path):
+    cases = [{"id": f"c{i}"} for i in range(7)]
+    parts = shards(cases, 3)
+    assert sorted(c["id"] for p in parts for c in p) == sorted(c["id"] for c in cases) and len(shards(cases[:2], 3)) == 2
+    (tmp_path / "a.json").write_text('{"ask-web": {"c0": {"claims": []}}}')
+    assert merge([tmp_path / "a.json", tmp_path / "lost.json"]) == {"c0": {"claims": []}}

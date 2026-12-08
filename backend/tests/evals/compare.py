@@ -58,20 +58,22 @@ def mean(values: list[float]) -> float:
     return sum(values) / len(values) if values else 0.0
 
 
-def verdict(base: list[Run], branch: list[Run], targets: set[str],
+def verdict(base: list[Run], branch: list[Run], targets: set[str] | None,
             bands: dict[str, float] | None = None) -> dict[str, Any]:
-    """keep, discard or inconclusive, with each check's figures; keep needs every check."""
+    """keep, discard or inconclusive, with each check's figures; held-out passes None and skips the target check."""
     bands = {"supported": BAND, "ungrounded": BAND, **(bands or {})}
     cases = sorted(set().union(*base, *branch))
     missing = [c for c in cases if not all(done(r.get(c)) for r in base + branch)]
     paired = [c for c in cases if c not in missing]
     checks: dict[str, tuple[bool, str]] = {}
 
-    broken = [t for t in sorted(targets) if not all(passed(r.get(t)) for r in branch)]
-    unfixed = [t for t in sorted(targets) if all(passed(r.get(t)) for r in base)]
-    checks["target"] = (bool(targets) and not broken and not unfixed,
-                        "no target case named" if not targets else
-                        f"fail on branch: {broken or 'none'}; already pass on base: {unfixed or 'none'}")
+    if targets is not None:
+        broken = [t for t in sorted(targets) if not all(passed(r.get(t)) for r in branch)]
+        unfixed = [t for t in sorted(targets) if all(passed(r.get(t)) for r in base)]
+        checks["target"] = (bool(targets) and not broken and not unfixed,
+                            "no target case named" if not targets else
+                            f"fail on branch: {broken or 'none'}; already pass on base: {unfixed or 'none'}")
+    targets = targets or set()
 
     others = [c for c in paired if c not in targets]
     was, now = mean([t["supported"] for t in totals(base, others)]), mean([t["supported"] for t in totals(branch, others)])
