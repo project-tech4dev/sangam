@@ -290,7 +290,7 @@ def facts(found: list[dict[str, Any]], unplaced: list[str]) -> list[str]:
     """One line per fact for Ask: the value, the site and the sentence it came from, capped."""
     lines = []
     for f in found:
-        site = urlparse(f["source_url"]).netloc
+        site = urlparse(f.get("source_url") or "").netloc
         if f["concept"] == "identity":
             parts = [f"type {f['funder_type']}" if f.get("funder_type") else "",
                      f"CSR {f['india_csr']}" if f.get("india_csr") is not None else "",
@@ -302,9 +302,12 @@ def facts(found: list[dict[str, Any]], unplaced: list[str]) -> list[str]:
             value = f"gave {f['amount']['text']} in {f['fiscal_year']}"
         elif f["concept"] == "eligibility_guideline":
             value = f"who may apply and how: {f.get('own_bar', '')}"
+        elif f["concept"] in ("stated_geography", "footprint"):
+            value = f"says it works in {', '.join(p for p in (f.get('district'), f.get('state')) if p)}"
         else:
-            value = f"says it works in {', '.join(p for p in (f.get('district'), f['state']) if p)}"
-        quote = "" if f["concept"] == "eligibility_guideline" else f': "{f["evidence"][:SHOWN_CHARS]}"'
+            continue
+        evidence = f.get("evidence") or ""
+        quote = "" if f["concept"] == "eligibility_guideline" or not evidence else f': "{evidence[:SHOWN_CHARS]}"'
         lines.append(f"- {value[:SHOWN_CHARS]} (source: {site}{quote})")
     if unplaced:
         lines.append(f"- places not in Sangam's location list, left out of geography: {'; '.join(unplaced)}")

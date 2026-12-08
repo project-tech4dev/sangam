@@ -105,6 +105,12 @@ class TestProfile:
         assert funder.population == {TAG_SLUGS["populations"][POP]} and funder.spend == [(0, "FY2024-25")]
         assert any("gave Rs 12 crore in FY2024-25" in line for line in scan.facts(found, []))
 
+    def test_a_scouts_findings_without_a_state_are_skipped_not_fatal(self):
+        found = [{"concept": "partner", "name": "Acme", "source_url": URL},
+                 {"concept": "stated_geography", "state": "Bihar", "source_url": URL}]
+        assert scan.facts(found, []) == ["- says it works in Bihar (source: funder.example.org)"]
+        scan.profile("Example", found, TAX, PLACES)
+
     def test_money_from_a_directory_or_the_press_is_left_out(self):
         elsewhere = "https://csrbox.org/funder"
         found = scan.findings("Example", _scan(

@@ -88,6 +88,7 @@ services:
       AUTO_SAVE_FLOOR: ${AUTO_SAVE_FLOOR:-}
       ASK_MODEL_CALL_LIMIT: ${ASK_MODEL_CALL_LIMIT:-}
       FREE_QUESTIONS: ${FREE_QUESTIONS:-}
+      QUICK_SCAN_DAILY_CAP: ${QUICK_SCAN_DAILY_CAP:-}
       # Supabase Storage. Unset = archiving skipped, uploads 503; everything
       # else runs. Forwarded here because a variable absent from this block
       # never reaches the container however it is set in .env — which is how
