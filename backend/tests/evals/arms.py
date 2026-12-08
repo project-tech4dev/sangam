@@ -7,6 +7,8 @@ import re
 import tempfile
 import time
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -15,6 +17,7 @@ from app.ask import agent as ask_agent
 from app.core.config import Settings
 from app.core.security import DEV_USER, CurrentUser
 from app.ingest.reading.fetch import document_text, download, fetch_page
+from app.repositories import quick_scan
 from tests.evals.harness import CASE_TIMEOUT_SECONDS, run_agent
 
 ARMS = ("ask-v2", "ask-v2-quick", "ask-web", "web")
@@ -42,6 +45,31 @@ WEB_SYSTEM = (
     "Name a funder only with evidence, and give each fact's source. Never say or imply that a funder will fund "
     "an organisation. Say what you could not find."
 )
+
+
+@contextmanager
+def scans_unsaved() -> Iterator[None]:
+    """The eval's pool is read-only, so a scan keeps its brief nowhere: every run searches afresh and no run reuses
+    another's, which also keeps base and branch from sharing one."""
+
+    async def none(*_: Any, **__: Any) -> None:
+        return None
+
+    async def zero(*_: Any, **__: Any) -> int:
+        return 0
+
+    async def claimed(*_: Any, **__: Any) -> int:
+        return -1
+
+    stubs = {"recent_brief": none, "claim": claimed, "finish": none, "keep_brief": none, "scans_today": zero}
+    saved = {name: getattr(quick_scan, name) for name in stubs}
+    for name, stub in stubs.items():
+        setattr(quick_scan, name, stub)
+    try:
+        yield
+    finally:
+        for name, real in saved.items():
+            setattr(quick_scan, name, real)
 
 
 @dataclass

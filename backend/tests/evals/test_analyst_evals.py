@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from app.core.config import Settings
-from tests.evals.arms import ARMS, SETTINGS, TOOLS, WEB_MODEL, WEB_RESUMES, run_ask, run_web
+from tests.evals.arms import ARMS, SETTINGS, TOOLS, WEB_MODEL, WEB_RESUMES, run_ask, run_web, scans_unsaved
 from tests.evals.claims import CHECK_MODEL, check
 from tests.evals.compare import split
 from tests.evals.conftest import DSN, agent_pool, load_analyst_cases
@@ -134,7 +134,7 @@ def analyst_outputs(request, eval_settings) -> dict[str, dict[str, dict]]:
     results, urls = {}, []
     # Only Ask reads Sangam's rows, so only its cases need a caller.
     wanted = {who(c) for arm, cases in chosen.items() if arm != "web" for c in cases}
-    with planted(DSN, wanted) as users:
+    with planted(DSN, wanted) as users, scans_unsaved():
         for arm, cases in chosen.items():
             results[arm], url = run_cases(
                 cases, _make_task(arm, settings, users), traced=settings.langfuse_enabled,

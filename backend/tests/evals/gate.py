@@ -11,13 +11,14 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from tests.evals.compare import Run, noise, split, verdict
+from tests.evals.compare import Run, flips, noise, split, verdict
 
 ARM = "ask-web"
 # Ask, the claim checker and the judge per question, from the 50-case run of 2026-12-07.
 USD_PER_QUESTION = 0.11
 BANDS = Path(__file__).parent / "gate_bands.json"
 REPO = Path(__file__).resolve().parents[3]
+HARNESS = "backend/tests/evals"
 
 
 def shards(cases: list[dict], n: int) -> list[list[dict]]:
@@ -40,10 +41,15 @@ def phase_cases(cases: list[dict], phase: str, targets: set[str]) -> list[dict]:
     return [c for c in cases if split(c["id"]) == "held_out" and c["id"] not in targets]
 
 
-def worktree(ref: str, path: Path) -> tuple[Path, str]:
-    sha = subprocess.run(["git", "rev-parse", "--short", ref], cwd=REPO, check=True, capture_output=True,
-                         text=True).stdout.strip()
-    subprocess.run(["git", "worktree", "add", "--detach", str(path), sha], cwd=REPO, check=True, capture_output=True)
+def git(*args: str, cwd: Path = REPO) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def worktree(ref: str, path: Path, harness: str) -> tuple[Path, str]:
+    """ref's app/ under the gate's own eval harness, so both sides are graded alike and a branch cannot grade itself."""
+    sha = git("rev-parse", "--short", ref)
+    git("worktree", "add", "--detach", str(path), sha)
+    git("checkout", harness, "--", HARNESS, cwd=path)
     return path, sha
 
 
@@ -60,11 +66,17 @@ def pytest_shard(tree: Path, sha: str, cases: list[dict], out: Path) -> None:
 
 def run_phase(sides: dict[str, tuple[Path, str]], cases: list[dict], runs: int, n_shards: int,
               work: Path) -> dict[str, list[Run]]:
+    work.mkdir()
     jobs = [(side, r, i, part) for side in sides for r in range(runs) for i, part in enumerate(shards(cases, n_shards))]
     outs = {job[:3]: work / f"{job[0]}-run{job[1]}-shard{job[2]}.json" for job in jobs}
     with ThreadPoolExecutor(len(jobs)) as pool:
         list(pool.map(lambda j: pytest_shard(*sides[j[0]], j[3], outs[j[:3]]), jobs))
     return {side: [merge([p for k, p in outs.items() if k[:2] == (side, r)]) for r in range(runs)] for side in sides}
+
+
+def lost(work: Path) -> list[str]:
+    """Shards that wrote no output: a missing key or database skips the run, which must not read as inconclusive."""
+    return [log.name for log in sorted(work.glob("*.log")) if not log.with_suffix(".json").exists()]
 
 
 def confirm(what: str, questions: int, yes: bool) -> bool:
@@ -87,6 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--runs", type=int, default=2)
     parser.add_argument("--shards", type=int, default=3)
     parser.add_argument("--yes", action="store_true", help="spend without asking")
+    parser.add_argument("--dry", action="store_true", help="build both sides, show what differs, spend nothing")
     args = parser.parse_args(argv)
 
     cases_path = os.environ.get("ANALYST_CASES")
@@ -97,22 +110,34 @@ def main(argv: list[str] | None = None) -> int:
     if unknown := targets - {c["id"] for c in cases}:
         parser.error(f"no case with id {sorted(unknown)}")
     bands = json.loads(BANDS.read_text()) if BANDS.exists() else None
+    if not args.dry and not os.environ.get("ANTHROPIC_API_KEY"):
+        parser.error("ANTHROPIC_API_KEY is not set: run it through make, which loads .env")
 
     work = Path(tempfile.mkdtemp(prefix="improve-ask-gate-"))
-    sides = {"base": worktree(args.base, work / "base"), "branch": worktree(args.branch, work / "branch")}
+    harness = git("rev-parse", "--short", "HEAD")
+    sides = {"base": worktree(args.base, work / "base", harness), "branch": worktree(args.branch, work / "branch", harness)}
     same = sides["base"][1] == sides["branch"][1]
     try:
+        print(f"base {sides['base'][1]} vs branch {sides['branch'][1]}, both graded by the harness at {harness}")
+        if args.dry:
+            print(git("diff", "--stat", sides["base"][1], sides["branch"][1], "--", "backend/app") or "no app change")
+            return 0
         for phase in ("dev", "held_out"):
             chosen = phase_cases(cases, phase, targets)
             if not confirm(f"{phase} split, {args.runs} runs a side", len(chosen) * args.runs * 2, args.yes):
                 return 1
-            runs = run_phase(sides, chosen, args.runs, args.shards, work)
+            runs = run_phase(sides, chosen, args.runs, args.shards, work / phase)
+            if missing := lost(work / phase):
+                print(f"{len(missing)} shards wrote nothing; read their logs in {work / phase}: {missing}")
+                return 2
             result = verdict(runs["base"], runs["branch"], targets if phase == "dev" else None, bands)
             (work / f"{phase}-verdict.json").write_text(json.dumps(result, indent=2))
             report(phase, result)
             if same:
                 # A/A: both sides are one commit, so all four runs measure the noise a real change must clear.
-                print(f"  A/A noise bands: {noise(runs['base'] + runs['branch'])} (save to {BANDS.name})")
+                every = runs["base"] + runs["branch"]
+                print(f"  A/A spread: {noise(every)} (save the first two to {BANDS.name})")
+                print(f"  A/A flips, never a target: {flips(every) or 'none'}")
             if same or result["verdict"] != "keep":
                 break
         print(f"\noutputs and logs: {work}")
