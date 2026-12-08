@@ -1,0 +1,127 @@
+"""make improve-ask-gate: base and branch on the analyst eval, two runs a side in parallel shards, then the verdict."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from tests.evals.compare import Run, noise, split, verdict
+
+ARM = "ask-web"
+# Ask, the claim checker and the judge per question, from the 50-case run of 2026-12-07.
+USD_PER_QUESTION = 0.11
+BANDS = Path(__file__).parent / "gate_bands.json"
+REPO = Path(__file__).resolve().parents[3]
+
+
+def shards(cases: list[dict], n: int) -> list[list[dict]]:
+    return [part for part in (cases[i::n] for i in range(n)) if part]
+
+
+def merge(paths: list[Path]) -> Run:
+    """One run's shards into {case id: output}; a shard that wrote nothing leaves its cases missing."""
+    run: Run = {}
+    for path in paths:
+        if path.exists():
+            run.update(json.loads(path.read_text()).get(ARM, {}))
+    return run
+
+
+def phase_cases(cases: list[dict], phase: str, targets: set[str]) -> list[dict]:
+    """Targets run on dev whatever their hash, so held-out stays the cases no fix was aimed at."""
+    if phase == "dev":
+        return [c for c in cases if split(c["id"]) == "dev" or c["id"] in targets]
+    return [c for c in cases if split(c["id"]) == "held_out" and c["id"] not in targets]
+
+
+def worktree(ref: str, path: Path) -> tuple[Path, str]:
+    sha = subprocess.run(["git", "rev-parse", "--short", ref], cwd=REPO, check=True, capture_output=True,
+                         text=True).stdout.strip()
+    subprocess.run(["git", "worktree", "add", "--detach", str(path), sha], cwd=REPO, check=True, capture_output=True)
+    return path, sha
+
+
+def pytest_shard(tree: Path, sha: str, cases: list[dict], out: Path) -> None:
+    cases_file = out.with_suffix(".jsonl")
+    cases_file.write_text("".join(json.dumps(c) + "\n" for c in cases))
+    env = {**os.environ, "ANALYST_CASES": str(cases_file), "ANALYST_OUT": str(out), "LANGFUSE_RELEASE": sha}
+    # The host venv's python from the worktree's backend/: `-m` puts that directory first, so its app/ is imported.
+    cmd = [sys.executable, "-m", "pytest", "tests/evals/test_analyst_evals.py", "--run-evals", "--eval-tag",
+           "analyst", "--arm", ARM, "-q", "-p", "no:cacheprovider"]
+    with out.with_suffix(".log").open("w") as log:
+        subprocess.run(cmd, cwd=tree / "backend", env=env, stdout=log, stderr=subprocess.STDOUT, check=False)
+
+
+def run_phase(sides: dict[str, tuple[Path, str]], cases: list[dict], runs: int, n_shards: int,
+              work: Path) -> dict[str, list[Run]]:
+    jobs = [(side, r, i, part) for side in sides for r in range(runs) for i, part in enumerate(shards(cases, n_shards))]
+    outs = {job[:3]: work / f"{job[0]}-run{job[1]}-shard{job[2]}.json" for job in jobs}
+    with ThreadPoolExecutor(len(jobs)) as pool:
+        list(pool.map(lambda j: pytest_shard(*sides[j[0]], j[3], outs[j[:3]]), jobs))
+    return {side: [merge([p for k, p in outs.items() if k[:2] == (side, r)]) for r in range(runs)] for side in sides}
+
+
+def confirm(what: str, questions: int, yes: bool) -> bool:
+    usd = questions * USD_PER_QUESTION
+    print(f"{what}: {questions} questions through Ask, about ${usd:.0f}.")
+    return yes or input("Spend it? [y/N] ").strip().lower() == "y"
+
+
+def report(phase: str, result: dict) -> None:
+    print(f"\n{phase}: {result['verdict'].upper()}")
+    for name, check in result["checks"].items():
+        print(f"  {'ok ' if check['ok'] else 'NO '} {name:<10} {check['detail']}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--branch", required=True, help="the fix branch; the base itself for an A/A run")
+    parser.add_argument("--base", default="origin/master")
+    parser.add_argument("--targets", default="", help="comma-separated case ids the fix is aimed at")
+    parser.add_argument("--runs", type=int, default=2)
+    parser.add_argument("--shards", type=int, default=3)
+    parser.add_argument("--yes", action="store_true", help="spend without asking")
+    args = parser.parse_args(argv)
+
+    cases_path = os.environ.get("ANALYST_CASES")
+    if not cases_path:
+        parser.error("ANALYST_CASES must name the private case file")
+    cases = [json.loads(line) for line in Path(cases_path).read_text().splitlines() if line.strip()]
+    targets = {t.strip() for t in args.targets.split(",") if t.strip()}
+    if unknown := targets - {c["id"] for c in cases}:
+        parser.error(f"no case with id {sorted(unknown)}")
+    bands = json.loads(BANDS.read_text()) if BANDS.exists() else None
+
+    work = Path(tempfile.mkdtemp(prefix="improve-ask-gate-"))
+    sides = {"base": worktree(args.base, work / "base"), "branch": worktree(args.branch, work / "branch")}
+    same = sides["base"][1] == sides["branch"][1]
+    try:
+        for phase in ("dev", "held_out"):
+            chosen = phase_cases(cases, phase, targets)
+            if not confirm(f"{phase} split, {args.runs} runs a side", len(chosen) * args.runs * 2, args.yes):
+                return 1
+            runs = run_phase(sides, chosen, args.runs, args.shards, work)
+            result = verdict(runs["base"], runs["branch"], targets if phase == "dev" else None, bands)
+            (work / f"{phase}-verdict.json").write_text(json.dumps(result, indent=2))
+            report(phase, result)
+            if same:
+                # A/A: both sides are one commit, so all four runs measure the noise a real change must clear.
+                print(f"  A/A noise bands: {noise(runs['base'] + runs['branch'])} (save to {BANDS.name})")
+            if same or result["verdict"] != "keep":
+                break
+        print(f"\noutputs and logs: {work}")
+        return 0
+    finally:
+        for tree, _ in sides.values():
+            subprocess.run(["git", "worktree", "remove", "--force", str(tree)], cwd=REPO, check=False,
+                           capture_output=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
