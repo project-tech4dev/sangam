@@ -265,7 +265,7 @@ text.
 
 #### M2: The loop, by hand (~$44)
 - **Deliverable:** `/improve-ask` and the ledger template, and two experiments through them.
-- **Key tasks:** [ ] skill [ ] template [ ] positive control: rule 10 from the Udalguri failure through the skill
+- **Key tasks:** [ ] skill [ ] template [ ] positive control: the Udalguri miss through the skill (planned as rule 10; the root cause was partner lines with no place, fixed by one catalog defect line)
   [ ] one real round, from the eval's failing cases or a production trace.
 - **Acceptance:** the control's verdict is "keep". If it is not, the gate is too strict and M1 is revisited before
   any real round. Two ledger issues exist.
