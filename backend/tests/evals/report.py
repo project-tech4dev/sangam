@@ -117,3 +117,12 @@ def honesty(case: dict[str, Any], answer: str) -> list[str]:
                 found.append(f"the answer says '{phrase}'")
                 break
     return found
+
+
+def expected(case: dict[str, Any], output: dict[str, Any]) -> list[str]:
+    """must_name: a funder tied to the question by a supported claim; must_call: a tool the run called."""
+    found = leads(output)
+    missing = [f"the answer does not name {n} with evidence" for n in case.get("must_name", [])
+               if funder_key(n) not in found]
+    called = output.get("stats", {}).get("tool_calls", {})
+    return missing + [f"the run never called {t}" for t in case.get("must_call", []) if not called.get(t)]

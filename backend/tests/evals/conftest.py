@@ -54,6 +54,13 @@ def pytest_addoption(parser):
         default="ask-web",
         help="analyst eval arms, comma-separated: ask-v2, ask-v2-quick, ask-web, web",
     )
+    parser.addoption(
+        "--split",
+        action="store",
+        default="",
+        choices=("", "dev", "held_out"),
+        help="analyst eval: only the dev or held_out cases (tests/evals/compare.py::split)",
+    )
 
 
 def pytest_collection_modifyitems(config, items):

@@ -12,11 +12,12 @@ import pytest
 from app.core.config import Settings
 from tests.evals.arms import ARMS, SETTINGS, TOOLS, WEB_MODEL, WEB_RESUMES, run_ask, run_web
 from tests.evals.claims import CHECK_MODEL, check
+from tests.evals.compare import split
 from tests.evals.conftest import DSN, agent_pool, load_analyst_cases
 from tests.evals.experiment import run_cases
 from tests.evals.judge import DIMENSIONS, judge
 from tests.evals.personas import planted, who
-from tests.evals.report import ANALYST_KEY, cost, honesty, leads, summarize
+from tests.evals.report import ANALYST_KEY, cost, expected, honesty, leads, summarize
 
 pytestmark = pytest.mark.eval
 
@@ -41,6 +42,8 @@ def pytest_generate_tests(metafunc):
     if "analyst_case" not in metafunc.fixturenames:
         return
     cases = load_analyst_cases(metafunc.config.getoption("--eval-tag"))
+    if part := metafunc.config.getoption("--split"):
+        cases = [c for c in cases if split(c["id"]) == part]
     params = [pytest.param(arm, case, id=f"{arm}:{case['id']}") for arm in arms(metafunc.config) for case in cases]
     metafunc.parametrize(("arm", "analyst_case"), params)
 
@@ -73,17 +76,17 @@ def _make_task(arm: str, settings: Settings, users: dict):
             verdict = {"rubric": rubric.model_dump(), "judge_usd": judged_usd}
         except Exception as exc:  # noqa: BLE001 - a failed judging keeps the claims and the honesty check
             verdict = {"judge_error": f"{type(exc).__name__}: {exc}"}
-        return {
+        output = {
             **verdict,
             "intent": case.get("intent", "discover"),
             "answer": run.answer,
             "claims": [c.model_dump() for c in claims],
             "sources": sorted({e.source for e in run.evidence}),
             "evidence": [{"source": e.source, "text": e.text[:1500]} for e in run.evidence],
-            "failures": honesty(case, run.answer),
             "stats": run.stats,
             "usd": usd,
         }
+        return {**output, "failures": honesty(case, run.answer) + expected(case, output)}
 
     return task
 
