@@ -37,17 +37,12 @@ async def recent_brief(pool: AsyncConnectionPool, slugs: list[str], reason: str)
                 ORDER BY researched_on DESC, id DESC LIMIT 1""", (slugs, REUSE_DAYS, reason))).fetchone()
 
 
-async def record_attempt(pool: AsyncConnectionPool, slug: str, outcome: str) -> None:
-    """One row per search that ran, found, missed or failed: a record no research save replaces."""
-    async with pool.connection() as conn:
-        await conn.execute("INSERT INTO quick_scan_attempts (slug, outcome) VALUES (%s, %s)", (slug, outcome))
-
-
-async def scans_today(pool: AsyncConnectionPool) -> int:
-    """The searches run today, which the cap bounds."""
+async def scans_today(pool: AsyncConnectionPool, reason: str) -> int:
+    """Every search today leaves a row, found or not, so this counts the searches the cap bounds."""
     async with pool.connection() as conn:
         row = await (await conn.execute(
-            "SELECT count(*) AS n FROM quick_scan_attempts WHERE attempted_on = current_date")).fetchone()
+            "SELECT count(*) AS n FROM entity_research WHERE researched_on = current_date AND stopped_reason = %s",
+            (reason,))).fetchone()
     return row["n"]
 
 

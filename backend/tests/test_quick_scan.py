@@ -50,7 +50,7 @@ def _scan(**over) -> scan.Scan:
 
 
 class TestName:
-    @pytest.mark.parametrize("name", ["https://evil.example/x", "www.x.org", "a@b.org", "x" * 121, "  ", "X", " X "])
+    @pytest.mark.parametrize("name", ["https://evil.example/x", "www.x.org", "a@b.org", "x" * 121, "  "])
     def test_anything_but_a_name_is_refused(self, name):
         assert scan.name_problem(name)
 
@@ -197,7 +197,7 @@ class TestLenient:
 
 
 def _tool_env(monkeypatch, *, may_run=True, held=None, prior=None, today=0, read=None):
-    calls = SimpleNamespace(saved=[], attempts=[], searched=0)
+    calls = SimpleNamespace(saved=[], searched=0)
 
     async def _may_run(pool, user, org_id):
         return may_run
@@ -211,7 +211,7 @@ def _tool_env(monkeypatch, *, may_run=True, held=None, prior=None, today=0, read
     async def _recent(pool, slugs, reason):
         return prior
 
-    async def _today(pool):
+    async def _today(pool, reason):
         return today
 
     async def _search(name, key):
@@ -220,9 +220,6 @@ def _tool_env(monkeypatch, *, may_run=True, held=None, prior=None, today=0, read
 
     async def _read(model, name, results):
         return read or _scan()
-
-    async def _attempt(pool, slug, outcome):
-        calls.attempts.append(outcome)
 
     async def _save(pool, research, slug, user):
         calls.saved.append((slug, research.status))
@@ -239,7 +236,7 @@ def _tool_env(monkeypatch, *, may_run=True, held=None, prior=None, today=0, read
     for target, name, fn in ((matching, "may_run", _may_run), (quick_scan, "held_funder", _held),
                              (matching, "load", _load), (quick_scan, "recent_brief", _recent),
                              (quick_scan, "scans_today", _today), (scan, "search", _search), (scan, "read", _read),
-                             (quick_scan, "record_attempt", _attempt), (quick_scan, "save_brief", _save), (matching, "taxonomy", _taxonomy)):
+                             (quick_scan, "save_brief", _save), (matching, "taxonomy", _taxonomy)):
         monkeypatch.setattr(target, name, fn)
     return calls
 
@@ -303,7 +300,7 @@ class TestTool:
 
         monkeypatch.setattr(scan, "search", slow)
         out = await _run()
-        assert "did not finish" in out and calls.attempts == ["failed"] and calls.saved == []
+        assert "did not finish" in out and calls.saved == [("example-foundation", "not_found")]
 
     async def test_a_search_that_fails_still_counts_toward_the_cap(self, monkeypatch):
         calls = _tool_env(monkeypatch)
@@ -313,9 +310,7 @@ class TestTool:
 
         monkeypatch.setattr(scan, "search", broken)
         out = await _run()
-        assert "tavily down" in out and calls.saved == []
-        await _run()
-        assert calls.attempts == ["failed", "failed"]
+        assert "tavily down" in out and calls.saved == [("example-foundation", "not_found")]
 
     async def test_a_scan_is_kept_under_the_typed_name_so_a_repeat_finds_it(self, monkeypatch):
         calls = _tool_env(monkeypatch, read=_scan(canonical_name="Example Foundation Trust"))

@@ -1075,8 +1075,6 @@ KNOWN_EXCLUDED: frozenset[str] = frozenset(
         # Import's save log: who saved what, and each catalog row's before and after, for undo.
         "promotions",
         "catalog_writes",
-        # One row per quick scan search, kept to bound the day's spend.
-        "quick_scan_attempts",
         # Every deleted document row, private uploads included, kept for a staff restore.
         "deleted_documents",
         # Serialized conversation history — every user's full chat, in this same

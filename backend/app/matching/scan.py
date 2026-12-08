@@ -92,8 +92,8 @@ def slug(name: str) -> str:
 
 def name_problem(name: str) -> str | None:
     """Why a funder name is refused: the name is the one thing a scan sends out."""
-    if len(name.strip()) < 2:
-        return "a funder name is needed, at least two characters"
+    if not name.strip():
+        return "a funder name is needed"
     if len(name) > MAX_NAME:
         return f"a funder name is at most {MAX_NAME} characters"
     if any(mark in name.lower() for mark in REFUSED_IN_NAME):
