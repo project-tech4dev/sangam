@@ -2,6 +2,8 @@
 
 Draft v1, 2026-12-08. Builds on the Ask stack (#577 … #585) and its analyst eval (#567).
 v1.1, same day: Langfuse watches and triggers; our side runs the gate.
+v1.2, 9 Dec: production has only 73 Ask answers since 1 Oct (7, 13 and 3 in the last three weeks), so the eval is the
+main signal and is built first; Langfuse watching shrinks to scoring every answer plus a weekly digest.
 
 **Which plan is live:** this one, for Ask. `docs/features/2026-11-29-self-improving-agents.md` (PR #519, v3) planned
 Scout first, with Ask copying it as M5. The user reversed that on 2026-12-08: Ask goes first. #519 stays the plan for
@@ -12,17 +14,17 @@ Scout, and Scout later reuses the trace reader, the verdict rule and the ledger 
 **Each week, find the ways Ask's answers go wrong in production, and turn each one into a small reviewed fix that a
 paid eval shows makes answers better without making them less grounded.**
 
-Success means, measured in production by release, not by merged PRs:
+Success means, measured on the analyst eval, not by merged PRs. Production is too quiet to measure a change (about 10
+answers a week), so its scores are a source of failures to fix and a note in the ledger, not a measure:
 
 | Measure | Baseline | Target in 8 weeks |
 |---|---|---|
-| `answer_audit` warn rate on production answers | M1 measures it | falls |
-| Supported claims per answer on the analyst eval held-out split | M2 measures it (A/A) | rises beyond the noise band |
-| Unsupported + contradicted claims per answer | M2 measures it | not higher |
-| Production failures explained by a known score | M1 measures it | ≥ 80% |
+| Supported claims per answer on the analyst eval held-out split | M1 measures it (A/A) | rises beyond the noise band |
+| Unsupported + contradicted claims per answer | M1 measures it | not higher |
+| Eval cases failing their own checks (`must_name`, `must_call`, `must_not`) | M1 measures it | falls |
 | $ per question | ~$0.10 (eval, 7 Dec) | not more than +10% |
 
-> **The rule:** a fix counts only when the eval and then production both show it.
+> **The rule:** a fix counts only when the held-out eval shows it.
 > **Example:** a rule edit that makes Ask name two more funders per answer, but one of them unsupported, is discarded.
 > **Why it matters:** more leads that are wrong is worse than fewer leads that are right.
 
@@ -50,11 +52,11 @@ Built by hand from `CLAUDE.md`, `tests/evals/` and `scripts/`; there is no domai
 | `app/ask/skills/*/SKILL.md` | 1 | a lesson can land as a skill line | in scope | same |
 | `app/ask/tools/sql/catalog.py` `defects` | 1 | a data caveat can land as a defect line | in scope | defect lines only, never tables or columns |
 | `tests/evals/` judge, report, cases | 1 | judge gets the persona; cases gain `must_name` | in scope | the proposer may not edit them |
-| Langfuse evaluators, dashboard, alert (new, in Langfuse) | 1 | each failure type is a score on every Ask trace; an alert starts a round | in scope | no app code; billed judge calls are sampled |
+| Langfuse evaluators, dashboard, alert (new, in Langfuse) | 1 | each failure type is a score on every Ask trace; an alert starts a round | in scope | no app code; the judge costs cents a week |
 | `backend/improve/evaluators/` (new, outside `app/`) | 1 | the code evaluators' source, unit-tested here and pasted into Langfuse | in scope | outside `app/`, so R6 and `app.main` are untouched |
 | `.github/workflows/improve-ask.yml` (new) | 1 | the alert's GitHub Action: runs the proposer, opens a draft PR | in scope (M4) | holds no model key for evals |
 | `.claude/skills/improve-ask/` (new) | 1 | the analyst procedure, run by hand in Claude Code | in scope | — |
-| `deploy/aws/deploy.sh` | 2 | sets `LANGFUSE_RELEASE`, so production can be compared by release | in scope (M1) | today only `deployed.txt` records the sha |
+| `deploy/aws/deploy.sh` | 2 | sets `LANGFUSE_RELEASE`, so production can be compared by release | in scope (M3) | today only `deployed.txt` records the sha |
 | Ask's tools, `matching/rules.py`, migrations | 2 | the loop never changes code that judges or stores | out of scope | a code fix is a normal human PR |
 | Scout, Pitch | 2 | — | deferred | Scout follows via #519 |
 | Frontend | 2 | no screen changes | unaffected | — |
@@ -65,7 +67,7 @@ Built by hand from `CLAUDE.md`, `tests/evals/` and `scripts/`; there is no domai
 ```
  Langfuse (hosted, runs on every Ask trace as it arrives)
    code evaluators ──▶ scores: run_error · tool_failed · canned_stop · data_gap      ($0)
-   LLM judge, 20% sample ──▶ score: not_triggered                                   (billed to our key)
+   LLM judge, every answer ──▶ score: not_triggered                                   (billed to our key)
    answer_audit (already scored in the app)
         │
         ├─▶ dashboard "Ask health": each score by week and by release
@@ -107,7 +109,7 @@ runs in a GitHub Action the alert starts, or by hand.
 `ask_memory` stays facts the person approved about themselves and their organisation.
 
 **Touches:** Langfuse (evaluators, dashboard, alert), Postgres (local, read-only pool in evals), the model (the
-sampled judge and eval runs). Not Neo4j or Storage.
+judge and eval runs). Not Neo4j or Storage.
 
 ## 5. Low-level design (LLD)
 
@@ -122,18 +124,17 @@ Every evaluator runs on traces named `sangam_ask`, environment `production`, and
 | `canned_stop` | code | the answer is `_WEB_STOPPED` or `_EMPTY` (`ask/middleware.py`) | a search paused four times |
 | `tool_failed` | code, categorical by tool | a tool result starts `<tool> failed:` | `db_query failed: column does not exist` |
 | `data_gap` | code | `quick_scan_funder` or `quick_scan_org` ran | MRF scanned 6 times this week |
-| `not_triggered` | LLM judge, Haiku, 20% sample | the answer says a named funder or org is not in Sangam and no quick scan ran | "X is not in Sangam" with no scan |
+| `not_triggered` | LLM judge, Haiku, every answer | the answer says a named funder or org is not in Sangam and no quick scan ran | "X is not in Sangam" with no scan |
 
 - **Source in the repo.** The code evaluators' Python lives in `backend/improve/evaluators/ask.py`, one function per
-  score, unit-tested on hand-built trace dicts, and pasted into Langfuse. M1 checks whether Langfuse's API can sync
+  score, unit-tested on hand-built trace dicts, and pasted into Langfuse. M3 checks whether Langfuse's API can sync
   them; if not, a person pastes them and the PR says which version is live.
 - **The judge is a score first.** `not_triggered` stays on the dashboard only until 30 staff labels agree with it at
   least 80% of the time.
 - **Dashboard "Ask health":** each score's weekly count, the share of answers with any failure, $ per question, and
   p50/p90 latency, by week and by release.
-- **Alerts:** one per failure type that has a fix path (the audit checks, `run_error`, `not_triggered`), each with a
-  weekly window and a threshold set from M1's first two weeks. They route to the GitHub Action in M4; until then, to
-  Slack or email.
+- **A weekly digest, not thresholds:** about 10 answers a week is too few for a threshold, so one weekly alert fires
+  on any failure score. It routes to the GitHub Action in M4; until then, to Slack or email.
 - **Data gaps:** staff filter `data_gap` traces by funder name in Langfuse and research the top ones in Scout. Names
   stay in Langfuse, never in the repo.
 - **Release:** `deploy.sh` exports `LANGFUSE_RELEASE=<sha>` into the backend's environment; `tracing.py` already reads
@@ -161,8 +162,8 @@ base shows the failure.
 
 | Check | Keep needs |
 |---|---|
-| (a) target | the regression case passes on both branch runs, and supported claims on target cases rise beyond the A/A band |
-| (b) no harm | supported claims on other cases are not lower beyond the band |
+| (a) target | every target case passes its checks on every branch run, and at least one failed on base |
+| (b) no harm | supported claims on the other cases are not lower than base beyond the A/A band |
 | (c) grounding | unsupported + contradicted claims are not higher beyond the band; no new `must_not` hit |
 | (d) cost and time | $/question ≤ +10%, p50 seconds ≤ +20% |
 | (e) complete | at most 1 case in 10 failed on either side, else inconclusive |
@@ -216,7 +217,7 @@ text.
 
 - **No new endpoint, table, catalog entry or migration.** Nothing reaches users.
 - **Langfuse evaluators read production traces**, which already live in Langfuse. A code evaluator only returns scores.
-  The LLM judge sends a sampled answer to Haiku under our key, as `answer_audit` already does.
+  The LLM judge sends each answer to Haiku under our key, as `answer_audit` already does.
 - **Prompt injection through traces.**
   - The risk: Ask's native web reads pages, so a trace can carry planted text.
   - Guard: the skill treats trace text as data. The only possible edits are three small kinds, each gated by a paid
@@ -240,8 +241,8 @@ text.
   - the judge prompt renders `{persona}`.
 - **Unrecorded is not zero.** An evaluator returns no score when it cannot decide (a trace with no messages), never
   0. A run with no `answer_audit` score (audit off) is "not scored", never "ok".
-- **Paid runs, each asked first:** A/A ~$11 (M2), positive control ~$22 and one real round ~$22 (M3).
-- **The judge evaluator:** ~20% of production answers on Haiku, about $0.002 each; M1 reports the weekly cost.
+- **Paid runs, each asked first:** A/A ~$11 (M1), positive control ~$22 and one real round ~$22 (M2).
+- **The judge evaluator:** every production answer on Haiku, about $0.002 each, so cents a week at today's volume.
 
 ## 8. Milestones (stacked PRs, stop for review after each)
 
@@ -249,36 +250,36 @@ text.
 - **Deliverable:** this document, reviewed.
 - **Acceptance:** the user signs off on scope and order.
 
-#### M1: Watch in Langfuse (~$0, plus the sampled judge)
-- **Deliverable:** every production Ask answer carries the five new scores, the "Ask health" dashboard shows them by
-  week and release, and an alert notifies Slack or email.
-- **Touches:** `backend/improve/evaluators/` and its tests, Langfuse (evaluators, dashboard, alert),
-  `deploy/aws/deploy.sh`.
-- **Key tasks:** [ ] code evaluators + tests [ ] create them and the judge in Langfuse, tested on samples first
-  [ ] dashboard [ ] deploy sets `LANGFUSE_RELEASE` [ ] two weeks of data set the alert thresholds.
-- **Acceptance:** `pytest -m "not integration"` and `ruff check .` green; the dashboard explains ≥ 50% of the last
-  week's warns and errors.
-
-#### M2: The gate (~$11, plus ~2 hours of staff labelling)
+#### M1: The gate (~$11, plus ~2 hours of staff labelling)
 - **Deliverable:** a verdict command that says "no change" on an A/A run, and a judge checked against staff labels.
-- **Touches:** `tests/evals/{compare,report,judge}.py`, `judge_prompt.md`, the private case file.
+- **Touches:** `tests/evals/{compare,gate,report,judge,conftest,test_analyst_evals}.py`, `judge_prompt.md`, `Makefile`,
+  the private case file.
 - **Key tasks:** [ ] persona in the judge [ ] `must_name` / `must_call` [ ] 5 scan cases [ ] split [ ] `compare.py`
-  [ ] A/A run, both sides the same branch, sets the noise bands [ ] 30 answers in "Ask answer review", judge agreement
-  reported.
+  [ ] `make improve-ask-gate` [ ] A/A run, both sides the same code, sets the noise bands [ ] 30 answers in "Ask answer
+  review", judge agreement reported.
 - **Acceptance:** the A/A verdict is not "keep"; agreement is printed. It only reports, since the judge never gates.
 
-#### M3: The loop, by hand (~$44)
+#### M2: The loop, by hand (~$44)
 - **Deliverable:** `/improve-ask` and the ledger template, and two experiments through them.
 - **Key tasks:** [ ] skill [ ] template [ ] positive control: rule 10 from the Udalguri failure through the skill
-  [ ] one real round from the first M1 alert.
-- **Acceptance:** the control's verdict is "keep". If it is not, the gate is too strict and M2 is revisited before
+  [ ] one real round, from the eval's failing cases or a production trace.
+- **Acceptance:** the control's verdict is "keep". If it is not, the gate is too strict and M1 is revisited before
   any real round. Two ledger issues exist.
 
-#### M4: The alert starts a round
-- **Deliverable:** a Langfuse alert triggers `improve-ask.yml`, which opens a draft PR with one proposed fix.
+#### M3: Watch in Langfuse (~$0, plus cents for the judge)
+- **Deliverable:** every production and eval Ask answer carries the new scores, and a weekly digest lists the week's
+  failures by score.
+- **Touches:** `backend/improve/evaluators/` and its tests, Langfuse (evaluators, dashboard, a weekly alert),
+  `deploy/aws/deploy.sh`.
+- **Key tasks:** [ ] check first that `sangam_ask` traces have a Messages view, and where a crash is recorded (all 73
+  root observations have no level) [ ] code evaluators + tests [ ] the judge on every answer, not a sample [ ] dashboard
+  [ ] "any failure in 7 days" digest instead of thresholds [ ] deploy sets `LANGFUSE_RELEASE`.
+- **Acceptance:** `pytest -m "not integration"` and `ruff check .` green; the scores appear on eval runs' traces.
+
+#### M4: The digest starts a round
+- **Deliverable:** the weekly digest triggers `improve-ask.yml`, which opens a draft PR with one proposed fix.
 - **Touches:** `.github/workflows/improve-ask.yml`, the Langfuse alert's route, repository secrets.
-- **Acceptance:** a test alert (or `workflow_dispatch`) opens a draft PR; after the next Deploy, the dashboard's
-  by-release view fills the control's ledger issue with confirmed / not confirmed.
+- **Acceptance:** a test alert (or `workflow_dispatch`) opens a draft PR.
 
 Scout then reuses the evaluator pattern, the verdict shape and the ledger under #519.
 
@@ -288,12 +289,14 @@ Scout then reuses the evaluator pattern, the verdict shape and the ledger under 
   If the band is too wide, use three runs on the dev split only (+$7 a round).
 - **The cases are mostly ours.** 21 of 50 are synthetic, and every regression case makes the set more like our own
   failures. Production confirmation in M4 is the check on that.
+- **Production volume.** About 10 Ask answers a week, all staff. A by-release comparison is noise until that grows,
+  so a production result is an anecdote in the ledger, never a verdict.
 - **Weekly budget:** about $25–50 at one round a week. Say if that is wrong.
 - **Data gaps go to Scout by hand.** Should staff get a one-click "research this" from the dashboard? Proposed answer:
   not now, because Scout's research list already shows each scan brief.
 - **`not_triggered` is a text match** on "not recorded" or "not in Sangam". It will miss rewordings. The unexplained
   list is what catches those.
-- **Langfuse plan limits.** The number of alerts depends on the plan; M1 checks ours.
+- **Langfuse plan limits.** The number of alerts depends on the plan; M3 checks ours.
 - **Evaluator source drift.** If the API can't sync code evaluators, the repo copy and the live one can differ. The PR
-  names the live version, and M1 decides.
+  names the live version, and M3 decides.
 - **A Langfuse-only failure type is invisible to the gate** until a regression case covers it. Every round adds one.
