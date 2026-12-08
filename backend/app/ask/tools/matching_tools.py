@@ -2,19 +2,23 @@
 
 from __future__ import annotations
 
+import asyncio
+import re
 from collections import Counter
+from typing import Any
 
 from langchain_core.tools import tool
 
+from app.agentkit.models import resolve_model
 from app.core.config import get_settings
 from app.core.security import chat_user_id
 from app.db.pool import agent_caller, get_pool
-from app.matching import rubric
+from app.matching import rubric, scan
 from app.matching.assessment import Match
 from app.matching.match import match
 from app.matching.rubric import RUBRIC_VERSION
 from app.matching.rules import FunderProfile, OrgProfile, Places, has_places_or_themes
-from app.repositories import matching
+from app.repositories import matching, quick_scan
 
 
 def _entry(m: Match) -> dict:
@@ -251,3 +255,98 @@ async def compare_fit(
         return render(compare(org, funders, places, shortlist=shortlist), shortlist=shortlist)
     except Exception as exc:  # noqa: BLE001 - errors are return values: a raise aborts the run
         return f"compare_fit failed: {exc}"
+
+
+# A scanned funder has no row: compare() still writes its marker, and a marker for id 0 would cite nothing.
+NO_ROW = re.compile(r" ?\[(?:funder|activity):0\]")
+
+
+async def _keep_attempt(pool: Any, funder_name: str, user: Any, research: Any = None) -> None:
+    """Every search leaves a row, saved under the typed name so a repeat finds it; a bare one when no brief built."""
+    research = research or scan.brief(funder_name, None, [], [], status="not_found")
+    if research:
+        await quick_scan.save_brief(pool, research, scan.slug(funder_name), user)
+
+
+async def _search_and_read(name: str, settings: Any) -> tuple[list[dict[str, Any]], scan.Scan | None]:
+    results = await scan.search(name, settings.tavily_api_key)
+    return results, (await scan.read(resolve_model(settings.utility_model), name, results) if results else None)
+
+
+@tool
+async def quick_scan_funder(funder_name: str, org_id: int) -> str:
+    """Score one organisation against a funder Sangam does NOT hold, from two quick web searches, in about 10 s.
+
+    Call it only after db_query found no funder by that name, when the user asks how the organisation fits
+    that funder. Call it once per question. It reads the web for the funder's type, CSR status, themes, who
+    it serves, grant band, yearly giving, the places it works in and how to apply, then scores the fit with the same
+    match-v3 rules as compare_fit. A funder Sangam holds is refused with its id: use compare_fit for it.
+
+    Args:
+        funder_name: the funder's name as the user gave it, e.g. "Azim Premji Foundation". A name only:
+            never a web address, an email or anything else.
+        org_id: the organisation's id (resolve the name with db_query first).
+
+    Returns text: a QUICK SCAN header, then the score in compare_fit's layout, then the facts it rests on,
+    one per line with the website each came from. Nothing in it is a Sangam record yet: say it is a quick
+    scan, name the website beside each fact, and repeat "judged on N of 100". The facts are kept as a
+    draft brief that Sangam staff can review in Scout.
+
+    Only Sangam staff and the organisation's stewards and admins may run it. For anyone else it returns
+    "quick_scan_funder refused": report that plainly.
+    """
+    try:
+        if problem := scan.name_problem(funder_name):
+            return f"quick_scan_funder refused: {problem}."
+        pool, settings, user = get_pool(), get_settings(), chat_user_id.get()
+        if not await matching.may_run(pool, user, org_id):
+            return (f"quick_scan_funder refused: a fit for organisation {org_id} is for its stewards, admins and "
+                    "Sangam staff.")
+        if held := await quick_scan.held_funder(pool, funder_name):
+            likely = "is likely" if held["method"] == "trigram" else "is"
+            return (f"quick_scan_funder: Sangam already holds this funder: {funder_name!r} {likely} "
+                    f"{held['name']} [funder:{held['id']}]. Call compare_fit({org_id}, [{held['id']}]) instead.")
+        org, _, places = await matching.load(pool, org_id, [], timeout_ms=settings.sql_timeout_ms)
+        if org is None:
+            return f"quick_scan_funder failed: no organisation with id {org_id}"
+        prior = await quick_scan.recent_brief(pool, [scan.slug(funder_name)], scan.QUICK_SCAN)
+        if prior and prior["status"] not in ("complete", "partial"):
+            return (f"quick_scan_funder: a quick scan of {funder_name!r} today found no usable facts or did "
+                    "not finish. Ask the user for the funder's full name, or try again tomorrow.")
+        if prior:
+            found, name = prior["findings"] or [], prior["canonical_name"] or prior["entity_name"]
+            origin = f"a research brief saved on {prior['researched_on']:%d %b %Y}, reused with no new search"
+        else:
+            if await quick_scan.scans_today(pool, scan.QUICK_SCAN) >= settings.quick_scan_daily_cap:
+                return "quick_scan_funder refused: today's quick scans are used up. Try again tomorrow."
+            if not settings.tavily_api_key:
+                return "quick_scan_funder failed: web search is not configured here."
+            try:
+                results, read = await asyncio.wait_for(_search_and_read(funder_name, settings), scan.SCAN_SECONDS)
+            except TimeoutError:
+                await _keep_attempt(pool, funder_name, user)
+                return (f"quick_scan_funder: the quick scan of {funder_name!r} did not finish in "
+                        f"{scan.SCAN_SECONDS} s. Say so; it counts toward today's cap, so try again tomorrow.")
+            except Exception:
+                await _keep_attempt(pool, funder_name, user)
+                raise
+            urls = [r["url"] for r in results]
+            found = scan.findings(funder_name, read, set(urls)) if read and read.is_this_funder else []
+            if not found:
+                status = "wrong_entity" if read and not read.is_this_funder else "not_found"
+                await _keep_attempt(pool, funder_name, user, scan.brief(funder_name, read, [], urls, status=status))
+                if status == "wrong_entity":
+                    return (f"quick_scan_funder: the pages found are about a different organisation, not "
+                            f"{funder_name!r}. Ask the user for the funder's full name.")
+                return f"quick_scan_funder: a web search for {funder_name!r} found none of the facts a fit needs."
+            name = read.canonical_name or funder_name
+            await _keep_attempt(pool, funder_name, user, scan.brief(funder_name, read, found, urls))
+            origin = "two web searches today, not yet checked by a person"
+        tax = await matching.taxonomy(pool, timeout_ms=settings.sql_timeout_ms)
+        funder, unplaced = scan.profile(name, found, tax, places)
+        scored = NO_ROW.sub("", render(compare(org, [funder], places, shortlist=False), shortlist=False))
+        return "\n".join([
+            f"quick_scan_funder · {name} · QUICK SCAN: not in Sangam; facts from {origin}.",
+            scored, "", "facts the score rests on:", *scan.facts(found, unplaced)])
+    except Exception as exc:  # noqa: BLE001 - errors are return values: a raise aborts the run
+        return f"quick_scan_funder failed: {type(exc).__name__}: {exc}"

@@ -130,6 +130,7 @@ class FunderProfile:
     spend_lines: list[tuple[Decimal, Themes]] = field(default_factory=list)
     tagged_spend: Decimal = Decimal(0)  # lines with a theme tag or a clause, each once
     sub_theme_count: int = 0  # the funder's own sub-theme tags
+    scanned: bool = False  # read from the web by a quick scan: a place not found is unknown, not none
 
 
 @dataclass
@@ -278,6 +279,8 @@ def geography(org: OrgProfile, funder: FunderProfile, places: Places) -> Finding
                           cites, f"Gives in {places.name(r)}")
     if not org.location_ids:
         return _found("geography", None, _unrecorded("no places recorded for the organisation", org), [])
+    if not funder.location_ids and funder.scanned:
+        return _found("geography", None, "the quick scan found no place the funder names", [])
     if not funder.location_ids:
         return _found("geography", 0, "the funder has no recorded place", cites, "Location not recorded")
     if any(not places.members(r) for r in regions):

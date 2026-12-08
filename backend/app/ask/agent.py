@@ -20,7 +20,7 @@ from app.ask.memory import AskMemory
 from app.ask.middleware import CompareFitBudget, answer_audit, model_call_cap, sql_retry_limiter
 from app.ask.prompt import render_prompt
 from app.ask.tools.graph_tools import search_graph
-from app.ask.tools.matching_tools import compare_fit
+from app.ask.tools.matching_tools import compare_fit, quick_scan_funder
 from app.ask.tools.memory_tools import remember
 from app.ask.tools.sql_tools import (
     db_describe_table,
@@ -34,6 +34,7 @@ from app.integrations.tracing import trace_config
 # The agent reaches the database ONE way: it discovers the schema, then writes a SELECT. There used to be
 # four hand-written tools alongside these (search_orgs, get_funder, get_grants, get_fit_scores) wrapping.
 # compare_fit is the one exception: funder matching is a fixed checklist, so its queries are fixed too.
+# quick_scan_funder scores a funder Sangam lacks from one web search; it sends out the funder's name and nothing else.
 TOOLS = [
     db_list_tables,
     db_describe_table,
@@ -41,6 +42,7 @@ TOOLS = [
     db_query,
     search_graph,
     compare_fit,
+    quick_scan_funder,
     remember,
 ]
 # The one write Ask has: the person sees what would be saved and clicks Save, Edit or No.
