@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from tests.evals import judge
 from tests.evals.compare import flips, noise, split, verdict
 from tests.evals.gate import merge, phase_cases, shards
@@ -9,8 +11,8 @@ from tests.evals.report import expected
 
 
 def out(supported=3, unsupported=0, failures=(), usd=0.40, seconds=30):
-    claims = [{"funder": f"F{i}", "verdict": "supported"} for i in range(supported)]
-    claims += [{"funder": "X", "verdict": "unsupported"}] * unsupported
+    claims = [{"funder": f"F{i}", "claim": "funds x", "verdict": "supported"} for i in range(supported)]
+    claims += [{"funder": "X", "claim": "funds y", "verdict": "unsupported"}] * unsupported
     return {"claims": claims, "failures": list(failures), "usd": usd, "stats": {"seconds": seconds}}
 
 
@@ -132,3 +134,21 @@ def test_shards_cover_every_case_once_and_merge_skips_a_lost_shard(tmp_path):
     assert sorted(c["id"] for p in parts for c in p) == sorted(c["id"] for c in cases) and len(shards(cases[:2], 3)) == 2
     (tmp_path / "a.json").write_text('{"ask-web": {"c0": {"claims": []}}}')
     assert merge([tmp_path / "a.json", tmp_path / "lost.json"]) == {"c0": {"claims": []}}
+
+
+def test_gate_log_flags_and_page(tmp_path):
+    from tests.evals import gate_log
+
+    case = {"id": "c0", "intent": "discover", "question": "Who funds <b>Assam</b>?"}
+    assert gate_log.flags(case, {"failures": ["ask-web raised X\nmore"]}) == ["crashed: ask-web raised X"]
+    empty = out(supported=0, unsupported=1) | {"rubric": {"completeness_score": 1, "critical_failure": False}}
+    assert [gate_log.kind(f) for f in gate_log.flags(case, empty)] == [
+        "no funder named", "unbacked facts", "judge: low score"]
+    work = tmp_path / "work"
+    (work / "dev").mkdir(parents=True)
+    for name in ("base-run0", "branch-run0"):
+        (work / "dev" / f"{name}-shard0.json").write_text(json.dumps({"ask-web": {"c0": out()}}))
+        (work / "dev" / f"{name}-shard0.jsonl").write_text(json.dumps(case) + "\n")
+    page = gate_log.write(work, "aaa", "bbb", ["c0"], log=tmp_path / "log").read_text()
+    assert "Who funds &lt;b&gt;Assam&lt;/b&gt;?" in page and "base-run0" in page
+    assert "bbb" in (tmp_path / "log" / "index.html").read_text()

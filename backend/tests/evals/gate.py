@@ -11,6 +11,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from tests.evals import gate_log
 from tests.evals.compare import Run, flips, noise, split, verdict
 
 ARM = "ask-web"
@@ -141,6 +142,7 @@ def main(argv: list[str] | None = None) -> int:
             if same or result["verdict"] != "keep":
                 break
         print(f"\noutputs and logs: {work}")
+        print(f"every answer: {gate_log.write(work, sides['base'][1], sides['branch'][1], sorted(targets))}")
         return 0
     finally:
         for tree, _ in sides.values():
