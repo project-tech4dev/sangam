@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from dataclasses import dataclass
 from typing import Any
 
 from psycopg_pool import AsyncConnectionPool
 
+from app.db.pool import set_caller
 from app.matching.rules import (
     FunderProfile,
     Identifier,
@@ -89,6 +91,71 @@ async def load(
         funders = await _funders(conn, funder_ids, tax)
         places = Places([Location(**r) for r in await _rows(conn, "SELECT id, kind, name, parent_id FROM locations")])
     return org, funders, places
+
+
+DESCRIBED = "the organisation as described"
+
+
+@dataclass
+class Described:
+    org: OrgProfile
+    funders: list[FunderProfile]
+    places: Places
+    unknown: list[str]  # ids that do not exist or are the wrong kind; the tool refuses on any
+    read_as: str  # what the ids were read as, so a wrong lookup shows in the reply
+
+
+def _place_words(places: Places, loc_id: int) -> str:
+    loc = places.by_id[loc_id]
+    parent = places.by_id.get(loc.parent_id) if loc.parent_id else None
+    return f"{loc.name} ({loc.kind}, {parent.name})" if parent else f"{loc.name} ({loc.kind})"
+
+
+async def load_described(
+    pool: AsyncConnectionPool, caller: tuple[str, str], funder_ids: list[int] | None, place_ids: list[int],
+    theme_ids: list[int], population_ids: list[int], *, timeout_ms: int = 5_000,
+) -> Described:
+    """An organisation from places and tags given in chat, and the funders the caller may see."""
+    async with pool.connection() as conn, conn.transaction():
+        await _read_only(conn, timeout_ms)
+        # No org to check a steward against, so funders are read as the caller under RLS, never as the owner.
+        await set_caller(conn, *caller)
+        tax = await _taxonomy(conn)
+        places = Places([Location(**r) for r in await _rows(conn, "SELECT id, kind, name, parent_id FROM locations")])
+        tags = {r["id"]: r for r in await _rows(conn, "SELECT id, slug, label, kind FROM tags WHERE id = ANY(%s)",
+                                                 (theme_ids + population_ids,))}
+        unknown = [f"place {i}" for i in place_ids if i not in places.by_id]
+        unknown += [f"theme {i}" for i in theme_ids if tags.get(i, {}).get("kind") not in THEME_KINDS]
+        unknown += [f"population {i}" for i in population_ids if tags.get(i, {}).get("kind") != "population"]
+        funders = [] if unknown else await _funders(conn, funder_ids, tax)
+    themes = tax.themes(theme_ids)
+    population = {tags[i]["slug"]: tags[i]["label"] for i in population_ids if i in tags}
+    org = OrgProfile(id=0, name=DESCRIBED, location_ids=set(place_ids), themes=themes, population=set(population),
+                     labels=tax.labels() | population, programs=[Program(0, "its work as described", themes)],
+                     described=True)
+    read_as = " · ".join(part for part in (
+        ", ".join(_place_words(places, i) for i in place_ids if i in places.by_id),
+        ", ".join(tags[i]["label"] for i in theme_ids if i in tags),
+        ", ".join(f"serves {label}" for label in population.values()),
+    ) if part)
+    return Described(org, funders, places, unknown, read_as)
+
+
+async def taxonomy(pool: AsyncConnectionPool, *, timeout_ms: int = 5_000) -> Taxonomy:
+    async with pool.connection() as conn, conn.transaction():
+        await _read_only(conn, timeout_ms)
+        return await _taxonomy(conn)
+
+
+async def scan_reference(pool: AsyncConnectionPool, *,
+                         timeout_ms: int = 5_000) -> tuple[Taxonomy, Places, dict[str, int]]:
+    """What an organisation's quick scan resolves its findings against: themes, places and population tags."""
+    async with pool.connection() as conn, conn.transaction():
+        await _read_only(conn, timeout_ms)
+        tax = await _taxonomy(conn)
+        places = Places([Location(**r) for r in await _rows(conn, "SELECT id, kind, name, parent_id FROM locations")])
+        pops = {r["slug"]: r["id"] for r in await _rows(conn, "SELECT id, slug FROM tags WHERE kind = 'population'")}
+    return tax, places, pops
 
 
 async def _org(conn: Any, org_id: int, tax: Taxonomy) -> OrgProfile | None:
@@ -258,6 +325,20 @@ def _bars(content_md: str) -> list[str]:
         elif para and keep:
             bars.append(para)
     return bars
+
+
+async def may_scan(pool: AsyncConnectionPool, user_id: Any) -> bool:
+    """Staff, or an admin or steward of any organisation: a scan with no org is held to the same people."""
+    if user_id is None:
+        return False
+    async with pool.connection() as conn:
+        row = await (await conn.execute(
+            """SELECT EXISTS (SELECT 1 FROM users WHERE id = %(u)s AND is_staff)
+                   OR EXISTS (SELECT 1 FROM org_members WHERE user_id = %(u)s
+                              AND role IN ('admin', 'steward')) AS ok""",
+            {"u": user_id},
+        )).fetchone()
+    return bool(row["ok"])
 
 
 async def may_run(pool: AsyncConnectionPool, user_id: Any, org_id: int) -> bool:

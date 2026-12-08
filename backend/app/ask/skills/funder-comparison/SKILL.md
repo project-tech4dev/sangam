@@ -11,6 +11,11 @@ Find the organisation and each named funder by name. If a name could mean two
 funders, ask which. A company and its foundation are different funders:
 never merge Axis Bank Limited with Axis Bank Foundation.
 
+If Sangam does not hold the organisation, look up its places in `locations`
+and themes in `tags` and pass them as `compare_fit(funder_ids=[...],
+places=[...], themes=[...])`. Its reply has statuses only: build the table
+from them, with no score or tier row.
+
 ## 2. Call compare_fit once
 
 `compare_fit(org_id, [funder_id, ...])` with every named funder in one call.

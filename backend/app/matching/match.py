@@ -39,7 +39,8 @@ def _summary(m: Match, org: OrgProfile) -> str:
         out.append(f"Points are lost on {', '.join(lost)}.")
     if unknown := [c.label.lower() for c in m.criteria if c.status == "unknown"]:
         out.append(f"Not judged, so left out rather than scored as zero: {', '.join(unknown)}.")
-    out.append(f"Checks on record: {'; '.join(c.text for c in m.checks)}; these do not change the score.")
+    if m.checks:
+        out.append(f"Checks on record: {'; '.join(c.text for c in m.checks)}; these do not change the score.")
     if rubric.held_back(s["of_100"], s["judged_max"]):
         out.append(f"Judged on {s['judged_max']} of {rubric.TOTAL} points: too little recorded to call it strong.")
     return " ".join(out)

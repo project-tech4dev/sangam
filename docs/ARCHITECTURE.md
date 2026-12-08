@@ -88,6 +88,20 @@ Generated detail (tools, skills, middleware order, prompt rules): [ask-sangam](.
   answers 429 before the agent runs. Every chat counts whatever its id, since the browser picks the id, and the count can't
   go negative, since `authenticated` may insert its own `threads` rows. Staff and members' turns are never counted, so a
   removed member starts at 0. A question counts when it starts, even if the run fails. No new table, by decision: hence no reset.
+- **Ask's memory is added per model call, never to state, and `remember` is the one write Ask has** (M6, `0076`
+  `ask_memory`). `AskMemory` middleware prepends the caller's rows (an `<ask-memory>` block, which tracing redacts) and, on a
+  shared chat, removes `remember` and rebuilds any reply that still calls it. `remember` pauses on `HumanInTheLoopMiddleware`;
+  Save, Edit and No resume the run, and one decision is sent per paused call. A resume that only answers it is not metered.
+- **Ask searches the web with Anthropic's own `web_search` and `web_fetch`, and decides when.** They replaced
+  `public_research`, which searched only from Sangam's labels and found less than Claude with web search on four of five
+  research questions. Simple questions made no search in tests. Three things keep Sangam's data in: fetch refuses a URL
+  the model built (`url_not_in_prior_context`), so a row cannot be written into a link; rule 23 keeps Sangam's results out
+  of queries; and a quick scan after a web result anywhere in the thread runs only on a name typed in the latest question. The query itself is the accepted risk: only
+  the prompt keeps a row out of it, and it goes to Anthropic's search, not to a site Ask picks.
+  Signed-out callers get neither tool, and their prompt says so. `max_uses` binds one model call, so `NativeWeb` takes what
+  the question has used off it; the tools stay declared with a floor of one, because the turn's history holds their blocks,
+  so a question can make at most one more search per later model call. The basic tool versions only: the
+  dynamic-filtering ones run code whose results LangChain drops, a 400. `ASK_WEB=off` is the rollback.
 
 ## 4. Sangam Import / Scout
 
@@ -296,6 +310,10 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
   capacity 5. Eligibility is a check that earns nothing and is never a verdict. Strong needs 75 and 65 judged points.
   Design and numbers: [2026-11-30-funder-match-v3](features/2026-11-30-funder-match-v3.md).
 - **Theme compares the taxonomy tree**, not Darpan's sector tags; the grain shared and the funder's focus set the points.
+- **A described organisation gets statuses, never a score.** `compare_fit` with places and themes instead of an
+  `org_id` judges what was typed: a place and three themes would read 100/100 strong, so the reply shows no number or
+  tier, relationship is unknown rather than 0, and credentials are not asked rather than missing. With no org to check
+  a steward against, it reads funders as the caller under RLS, never the owner.
 - **Hiding a match is team-wide** and keyed by org and funder, not by run, so it survives a re-run and can be restored.
 - **CSR-1 follows the money, not the funder's type.** It is a check only when `funders.india_csr` is true; NULL is a
   "Not judged" line for a corporate or untyped funder (any other type is not asked), and Pitch step 1 asks it on
@@ -395,6 +413,7 @@ Generated detail: [auth-roles-rls](../openwiki/architecture/auth-roles-rls.md).
 
 - **Two pools.** REST runs as the caller (`CallerPool` sets the role and JWT claims per transaction, so RLS applies).
   Agent tools, Import, the matching reader and seeds run on the **owner** pool, a superuser, and check access themselves.
+  The exception is `compare_fit` for a described organisation, which reads funders as the caller (§5).
 - **RLS is on for every table** (`0027`); a new table needs its policies in the same migration.
 - **A `documents.storage_path` is trusted only inside the row's own folder.** The service key can sign any object,
   so an `org-vault/` key's first segment must be the row's `org_id` and a `staff-sources/` file must sit on a private,

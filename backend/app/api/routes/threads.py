@@ -4,6 +4,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from langchain_core.messages import AIMessage
 
 from app.core.lifespan import get_graph
 from app.core.security import require_user
@@ -40,6 +41,19 @@ async def thread_messages(
     return await saved_messages(request, owner_pool, user_id, thread_id, graph_name="ask_graph")
 
 
+def _whole_answers(messages: list) -> list:
+    """ag-ui-langgraph keeps an AI message's first text block only; a web answer is many, split at each citation."""
+    out = []
+    for m in messages:
+        if isinstance(m, AIMessage) and isinstance(m.content, list):
+            texts = [b.get("text", "") for b in m.content if isinstance(b, dict) and b.get("type") == "text"]
+            if len(texts) > 1:
+                rest = [b for b in m.content if isinstance(b, dict) and b.get("type") == "reasoning"]
+                m = m.model_copy(update={"content": [*rest, {"type": "text", "text": "".join(texts)}]})
+        out.append(m)
+    return out
+
+
 async def saved_messages(
     request: Request, owner_pool, user_id: UUID, thread_id: str, *, graph_name: str
 ) -> ThreadMessagesOut:
@@ -54,7 +68,7 @@ async def saved_messages(
 
     # The graph, not the saver: messages are rebuilt from writes, and a raw checkpoint can hold none.
     state = await graph.aget_state({"configurable": {"thread_id": thread_id}})
-    messages = langchain_messages_to_agui(state.values.get("messages", []))
+    messages = langchain_messages_to_agui(_whole_answers(state.values.get("messages", [])))
     return ThreadMessagesOut(
         thread_id=thread_id,
         messages=[m.model_dump(mode="json", by_alias=True, exclude_none=True) for m in messages],

@@ -4,6 +4,7 @@ import Link from "next/link";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { chipText, citationTarget, linkifyCitations, type CitationKind, type RegistryIndex } from "../lib/citations";
+import { noImages } from "@/lib/markdown";
 
 /** A source in words instead of its marker, for screens that show no codes (Sangam Pitch). */
 export type SourceWords = Partial<Record<CitationKind, string>>;
@@ -41,6 +42,7 @@ export function AnswerCard({ answer, index, words }: { answer: string; index: Re
           // rewriting `sangam://funder/22` to "". Let our own scheme through; everything else keeps the default.
           urlTransform={(url) => (url.startsWith("sangam://") ? url : defaultUrlTransform(url))}
           components={{
+            ...noImages,
             a: ({ href, children }) =>
               href?.startsWith("sangam://") ? (
                 <CitationChip href={href} index={index} words={words} />

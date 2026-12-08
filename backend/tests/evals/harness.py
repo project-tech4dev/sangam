@@ -7,14 +7,16 @@ import re
 from collections import Counter
 from dataclasses import asdict, dataclass, field
 from typing import Any
+from unittest.mock import patch
 
 from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
+from app.ask import agent as ask_agent
 from app.ask.agent import build_agent
 from app.ask.audit import CAVEAT_PREFIX, executed_sql
 from app.core.config import Settings
-from app.core.security import DEV_USER, _db_identity, chat_user_id
+from app.core.security import DEV_USER, CurrentUser, _db_identity, chat_user_id
 from app.db.pool import agent_caller, caveats_given
 from tests.evals.sql_compare import answer_contains_value, gold_satisfied
 
@@ -79,6 +81,12 @@ class AgentRun:
     agent_sql: list[str]
     citations: set[str]
     stats: RunStats
+    # (tool name, result text): the evidence the analyst eval checks claims against.
+    tool_results: list[tuple[str, str]] = field(default_factory=list)
+    # Every model that answered a step, from the provider's own response metadata.
+    models: set[str] = field(default_factory=set)
+    # The run's messages, for evidence that is not a tool result (Anthropic's own web search and fetch).
+    messages: list[Any] = field(default_factory=list)
 
 
 @dataclass
@@ -113,14 +121,19 @@ def message_text(message: Any) -> str:
     return ""
 
 
-async def run_agent(question: str, settings: Settings, *, timeout: float = CASE_TIMEOUT_SECONDS) -> AgentRun:
+async def run_agent(
+    question: str, settings: Settings, *, timeout: float = CASE_TIMEOUT_SECONDS, user: CurrentUser = DEV_USER,
+    tools: list | None = None,
+) -> AgentRun:
     """The answer, the SQL the agent actually ran, the citations it emitted and what it cost."""
-    graph = build_agent(settings, InMemorySaver())
-    # The staff dev user, so the agent reads what the gold SQL (run as the owner) reads.
-    agent_caller.set(_db_identity(DEV_USER))
+    # Another tool list; building is synchronous, so no other case sees the patch.
+    with patch.object(ask_agent, "TOOLS", tools if tools is not None else ask_agent.TOOLS):
+        graph = build_agent(settings, InMemorySaver())
+    # The staff dev user by default, so the agent reads what the gold SQL (run as the owner) reads.
+    agent_caller.set(_db_identity(user))
     caveats_given.set(set())
     # compare_fit refuses anyone who may not run a match, and an unset chat user is no one.
-    chat_user_id.set(DEV_USER.id)
+    chat_user_id.set(user.id)
     state = await asyncio.wait_for(
         graph.ainvoke(
             {"messages": [("user", question)]},
@@ -132,9 +145,12 @@ async def run_agent(question: str, settings: Settings, *, timeout: float = CASE_
         timeout=timeout,
     )
 
-    answer, sqls, cites = "", [], set()
+    answer, sqls, cites, results = "", [], set(), []
+    models = {m.response_metadata.get("model_name") or m.response_metadata.get("model") or ""
+              for m in state["messages"] if isinstance(m, AIMessage)}
     for message in state["messages"]:
         if isinstance(message, ToolMessage) and isinstance(message.content, str):
+            results.append((message.name or "", message.content))
             if message.name == "db_query":
                 sqls.extend(executed_sql(message))
         elif isinstance(message, AIMessage) and not message.tool_calls:
@@ -143,7 +159,7 @@ async def run_agent(question: str, settings: Settings, *, timeout: float = CASE_
             if text.strip() and not text.startswith(CAVEAT_PREFIX):
                 answer = text
     cites = {f"{k}:{v}" for k, v in CITATION.findall(answer)}
-    return AgentRun(answer, sqls, cites, run_stats(state["messages"]))
+    return AgentRun(answer, sqls, cites, run_stats(state["messages"]), results, models - {""}, state["messages"])
 
 
 def score(case: dict[str, Any], result: CaseResult, *, gold_rows, agent_rows) -> CaseResult:

@@ -71,9 +71,10 @@ def test_model_call_cap_counts_this_turns_calls():
 
 # --- compare_fit budget ------------------------------------------------------
 
-def test_fit_key_sorts_funder_ids():
-    assert mw._fit_key({"org_id": 1, "funder_ids": [3, 2]}) == (1, (2, 3))
-    assert mw._fit_key({"org_id": 1}) == (1, None)
+def test_fit_key_sorts_funder_ids_and_the_described_ids():
+    assert mw._fit_key({"org_id": 1, "funder_ids": [3, 2]}) == (1, (2, 3), None, None, None)
+    assert mw._fit_key({"org_id": 1}) == (1, None, None, None, None)
+    assert mw._fit_key({"places": [5, 4], "themes": [9]}) == (None, None, (4, 5), (9,), None)
 
 
 def test_a_repeat_compare_fit_is_refused():

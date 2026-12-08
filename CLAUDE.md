@@ -94,6 +94,7 @@ make evals TAG=canary               # the cheap subset
 make evals TAG=import               # Import canaries, only by tag: one funder, one NGO, ~15 min (needs TAVILY_API_KEY)
 make evals TAG=cost                 # cases with call budgets (Better Life Foundation, ~$0.90 a run)
 make evals K=org-count              # one case, by pytest -k
+make evals TAG=analyst ARM=web,ask-web,ask-v2  # analyst eval: arms, each claim checked against its evidence (ANALYST_CASES)
 ```
 
 `asyncio_mode = "auto"` — async tests need no `@pytest.mark.asyncio`. **Unit tests never
@@ -251,9 +252,10 @@ once, under a lock, when `/agent` or `/ingest` is first posted to. Those two rou
 route that needs a graph calls `get_graph(app, "ask_graph" | "ingest_graph")`; a REST module that
 imports agent code at the top undoes this, so `routes/` imports it inside the function that uses it.
 
-**The agent has exactly six tools, and there is ONE open path to the database.**
+**The agent has exactly nine tools, and there is ONE open path to the database.**
 `app/ask/agent.py` registers `db_list_tables`, `db_describe_table`, `db_profile_column`,
-`db_query`, `search_graph` and `compare_fit`. Nothing else, and no subagent, so there
+`db_query`, `search_graph`, `compare_fit`, `quick_scan_funder`, `quick_scan_org` and `remember`, plus Anthropic's own `web_search` and `web_fetch` (below). `remember` is its one interrupt: it saves a line
+to `ask_memory` only after the person clicks Save, as the caller, on a private chat (`app/ask/memory.py`). Nothing else, and no subagent, so there
 is no `task` tool. `compare_fit` is the one exception to "the model writes its own SELECT": funder
 matching is a fixed checklist, so its queries are fixed too (`app/repositories/matching.py`, in a
 read-only transaction with the same `statement_timeout`).
@@ -285,6 +287,11 @@ insert (`app.my_match_org_ids()`), with `run_by` their own id; members read. No 
 a run. `compare_fit` refuses in chat for anyone else, by the same rule. Design:
 `docs/features/2026-10-10-funder-match-saved-runs.md`.
 
+**An organisation Sangam lacks can be described instead.** `compare_fit(places=, themes=, populations=)`, with ids
+Ask looked up in `locations` and `tags`, judges a described `OrgProfile` (`described=True`): relationship is unknown,
+the credential checks are not asked, and the reply opens with `read as:` and gives statuses only, no score or tier,
+since what was typed is not a record. Anyone signed in may run it; funders are read under RLS (`load_described`).
+
 That sentence was false for a while and `app/agentkit/harness.py` is what makes it true again.
 `create_deep_agent` adds eight filesystem tools of its own — including `write_file`, `delete`
 and `execute` — and, whenever any subagent is declared, a `general-purpose` subagent carrying
@@ -295,9 +302,9 @@ two different mechanisms, and the difference matters: a `HarnessProfile` is regi
 **provider**, so it is global to every agent sharing a model — right for the subagent, wrong for
 tools, since both supervisors need `ls` to find a skill and no subagent may hold it. So
 `install()` disables the subagent globally, and `filesystem(backend, keep=...)` replaces the
-preset's `FilesystemMiddleware` **per agent**. Ask Sangam ends at its six plus
+preset's `FilesystemMiddleware` **per agent**. Ask Sangam ends at its nine tools and the two web tools, plus
 `read_file` and `ls`; a subagent keeps only `read_file`, which `FilesystemMiddleware` refuses to
-be built without. Nothing that writes survives on any of them. A third deep agent, the news verifier
+be built without. Nothing that writes survives on any of them; `remember` writes one row, and only once the person approves. A third deep agent, the news verifier
 (`app/ingest/news/verify.py`, `RESEARCH_MODEL`), runs inside a news pull with `read_page`,
 `search_public_sources` and that `read_file` floor; it is off until `NEWS_VERIFY_MAX` is above 0.
 
@@ -321,8 +328,16 @@ relationships and answered seven. Two paths to the same rows also meant two plac
 correct — a data caveat added to the catalog reached `db_query` and not `search_orgs`. The cost
 is latency: a curated lookup was one tool call, the same question in SQL is three to five.
 
-Ask has no web tool. Sangam Import's `search_public_sources` (`research_tools.make_web_search`) and the news
-pipeline call Tavily, so `tavily_api_key` matters.
+Ask reaches the web two ways, its two quick scans and Anthropic's web tools. `quick_scan_org` (`app/matching/scan_org.py`) reads an organisation Sangam
+does not hold into compare_fit's place, theme and population ids, and `quick_scan_funder` (`app/matching/scan.py`), for a funder Sangam does not hold, two basic
+Tavily searches on the name only, run at once and read in one `UTILITY_MODEL` call into a fixed schema within
+`SCAN_SECONDS`, scored by `match()`, and kept as a partial `entity_research` brief. Ask sees each fact with its quoted sentence, capped; once any web result is in the thread, a scan runs only on a name the person typed (`quick_scan_refusal`), so page text cannot choose what is sent out. An amount
+counts only from the funder's own site or a page that is not a directory or the press, and a scanned funder with no
+place found is unknown on geography, not 0. `web_search` and `web_fetch` (`NATIVE_WEB`, on unless `ASK_WEB=off`) run
+inside the model call: Ask picks its own queries and pages, fetch opens only a URL the person gave or a result returned
+(`url_not_in_prior_context`), `NativeWeb` gives them only to signed-in callers and spends each one's `max_uses` once per
+question, and a `compat:` model runs without them. With no web tools rule 23 becomes `NO_WEB` (`app/ask/prompt.py`). Sangam Import's `search_public_sources`
+(`research_tools.make_web_search`) and the news pipeline call Tavily too, so `tavily_api_key` matters.
 
 **The SQL tools let the model write its own SELECT, behind four layers.** Full design in
 `docs/SQL_AGENT.md`; the parts you need before touching them:
@@ -347,7 +362,8 @@ pipeline call Tavily, so `tavily_api_key` matters.
   after `SET TRANSACTION READ ONLY`, as `CallerPool` does for REST — so RLS applies, and the server
   itself refuses the checkpoint tables and `pg_read_file`. With no caller it runs as `anon`, never
   the owner. Every catalog column must be SELECT-able by `authenticated` (`test_agent_rls.py`), or
-  `SELECT *` breaks. `compare_fit` and Sangam Import still read as the owner, by design.
+  `SELECT *` breaks. `compare_fit` and Sangam Import still read as the owner, by design; `compare_fit` for an
+  organisation described in chat (places and themes, no `org_id`) reads as the caller, since it has no org to check.
 
 `SQL_AUDIT_MODEL` turns on a post-answer audit (`app/ask/audit.py`): a cheap second model
 checks grain, missing filters, false zeros and whether the figures in the prose match the rows,
@@ -422,8 +438,9 @@ product depends on and that a new tool silently breaks:
 - *Every database and graph row carries a citation marker* — `[org:N]`, `[funder:N]`,
   `[activity:N]`, `[score:N]`, `[news:N]`, `[graph:<uuid8>]` — because `app/ask/instructions.md` requires the
   model to repeat it inline next to each fact. A tool that returns uncited rows produces
-  uncitable answers. Ask has no web tool: `fetch_url` was removed so a page it read could not steer
-  `db_query` rows out to a URL.
+  uncitable answers. Ask fetches only through Anthropic's `web_fetch`, which refuses a URL that is not already
+  in the conversation (`url_not_in_prior_context`), so a page it read cannot steer `db_query` rows out in a
+  link; `fetch_url` stays removed, and the quick scans send only a name (no `://`, `www.` or `@`).
 
 Adding a tool: write the async function in `app/ask/tools/` with both conventions, register it
 in `app/ask/agent.py`, describe it in `app/ask/instructions.md` (a test asserts every

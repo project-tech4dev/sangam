@@ -209,7 +209,7 @@ evals:  ## Golden-question evals through the real agent (COSTS MONEY)
 	@set -a; [ -f .env ] && . ./.env; set +a; \
 	cd backend && TEST_DATABASE_URL="$(if $(filter staging,$(ENV)),$(DB_URL),postgresql://sangam:sangam@localhost:5433/sangam)" \
 	LANGFUSE_TRACING_ENVIRONMENT=eval LANGFUSE_RELEASE="$$(git rev-parse --short HEAD)" \
-	.venv/bin/python -m pytest tests/evals --run-evals $(if $(TAG),--eval-tag $(TAG),) $(if $(K),-k $(K),) -q
+	.venv/bin/python -m pytest tests/evals --run-evals $(if $(TAG),--eval-tag $(TAG),) $(if $(ARM),--arm $(ARM),) $(if $(K),-k $(K),) -q
 
 ##@ Wiki
 # openwiki/ is a generated code wiki (OpenWiki): every claim is pinned to the source lines it came from,

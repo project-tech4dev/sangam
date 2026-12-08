@@ -30,7 +30,8 @@ IST = ZoneInfo("Asia/Kolkata")  # the people asking are in India
 CAVEAT_PREFIX = "\u26a0\ufe0f"
 # compare_fit's refusal for a caller who may not run a match (matching_tools.py); a test holds the two together.
 COMPARE_FIT_REFUSED = "compare_fit refused: running a match"
-DATA_TOOLS = {"db_query", "db_profile_column", "search_graph", "compare_fit"}
+QUICK_SCAN_REFUSED = "quick_scan_funder refused: a fit for organisation"  # the same caller refusal
+DATA_TOOLS = {"db_query", "db_profile_column", "search_graph", "compare_fit", "quick_scan_funder"}
 NO_DATA = ("The knowledge graph is not available", "No graph facts found")  # search_graph's empty replies
 LARGE_RESULTS = "/large_tool_results/"  # where FilesystemMiddleware moves a result too big to keep inline
 _EXECUTED = re.compile(r"^executed: (.+)$", re.MULTILINE)
@@ -52,8 +53,11 @@ The answer given:
 
 A fact in the answer is supported if ANY result above supports it. A result marked (no data) failed \
 or was empty; an answer may say so. A result marked (cut) has more rows than shown: do not warn that a fact \
-is missing when it could be in the part not shown. compare_fit's scores, tiers \
-and statuses are computed in code: they are evidence, not claims to re-judge.
+is missing when it could be in the part not shown. compare_fit's and quick_scan_funder's scores, tiers \
+and statuses are computed in code: they are evidence, not claims to re-judge. An inference worded as one \
+("likely", "may") is not an unsupported fact only if its stated reason is supported by a result above; \
+likewise a funder labelled as found by a wider search only if a result above shows that funder. \
+Otherwise it is still unsupported.
 
 Check exactly these four things. Checks 1-3 are about SQL: skip them when no db_query ran.
 1. GRAIN — if the question asks "how many <entities>", does the SQL count that entity, or is \
@@ -111,14 +115,14 @@ def _evidence(message: ToolMessage, turn: Turn) -> str | None:
     name, content = message.name, message.content
     if name not in DATA_TOOLS and not (name == "read_file" and message.tool_call_id in turn.paged):
         return None
-    if content.startswith(COMPARE_FIT_REFUSED):
+    if content.startswith((COMPARE_FIT_REFUSED, QUICK_SCAN_REFUSED)):
         turn.refused = True
     sql = f"\nSQL: {chr(10).join(executed_sql(message)) or '(not recorded)'}" if name == "db_query" else ""
     if content.startswith((f"{name} failed", f"{name} rejected", f"{name} refused", *NO_DATA)):
         return f"{name} (no data){sql}\n{_cut(content, FAILURE_CHARS)}"
     turn.has_data = True
     label = "read_file (a large result paged back)" if name == "read_file" else name
-    return f"{label}{sql}\nReturned:\n{_cut(content, COMPARE_FIT_CHARS if name == 'compare_fit' else RESULT_CHARS)}"
+    return f"{label}{sql}\nReturned:\n{_cut(content, COMPARE_FIT_CHARS if name in ('compare_fit', 'quick_scan_funder') else RESULT_CHARS)}"
 
 
 def _cited_rows(block: str, cited: set[str]) -> str | None:
