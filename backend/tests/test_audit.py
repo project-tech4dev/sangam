@@ -95,14 +95,15 @@ class TestWhatItReads:
         assert len(evidence) == 3
         assert "Thoubal" in evidence[1] and "SQL: SELECT district" in evidence[1]
 
-    def test_compare_fit_output_is_evidence(self):
+    @pytest.mark.parametrize("name", ["compare_fit", "quick_scan_funder"])
+    def test_a_fit_score_is_evidence(self, name):
         messages = [
             HumanMessage("How well does KABIL fit Axis?"),
-            ToolMessage("1 funder checked.\nAxis Bank Foundation · 82 strong", name="compare_fit", tool_call_id="1"),
+            ToolMessage("1 funder checked.\nAxis Bank Foundation · 82 strong", name=name, tool_call_id="1"),
             AIMessage("Axis is a strong fit, 82 [score:4]."),
         ]
         [block] = collect_turn(messages).evidence
-        assert block.startswith("compare_fit") and "82 strong" in block
+        assert block.startswith(name) and "82 strong" in block
 
     @pytest.mark.parametrize("content, name", [
         ("db_query rejected: unknown column", "db_query"),
@@ -209,6 +210,18 @@ class TestWhenItRuns:
             ToolMessage("compare_fit refused: running a match for organisation 7 is for its stewards.",
                         name="compare_fit", tool_call_id="1"),
             AIMessage("Running a match for KABIL is for its stewards, admins and Sangam staff."),
+        ]
+        assert audit_turn(messages, MODEL) is None
+        assert model.calls == 0
+
+    def test_a_quick_scan_caller_refusal_is_not_audited(self, fake_model):
+        model = fake_model('{"verdict":"warn","caveat":"x"}')
+        messages = [
+            HumanMessage("How does KABIL fit Acme Trust?"),
+            query("0 row(s).", "SELECT id FROM funders", "0"),
+            ToolMessage("quick_scan_funder refused: a fit for organisation 7 is for its stewards, admins and "
+                        "Sangam staff.", name="quick_scan_funder", tool_call_id="1"),
+            AIMessage("A fit for KABIL is for its stewards, admins and Sangam staff."),
         ]
         assert audit_turn(messages, MODEL) is None
         assert model.calls == 0

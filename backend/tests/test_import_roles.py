@@ -110,6 +110,13 @@ class TestSavingResearch:
         assert out.startswith("REFUSED") and "already researched" in out
         assert not any("INSERT" in sql for sql in pool.conn.sql)
 
+    async def test_a_member_replaces_a_quick_scans_draft_from_ask(self, monkeypatch):
+        from app.matching.scan import QUICK_SCAN
+        pool = _Pool([prior_row(researched_by=UUID(int=9), stopped_reason=QUICK_SCAN)])
+        monkeypatch.setattr(research_tools, "get_pool", lambda: pool)
+        out, _ = await save_in_run(self.FUNDER, MEMBER)
+        assert "already researched" not in out
+
     async def test_the_save_records_who_made_it(self, monkeypatch):
         pool = _Pool([])
         monkeypatch.setattr(research_tools, "get_pool", lambda: pool)
