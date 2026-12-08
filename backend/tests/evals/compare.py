@@ -45,13 +45,23 @@ def totals(runs: list[Run], cases: list[str]) -> list[dict[str, float]]:
 
 
 def noise(runs: list[Run]) -> dict[str, float]:
-    """Each total's relative spread across runs of the same code: the band a real change must clear."""
+    """Each figure's relative spread across runs of the same code: the band a real change must clear."""
     cases = [c for c in runs[0] if all(done(r.get(c)) for r in runs)]
+    per_run = [{**t, "usd": sum(r[c].get("usd", 0) for c in cases),
+                "p50_seconds": percentile([r[c]["stats"].get("seconds", 0) for c in cases], 50)}
+               for r, t in zip(runs, totals(runs, cases), strict=True)]
     bands = {}
-    for key, values in ((k, [t[k] for t in totals(runs, cases)]) for k in ("supported", "ungrounded")):
-        mean = sum(values) / len(values)
-        bands[key] = round((max(values) - min(values)) / mean, 3) if mean else 0.0
+    for key in ("supported", "ungrounded", "usd", "p50_seconds"):
+        values = [p[key] for p in per_run]
+        mid = sum(values) / len(values)
+        bands[key] = round((max(values) - min(values)) / mid, 3) if mid else 0.0
     return bands
+
+
+def flips(runs: list[Run]) -> list[str]:
+    """Cases that pass on one run and fail on another of the same code: they cannot be a target."""
+    cases = [c for c in runs[0] if all(done(r.get(c)) for r in runs)]
+    return [c for c in cases if len({passed(r[c]) for r in runs}) > 1]
 
 
 def mean(values: list[float]) -> float:

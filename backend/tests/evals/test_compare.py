@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from tests.evals import judge
-from tests.evals.compare import noise, split, verdict
+from tests.evals.compare import flips, noise, split, verdict
 from tests.evals.gate import merge, phase_cases, shards
 from tests.evals.report import expected
 
@@ -74,10 +74,16 @@ def test_more_than_one_case_in_ten_missing_is_inconclusive():
     assert verdict([gone, run(c0=FAILING)], [run()] * 2, {"c0"})["verdict"] == "inconclusive"
 
 
-def test_noise_is_each_totals_spread_over_its_mean():
-    assert noise([run(), run()]) == {"supported": 0.0, "ungrounded": 0.0}
+def test_noise_is_each_figures_spread_over_its_mean():
+    assert noise([run(), run()]) == {"supported": 0.0, "ungrounded": 0.0, "usd": 0.0, "p50_seconds": 0.0}
     bands = noise([run(c0=out(supported=0)), run(c0=out(supported=6))])
     assert bands["supported"] == round(6 / 30, 3)
+    dear = {f"c{i}": out(usd=0.44) for i in range(10)}
+    assert noise([run(), run(**dear)])["usd"] == round(0.4 / 4.2, 3)
+
+
+def test_flips_are_cases_whose_pass_changes_between_runs():
+    assert flips([run(), run(c2=FAILING), run()]) == ["c2"] and flips([run(c2=FAILING)] * 2) == []
 
 
 def test_split_is_stable_and_near_sixty_forty():
@@ -102,6 +108,8 @@ def test_the_judge_is_told_who_asked():
         text = judge.prompt({"question": "q", "persona": persona}, "a", [], [])
         assert f"Asked by: {judge.PERSONA_READS[persona]}" in text and says in text
     assert "Asked by: staff" in judge.prompt({"question": "q"}, "a", [], [])
+    steward = judge.prompt({"question": "q", "persona": "steward", "org": "kabil"}, "a", [], [])
+    assert "steward of kabil: may read public rows and kabil's own private rows" in steward
 
 
 def test_held_out_has_no_target_check():

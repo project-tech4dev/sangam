@@ -278,3 +278,14 @@ def test_each_ask_arm_pins_its_web_setting():
     assert arms.SETTINGS["ask-web"] == {"ask_web": "native"}
     assert [t.name for t in arms.TOOLS["ask-v2-quick"]] == [t.name for t in arms.TOOLS["ask-web"]]
     assert not arms.SCANS & {t.name for t in arms.TOOLS["ask-v2"]}
+
+
+async def test_scans_keep_nothing_in_the_eval_and_are_restored():
+    from app.repositories import quick_scan
+
+    real = quick_scan.claim
+    with arms.scans_unsaved():
+        assert await quick_scan.recent_brief(None, ["x"], "quick_scan") is None
+        assert await quick_scan.claim(None, "x", "funder", "x", "quick_scan", None) == -1
+        assert await quick_scan.scans_today(None, []) == 0
+    assert quick_scan.claim is real
