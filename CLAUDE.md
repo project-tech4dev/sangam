@@ -252,9 +252,9 @@ once, under a lock, when `/agent` or `/ingest` is first posted to. Those two rou
 route that needs a graph calls `get_graph(app, "ask_graph" | "ingest_graph")`; a REST module that
 imports agent code at the top undoes this, so `routes/` imports it inside the function that uses it.
 
-**The agent has exactly six tools, and there is ONE open path to the database.**
+**The agent has exactly seven tools, and there is ONE open path to the database.**
 `app/ask/agent.py` registers `db_list_tables`, `db_describe_table`, `db_profile_column`,
-`db_query`, `search_graph` and `compare_fit`. Nothing else, and no subagent, so there
+`db_query`, `search_graph`, `compare_fit` and `quick_scan_funder`. Nothing else, and no subagent, so there
 is no `task` tool. `compare_fit` is the one exception to "the model writes its own SELECT": funder
 matching is a fixed checklist, so its queries are fixed too (`app/repositories/matching.py`, in a
 read-only transaction with the same `statement_timeout`).
@@ -301,7 +301,7 @@ two different mechanisms, and the difference matters: a `HarnessProfile` is regi
 **provider**, so it is global to every agent sharing a model — right for the subagent, wrong for
 tools, since both supervisors need `ls` to find a skill and no subagent may hold it. So
 `install()` disables the subagent globally, and `filesystem(backend, keep=...)` replaces the
-preset's `FilesystemMiddleware` **per agent**. Ask Sangam ends at its six plus
+preset's `FilesystemMiddleware` **per agent**. Ask Sangam ends at its seven plus
 `read_file` and `ls`; a subagent keeps only `read_file`, which `FilesystemMiddleware` refuses to
 be built without. Nothing that writes survives on any of them. A third deep agent, the news verifier
 (`app/ingest/news/verify.py`, `RESEARCH_MODEL`), runs inside a news pull with `read_page`,
@@ -327,8 +327,12 @@ relationships and answered seven. Two paths to the same rows also meant two plac
 correct — a data caveat added to the catalog reached `db_query` and not `search_orgs`. The cost
 is latency: a curated lookup was one tool call, the same question in SQL is three to five.
 
-Ask has no web tool. Sangam Import's `search_public_sources` (`research_tools.make_web_search`) and the news
-pipeline call Tavily, so `tavily_api_key` matters.
+Ask's one web path is `quick_scan_funder` (`app/matching/scan.py`): for a funder Sangam does not hold, two basic
+Tavily searches on the name only, run at once and read in one `UTILITY_MODEL` call into a fixed schema within
+`SCAN_SECONDS`, scored by `match()`, and kept as a partial `entity_research` brief; Ask never sees page text. An amount
+counts only from the funder's own site or a page that is not a directory or the press, and a scanned funder with no
+place found is unknown on geography, not 0. Sangam Import's `search_public_sources`
+(`research_tools.make_web_search`) and the news pipeline call Tavily too, so `tavily_api_key` matters.
 
 **The SQL tools let the model write its own SELECT, behind four layers.** Full design in
 `docs/SQL_AGENT.md`; the parts you need before touching them:
@@ -429,8 +433,8 @@ product depends on and that a new tool silently breaks:
 - *Every database and graph row carries a citation marker* — `[org:N]`, `[funder:N]`,
   `[activity:N]`, `[score:N]`, `[news:N]`, `[graph:<uuid8>]` — because `app/ask/instructions.md` requires the
   model to repeat it inline next to each fact. A tool that returns uncited rows produces
-  uncitable answers. Ask has no web tool: `fetch_url` was removed so a page it read could not steer
-  `db_query` rows out to a URL.
+  uncitable answers. Ask fetches no URL: `fetch_url` was removed so a page it read could not steer
+  `db_query` rows out to a URL, and `quick_scan_funder` sends only a funder name (no `://`, `www.` or `@`).
 
 Adding a tool: write the async function in `app/ask/tools/` with both conventions, register it
 in `app/ask/agent.py`, describe it in `app/ask/instructions.md` (a test asserts every
