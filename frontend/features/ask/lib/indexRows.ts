@@ -1,5 +1,5 @@
 import type { ActivityLineRow, FunderListItem, OrgListItem, PartnerLineRow, ScoreRow } from "@/lib/api";
-import { titleCase } from "@/lib/format";
+import { formatInr, titleCase } from "@/lib/format";
 import type { IndexPayload } from "../AskWorkspace";
 
 // One mapping for the rows the page loads and the ones a cited answer looks up later.
@@ -30,12 +30,15 @@ export const scoreEntry = (s: ScoreRow, funderSlug: string | undefined): IndexPa
   rubricVersion: s.rubric_version,
 });
 
+// A line's amount beside its label, so two lines of one year read apart; null is not public, so nothing.
+const withAmount = (label: string, amount: number | null) => (amount == null ? label : `${label} · ${formatInr(amount)}`);
+
 export const activityEntry = (l: PartnerLineRow): IndexPayload["activities"][number] => ({
   id: l.id,
   // The partner organisation when Sangam holds it, else the funder whose line it is.
   href: l.partner_org_slug ? `/registry/${l.partner_org_slug}` : `/registry/funders/${l.funder_slug}`,
   title: `${l.funder_name} → ${l.partner_name}${l.project_name ? `: ${l.project_name}` : ""}`,
-  short: `${l.funder_name} → ${l.partner_name}`,
+  short: withAmount(`${l.funder_name} → ${l.partner_name}`, l.amount),
   sourceUrl: l.source_url,
   sourceName: l.source_name,
   fetchedAt: l.fetched_at,
@@ -44,15 +47,16 @@ export const activityEntry = (l: PartnerLineRow): IndexPayload["activities"][num
 // A cited line of any kind, named by what it records; the answer already names the funder beside it.
 export const citedActivityEntry = (l: ActivityLineRow): IndexPayload["activities"][number] => {
   const fy = l.fiscal_year;
-  const short =
+  const label =
     l.kind === "partner" && l.partner_name ? `${l.funder_name} → ${l.partner_name}`
     : l.kind === "footprint" ? (l.place_name ? `${fy} · ${l.place_name}` : `${fy} place`)
     : l.kind === "programme" ? `${fy} · ${l.program_name ?? "programme"}`
     : `${fy} spend`;
+  const short = l.kind === "footprint" ? label : withAmount(label, l.amount);
   return {
     id: l.id,
     href: l.partner_org_slug ? `/registry/${l.partner_org_slug}` : `/registry/funders/${l.funder_slug}`,
-    title: l.kind === "partner" ? `${short}${l.project_name ? `: ${l.project_name}` : ""}` : `${l.funder_name} · ${short}`,
+    title: l.kind === "partner" ? withAmount(`${label}${l.project_name ? `: ${l.project_name}` : ""}`, l.amount) : `${l.funder_name} · ${short}`,
     short,
     sourceUrl: l.source_url,
     sourceName: l.source_name,
