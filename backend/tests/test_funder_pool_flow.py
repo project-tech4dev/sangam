@@ -322,13 +322,23 @@ class TestProcess:
         monkeypatch.setattr(job, "HEALTH", health)
 
         async def research(row):
-            return [{"slug": "acme-ltd"}]
+            return [{"slug": "acme-ltd", "saved": False}]
 
         status, error = await job.process(FakePool(conn), _row(), research)
         assert (status, error) == ("pending", "search outage: Exception: Error 503: down")
         ended = conn.ran("UPDATE funder_pool SET ingest_status")[0]
         assert ended[0] == "pending" and ended[6] == 1  # the attempt is given back
         assert not conn.ran("SET run_id")
+
+    async def test_research_that_saved_before_an_outage_is_not_requeued(self, conn, unmatched, monkeypatch):
+        monkeypatch.setattr(job, "HEALTH", search_health.Health(failed=search_health.FAILS_TO_PAUSE))
+
+        async def research(row):
+            return [{"slug": "acme-ltd"}]
+
+        with pytest.raises(RuntimeError, match="research saved nothing"):  # past the outage gate, to the save check
+            await job.process(FakePool(conn), _row(), research)
+        assert not [p for _, p in conn.executed if p and "pending" in map(str, p)]
 
     async def test_research_that_saved_nothing_raises(self, conn, unmatched):
         async def research(row):

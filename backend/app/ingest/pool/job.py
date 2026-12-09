@@ -153,13 +153,13 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
             return "needs_review", reason
 
     summaries = await research(row)
-    if HEALTH.down:  # researched blind: back to the queue with its attempt, not done with empty research
+    slugs = [s["slug"] for s in summaries if s.get("slug") and s.get("saved") is not False]
+    unsaved = {s["slug"] for s in summaries if s.get("saved") is False} - set(slugs)
+    if HEALTH.down and not slugs:  # researched blind and saved nothing: back to the queue with its attempt
         error = f"search outage: {HEALTH.last_error}"[:1000]
         async with pool.connection() as conn:
             await queue.finish(conn, row, "pending", error=error, refund=True)
         return "pending", error
-    slugs = [s["slug"] for s in summaries if s.get("slug") and s.get("saved") is not False]
-    unsaved = {s["slug"] for s in summaries if s.get("saved") is False} - set(slugs)
     if summaries and not slugs:
         raise RuntimeError(f"researchers ran but saved nothing (researchers: {len(summaries)})")
     if not slugs:
