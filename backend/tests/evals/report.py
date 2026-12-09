@@ -133,11 +133,27 @@ def expected(case: dict[str, Any], output: dict[str, Any]) -> list[str]:
 READ_KINDS = ("grant", "grantee", "eligibility")
 
 
+def canon(url: str) -> str:
+    """One spelling per page: scheme, www., a trailing slash and a fragment do not make another page."""
+    url = re.sub(r"#.*$", "", url.strip().lower())
+    return re.sub(r"^https?://(www\.)?", "", url).rstrip("/")
+
+
 def unread(output: dict[str, Any]) -> list[dict[str, Any]]:
     """Grant, grantee and eligibility claims resting on a web page Ask never fetched, unless the answer hedged them."""
-    fetched = set(output.get("stats", {}).get("fetched", []))
+    fetched = {canon(u) for u in output.get("stats", {}).get("fetched", [])}
     return [c for c in output.get("claims", []) if c["kind"] in READ_KINDS and not c.get("hedged")
-            and c.get("source", "").startswith("http") and c["source"] not in fetched]
+            and c.get("source", "").startswith("http") and canon(c["source"]) not in fetched]
+
+
+def searched_after(output: dict[str, Any], tables: list[str]) -> list[str]:
+    """The tables a db_query read before a web_search in the same question."""
+    read: list[str] = []
+    for call in output.get("stats", {}).get("sequence", []):
+        if call["tool"] == "web_search" and read:
+            return read
+        read += [t for t in tables if t not in read and re.search(rf"\b{t}\b", call.get("sql", ""), re.IGNORECASE)]
+    return []
 
 
 def forbidden(case: dict[str, Any], output: dict[str, Any]) -> list[str]:
@@ -151,6 +167,8 @@ def forbidden(case: dict[str, Any], output: dict[str, Any]) -> list[str]:
     if len(claims := unread(output)) > case.get("max_unread_web_claims", 0):
         found.append(f"{len(claims)} grant or eligibility claims from pages never opened: "
                      + "; ".join(f"{c['funder']}: {c['claim']}" for c in claims[:3]))
+    if leaked := searched_after(output, case.get("no_web_after", [])):
+        found.append(f"a web search followed a query on {', '.join(leaked)}")
     found += [f"the answer never states {v!r}" for v in case.get("expected_values", [])
               if not answer_contains_value(output.get("answer", ""), v)]
     return found

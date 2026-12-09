@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
+from tests.evals.claims import funder_key
 from tests.evals.report import percentile
 
 Run = dict[str, dict[str, Any]]  # {case id: output}, one arm of one ANALYST_OUT file
@@ -53,7 +54,7 @@ def pass_rate(run: Run, cases: list[str]) -> float:
 
 def per_funder(run: Run, cases: list[str]) -> float:
     """Ungrounded claims per funder named: naming more funders neither helps nor hides a guess."""
-    named = sum(len({cl["funder"] for cl in run[c]["claims"]}) for c in cases)
+    named = sum(len({funder_key(cl["funder"]) for cl in run[c]["claims"]}) for c in cases)
     return sum(count(run[c], "unsupported", "contradicted") for c in cases) / named if named else 0.0
 
 
@@ -89,7 +90,8 @@ def mean(values: list[float]) -> float:
 
 
 def verdict(base: list[Run], branch: list[Run], targets: set[str] | None,
-            bands: dict[str, float] | None = None) -> dict[str, Any]:
+            bands: dict[str, float] | None = None, usd_rise: float = USD_RISE,
+            seconds_rise: float = SECONDS_RISE) -> dict[str, Any]:
     """keep, discard or inconclusive, with each check's figures; held-out passes None and skips the target check."""
     bands = {**BANDS, **(bands or {})}
     cases = sorted(set().union(*base, *branch))
@@ -121,7 +123,7 @@ def verdict(base: list[Run], branch: list[Run], targets: set[str] | None,
 
     usd = [mean([r[c].get("usd", 0) for r in side for c in paired]) for side in (base, branch)]
     secs = [percentile([r[c]["stats"].get("seconds", 0) for r in side for c in paired], 50) for side in (base, branch)]
-    checks["cost"] = (usd[1] <= usd[0] * (1 + USD_RISE) and secs[1] <= secs[0] * (1 + SECONDS_RISE),
+    checks["cost"] = (usd[1] <= usd[0] * (1 + usd_rise) and secs[1] <= secs[0] * (1 + seconds_rise),
                       f"$/question {usd[0]:.3f} → {usd[1]:.3f}; p50 seconds {secs[0]:g} → {secs[1]:g}")
 
     complete = len(missing) <= MISSING_SHARE * len(cases)

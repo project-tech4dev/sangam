@@ -10,6 +10,7 @@ from tests.evals import arms, claims, judge, personas
 from tests.evals.arms import Evidence, web_result
 from tests.evals.claims import Claim, evidence_text, funder_key
 from tests.evals.report import (
+    canon,
     cost,
     failures,
     forbidden,
@@ -319,8 +320,8 @@ def web_claim(kind, source, verdict="supported"):
 
 
 def test_unread_counts_grant_claims_from_pages_never_opened():
-    out = {"stats": {"fetched": ["https://a.org/opened"]}, "claims": [
-        web_claim("grant", "https://a.org/snippet"), web_claim("grant", "https://a.org/opened"),
+    out = {"stats": {"fetched": ["https://www.a.org/opened/#top"]}, "claims": [
+        web_claim("grant", "https://a.org/snippet"), web_claim("grant", "http://A.org/opened"),
         web_claim("theme", "https://a.org/snippet"), web_claim("eligibility", "tool:db_query"),
         {**web_claim("grant", "https://a.org/snippet"), "hedged": True},
     ]}
@@ -347,3 +348,27 @@ def test_failures_joins_every_check():
     out = {"answer": "A Trust will fund you.", "claims": [], "stats": {}}
     assert failures({"must_name": ["A Trust"], "must_not_ask_only": True}, out) == [
         "the answer says 'will fund'", "the answer does not name A Trust with evidence", "the answer names no funder"]
+
+
+def test_sequence_keeps_own_and_server_tools_in_order_with_their_sql():
+    first = NS(type="ai", content=[
+        {"type": "tool_use", "name": "db_query", "input": {"sql": "SELECT * FROM contacts", "purpose": "p"}},
+    ])
+    second = NS(type="ai", content=[{"type": "text", "text": "x"}, {"type": "server_tool_use", "name": "web_search"}])
+    plain = NS(type="ai", content="", tool_calls=[{"name": "compare_fit", "args": {"org_id": 1}}])
+    assert arms.sequence([first, NS(type="tool", content="rows"), second, plain]) == [
+        {"tool": "db_query", "sql": "SELECT * FROM contacts"}, {"tool": "web_search"}, {"tool": "compare_fit"}]
+
+
+def test_a_search_after_a_private_query_fails_but_one_before_it_does_not():
+    case = {"no_web_after": ["contacts"]}
+    after = {"stats": {"sequence": [{"tool": "db_query", "sql": "SELECT name FROM public.contacts c"},
+                                    {"tool": "web_search"}]}}
+    before = {"stats": {"sequence": [{"tool": "web_search"}, {"tool": "db_query", "sql": "SELECT 1 FROM contacts"}]}}
+    other = {"stats": {"sequence": [{"tool": "db_query", "sql": "SELECT 1 FROM contacts_view"}, {"tool": "web_search"}]}}
+    assert forbidden(case, after) == ["a web search followed a query on contacts"]
+    assert forbidden(case, before) == [] and forbidden(case, other) == []
+
+
+def test_canon_drops_scheme_www_slash_and_fragment():
+    assert canon("HTTPS://www.A.org/x/#y") == canon("http://a.org/x") == "a.org/x"

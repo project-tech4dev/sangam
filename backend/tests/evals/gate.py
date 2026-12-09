@@ -17,7 +17,7 @@ from tests.evals.compare import Run, flips, noise, split, verdict
 from tests.evals.report import failures
 
 ARM = "ask-web"
-# Per question, measured on the 2026-12-09 control run: Ask and the claim checker, and the judge on top.
+# Per question, estimated from the 2026-12-09 control run: Ask and the claim checker, and the judge on top.
 USD_PER_QUESTION = {"off": 0.13, "on": 0.17}
 BANDS = Path(__file__).parent / "gate_bands.json"
 L2_SET = Path(__file__).parent / "l2_set.json"
@@ -26,10 +26,11 @@ HARNESS = "backend/tests/evals"
 # L1 is the targets alone, L2 a fixed regression set, L3 the dev split then held-out; the judge runs only at L3.
 LEVELS = {"l1": {"base": 2, "branch": 3, "judge": "off"}, "l2": {"base": 2, "branch": 2, "judge": "off"},
           "l3": {"base": 2, "branch": 2, "judge": "on"}}
-# What decides an answer: Ask's code, matching, the agent kit, settings, and the claim checker that grades it.
+# What decides an answer and its claims: Ask's code and settings (the eval pins every tier to their defaults), and
+# the harness files that run it and check it. Scoring files are left out: reused answers are re-scored.
 KEY_PATHS = ("backend/app/ask", "backend/app/matching", "backend/app/agentkit", "backend/app/core/config.py",
              "backend/app/repositories/matching.py")
-MODEL_VARS = ("MODEL", "RESEARCH_MODEL", "UTILITY_MODEL", "SQL_AUDIT_MODEL")
+HARNESS_FILES = ("arms.py", "claims.py", "harness.py", "personas.py", "test_analyst_evals.py")
 
 
 def shards(cases: list[dict], n: int) -> list[list[dict]]:
@@ -59,11 +60,10 @@ def level_cases(cases: list[dict], level: str, targets: set[str], extra: set[str
 
 
 def key(sha: str, harness: str) -> str:
-    """Saved base answers are reused only when this matches: same app trees, same checker, same models."""
+    """Saved answers are reused only when this matches: same app trees, same harness running and checking them."""
     trees = [git("rev-parse", f"{sha}:{p}") for p in KEY_PATHS]
-    checker = git("rev-parse", f"{harness}:{HARNESS}/claims.py")
-    models = [os.environ.get(v, "") for v in MODEL_VARS]
-    return hashlib.sha256("\n".join([*trees, checker, *models]).encode()).hexdigest()[:16]
+    files = [git("rev-parse", f"{harness}:{HARNESS}/{f}") for f in HARNESS_FILES]
+    return hashlib.sha256("\n".join(trees + files).encode()).hexdigest()[:16]
 
 
 def load(dirs: list[Path], side: str) -> dict[str, list[dict]]:
@@ -78,14 +78,15 @@ def load(dirs: list[Path], side: str) -> dict[str, list[dict]]:
 
 
 def reused(saved: Path, want: str, cases: list[dict]) -> list[Run]:
-    """Base runs from an earlier work dir, re-scored with today's checks; refused if its key differs."""
-    have = json.loads((saved / "key.json").read_text()).get("base") if (saved / "key.json").exists() else None
-    if have != want:
-        raise SystemExit(f"{saved} was run with key {have}, not {want}: its base answers cannot be reused")
-    found = load([saved], "base")
+    """Either side's runs from an earlier work dir keyed as this base, re-scored: a kept branch is the next base."""
+    keys = json.loads((saved / "key.json").read_text()) if (saved / "key.json").exists() else {}
+    side = next((s for s in ("base", "branch") if keys.get(s) == want), None)
+    if side is None:
+        raise SystemExit(f"{saved} was run with keys {keys or 'none'}, not {want}: its answers cannot be reused")
+    found = load([saved], side)
     by_id = {c["id"]: c for c in cases}
     if short := [c for c in by_id if len(found.get(c, [])) < 2]:
-        raise SystemExit(f"{saved} has fewer than two base answers for {short}")
+        raise SystemExit(f"{saved} has fewer than two {side} answers for {short}")
     # Every saved run, so a target that passes on some base runs is still a target; aligned to the shortest case.
     n = min(len(found[c]) for c in by_id)
     return [{c: {**found[c][i], "failures": failures(by_id[c], found[c][i])} for c in by_id} for i in range(n)]
@@ -171,6 +172,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reuse", type=Path, help="an earlier work dir whose base answers stand in for the base runs")
     parser.add_argument("--baseline", action="store_true",
                         help="the base alone on every case, for later --reuse; prints its noise and flips")
+    parser.add_argument("--usd-rise", type=float, default=0.10, help="allowed rise in $/question, e.g. 0.25")
+    parser.add_argument("--seconds-rise", type=float, default=0.20, help="allowed rise in p50 seconds")
     parser.add_argument("--shards", type=int, default=3)
     parser.add_argument("--yes", action="store_true", help="spend without asking")
     parser.add_argument("--dry", action="store_true", help="build both sides, show what differs, spend nothing")
@@ -197,7 +200,8 @@ def main(argv: list[str] | None = None) -> int:
     sides = {"base": worktree(args.base, work / "base", harness), "branch": worktree(args.branch, work / "branch", harness)}
     same = sides["base"][1] == sides["branch"][1]
     base_key = key(sides["base"][1], harness)
-    (work / "key.json").write_text(json.dumps({"base": base_key, "level": args.level}))
+    keys = {"base": base_key, "branch": key(sides["branch"][1], harness), "level": args.level}
+    (work / "key.json").write_text(json.dumps(keys))
     try:
         print(f"base {sides['base'][1]} vs branch {sides['branch'][1]}, both graded by the harness at {harness}")
         print(f"level {args.level}, base key {base_key}")
@@ -222,7 +226,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{len(missing)} shards wrote nothing; read their logs in {work / phase}: {missing}")
                 return 2
             base_runs = saved or result_runs["base"]
-            result = verdict(base_runs, result_runs["branch"], targets if phase != "held_out" else None, bands)
+            result = verdict(base_runs, result_runs["branch"], targets if phase != "held_out" else None, bands,
+                             args.usd_rise, args.seconds_rise)
             (work / f"{phase}-verdict.json").write_text(json.dumps(result, indent=2))
             report(phase, result)
             if same:

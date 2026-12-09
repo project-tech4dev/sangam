@@ -243,6 +243,24 @@ def native_web(messages: list[Any]) -> tuple[list[Evidence], Counter, list[str]]
     return pages, uses, sorted(opened - {""})
 
 
+def sequence(messages: list[Any]) -> list[dict[str, str]]:
+    """Every tool Ask called, its own and Anthropic's, in order, with each query's SQL: what ran before a search."""
+    calls = []
+    for m in messages:
+        if getattr(m, "type", "") != "ai":
+            continue
+        blocks = m.content if isinstance(m.content, list) else []
+        used = [b for b in blocks if isinstance(b, dict) and b.get("type") in ("tool_use", "server_tool_use")]
+        if not used:
+            used = [{"name": c["name"], "input": c.get("args") or {}} for c in getattr(m, "tool_calls", [])]
+        for b in used:
+            call = {"tool": b.get("name", "")}
+            if sql := (b.get("input") or {}).get("sql"):
+                call["sql"] = sql
+            calls.append(call)
+    return calls
+
+
 async def run_ask(
     question: str, settings: Settings, timeout: float = CASE_TIMEOUT_SECONDS, user: CurrentUser = DEV_USER,
     tools: list | None = None,
@@ -258,6 +276,6 @@ async def run_ask(
         pages, read = await read_named(run.answer, pages)
     stats = {**run.stats.as_dict(), "models": sorted(run.models), "seconds": seconds,
              "searches": uses["web_search"], "fetches": uses["web_fetch"], "pages_read": read,
-             "fetched": fetched, "sql": run.agent_sql}
+             "fetched": fetched, "sql": run.agent_sql, "sequence": sequence(run.messages)}
     evidence += pages
     return ArmRun(run.answer, evidence, stats)

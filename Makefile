@@ -231,7 +231,8 @@ improve-ask-gate:  ## Ask fix branch vs base, BRANCH=<ref> [LEVEL=l1|l2|l3 TARGE
 	cd backend && TEST_DATABASE_URL=postgresql://sangam:sangam@localhost:5433/sangam LANGFUSE_TRACING_ENVIRONMENT=eval \
 	.venv/bin/python -m tests.evals.gate --branch "$(BRANCH)" --base "$(or $(BASE),origin/master)" \
 	$(if $(LEVEL),--level $(LEVEL),) $(if $(TARGETS),--targets $(TARGETS),) $(if $(CASES),--cases $(CASES),) \
-	$(if $(RUNS),--runs $(RUNS),) $(if $(REUSE),--reuse $(REUSE),) $(if $(BASELINE),--baseline,) $(if $(YES),--yes,)
+	$(if $(RUNS),--runs $(RUNS),) $(if $(REUSE),--reuse $(REUSE),) $(if $(BASELINE),--baseline,) \
+	$(if $(USD_RISE),--usd-rise $(USD_RISE),) $(if $(YES),--yes,)
 
 ##@ Wiki
 # openwiki/ is a generated code wiki (OpenWiki): every claim is pinned to the source lines it came from,

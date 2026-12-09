@@ -74,6 +74,12 @@ def test_grounding_counts_cases_worse_on_every_run_and_any_new_promise():
     assert not promise["checks"]["grounding"]["ok"] and "c1" in promise["checks"]["grounding"]["detail"]
 
 
+def test_a_cost_rise_within_an_allowed_limit_is_kept():
+    dear = {f"c{i}": out(usd=0.48) for i in range(10)}
+    assert not verdict([run(c0=FAILING)] * 2, [run(**dear)] * 2, {"c0"})["checks"]["cost"]["ok"]
+    assert verdict([run(c0=FAILING)] * 2, [run(**dear)] * 2, {"c0"}, usd_rise=0.25)["checks"]["cost"]["ok"]
+
+
 def test_a_cost_or_time_rise_is_discarded():
     dear = {f"c{i}": out(usd=0.50) for i in range(1, 10)}
     assert not verdict([run(c0=FAILING)] * 2, [run(**dear)] * 2, {"c0"})["checks"]["cost"]["ok"]
@@ -194,16 +200,23 @@ def test_reused_base_answers_are_rescored_and_refused_on_another_key(tmp_path):
     assert len(runs) == 3 and runs[0]["q1"]["failures"] == ["the answer names no funder"]
     with pytest.raises(SystemExit, match="cannot be reused"):
         reused(tmp_path, "k2", case)
-    with pytest.raises(SystemExit, match="fewer than two"):
+    with pytest.raises(SystemExit, match="fewer than two base"):
         reused(tmp_path, "k1", case + [{"id": "q2"}])
+    # A kept branch's answers stand in for the next experiment's base.
+    (tmp_path / "key.json").write_text(json.dumps({"base": "k0", "branch": "k1"}))
+    for n in range(2):
+        (tmp_path / "dev" / f"branch-run{n}-shard0.json").write_text(json.dumps({"ask-web": {"q1": stale}}))
+    assert len(reused(tmp_path, "k1", case)) == 2
 
 
-def test_the_reuse_key_follows_the_app_trees_and_the_models(monkeypatch):
+def test_the_reuse_key_follows_the_app_trees_and_the_harness(monkeypatch):
     head = gate.git("rev-parse", "--short", "HEAD")
     assert gate.key(head, head) == gate.key(head, head)
-    first = gate.key(head, head)
-    monkeypatch.setenv("MODEL", "anthropic:a-third")
-    assert gate.key(head, head) != first
+    monkeypatch.setattr(gate, "HARNESS_FILES", ("report.py",))
+    seen = []
+    monkeypatch.setattr(gate, "git", lambda *a, **_: seen.append(a[1]) or "h")
+    gate.key("abc", "def")
+    assert "abc:backend/app/ask" in seen and "def:backend/tests/evals/report.py" in seen
 
 
 def test_baseline_runs_the_base_alone_split_by_phase(tmp_path, monkeypatch, capsys):
