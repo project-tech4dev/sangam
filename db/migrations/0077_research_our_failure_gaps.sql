@@ -4,10 +4,11 @@
 UPDATE entity_research r
    SET gaps = (
        SELECT jsonb_agg(CASE WHEN e.g->>'detail' ~* '\mstaff\M[^.;]*\m(selected|chosen)\M|no staff (file|workbook|sheet)'
-                             THEN jsonb_set(e.g, '{detail}', to_jsonb(CASE WHEN length(x.c) < 3
-                                                                           THEN 'Not found in the public sources read.'
-                                                                           WHEN x.c ~ '[.!?]$' THEN x.c
-                                                                           ELSE x.c || '.' END))
+                             -- Nothing left means nothing was looked for: not_reached, so the next run retries it.
+                             THEN CASE WHEN length(x.c) < 3
+                                       THEN e.g || '{"reason": "not_reached", "detail": "Not looked for in this run."}'
+                                       ELSE jsonb_set(e.g, '{detail}',
+                                                      to_jsonb(CASE WHEN x.c ~ '[.!?]$' THEN x.c ELSE x.c || '.' END)) END
                              ELSE e.g END ORDER BY e.ord)
          FROM jsonb_array_elements(r.gaps) WITH ORDINALITY e(g, ord),
               LATERAL (SELECT regexp_replace(btrim(regexp_replace(

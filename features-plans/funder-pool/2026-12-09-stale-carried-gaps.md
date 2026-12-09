@@ -20,8 +20,8 @@ nor cleared. In the last 10 days of research, about 590 gaps name the disk and a
   Today's own gaps are kept as recorded. A field left with nothing gets the save's usual "not recorded" gap.
 
 **Data fix (migration `0077`, applied by hand after the code deploys).**
-- Strip the staff-file clause from every saved gap detail; a detail left under 3 characters becomes
-  "Not found in the public sources read." (about 1,700 newest rows carry one).
+- Strip the staff-file clause from every saved gap detail; a gap left with no detail becomes
+  `not_reached`, "Not looked for in this run.", so the next run retries it (about 1,700 newest rows carry one).
 - Requeue the `funder_pool` rows (done or not_saved) whose newest research holds a disk gap, as `0068` requeues:
   pending, `last_error` NULL, one attempt refunded. Production has 31 such rows. The other 251 disk-gap funders are
   pool rows already back at pending (from the 3 Dec run, before `research_slug` existed); the code fix must deploy
