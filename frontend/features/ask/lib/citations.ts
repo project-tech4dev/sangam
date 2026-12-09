@@ -22,13 +22,16 @@ export function linkifyCitations(md: string): string {
 }
 
 /** Cited rows the index does not hold yet, by the kinds a lookup can fill. */
-export function missingCitations(text: string, index: RegistryIndex): { org: number[]; score: number[]; activity: number[] } {
-  const missing = { org: [] as number[], score: [] as number[], activity: [] as number[] };
-  const maps = { org: index.orgs, score: index.scores, activity: index.activities };
+export function missingCitations(
+  text: string,
+  index: RegistryIndex,
+): { org: number[]; funder: number[]; score: number[]; activity: number[] } {
+  const missing = { org: [] as number[], funder: [] as number[], score: [] as number[], activity: [] as number[] };
+  const maps = { org: index.orgs, funder: index.funders, score: index.scores, activity: index.activities };
   for (const { kind, id } of extractCitations(text)) {
     const n = Number(id);
-    if ((kind === "org" || kind === "score" || kind === "activity") && Number.isInteger(n) && !maps[kind].has(n)) {
-      missing[kind].push(n);
+    if (kind in maps && Number.isInteger(n) && !maps[kind as keyof typeof maps].has(n)) {
+      missing[kind as keyof typeof maps].push(n);
     }
   }
   return missing;
@@ -95,7 +98,7 @@ export function citationTarget(
       };
     }
     case "activity": {
-      // The index holds partner lines only; a spend or footprint line renders unlinked under its number.
+      // Unlinked only until the cited-row lookup names the line.
       const line = index?.activities.get(numeric);
       return { href: line?.href ?? null, label: line?.title ?? `funder activity #${id}` };
     }
