@@ -1,11 +1,8 @@
 ---
 type: architecture
 title: Funder Match
-description: How the in-code match-v3 rubric scores one organisation against funders with no model involved, covering profile loading, the six scored criteria and the unscored checks, tiers and the strong floor, saved runs and their RLS, hiding, the places it is consumed (compare_fit, REST, make match, the UI), and how a match card starts a proposal.
-tags: [funder-match, match-v3, rubric, rls, compare_fit, saved-runs, hidden-funders]
-verified:
-  - by: openwiki/0.7.2
-    at: 2026-12-04T09:10:24.969Z
+description: How the in-code match-v3 rubric scores one organisation against funders with no model involved, covering profile loading (recorded, described in chat, or read from the web by a quick scan), the six scored criteria and the unscored checks, tiers and the strong floor, saved runs and their RLS, hiding, the places it is consumed (compare_fit, quick_scan_funder, quick_scan_org, REST, make match, the UI), and how a match card starts a proposal.
+tags: [funder-match, match-v3, rubric, rls, compare_fit, quick-scan, profile-mode, saved-runs, hidden-funders]
 sources:
   - id: openwiki-source-3bce7721dfe72764acead2da
     resource: repo://backend/app/api/routes/funder_matches.py
@@ -15,12 +12,16 @@ sources:
     resource: repo://backend/app/api/routes/scores.py
   - id: openwiki-source-319a08aaeaf88078bae3e2e9
     resource: repo://backend/app/ask/agent.py
+  - id: openwiki-source-370cd3ccfbb7741962accf45
+    resource: repo://backend/app/ask/instructions.md
   - id: openwiki-source-f675a01c36b7a806924914b8
     resource: repo://backend/app/ask/middleware.py
   - id: openwiki-source-4c1427c2f37a53fce3022d75
     resource: repo://backend/app/ask/skills/funder-matching/SKILL.md
   - id: openwiki-source-d55b72c3daac4208de6d9806
     resource: repo://backend/app/ask/tools/matching_tools.py
+  - id: openwiki-source-6dcfc1451bcbf8009d0484a9
+    resource: repo://backend/app/core/config.py
   - id: openwiki-source-1e8ec9e14fbff85f6151dc94
     resource: repo://backend/app/matching/assessment.py
   - id: openwiki-source-36ea5281072d37df20fefc14
@@ -33,6 +34,10 @@ sources:
     resource: repo://backend/app/matching/rules.py
   - id: openwiki-source-0fc683b5c9f0801e9edbf645
     resource: repo://backend/app/matching/run.py
+  - id: openwiki-source-6e2be601e9e04cad9075026f
+    resource: repo://backend/app/matching/scan_org.py
+  - id: openwiki-source-2cb600e0a4ffc003c561ea67
+    resource: repo://backend/app/matching/scan.py
   - id: openwiki-source-db330c163e3ee3c3a53be7d2
     resource: repo://backend/app/matching/service.py
   - id: openwiki-source-36ac392450d467930fbb7994
@@ -45,14 +50,20 @@ sources:
     resource: repo://backend/app/repositories/matching.py
   - id: openwiki-source-1157f5d2ae5aa2bccc1057d0
     resource: repo://backend/app/repositories/proposals.py
+  - id: openwiki-source-6c853d7643eecb670c3a6a74
+    resource: repo://backend/app/repositories/quick_scan.py
   - id: openwiki-source-0d66a555db38957a5df266b0
     resource: repo://backend/app/repositories/scores.py
   - id: openwiki-source-32973df7d69d78ccef1499ff
     resource: repo://backend/tests/test_ask_budgets.py
+  - id: openwiki-source-178287969355d67b37d10536
+    resource: repo://backend/tests/test_compare_fit_profile.py
   - id: openwiki-source-d642d26fca955a56c4af2c1a
     resource: repo://backend/tests/test_compare_fit.py
   - id: openwiki-source-51f4392f2fa38bb658665986
     resource: repo://backend/tests/test_funder_match_runs.py
+  - id: openwiki-source-85bc8ccbe5cdff4e3066b43e
+    resource: repo://backend/tests/test_quick_scan.py
   - id: openwiki-source-b452c5f471e2aef0e36fb392
     resource: repo://backend/tests/test_scores.py
   - id: openwiki-source-ae9507c4a442eab54c70e7da
@@ -69,6 +80,8 @@ sources:
     resource: repo://docs/CHANGELOG.md
   - id: openwiki-source-a8e86de9db091e4489b95699
     resource: repo://docs/features/2026-10-11-funder-match-v2-themes.md
+  - id: openwiki-source-2d7f19d79fb36227ca5af06e
+    resource: repo://docs/features/2026-11-19-funder-quick-scan.md
   - id: openwiki-source-a1075fa0a186180c917e5e05
     resource: repo://docs/features/2026-11-30-funder-match-v3.md
   - id: openwiki-source-24408c4513e55a7d3b655c58
@@ -91,14 +104,19 @@ sources:
     resource: repo://frontend/lib/__tests__/rest.test.ts
   - id: openwiki-source-012f2c78e3b1446dfc35803f
     resource: repo://Makefile
-generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-09T09:16:22.239Z" }
+verified:
+  - by: openwiki/0.7.2
+    at: 2026-12-09T09:16:22.239Z
 ---
 
 # Funder Match
 
-Funder Match scores one organisation against funders under the **match-v3** rubric (`RUBRIC_VERSION = "match-v3"`). **No model is involved in judging.** The same recorded rows always give the same score. A model's only job, in Ask, is to repeat what the tool returns. The rubric is pure Python over two in-memory profiles, and the result is saved or returned as JSON.
+Funder Match scores one organisation against funders under the **match-v3** rubric (`RUBRIC_VERSION = "match-v3"`). **No model is involved in judging.** The same recorded rows always give the same score. A model's only job, in Ask, is to repeat what the tool returns. The rubric is pure Python over two in-memory profiles, and the result is saved or returned as text or JSON.
 
-The code lives in `backend/app/matching/`. The SQL that fills the profiles is in `backend/app/repositories/matching.py`. Saved-run persistence and hiding are in `backend/app/repositories/funder_matches.py`.
+The two profiles can come from three places. Recorded rows are the normal case (`repositories/matching.load`). An organisation can instead be **described in chat** as location and tag ids (`load_described`, `compare_fit` "profile mode"), and a funder Sangam does not hold can be **read from the web** by a quick scan (`matching/scan.py`). In the last two cases a model is used only to read pages into cited facts, before and apart from the judging, and the profile is flagged (`OrgProfile.described`, `FunderProfile.scanned`) so the rules treat what was never asked as unknown, not as missing.
+
+The code lives in `backend/app/matching/`. The SQL that fills the profiles is in `backend/app/repositories/matching.py`. Saved-run persistence and hiding are in `backend/app/repositories/funder_matches.py`. The quick scans' search, read and brief keeping are `matching/scan.py`, `matching/scan_org.py` and `repositories/quick_scan.py`, and Ask reaches all of it through `ask/tools/matching_tools.py`.
 
 ## Where to change what
 
@@ -108,6 +126,9 @@ The code lives in `backend/app/matching/`. The SQL that fills the profiles is in
 | A point value, a maximum, a tier threshold, the strong floor, a fiscal-year window | `matching/rubric.py` | `rubric.py` only counts: `CRITERIA`, `THEME`, `FOCUS`, `BREADTH`, `GEOGRAPHY`, `GEOGRAPHY_STATE`, `STRONG`/`MEDIUM`, `STRONG_MIN_JUDGED`, `FUNDING_*`, `CAPACITY_*`. It has no pool, no async and no pydantic. |
 | Card wording, the summary, tier words | `matching/match.py` | The write-up is built from templates, not generated text. |
 | Which rows are read, and which funder money counts | `repositories/matching.py` | `rules.py` does no I/O. |
+| What a quick scan searches for, reads and trusts, or how its findings become a profile | `matching/scan.py` (funder), `matching/scan_org.py` (organisation) | They own the queries, the page caps, the read schema, the money-trust rule and the findings-to-profile mapping. |
+| Which scans are reused, claimed or counted toward the daily cap | `repositories/quick_scan.py` | It owns the `entity_research` reads and writes a scan makes. |
+| How Ask words and gates a reply | `ask/tools/matching_tools.py`, `ask/middleware.py` | `render()`, `render_described()`, the two scan tools and the per-question refusals. |
 
 `matching/CLAUDE.md` is a short pointer: facts (criteria, points, tiers, saved runs) live on this wiki page, rules and decisions live in `docs/ARCHITECTURE.md` §5, a rule change goes in `rules.py`, a point value or tier in `rubric.py`, and `make wiki-update` should be run afterwards. If you change the arithmetic in a way that alters scores, change `RUBRIC_VERSION`, because saved runs record the version they were made under and the UI compares like with like.
 
@@ -115,7 +136,7 @@ The code lives in `backend/app/matching/`. The SQL that fills the profiles is in
 
 ```mermaid
 flowchart TD
-    A["repositories/matching.load()"] --> B["OrgProfile, FunderProfile list, Places"]
+    A["load() | load_described() | scan.profile()"] --> B["OrgProfile, FunderProfile list, Places"]
     B --> C["rules.judge(): 6 Findings"]
     B --> K["rules.checks(): Check list + bars"]
     C --> D["rubric.score(): earned, judged_max, of_100"]
@@ -139,7 +160,9 @@ One `match()` call per org and funder pair, shown from profile loading to the tw
 - **Org side.** It reads its own tags and every programme's tags, locations, identifiers (`org_identifiers`), financials, document types, and the `funder_activity` lines naming it as `partner_org_id` (India or unspecified recipient country only).
 - **Funder side.** Its own tags, plus the domain, theme and clause classification of each of its India grant `funder_activity` lines, so a classified spend line says what the funder funds. Places come from `funder_locations` plus `footprint` activity lines. The `registered` role goes to `registered_ids`, because where a funder is registered is not where it gives. The "Its own bar" and "Disqualifiers" paragraphs of its `funder_eligibility` document become `bars`. `money_origin`, `grant_size_min/max` and `india_csr` come from the funder row.
 - **Which money counts.** Spend and capacity lines use `INDIA_GRANTS` (a grant or unspecified flow type, India-only or India-share basis, India or unspecified recipient country, not a duplicate of a filed grant). Theme-focus spend lines also apply `ONE_SOURCE`: for each funder and year, IATI projects when it counts any, else what research found, never both. `tagged_spend` and `spend_lines` (amount plus where the line sits in the theme tree) feed the theme focus multiplier, and `sub_theme_count` feeds the breadth fallback.
-- **`may_run(pool, user_id, org_id)`.** It returns true for staff, or an `admin` or `steward` of that org, and false when there is no user. It mirrors the RLS insert rule below.
+- **`may_run(pool, user_id, org_id)`.** It returns true for staff, or an `admin` or `steward` of that org, and false when there is no user. It mirrors the RLS insert rule below. **`may_scan(pool, user_id)`** is the org-less version for quick scans: staff, or an admin or steward of *any* organisation.
+- **`load_described(pool, caller, funder_ids, place_ids, theme_ids, population_ids)`.** It builds an `OrgProfile` for an organisation described in chat (`id=0`, name "the organisation as described", one stand-in programme carrying its themes, `described=True`). It also returns `unknown` (ids that do not exist or are the wrong kind: places must be in `locations`, themes of kind domain, theme, sub_theme or csr_sector, populations of kind population) and `read_as`, a text echo of what the ids were read as so a wrong lookup shows in the reply. With no org to check a steward against, it sets the caller (`set_caller`) so the funders are read **under that caller's RLS**, not as the owner, and any unknown id means no funders are read at all.
+- **`taxonomy()` and `scan_reference()`.** Read-only loads of the theme tree, and of the tree plus `locations` plus population tag ids, that a quick scan resolves its findings against.
 
 ### 2. Rules (`rules.py`)
 
@@ -148,7 +171,7 @@ One `match()` call per org and funder pair, shown from profile loading to the tw
 | Criterion | Max | How it is judged |
 |---|---|---|
 | theme | 35 | Finest grain both sides share, finest first: sub-theme 35, theme 17, Schedule VII clause 11, domain 5. `domain-others` is excluded from the domain grain. The funder's **focus** then scales the points: the share of its tagged spend that falls on what both sides share (each line counted at the shared grain, or at its own finest grain when tagged more coarsely): 20% or more x1.0, 5% or more x0.6, else x0.3. With no tagged spend, breadth decides: up to 5 sub-themes x1.0, up to 12 x0.8, more x0.6. If no programme carries the shared grain, the grain's points are capped at `THEME_NO_PROGRAMME` (21) before scaling, and an action says how many points a recorded programme would add. Zero when both sides have themes and none are shared; unknown when a side has none. |
-| geography | 30 | Shared district 30; shared state 24, 18 or 12 depending on how many states the org works in (up to 3, up to 8, more); funder gives across India 5 (only when the org has places); funder region containing an org state 5. A district's state is its parent. Zero when both sides have places and none are shared, and also zero ("Location not recorded") when the org has places but the funder has none. Unknown when the org has none, or when a funder region has no recorded member states, because it can neither match nor rule out. |
+| geography | 30 | Shared district 30; shared state 24, 18 or 12 depending on how many states the org works in (up to 3, up to 8, more); funder gives across India 5 (only when the org has places); funder region containing an org state 5. A district's state is its parent. Zero when both sides have places and none are shared, and also zero ("Location not recorded") when the org has places but the funder has none. Unknown when the org has none, or when a funder region has no recorded member states, because it can neither match nor rule out. Unknown too when the funder was read by a quick scan (`scanned`) and the scan found no place: a place not found is not a place it lacks. |
 | population | 5 | All or nothing: any shared population tag gets 5, both sides recorded with none shared gets 0, otherwise unknown. |
 | relationship | 10 | A confirmed partner line from this funder gets 10. A line with status `unconfirmed` gets 5. No line gets 0, with an action to record contact. |
 | funding_size | 15 | Needs a funder grant range and the org's latest `total_income`, else unknown. The smallest grant at or below income gets 15, up to `FUNDING_STRETCH` (2x) income gets `FUNDING_PARTIAL` (8), above that 0. |
@@ -160,8 +183,16 @@ match-v2's 20-point eligibility criterion is gone. `rules.checks()` returns a li
 
 - `12a` and `80g` come from `org_identifiers` rows. Lapsed or expired rows count as short; a held row alongside a lapsed one, or `check_blocked`, is `unreadable`; a "claimed" credential counts as held and says so. `audits` is held at three audited years or three audit documents.
 - `csr1` is checked when the funder's `india_csr` is true. When it is unrecorded and the funder type could be CSR (`CSR_POSSIBLE`), a `not_judged` line says whether the money counts as Indian CSR isn't recorded.
-- `fcra` is checked only when `money_origin` is `foreign` or `mixed`. An unknown origin adds a `not_judged` line instead of a chip, since most funders' origin is unrecorded.
+- `fcra` is checked only when `money_origin` is `foreign` or `mixed`. An unrecorded or `unknown` origin adds a `not_judged` line instead of a chip, since most funders' origin is unrecorded.
+- A described organisation gets no checks (see above); only the funder's bars are listed.
 - The funder's own free-text bars are listed in `not_judged` for human review and never scored.
+
+#### Described organisations and scanned funders
+
+Two flags change what "unknown" says, not how points are added:
+
+- `OrgProfile.described` is true for an organisation typed in chat. `relationship` is unknown ("not asked: the organisation was described, not looked up"), and population, funding size and geography report the same "not asked" wording instead of "not recorded", because Sangam never held a record to look in. `checks()` returns no checks at all for it, only the funder's own bars, and the summary then names no checks.
+- `FunderProfile.scanned` is true for a quick-scanned funder, so geography with no place is unknown rather than 0 of 30 (above).
 
 Two invariants make the results trustworthy:
 
@@ -238,15 +269,16 @@ Nothing in `matching/` reads or writes these tables. The Ask agent rule that a c
 
 ## Where it is consumed
 
-- **Ask: `compare_fit(org_id, funder_ids=None)`** (`ask/tools/matching_tools.py`). It checks `matching.may_run` for the chat user (`chat_user_id`) before reading anything. A caller who may not run gets the text "compare_fit refused", and the tool description tells the agent to report that plainly and never rebuild a match from `db_query`. It loads, then `compare()` runs `match()` per funder and builds a result dict (`org`, `rubric`, `funders_checked`, ranked `matches` by tier then score then name, and `not_scored`). `render()` turns that dict into **plain text, one fact per line**, which is what the tool returns. The text is used instead of one JSON line so that a reply the harness evicts to a file (deepagents moves any tool reply over 20k tokens) still pages cleanly.
+- **Ask: `compare_fit(org_id, funder_ids=None, places=None, themes=None, populations=None)`** (`ask/tools/matching_tools.py`). Arguments are checked first (`_profile_problem`): either `org_id`, or places and themes for a described organisation, never both, at most 20 ids per list, and no database read happens until the check passes. With an `org_id` it checks `matching.may_run` for the chat user (`chat_user_id`) before reading anything. A caller who may not run gets the text "compare_fit refused", and the tool description tells the agent to report that plainly and never rebuild a match from `db_query`. It loads, then `compare()` runs `match()` per funder and builds a result dict (`org`, `rubric`, `funders_checked`, ranked `matches` by tier then score then name, and `not_scored`). `render()` turns that dict into **plain text, one fact per line**, which is what the tool returns. The text is used instead of one JSON line so that a reply the harness evicts to a file (deepagents moves any tool reply over 20k tokens) still pages cleanly.
+  - **Profile mode (no `org_id`).** `_described` refuses an anonymous or missing caller ("needs a signed-in user"), loads with `load_described` (funders read as the caller under RLS, so a funder the caller may not see is reported as missing, like one that does not exist) and replies through `render_described()`. That reply opens with the `read as:` line, then says there is **no score or tier** (what was described is not a record, so each criterion gives its status only and relationship and credential checks were not asked), counts the funders that share a place or theme, and lists each funder with its card lines and one line per criterion. Without `funder_ids` the top 10 (`FULL_DETAIL_MAX`) are in full and up to `ONE_LINE_MAX` (40) more are one-liners, then "and N more; a place or a narrower theme would rank them", because a theme with no place can share a broad tag with most of the catalog. It never calls `may_run`.
   - **Header.** `compare_fit · <org> · rubric match-v3 · N funders checked`, then `scored N: <per-tier counts> · not scored M`, then an `unknown across the N scored: …` line counting, per criterion, how many scored funders left it unknown.
   - **Shortlist (`funder_ids` omitted).** Only scored funders are listed. The top strong and medium fits, up to `FULL_DETAIL_MAX` (10), are written in full: headline with "judged on N of 100 points", card lines, one line per criterion (`- label points status: note cites`), a `checks (no points)` line, `not judged` and `to raise the score` lines. Every other scored funder is one line: funder, type, score, tier and its first gap (`!`) line. The shortlist omits the per-funder summary to stay inside the budget.
   - **Named funders (`funder_ids` given).** Every funder named is in full, with its summary, including a funder that scored nothing (null score, counted as not scored). An id that does not exist returns `compare_fit failed: no funder with id …`.
   - **Not scored.** Funders with no score are split in two lines: `nothing in common recorded` is a real non-fit (both sides have places or themes, none shared), while `the funder has nothing recorded` (`has_places_or_themes` false) is unknown, never a non-fit.
   - **Errors** (unknown org, missing funder, any exception) are returned as `compare_fit failed: …` strings, because a raise would abort the agent run.
-  - `ask/agent.py` lists it in `TOOLS` beside the `db_*` tools and `search_graph`, and its comment calls it the one exception to the rule that the agent reaches the database one way (discover the schema, then `db_query`), because the checklist is fixed and so the queries are.
-  - **Call budget.** `build_agent` (`ask/agent.py`) also puts a `CompareFitBudget` middleware in the Ask stack (`ask/middleware.py`). In code, it refuses a `compare_fit` call with the same `(org_id, sorted funder_ids)` as an earlier one in the current turn ("refused a repeat: … Answer from that result"), and a call beyond `MAX_COMPARE_FIT_CALLS` (3) per question. The refusal comes back as an error `ToolMessage` and the tool does not run. A call with different `funder_ids` is a distinct call, so the whole-catalog call plus one detail call for named funders is allowed, and a new human message starts the count again (`test_ask_budgets.py`).
-  - The `funder-matching` skill (`ask/skills/funder-matching/SKILL.md`) tells the agent to resolve the organisation with one `db_query`, call `compare_fit(org_id)` once, call it again only as `compare_fit(org_id, [id])` for a one-line funder the user wants in detail, never judge funders itself after a refusal or failure, and then hand the single reply to the `funder-shortlist-brief` skill. When the user names the funders, `funder-comparison` is used instead. See [Ask Sangam](ask-sangam.md).
+  - `ask/agent.py` lists it in `TOOLS` beside the `db_*` tools and `search_graph`, and its comment calls it the one exception to the rule that the agent reaches the database one way (discover the schema, then `db_query`), because the checklist is fixed and so the queries are. `quick_scan_funder` and `quick_scan_org` sit next to it in the same list (next section).
+  - **Call budget.** `build_agent` (`ask/agent.py`) also puts a `CompareFitBudget` middleware in the Ask stack (`ask/middleware.py`). In code, it refuses a `compare_fit` call whose arguments (`org_id` and the sorted `funder_ids`, `places`, `themes` and `populations`) match an earlier one in the current turn ("refused a repeat: … Answer from that result"), and a call beyond `MAX_COMPARE_FIT_CALLS` (3) per question. The refusal comes back as an error `ToolMessage` and the tool does not run. A call with different arguments is a distinct call, so the whole-catalog call plus one detail call for named funders is allowed, as are two profile calls with different places, and a new human message starts the count again (`test_ask_budgets.py`, `test_compare_fit_profile.py`).
+  - The `funder-matching` skill (`ask/skills/funder-matching/SKILL.md`) tells the agent to resolve the organisation with one `db_query`, or, when Sangam does not hold it or the person describes their own work, to look up `locations` and `tags` ids and call `compare_fit(places=, themes=, populations=)` and write the result up as alignment, never a ranking out of 100. It then says to call `compare_fit(org_id)` once, call it again only as `compare_fit(org_id, [id])` for a one-line funder the user wants in detail, never judge funders itself after a refusal or failure, and then hand the single reply to the `funder-shortlist-brief` skill. When the user names the funders, `funder-comparison` is used instead. The skill does not mention the quick-scan tools; rules 21 and 22 of `ask/instructions.md` carry them. See [Ask Sangam](ask-sangam.md).
 - **REST** (`api/routes/funder_matches.py`, prefix `/funder-matches`):
   - `GET ?org=` returns the org's latest run with tier counts and each funder's `prev_score` from the run before. It returns 404 when the org is unknown or unreadable, so a stranger cannot tell an unrun org from a hidden one. Without `org` it uses the caller's first organisation by name. The route **recomputes each row's tier at read time** from the stored score and `card.judged`, so the strong floor applies to v3 rows while a v2 row (no `judged`) gets no floor, and it sets `held_back`. Rows are ordered by tier, then score descending, then funder name. `counts` per tier exclude hidden funders; hidden ones are counted under `hidden`. The "run before" is the previous run saved under the **same** `rubric_version`, so a v2-to-v3 change is not shown as a score change; `earlier_runs` counts all earlier runs.
   - `GET /{match_id}/detail` returns one match's full reasoning, and 404 when RLS hides it.
@@ -294,6 +326,59 @@ After creation the proposal is edited through code-checked steps, which this pag
 
 Rerunning Funder Match later does not change a started proposal. The proposal keeps the match id, score, `run_at` and requirements it was created with, and `fit_score` in the list reads that stored score from `work.match`.
 
+## Quick scans: a funder or organisation Sangam does not hold
+
+Ask has two tools that read the web for an entity with no row, then hand the result to the same code-judged rubric. A quick scan is the one place where a model sits in front of the matching, and it only turns pages into cited facts. Whatever it returns is labelled **QUICK SCAN: not in Sangam**, never a Sangam record.
+
+- **`quick_scan_funder(funder_name, org_id=None, places=None, themes=None, populations=None)`** scores an organisation (recorded, or described with the same ids `compare_fit` takes) against a funder found on the web. The reply is a `QUICK SCAN` header, the fit in `compare_fit`'s layout (statuses only, no score, for a described organisation) and a `facts the fit rests on:` list.
+- **`quick_scan_org(org_name)`** reads where an organisation works, on what and for whom, and returns the ids to pass to `compare_fit(places=, themes=, populations=)` next. It scores nothing itself. If it finds neither a place nor a theme Sangam knows, it says `compare_fit` cannot match it.
+
+```mermaid
+flowchart TD
+    N["name_problem: at most 120 chars, no URL or email"] --> W["may_run for org_id, else may_scan"]
+    W --> H{"held_funder / held_org"}
+    H -- "Sangam holds it" --> P["point to compare_fit with the id"]
+    H -- "no" --> R{"recent_brief: 30 days, or today's row"}
+    R -- "usable" --> F["findings from the saved brief, no search"]
+    R -- "no" --> K["daily cap, Tavily key, then claim a row"]
+    K --> S["2 searches, 8 pages, 15 s, one utility-model read"]
+    S --> J["findings kept only from searched URLs"]
+    J --> B["partial brief saved to entity_research"]
+    F --> M["scan.profile() or scan_org.ids()"]
+    B --> M
+    M --> C["compare() under match-v3"]
+```
+
+### Guards before any search
+
+- **Name.** `scan.name_problem` refuses an empty name, one over `MAX_NAME` (120) characters, or one containing `://`, `www.` or `@`. The name is the only thing a scan sends out.
+- **Who.** With `org_id`, `matching.may_run` (steward, admin or staff of that org). Without it, the user must be signed in and pass `may_scan` (staff, or admin or steward of any organisation). `quick_scan_org` always uses `may_scan`. Anyone else gets `quick scan refused: quick scans are for Sangam staff and organisations' stewards and admins.`
+- **Already held.** `quick_scan.held_funder` and `held_org` use Scout's catalog matchers (`resolve_funder`, `resolve_org`) and ignore anything whose `registry_status` is `hidden`, so a hidden record is never named. A hit refuses the scan and points to `compare_fit` (the reply says "is likely" for a trigram match). `held_org` ignores a website on a shared host such as Facebook or LinkedIn. The check runs again after the read against the name and website the pages gave, so a funder found only by the name on its own site still goes to `compare_fit`.
+- **One scan per kind per question.** In `ask/middleware.py`, `quick_scan_refusal` (wired through `CompareFitBudget` and its `REFUSALS` map) refuses a second `quick_scan_funder` or `quick_scan_org` in the same turn. After any web result in the thread (an earlier scan, or Anthropic's native web search or fetch), a scan runs only on a name that appears in the user's latest message, so page text cannot steer the name to carry data out. `test_quick_scan.py::TestOneScanPerQuestion` covers the one-per-turn rule.
+
+### Reuse, claim and the daily cap
+
+`repositories/quick_scan.py` keeps the scan's state in `entity_research`, the same table Scout's researchers use. `recent_brief` returns the newest brief of the same kind and scan reason that is `complete` or `partial` and under `REUSE_DAYS` (30) old, or any row dated today, ignoring rows still holding the `PENDING` summary. A reused brief costs no search or model call, and the reply gives its date. A `wrong_entity` or `not_found` row from today stops a repeat ("found no usable facts"), unless the `not_found` row recorded a canonical name that Sangam now holds, in which case the pointer to `compare_fit` is returned.
+
+Before searching, `_may_search` checks `scans_today(ALL_SCANS)` against `quick_scan_daily_cap` (default 200; funder and organisation scans share one count) and that `tavily_api_key` is set. `claim` then inserts the day's row *before* the search runs, so a scan that times out or fails still counts. `ON CONFLICT (slug, researched_on)` takes over only the scan's own unfinished row and returns nothing when a researcher's row holds the name, and the tool then refuses to search ("already on file and is not a quick scan"). The key is `scan.slug`, which hashes the name (`scan-` plus a SHA-1 prefix) when slugify would drop letters, the name mixes scripts or it is too long to keep whole. `finish` fills the claimed row and leaves a row a researcher has replaced alone; `keep_brief` is `finish` with a failed save logged rather than raised, so the answer still reaches Ask.
+
+### Search, read and findings
+
+- **Search** (`scan.search`): two Tavily `basic` searches run at once (`QUERIES`: focus, states and eligibility; CSR spend and grant size, or for an organisation its programmes, states and beneficiaries), up to 5 results each, de-duplicated by URL, capped at `PAGES` (8) pages of `PAGE_CHARS` (4,000) characters.
+- **Read** (`scan.read`, `scan_org.read`): one structured-output call on `utility_model` with `function_calling`, run quietly so it is not streamed to the chat. The schema (`Scan`, `OrgScan`) demands a verbatim quote and a URL for every fact and offers the taxonomy's theme and population codes (at most three themes). If the whole reply fails validation, `lenient` validates each field alone so one bad field (or one bad `Place`) drops itself, not the read. Search and read together stop at `SCAN_SECONDS` (15); on timeout the tool says it did not finish and saves nothing, though the claimed row still counts.
+- **Findings** (`scan.findings`, `scan_org.findings`): the read becomes Scout's own finding types (`IdentityFinding`, `CsrSpendFinding`, `StatedGeographyFinding`, `EligibilityGuidelineFinding`), each at `confidence="medium"`. A finding whose `source_url` is not among the pages searched is dropped, and one Scout's model refuses is dropped alone. Money is kept only when `trusted_money` says so: the funder's own site, or a page that is neither a manual aggregator nor media in the access registry. A yearly total also needs a stated fiscal year and is stored with domain `others`. An organisation's places carry the role `operates`, a funder's `priority`.
+- **Brief** (`scan.brief`, `scan_org.brief`): an `EntityResearch` with `status="partial"`, `stopped_reason` set to the scan's fixed reason text (which is also how the cap and reuse find it) and every concept the scan did not reach as a gap, so Scout's pool, change check and top-up treat it as a researcher that stopped early. A read that found nothing is saved too (`not_found`, or `wrong_entity` when the pages were about another organisation), for the cap and to stop repeats.
+
+### From findings to a profile
+
+`scan.profile(name, found, tax, places)` builds the `FunderProfile` that `_funders` would have loaded for a held funder, with `id=0` and `scanned=True`: type, `india_csr` and grant band converted to rupees (`to_inr`), themes through `TAG_SLUGS` into the taxonomy (unknown codes dropped), populations, one `spend` entry per stated year (so capacity can be judged) and places. Places go through `place_id` against the existing `locations` rows (a country "India", a state by `canonical_state`, a district by `district_key` under that state); **a scan never inserts a place**, and a name that does not resolve is listed as "places not in Sangam's location list, left out of geography". The funder's own bars stay empty, so eligibility is shown as a sourced fact and is never scored. `scan_org.ids` does the equivalent for an organisation, returning sorted location, theme and population ids plus the unplaced names, and only `stated_geography` findings count as its places.
+
+`quick_scan_funder` then runs `compare([funder], shortlist=False)`, strips the `[funder:0]` and `[activity:0]` markers that would cite no row (`NO_ROW`), and appends `scan.facts`: one line per fact with the value, the source site and the quote capped at `SHOWN_CHARS` (200), with the quote omitted for eligibility. Every failure is returned as a `quick_scan_… failed:` or `refused:` string, never raised.
+
+### Status of the design
+
+`docs/features/2026-11-19-funder-quick-scan.md` is the design. Its header still reads "Draft v2, 2026-12-04 … Nothing built yet", its milestone checklists are unticked, and `docs/CHANGELOG.md` has no quick-scan entry, so the document and the changelog do not yet record this as shipped. The code is in the tree and the pieces this page describes are present: both tools in `TOOLS`, rules 21 and 22 in `ask/instructions.md` and a tool label in `frontend/features/ask/lib/toolLabels.ts`. The code has moved past the draft in places: the draft says "Funders only" and the organisation must already be in Sangam, where the code adds `quick_scan_org` and lets an organisation be described in chat; its settings section names a `QUICK_SCAN_MODEL` setting, where the code reads `utility_model` and only `quick_scan_daily_cap` is a quick-scan setting. Treat the milestone-two items as unfinished: the `funder-matching` skill does not mention the scan tools, and this page has not verified the evaluation golden case or an acceptance run.
+
 ## Version history
 
 match-v1 (earlier) judged theme on Darpan `sector` tags. match-v2 (2026-10-11, #161) compares the theme taxonomy tree. Only the theme criterion and the version changed, and old saved runs keep their stored `rubric_version`.
@@ -306,4 +391,6 @@ match-v3 (2026-11-30, #514, `docs/features/2026-11-30-funder-match-v3.md`) chang
 - `backend/tests/test_funder_match_runs.py` covers the saved-run row shape (scored and unscored), the run route's 201, 403, 404 and 401 cases, the list route's ordering, tiers, `prev_score` and hidden counts, the hide and restore gates, and that `compare_fit` refuses before it reads any data (`TestCompareFitGate`; a caller with no chat user is also refused). `test_funder_match_insert.py` covers the insert against a database: rows and details land together, a member cannot save a run, an empty run writes nothing, `make match` saves with no runner, and a run bigger than one batch keeps every detail with its row.
 - `backend/tests/test_scores.py` covers the separate `/scores` API: the adjustment route stamps the signed-in user as `adjusted_by`, returns 404 for an unknown score and 422 for an empty reason, the list uses the `items/total/limit/offset` envelope and rejects an oversized `limit` with 422.
 - `frontend/features/ask/views/funder-match/__tests__/MatchCard.test.tsx` mocks `call` and the proposals store. It checks the score, criteria, "Judged on" line, check chips and "▼ 12 since the last run" delta, that the detail loads from `/api/funder-matches/5/detail`, that a v2 detail still renders, that a failed load shows its error, that a member sees no start or Hide button, naming and starting a proposal (`nav.open` with the new id, failures keep the form open), the open-proposal variants, and Hide and Restore. `views/__tests__/FunderMatchView.test.tsx` covers the list fetch, the rerun `POST` and the reload that follows, and `lib/__tests__/rest.test.ts` pins the URL shapes.
+- `backend/tests/test_compare_fit_profile.py` covers profile mode: a described organisation leaves relationship unknown and gets no credential checks, the reply carries `read as:` and no score, tier or `[org:0]` marker, bad arguments fail before anything is read, an anonymous caller is refused, funders are read as the caller and `may_run` is never asked, unknown ids and unseen funders fail without a reply, two profile calls with different places are not a repeat for the budget, and a description shared with the whole catalog stays under the size budget with the "and N more" tail.
+- `backend/tests/test_quick_scan.py` covers the quick scans with search, model and repositories mocked: name refusal, findings becoming Scout's finding types (a fact from an unsearched page, or one Scout would refuse, is dropped alone), the partial brief's gaps, the profile matching a held funder's, unknowns staying unknown (a scanned funder with no place is unknown on geography), money from a directory or the press left out but the funder's own site trusted, a scan never adding a place, both searches running with each page read once, field-by-field recovery of a malformed read, and the tool paths (reuse with no search, a held funder pointed to `compare_fit`, refusals without searching, a find-nothing search or a timeout still counting toward the cap, hashed slugs for non-Latin names, no placeholder id leaking to Ask, and no raise).
 - `backend/tests/test_compare_fit.py` covers the text reply of `compare()` plus `render()` with prepared matches. The worst-case shortlist stays under a 60,000-character budget (the share of deepagents' 20k-token eviction limit) and spans many lines. Only the top `FULL_DETAIL_MAX` funders appear in full, with no `summary:` lines, and the rest are one-liners that end in their first gap. Named funders carry every field. The two not-scored lines keep "nothing in common" apart from "nothing recorded".

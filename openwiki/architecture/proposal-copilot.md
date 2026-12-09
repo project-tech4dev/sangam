@@ -94,10 +94,10 @@ sources:
     resource: repo://frontend/features/ask/views/proposals/FactList.tsx
   - id: openwiki-source-d953d84f5b5f8a6eb807001c
     resource: repo://frontend/features/ask/views/proposals/steps.ts
-generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-09T09:16:22.239Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-12-04T09:10:24.969Z
+    at: 2026-12-09T09:16:22.239Z
 ---
 
 # Proposal Copilot (Sangam Pitch)
@@ -275,7 +275,7 @@ Secondary research (the old "public research", now its own card in step 3, Make 
 - **A brief beside the facts.** In the same run, `brief.write` makes one model call with Anthropic's own server-side web search (15 uses) and fetch (5 uses, 15,000 tokens per page), kept on `readers.public.brief`. It runs outside the URL checks and `PublicGuard`, so its task never names the org. A brief that overflows the context is rewritten with search alone, and a failed brief never fails the search.
 - **Task from public data only.** `public_task` is built from the registry's public rows (places, themes, programmes, SDGs, capped at 8 each) and the sections public facts can serve. It never includes a file or the fact list, so private figures cannot reach a search. With no place on record it asks for state-level or India-wide searches.
 - **Never search for the org.** `PublicGuard` refuses a `search_public_sources` call whose query names the org on a word boundary, so a longer word containing the name is allowed.
-- **Quote must be on a page it read.** `PublicGuard` keeps the text of every `read_page` result (and of PDFs from `fetch_document` plus `read_document_pages`) in the run's `PublicRun.pages`, keyed by `page_key` (no scheme, `www.` or trailing slash), and records the hosts it could not open. `add_facts` then applies `facts.off_page` against that text.
+- **Quote must be on a page it read.** `PublicGuard` keeps the text of every `read_page` result (with link labels stripped, since a link's label is not a quote) and of PDFs from `fetch_document` plus `read_document_pages` in the run's `PublicRun.pages`, keyed by `page_key` (no scheme, `www.` or trailing slash). A `read_document_pages` call with `find` returns snippets and is not kept, so a quote from one cannot pass. It records the hosts it could not open (shown on screen), except when the failure was Sangam's own full disk. `add_facts` then applies `facts.off_page` against that text.
 - **Steering.** A research ask is recorded in `work.research_asks` (`kind` of `deeper`, `chat` or `plan`, with `focus`, `sites`, `status`). Focus items that name the org, a partner or a person are dropped (`research.focus`); sites are reduced to hosts; the run gets a Focus block and a list of what is already found, never the person's own text or files. `GET /research/angles` is for "Research deeper": once A2 and A3 are marked done (409 otherwise) the utility model reads the case, citations taken out, into up to eight angles, every `[Add: …]` gap first; the person edits them before searching. A model failure is 502.
 - **Start fresh or delete.** `DELETE /research` is refused with 409 while a search runs. `research.reset` removes the run, the asks and every public fact that no section text cites, no other fact derives from and no correction replaced, so a new search can find them again. It is applied with `via="reset"`.
 - **Prompts.** `prompts/public_supervisor.md` and `prompts/public_researcher.md` ask for the problem measured at region, state, India and global level, why this place, government schemes, SDGs and impact evidence (studies of similar work that measured change), each fact given one of the five topics, and say to add a fact only when a page it read states it and never to draft proposal text.
@@ -391,7 +391,7 @@ Backend tests cover the code-only safeguards and run without model calls:
 - `tests/test_proposals_work.py`, `test_proposals_repo_save.py`: allowed paths, atomic apply, `rev` conflicts, logging, the save lock.
 - `tests/test_proposal_agent.py`: the own-chat access rules (member 403, stranger 404), `advance_step`, context blocks, and the nine-tools-plus-`read_file` set.
 - `tests/test_proposal_facts.py`: tiers, question rules, per-origin fact checks.
-- `tests/test_proposal_readers.py`: file and funder readers carry no web or ask tool, per-file source isolation, pending and Busy logic, the two independent locks, and secondary research (supervisor with one researcher subagent, not built without a search key, task holds no file figures, `PublicGuard` org-name refusal and page keeping).
+- `tests/test_proposal_readers.py`: file and funder readers carry no web or ask tool, per-file source isolation, pending and Busy logic, the two independent locks, and secondary research (supervisor with one researcher subagent, not built without a search key, task holds no file figures, `PublicGuard` org-name refusal, whole-word matching, page keeping under a normalised key, `find` snippets not kept, and unopened hosts).
 - `tests/test_proposal_research.py`, `test_proposal_research_progress.py`, `test_proposal_brief.py`: five steps and the step gates, asks, angles, reset, researcher progress lines, the brief.
 - `tests/test_proposal_form.py`: form outline, fill refusals, limits and report.
 - `tests/test_proposal_delete.py`: a proposal takes only its own saved versions, nobody else deletes, a file storage keeps means the proposal stays.

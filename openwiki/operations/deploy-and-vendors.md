@@ -86,10 +86,10 @@ sources:
     resource: repo://frontend/package.json
   - id: openwiki-source-a0ebc66d448ae6aa5723800b
     resource: repo://frontend/vercel.json
-generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-09T09:16:22.239Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-12-04T09:10:24.969Z
+    at: 2026-12-09T09:16:22.239Z
 ---
 
 # Deploy and Vendors
@@ -260,7 +260,8 @@ Behaviour worth knowing:
 Where it is applied:
 
 - `guarded_client` is used directly by the robots.txt fetch in `ingest/reading/access.py` and the grant-calls pull's `read_page` in `ingest/calls/pull.py` (which first calls `check_url` on the canonical URL, then fetches through `guarded_client`). A hop it refuses raises `EgressRefused`, whose `REFUSED: ...` reply is returned to the caller.
-- Import's tools `read_page` and `fetch_document` are declared in `ingest/tools/research_tools.py` but are thin wrappers over `read_page_text` and `fetch_document_file` in `ingest/reading/fetch.py`; neither uses `guarded_client`. Both first call `check_url` (`ingest/reading/access.py`), which rejects non-http(s) URLs and URLs carrying credentials, runs `private_address_refusal`, and then applies the source registry and robots.txt rules (it never raises: a URL it cannot check is not read). Their own client (`fetch._client`) uses the `TRUST` context and re-runs `check_url` on every redirect hop, and a read that began on a path-scoped source may not be redirected off that source's allowed paths. A downloaded document is capped at 60 MB and archived to Storage best-effort so a fact outlives its URL.
+- Import's tools `read_page` and `fetch_document` are declared in `ingest/tools/research_tools.py` but are thin wrappers over `read_page_text` and `fetch_document_file` in `ingest/reading/fetch.py`; neither uses `guarded_client`. Both first call `check_url` (`ingest/reading/access.py`), which rejects non-http(s) URLs and URLs carrying credentials, runs `private_address_refusal`, and then applies the source registry and robots.txt rules (it never raises: a URL it cannot check is not read). Their own client (`fetch._client`) uses the `TRUST` context and re-runs `check_url` on every redirect hop, and a read that began on a path-scoped source may not be redirected off that source's allowed paths. A downloaded document is capped at 60 MB (a stalled stream gives up after 30 s between bytes) and archived to Storage best-effort so a fact outlives its URL; a read page's cleaned text is archived the same way. Files are written to `DOWNLOADS_DIR` (default `/tmp/sangam-downloads`), aside as a `.part` file and renamed into place; a full disk comes back as an "ran out of disk space" error that says not to blame the source. The funder pool worker claims nothing while `POOL_MIN_FREE_DISK_MB` (2048) is not free there, and each tick deletes downloads older than `DOWNLOADS_MAX_AGE_MIN` (60, minimum 30).
+- **Slow hosts are skipped.** `read_page_text` and `fetch_document_file` keep an in-memory tally of timeouts per host: after two in an hour the host is not requested again and the tool replies with an `ERROR` telling the agent to find the fact elsewhere. The tally is per instance and a restart forgets it. A 404/410 reply also lists the site's home-page links (cached for an hour) so the agent stops guessing paths, and a page or document whose fingerprint matches saved research for the same subject comes back as `ALREADY READ` rather than as text.
 - `search_public_sources` in `research_tools.py` fetches nothing itself: it asks Tavily, then labels each result `READABLE` or `HELD` by running `check_url` on the hits concurrently.
 - Ask Sangam has no web tool, so it has no outbound fetch path; `app/ask/tools` holds only SQL, graph and matching tools, and `app/ask/tools/web.py` no longer exists. The Tavily factory `make_web_search` lives in `ingest/tools/research_tools.py` and does no URL guarding itself.
 - Proposal secondary research (`app/proposals/brief.py`) is the exception that fetches nothing itself: one model call uses Anthropic's server-side `web_search` and `web_fetch` tools (15 searches and 5 fetches at most), which run outside `check_url`; the brief only cites and never reaches the proposal text.
