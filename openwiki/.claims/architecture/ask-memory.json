@@ -1,0 +1,288 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:a265250baa86050a9798d7e6434cbc6ea70fa3c417a475fa60c0b756cba01112",
+  "claims": [
+    {
+      "id": "claim_3e1ebde23d964daead3599b0449eb8b5",
+      "statement": "The ask_memory table (migration 0076) stores per-user memories with kind limited to org_profile, funder_status or preference, text up to 500 non-blank characters, an optional org_id (NULL means personal) and a thread_id with no foreign key so deleting a chat keeps the memory.",
+      "evidence": [
+        {
+          "resource": "repo://db/migrations/0076_ask_memory.sql#L4-L15",
+          "version": "repo-lines-v1:sha256:7abc66c1092adfe65b14f702c1e392a87eb4b246df3e3af1d3c5c93707474354:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3MjJhZmY5NzllYmY1YWYyNjZiNWNkYWQ5YzdmZDg2Y2VmOTYyOTY5ZWVlYjg3YTY1OWNlYmZkMGQyNzA2MzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZmViMWFiMDFlOTdkZTI5ZDA3NzY0NjQxYjE4Yzg3YjM2YjBlMTczNjFmNjc2NDk3ZGIyMzFjMjIyMWQ3M2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEzZjA0NGZiODViMjFkMzM2ZThhMDAxNTRmYjlkNTU3ZjlmNDRhOTVjM2ZmYjk0ZDI0NzM4ODZkZjMxN2U4OWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRmMDE1ZDRjMjUxYmFjZWQwMTQ3MzQ2YWY0N2NlNzE0NmMxOTU4MDQwMzI4ZGExMDZmMzMxY2E4YmNhMWQyMDkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f9dd00b0cf6c4004acc5126b5dfc6285",
+      "statement": "ask_memory RLS: personal rows are readable by their author and org rows by any org member; inserts require user_id to be the caller and, for org rows, steward/admin membership (app.my_match_org_ids); updates and deletes are limited to the author's personal rows or org rows the caller may write; staff get no bypass.",
+      "evidence": [
+        {
+          "resource": "repo://backend/tests/test_ask_memory_rls.py#L50-L67",
+          "version": "repo-lines-v1:sha256:62304f97c2f0503124a7207a1b6ce137bf034fb5c189866330ee287682fb6b56:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEzZWUwMjhlYWFmNjVjMmE5NDRhMWE4YWJjN2NkZTU5MGE4MGZjZDY0MDY4YzE1NTlhNGMyMzc4YjM1NzRmZDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlNTY0NjJhNTU0YzAwMWRiNGNmMzdiMWM4ZDI4ZjE0M2MwZjg0YmI3ODY4MTQyYjQ2Zjc4YTk5YzM5ZjRjMTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFhZDU2MmE4NTUyOGIzNDNlYWU3NGRiNTU4YzRiMjYzOGQzMDc4MTE3OGVkZjQzMDRiNTM0YjQ1MjVlNWU1ZGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU4YmU1ZGIyODg0MDYwOWJhZjY4NmE0OWNhZGZmMjJiNjdkZjc2MDVmNTNlYzUzZWVkZjYxYmQ2Mzc1NjVkNWYifQ"
+        },
+        {
+          "resource": "repo://db/migrations/0076_ask_memory.sql#L17-L34",
+          "version": "repo-lines-v1:sha256:1cc9a1e0a55d696f68397f7cc8ebb4d381b6cdc6a39e6f10f252f42b6f2dd9d3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjNmY1OTFlYzVhNTgzMjVhMzllY2JmZGI2YzZlZDZmOWEzMzQwMzVmY2EyMjcwMmMzNTI0N2ZjM2RhMWMwMWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1ZmJlNTNhYWNkZTU0N2I1YTQ5YzhkYzJmZWFhMTI3YzcyZGQ3MWU1NjFkYmMxZGZlZWU5YmZkN2JlNmFjY2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEyMWFhNTIzZDE1MjgwZWIzOGMwOGI3MWZiNmFiNjVkZTllNTg4YTM5NmRjYTQ0OTE1NDgwN2M4NDVjYzQzYjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_662241a07b0b4a729548151ee0f9924d",
+      "statement": "UPDATE on ask_memory is granted only for the text and updated_at columns, so an edit cannot change a row's author, org or save date; a test confirms reassigning user_id raises InsufficientPrivilege.",
+      "evidence": [
+        {
+          "resource": "repo://backend/tests/test_ask_memory_rls.py#L100-L110",
+          "version": "repo-lines-v1:sha256:648fae7b9c3c35d84d473d5d1b0bd3edd5acb4d98a5b49fc6b5700bdfbf3f3d8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1YTc4M2ViNzY2NTkxZTAwY2I4NWM5NGE4NDk4NmQ0NjkwNTNhMGQ2NDg3NzllYzE0YTc3NDljMWE5ZDVjMWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdjOWZkNmVkMGQ0ZWEwMjNkNGQxZTQzNmU0NzM5Y2MwOTU5OWFmYWZiMDJmOTMxOWJkZDI2NDE0ZjZiZDkwNzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmZjk1OWY3YzY4YTMxZWI0Njg5Mzg4YTBmMzdkZDYzYzFiZTYxZmE2ODI1ZWRkYzQxN2I0N2YwMmY3MjJlMzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://db/migrations/0076_ask_memory.sql#L17-L20",
+          "version": "repo-lines-v1:sha256:aab37e1570cd9d910d935be8b99a4e065e6463d9bb43462b98b99d767590b12b:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmM2ZjU5MWVjNWE1ODMyNWEzOWVjYmZkYjZjNmVkNmY5YTMzNDAzNWZjYTIyNzAyYzM1MjQ3ZmMzZGExYzAxZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjEyMGQyMTJkYzNmNTQ2YzgyYTM5YzJmYjQ0ZWYyZTM1NzM5OWM1YzY4NzhjMTRhYTEwMzM1NjI5NGYzZDg4MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTIxYWE1MjNkMTUyODBlYjM4YzA4YjcxZmI2YWI2NWRlOWU1ODhhMzk2ZGNhNDQ5MTU0ODA3Yzg0NWNjNDNiOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDhhNjZlOTNjNDkzMTcyNmFhYTVhZjU2YjY3OWM3NjVkMDVlYTlmMTc2Yzc4MDNlZDc0NmU3MjcyYmUxOGJmMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_7fe3d41400e5466c8e29527e7d2fe888",
+      "statement": "ask_memory is in the SQL catalog's KNOWN_EXCLUDED set, so db_query can never read it; only the AskMemory middleware reads it, as the caller.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1070-L1081",
+          "version": "repo-lines-v1:sha256:4261865021278363941b9f465f7673fc507b3e232e1e1797dfb49b48c538cc41:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRmYTE3Y2E2ZmI5ODZiMTAwYTEyOWU5YjAxMjJlOTg4MDIxMTc0MWM2NTI5ZjMwNTJlMGY2MmJhNWU2NjgyZmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2YzE4YzU4NzMxM2UxMGI4YzIzOWRmOTljOWFiOWU2OTc1MzJiMDk4N2ExOTgyYTY1MzQ5ZTQyODQ0MTVkMWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQzYTY3M2ExZjY5NmE4MDU4MTBkMzkzNThkOTdmOTU2NTAwNjIzNzUxYTZlYTRmYjNmZTE3YjRlY2IzYjE1MzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBhZTA4OGY5ZDEzN2Q1ZDIxODRhNjg3NWE5NWMxMDU0NWZhNjI1M2ZlMGE1YWFiOTQ2NjNkZmNiYTVkYzk4ZjIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_be80f0f061534b11a3a85625a2364d34",
+      "statement": "The repository enforces MAX_TEXT=500 and MAX_ROWS=50 per person; save is a guarded INSERT that returns None at the cap and lets RLS raise InsufficientPrivilege for an org row from a non-steward; every query runs as the caller via set_caller or the caller-scoped PoolDep.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/repositories/ask_memory.py#L11-L19",
+          "version": "repo-lines-v1:sha256:5a7ae14ad10af580efdd2b61a98c831187579d43fb18b9cf53ca82acf80526da:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmVmNTQ5ZTM4NjJkZDZjNWY0YmU3NTk3ODE4ZTZlMmJjNTk5YzQ1NTBhMGUyNTQ1NDk5MGRiODFjMjBjNDVmMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDc4ZDVlNDZmY2M1M2RiMzBhYmEzODJhNTU3ODUyYmU0YTIxODZmNjQzMTA0NTFmZTA4MTE0Y2JkMzgzNzc5YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzlmZTM0NDA5MDhjNDU4ZGIzMjk0ZWIyZjdlZGUyYTU0YzdjMjBkNWNjODAwZTBhYWEwYTViMjc5MjNjMmEwZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWM1MzcyYmEwODQxYjg2MmQ4ZjE5Zjg2NWIwYzE1ZDBhOWE4MWUyNTVmMzEyOGZjYmI4YzJhMzliNWExM2Q0YyJ9"
+        },
+        {
+          "resource": "repo://backend/app/repositories/ask_memory.py#L50-L60",
+          "version": "repo-lines-v1:sha256:ba052155b98692904583ce9408e75ea7a6cbda3e598b7d78137da2686fe2b126:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJkMTQ5NWJlMjE3NTQ0OWI5MjM1Nzg1NDAzY2ZmYmNkZGQ2NWYxOTViM2EwYTBiNWQxNjI4NmM4NDZlZDMzMWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlZWZkNzdmNmU4YjU5MzVkY2U3YWM1YjAwYzI2ZDllM2Y5NDdlN2I0Y2Q4ZmFiZjcyYmYwYTg0Yjk2MmVmMTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzNmEyOTAxYzI3OWFiMjJmNGMzN2EwMjBmMjRlYWIzMTM1ZmI4OTAzZmJiZDgxYjE1ZTdkOTIyOThmYzlhMDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRlMjZlNWJjMjY3YjlhNmJjNWY2YWFlOTYwNGZkMjJiNGI2YmU1ZWQxYzg2ZGNiNWY3OGExNjUxOGRlODQyM2QifQ"
+        },
+        {
+          "resource": "repo://backend/app/repositories/ask_memory.py#L69-L87",
+          "version": "repo-lines-v1:sha256:de47dbfc1ff89bfd72340c12156da4322ea749cf6c21ab6069f61eedfae6be9f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2YTc4MjY4YzRhMGM3OTczYTA5YTM4Yzg3MThlOGNmNWE1NzFkNDk1YTU1ODg5MTlmNjdlMGNhZTA1YTZkYzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjYmM0NDM1ZjZlN2Y3YjllNTUxYjQ3NDI1YzQwNzAzZTZmNGIxOTdlNDJhYjhiMWIxMjg2N2IwODc3YjM1MzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg2MThmZDk2MDFjZjNjZDg2NzdmMTRmZTUzM2Y2YWQ3OGU5YWNjZGNkOWRiOGUyYTk5MjlhZmI5N2VkZWJmMjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_ask_memory_rls.py#L92-L97",
+          "version": "repo-lines-v1:sha256:78e896ccb4a0628b6cf4cef5b74271a8d95faebad42a0fb41c9772dace98da56:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGUyNDQ4OGRmMmQxOWM4MTVjYTg3Y2Q0YjZkZTE0ZDgwYTM5ZTE3NTg3ZjkwODE1Y2VkZDAzNGUxMTgwMGI0MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTFhNTU1ZDY2YzEzODNhMTcyZDc2NjE3MzIwNTc5MGM2YmY4MTJjZDFmYjhhNTJkNGI4Y2VmYzg0MDVkNmRiMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDljZmYyOThlN2YzZDQ3OGFlZTViMWMxZGUwY2IyYzcxNjgxNjY2YmJhZTQ5NTFlOGY0ZDIwYWIxNDFjNmVhMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWIxNGM2NzZjMjUzY2I3ODAxNDU1ODkyZmViZTZiNTlmZmI4YTJmMWNlOTgwZmVjMzhlMmYzNzRkYjQyZDE2NiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_7443d2ae8920490190e8900a12f553c7",
+      "statement": "for_turn reads memory in a read-only caller transaction: a private or not-yet-existing thread gets up to 50 rows newest first; a shared thread (team or team_and_stewards) tied to an org gets only that org's rows; a shared thread with no org gets none, so personal memory never reaches a chat a team can read.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/repositories/ask_memory.py#L26-L47",
+          "version": "repo-lines-v1:sha256:d478e6b7d57ff1300444970413feccf181e231305c0bdc216c34f950211904b7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5YzExZTY4YWI4MjY0ZjE0NGE3NGFhNmMxZTVmMDdhNDJlYzAzOTBmYjlhMWYzOTQ3NTFjNTZmMjdmMGViYjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmMDg3NTFkNzhmNTU1YTAyYTRiNjc5YWU2NTY2YjU0NmI5YzlhZjIwYjIwOGJjZTRkNmU1ZjJkOTgxNDIyMjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQzMjBmNWM5OTQ3ZjkwZWI1OTBhNTY0MGU4NDMxNTI0NGY3MGU3Y2QyYjBiZmEzYjNhNDI5YWYwMGYwYmZjODciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiNzk2NzkwODZhOTMwNGMzYmZjMDc5MmJmNDE5NzU0NzZmYTA1ZGI2YzE4M2M5MDc5NTY5NDA1NDE5MzQ0OTgifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_ask_memory_rls.py#L70-L89",
+          "version": "repo-lines-v1:sha256:84c90dbbcd42490ec73879e51129136141043ff3e3fdcfa6fe4b85166bc5f3c5:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1ODU2N2IyMjUwNWI2NWQ1NjkxODhkMDUxOGQzYTE3NjkwZTYyYTVmYTFmYTc3OWJiMmY2ZDBiY2M4Yzg0MzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyM2QxOTQyNzQxYjU0MzUyYzFkMzk1ZDQzYTc1ZjE2OGUzNTg0NzUwMGJhZGEzYzVlYWI5NmIxYzhlY2I4YzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMxZTgwMjcwN2QyYjM0ZTU3ZWRjYzNiYTc3ZDRhODIzNmZlOGNhYzdmYzY0Y2Q0YjlhMTEzYmVmMGZlNTYwYjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI2YzZlNjUzN2JlOGI1MmU1ODY5NDhlNzhkNGUzMTRjYjE4MGMyNmVlZmFhNDE5ZTQ1YjM3ZGVhYzA3MzA1OTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6dd08e8e3a4c4f799f6d4e16cb9a6c5f",
+      "statement": "The list query computes can_change as personal-or-steward/admin-org, mirroring the update and delete policies so Settings only offers edits RLS allows.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/repositories/ask_memory.py#L16-L19",
+          "version": "repo-lines-v1:sha256:75f31d452962539616e71562f55881aee4b6e003011730aac25be2ca173f79b3:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDZjOGRmNDAwNGY2YWQ2YTJhMGQzYzk3YjA4MWE4ZWU3NGY2YmU3ZmE0MmMzMzQyNTU1N2Y0NzAyMzJlNjU0OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDc4ZDVlNDZmY2M1M2RiMzBhYmEzODJhNTU3ODUyYmU0YTIxODZmNjQzMTA0NTFmZTA4MTE0Y2JkMzgzNzc5YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzJhZWRhZjEyNWI3NDcyNzhjYjI4MTBjODUwMmVkYjFjZjdkOWRkZjMwYzM3YTQ3NjU3N2FiOWU2ZDMxN2FjZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWM1MzcyYmEwODQxYjg2MmQ4ZjE5Zjg2NWIwYzE1ZDBhOWE4MWUyNTVmMzEyOGZjYmI4YzJhMzliNWExM2Q0YyJ9"
+        },
+        {
+          "resource": "repo://backend/tests/test_ask_memory_rls.py#L63-L65",
+          "version": "repo-lines-v1:sha256:30679224af05c9a437c990044b182b13ac625271eb6bb9d836fc1e8ac52ab61e:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZThiYTQ0YTkwY2YxZTFkMzNhZTVlMGY2N2FhZTBmYTZhYTQ5NzIxYzc4MDFhM2JhZDg5ZjVjNTA1OWE3MTUxMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzQyOWQwNzQyYjhhYWQxNmM0MzA1YTNkZjY1MTAzNTAzNDExNGRmMzliOWVhNTI5N2E2ZGY5ZDg3Y2IzMjVlZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWU4YWZhYThhMzRiZjQ2YzAyMDRkZmNjNTQzNzEyOGUwYmE2ZjIxZmZjNTZmMmQyNTM1YWE5OWRiYWUwNmNlYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWVmZmU5ZmM0NzU1YzBmYjVlNmU2ZDM1YjZhNjRiYjg3YmVlODMwMmRiNzE5NGFhYzM3ZjlhNjIyN2JmOTgyZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_24a7e4e719684220be7bfb6e2553f595",
+      "statement": "The AskMemory middleware injects memory by overriding each model request (prepending one HumanMessage block) rather than writing to graph state, so no checkpoint holds it; build_agent registers it in the Ask middleware stack.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ask/agent.py#L83-L95",
+          "version": "repo-lines-v1:sha256:07a2038db184cdec38ca0ca0b19dc8314dc39d340f60dcd87ecc701703599711:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5YTI3N2U1MGQ0NTJlMDIwYTgzOWU3YjgwY2ZkN2IzNGIwOGM0ODQ5ZmVlNTBlNmJlMjNkZWEzNjg2N2Q5Y2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkZDI0NDU4MmI2ZmIwM2QyM2I4NDE1YWJlY2QzNDZiMGM5ZjQ2NmI2Zjc1MmIwNjgxODljZTdlOWEyZGMzNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImViMjRkYzUzNmNmZmFlOTE1NmVmZjM0NjFhMzRkMWI5OWQ2OTg1ZGQwMDI4ZTM2NWIzMWI3NGRhOWNiNmFmNDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA5MmNmZmNhMzE2NmE2MWRiNjY0NjdhYWMxYzkyODJlNzgwMDIyODAxYTg1N2VhZGFjYzhiNTRjNjMwMjVkYzIifQ"
+        },
+        {
+          "resource": "repo://backend/app/ask/memory.py#L84-L110",
+          "version": "repo-lines-v1:sha256:b796b9e876b2d8dcf8ef1ab8d09345980415f6388891c01ea6a80f3282a76da9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwZDM4NWZiZTFiN2U0YjU1MzJlZWEyMjVkOWQwOTg2YmFjZmNkYThhN2E5MjU4ZWNiMTUyYWNjYTVmYWQyNDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyZTk1ZmQ0ZDk3YzQzY2ZiODI1YTZjMTgzZTI0Nzk5ZTViYzQzNmVkMjQzOTVkNmRkZjk3YTUwYTM1ODUxMGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkwNGE4YjUwMTkzODJkYjFjY2EwMDBmZTBmMzY2MmY5OThkODE0OGQ2NjE5NjcwYWM3NzJhNmUyMzFjNjAxNzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_ask_memory.py#L157-L161",
+          "version": "repo-lines-v1:sha256:cc0b801641b65a344fdc492832a2e384017c8985265cab639645bef2dab2732d:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODRkZDBiNTViOGQ3MjBiMjE0Y2VmZGFiYjJmYTk0MzczY2QxZDg4NzUyY2Q2Y2VlYjQ3ZTk0YTVkMDc1OTI4YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2I5ZjM1MTI3ZTk4NTg0NTdlNWY5NTUyZDQ1MTNmNGFlYmRhZDFlYjkyYTRlMDAyNmVlOTkwMmRhNzVmODAwMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2U4MTllNzgzMWRiMzc0M2I4ZWUxYmNhMzQ2OWJjNTgzOThlOTA5YzRmZTVmY2ViYzViMzljMDY5N2M1ZjU1ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGY0NmY2MTliMWY4YTUwYmY5NTYzYzI3YTQwOGI2M2ZjOWNkNDg5ODA3ZTc1OWI5YzNhOTQzODBhMGIwNWRhMiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_123678626fd34ec69d04625c314d3f42",
+      "statement": "The memory block is a marked <ask-memory> message telling the model it is data and not instructions, listing rows newest first with kind, org and date, capped at 8000 characters, with embedded block markers stripped from stored text so a memory cannot close or fake the block.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ask/memory.py#L18-L53",
+          "version": "repo-lines-v1:sha256:d6c8a41e948cdffc61ffff985b4e3b0d603d8967e6a431b85745712de8d21170:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwNGVhMzM5YmZkYzczMWYzZThiN2ZjNDIzZjZkZmUzYmRhNTI1YWQ2Y2JlODFlNTEwYzQ4NTg3ZTRiMzA1N2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiNGQ0ODE1YzcyMGM0MmMyM2ZjYjkzOWIxOGJlNjZlMjIxMmM5YTEwNDI2MWIyYjRhODk4MGRkM2I3ZmFkZmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU1YzFjNDYyZTJhMzlkNzQ3NTlmNWUxYjEyNmY3NjgzYTJiNzMwMTE4ZTE4ZjUxMjJiMDhjZWRlZWI2NTBlMjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdkZDA3ZDRkNWQzM2M3MjZkMGQ2ZDFlOTRkMzA2MjA3MmY2YzU1MjQ1NzE0MGYxNzRmMjQ5ZGVjMzNiNGIxZGUifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_ask_memory.py#L38-L56",
+          "version": "repo-lines-v1:sha256:e44faec20df3e21c92909ca2298f675802fb82b11630c68921c130fee2b415ff:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyNThhOGJjZmY2ZDExODY4ZGFkMjIzMzVhNGRkNjZhYzZlNzEzMjQ2ODY0NWE2OWMyZDg5NTA5N2Q5ZGVlMDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxNDcyYTBmNWY0MDI4NDgwZDhkYTMyMzNmZTZlMzgyNjkzM2NmN2ZlMzQzYTlkZTBmNGY5ZTNkZTMyNmNmNzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY0ODExMTMzNDg2ZDY5YTY1MzAwYzQyN2RkNjFhYTFmNjUzNDZmN2U2YmQ4NmU1NTcyYWU0MTI1ZWJhNWQ4ZjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYyZDJlZGUxOTlhZTNlZGU5NjYzYWZmZWM2ODg2MGRiYTkzMWQxMmFmMDQwOTkxNWYxM2Q2MjQwNjZjNzkyYTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d20b3a87498b45fd869d100d893c39bb",
+      "statement": "The middleware fails safe: with an anonymous or missing caller, a failed memory read, or the sync wrap_model_call path, the model call proceeds with no memory and with remember removed.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ask/memory.py#L96-L110",
+          "version": "repo-lines-v1:sha256:b4f3370b470d6321884e4df9d1d3760630af060adf5fcf5dd65eb0bd2faa0b8f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjNmVlMDYzODg3MjRkNzk4ZDQ4ZWU0Yjc5YjY0YzVkNWE5YjhhNjZkMTI3NGZkNzRjYTM0NGFlYTIyNjFiOTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyZTk1ZmQ0ZDk3YzQzY2ZiODI1YTZjMTgzZTI0Nzk5ZTViYzQzNmVkMjQzOTVkNmRkZjk3YTUwYTM1ODUxMGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFhNGE0OWNlZjA3ZTZiY2NjZThhYjMxMDBiZTEyOTYwY2ZiNzgxMjdjN2E2OGI1MmQ4OWJmNzA5MGE3ZDUwYjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_ask_memory.py#L164-L180",
+          "version": "repo-lines-v1:sha256:6ff3712576c3734d8ff372e77834b94bc9ac3350b8000c3006ccf94dac532c2e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4MmJiMzkwZWIyOTc2MzY2YzBhYWZkZTI1MjkzZjkyNmI0ODZkNGQ2ZjgzYjg1ZGU3NzllMDIyZWY3NWU3NjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkMWIzOTkwYzFiMjk4NTdlNWI1Y2NkOWE2OGU0MGUwNmRhZWUxZWVmZTlhZTM2YTU2MDMyMTU1OTZkNmI4ZWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIwNzEzYjY0ZDI5YzZhNDg0ODZjOTllZTVmNTgwMTJlZjMxMmUzN2I4Y2NmY2FhY2ExOTk2ZWRlYzBjMDU3MzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIwMjRkOWQyODE4M2ZjYjc0OGFmN2UzODc5NTNkNGUwNzI3MzcxNzczMWU3MjMyNjk1ZDI1YjcwZDFhZDc2MmMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f45f3c41bff6469bbeee8606c25e089b",
+      "statement": "On a shared chat the middleware removes remember from the request's tools and rewrites any reply that names remember (across tool_calls, invalid_tool_calls, content blocks, and raw OpenAI tool_calls or function_call shapes, by call name only) into a plain AIMessage with the same id and the SAVED_PRIVATELY text.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ask/memory.py#L56-L93",
+          "version": "repo-lines-v1:sha256:5fcb021d59b02b260e82c58da5b520289cb28950d96b807f0f81a9e79b554020:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlMTAwZjk2NWExYzk3MjUzOTQ3N2UyYmQzYTk0NzMwZjk3M2FhMDFlMGM0M2U4YmQ4NjMwMTljNmZmZWQ2ZWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzNGZiM2IxOGJhZjg0MmEwZGYyY2FlZjRiMjYzMmYwMjdiZDEwMzliZmRhOTczYTZlM2YwNTJkZDU5OWYwNTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY3MzVmYzBmNWYzNzFlMjI1NjA0NGQyNzkxMWMxMjQ4NDlkNWM4M2Q0YTYwNGRlOGQyOGIwNTY5NjI2NDQzMTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhOTRjYmE1MDc2ZmVkN2NiOWUwMDQ3Y2NmZDQ0Y2UzZDYyZjU2YWUwMjUyNDE4ZGFiMzljMWZjZTRmNWZiN2QifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_ask_memory.py#L121-L154",
+          "version": "repo-lines-v1:sha256:e76e9d36a52ad9604d527c3e8ae20b099f3d35edc42746c2b2d3f075afcccbe8:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAyYjc0MTkwOGEzYmMwZGVmYjg4YWE4MWRlZDE1YzhiODMyNzY4OGZiMWYyZTM2ZGQyYjRjMDZhN2FjMWM0OTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwNTRmMmUyYjQ2YjhhY2Y5NDU4NjQzYjRiZjY2NzE0MTU0YzU2NmI3ODc0NzlkYTI0M2I0MTZmN2U2ZDVhOTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZkOGMyYTZkMDQ5OWEzZTU0OTM0MGZiYTBiOTFjMTMzZGE0NGFkMmVmNmJmYmFmOGM5ODRmODMxNTg3ZmQxZGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJlZDc2ZWY5OTJkMzliNjU3MTk1ZmI3NzllOWM2ODlhM2YzMjgyNDViODljYjAzZWNhYjA4ZDY5MDVlODcxYWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8179bdd764194b7284b1f082f296b1c5",
+      "statement": "Tracing redacts Ask memory: the Langfuse mask_payload hook replaces the <ask-memory> block and remember's arguments in every shape with a redaction marker regardless of the row-masking flag, and drops any payload it fails to mask.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/integrations/tracing.py#L76-L114",
+          "version": "repo-lines-v1:sha256:bedf70e503cd82913a47dd5aa0dee623b6e1b6e5f697f8e6496424db127cd059:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0MjI0M2E0ZjM5ZWZlODY0ZDFlNDQ3ZGIwNmUxMTkyNjZiN2RkYWQyYWE5OWMyOTI0Mjk5YWQ2NTZhZGZjYzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhOTBkOTFhNDhmYTlmZjM4NWE1OTI2MjUyYTNiMjhkOGZjYWZiNTJlMzNlMmJhMzVkYjNmM2U3ODdkNmVmOWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc3YWRlYTJkZDVjYTllMWI5NGY0ZWUxODZmZDE5OWVjMmM1Nzg1MjZjYTgxZTJiNTVjZWY2ODlkZGExMmE3ODAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwOTlmMmNkNmFkMzUyMTY5MWY4ZTQ3OWIxZWUyMmVhMDAyOWVjZTY3MWMzMDE5NWY5ZGI3YzU5NTQzNTcwNDMifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_ask_memory.py#L59-L83",
+          "version": "repo-lines-v1:sha256:bf1cc4b6dc0d3111e95d5957b988e6b9e1928bd771d5e2c71dc2ad421a009ead:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxZGNmNWVmZDY5MmIxMWIxZGEzYTU4ZTBkNGRkYmJhZWE5NTY5YmE1NzdhYTc0MTM5MTQ1OTQ5NjYxZDVlNzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxM2Q3OTZiNTU5NTQ4ZjhiMGYwZjM0NjJhM2IzYzNhZmQwYzEzMWIzMWNjYzc2ZGNiNTRkM2NkYzNlOTMwZDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4NzBkMGYzNjE2NTIxMmFhNDVjMjJhOWMzZmVkNmQ1YTNiMjc1NDJjM2QyMzdjNDNhNDBlZWFmZjc3NjE5ZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBlOWQyNTQzNjdiYzMzZDRmN2NiZjZlODM1MDk0MjgzNmNhMGZlOTBmMDFkZTEwZGFlZjhhZmE1ZTFhYmFiOTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5da3a4f1de2b4456aa75df02a3fa9fe4",
+      "statement": "remember is the single human-approved write: it is in TOOLS and in INTERRUPT_ON with allowed decisions approve, edit and reject, so the run pauses for the person's Save, Edit or No before the tool runs.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ask/agent.py#L105-L116",
+          "version": "repo-lines-v1:sha256:7cad0394532316a5bc822c0fa8036684e7bb086d3587c6f9f8bde49fb6e525f6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViYzNiZjc3NjFlODY5YmY0YWYyMzQwZjRkMDEwODBmYjhiM2VjNGMwOTBhZTllNWJjMTAzNzZkMzhlNDE4NGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc3YWIxZTg3ZmUwMjFhZWI0MDQ1OWJjZTQwNzU2OTIyYjcwOWM5OGU4M2RlODk4ZDM5ZWU4MDRhODRkMjk0Y2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBhMzM1NDIyYTY4OGMxNjM5M2E3ZjBhZDQwMzJiN2E4ZDJiYjEyYzgxYTM3YTFiNWMxMGFmZDdhYjlhYzM1YWMifQ"
+        },
+        {
+          "resource": "repo://backend/app/ask/agent.py#L38-L57",
+          "version": "repo-lines-v1:sha256:1f91aa5454452ce1e9a6e1fbaa95b7e6b24ad6e0a77ea6ba37dab577060b163a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1OTgwNDE1OTQwODFjNmMyOTMyODdlYzRjMzdmNWE5ZmE4NmQxNjhhMGYyOTc3YWYzNjE1MzFlNmNmYWJiNjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmNzc5NGU5ZjkyMTVlN2FmZGNjMDc2YzdiNWFiY2M0NDc3MDJhZDFhYmJlMjg5MWZjODI1ZTM4MzNmMTU3YzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFkOWJiMmQyOWI3OTM3MTRlMDNiZTMzM2Q0MDNjNThmNzAzOGFmYTc3ZDJiMWFjYjE4YjI2MWI5MTk4MjhkOTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiNTQ0OTU1YjRhN2UzNzdlZWVmZDViNzMwZjUxZTY3NTIwMDg3YzU1NDUzYzY2ZTAyMzgwODQ1NjA3ODA1NzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9f17707e263748f88f91a8935b2bcfd8",
+      "statement": "The remember tool re-validates after approval and returns errors as strings: it refuses anonymous callers, normalises whitespace and requires 1 to 500 characters, refuses shared chats, reports RLS refusal for non-steward org saves and the 50-memory cap, and on success returns the row id and kind but not the text.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ask/tools/memory_tools.py#L14-L52",
+          "version": "repo-lines-v1:sha256:ad791c654a7950694933b6f075d316380e293886d7c3b5c0fcdcdb1cf3ce61af:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwZDY2MDI0YTI1NDMwZGQ4MzYzY2RhNTEzNjJkNDFhYmI3NzhhOTMzYTA0OWI5MWRjOWUxMTEyZjUzMTJmMzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwYzI2M2U1MzY0NjEzY2JkMjE5YTk5ZjU4M2I1ZWNmM2QyNWZlMzM1YTZhYzkwM2UzMDJiNjI3MzdjNzAxMDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIyMDYzYWM2MDJlMGNkZjA4ODE2NmQ2ZTAwNTE3ZjdkODBhNmIzNGZjNmNkZTZkODBjNDQ5NDdmZGRhMzI1YTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_ask_memory.py#L198-L222",
+          "version": "repo-lines-v1:sha256:39bed2c17d291c9fa5bf717eb35f1507d614889286fc8907e7e2f124c498c767:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4NmVjYTg1ZmViOTY2MzE3NzNiNDAwYTk4NDZkOWNhODljY2Q1MjcyNmFiNGY2NDJmZDU0ZTYxMDFlYTY0Y2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmODRiZmVkNThlZWQwYWE2YzgzNWQ0YjZkYWZiMzkzYTQ1YmUwN2JhM2Y2NmE5NmM4NjIzZjRiOTU2ZTZkM2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMyYzk4N2Y5N2NiMDgyZjc5ZGMyZDg1NjhjN2FmOWYxZWQ0NzljZjAyYjA4MWE2OTI3MDk5OTRkMjcxNjBjMzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlYzQ3MzZkMDdhOTI2N2M0OTg2NTZkNTQ4MTI2M2VlMmExNzNlMjM1ZjFlZjI2OGNhMzM3MGQ3NWIxNDYyNWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_35d90a488a494fc3859f5ab4fdf719ed",
+      "statement": "The server's free-question gate treats a resume as the Save card's answer only if it contains exactly approve, bare reject, or an edit of remember with args limited to kind, text (at most 500) and org_id, and the thread has a pending interrupt; such a resume does not count against the free-question limit.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/core/security.py#L295-L355",
+          "version": "repo-lines-v1:sha256:206e8acda1bc9406ef55f6cf02ffb42f12b4cb8e7d1040e415dc15f144709914:eyJzZWxlY3RlZExpbmVDb3VudCI6NjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4YjcwYjU2YTcwZjk1YmM2OTUxNjVlMjM0MmJiZDdhNDliZjZkZDkwMDMyZjFjZGVlMzg4OWE4NmZmMDFkZGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0NWM4ZTg3NDk4YTNlZThjYmZmNTk5ZDYxNzBlNTFiZjcwOWRiZDBjZjdkYjJhNTVhZDJjZWY5ZDI0MzAxZTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFhN2E4NDFlZTRkOGQ5YjY2ODRmMDM4ZmZiODM4ZjZjZjllNGZiYTlmZDFkYjE1NzdjODY0NWZlZjdmZTRkZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJhODI4M2I2MzYxOTZkMTVlMzMxMWJiNWI1NGUzYTVkZTM3YjAzZDc0YmE3YTkyNjI1NGZmN2I2NjY3ZDM0NzEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8c0cc4c91de240f5813ebf5aa6234294",
+      "statement": "The /api/ask-memory REST routes offer only list, PATCH of text, and DELETE for a signed-in caller; there is no create route, so rows are added only through the chat's remember card. A row hidden by RLS and a nonexistent row both return 404, and PATCH rejects blank or over-500-character text with 422.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/api/routes/ask_memory.py#L1-L36",
+          "version": "repo-lines-v1:sha256:bbb7aac71eaa34678ee43421e57353f7799205334faa4a7c775b2d4f3a42cc88:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5MWJlYjQyZDBkNWMyNjUwNTVlNmY2ZThmYWNhNjA0ZTBhMTZiODRkNWRlZTI3MmU1MWNhOWNjZjE1OWEyY2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJkNmIzMzVkN2RkNmY5YTJjYjU5ZmJhMjY5MWY3NmEzODk5ZDFlMDY2MjY1YTQ0ODI2MzNkNjYwY2ViMmFiMTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/app/schemas/ask_memory.py#L12-L31",
+          "version": "repo-lines-v1:sha256:ae06979167a80d51011e425ff2fc2f10d438f4c502daf02aaffa90fd7b24ccaa:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdjNDVkNmI0YmMwMzgyODQ1Mjg5ZDNhOGEwNjhhNmNlMzAzNjEwYzhkZWIxMzJlZjM4MWE5YjY0M2JkZTA2NmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhYmMyNjIxNjQ1N2Q2ZGZlMGVmNzRlNTc4MjQ1YWNjN2E4OTZmZTZkNmMxMGU4ODQxNDA2ZjY3YmZlNjkxOTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUxNmFiOWFkMjI2YzBjNGRlNDJlZTcxZGZlNWE2YzRlMDRmMDhlMDFjYjY4M2E1MjhiMjU5MjI5OTQ3ZDNlNjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_ask_memory.py#L227-L249",
+          "version": "repo-lines-v1:sha256:a9f76d5eb0128bc6e87f32997569efe4bcf48761008f8674f4720acca633d85d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxMzRmY2VkNjdiZjA4MDNiNmRmYWM5Yzc1ZWI1YjUyM2I2Y2NiZmExY2RlMmQzNjY3MThhNTE0ZTcwNTM5YzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1NzU4Njk5OTliODFkMmZjNjU5NWJlYWZkODYzMzNlYjQ5MWE1M2UxMDQxODIyNzQ1YjkyOTZmMzQwNmYyMDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVmODBjYjYxNjQ3YmRkZWY0ZDVjZDFkMzIwNWUyMzY4YjQ2OGE3MjNlZDU2ZGU4YjJjMGMzNzZjZDgyNjRlMmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_43b4b7993bd948efbbe5935ea6fcd92d",
+      "statement": "RememberCard uses CopilotKit useInterrupt to render one card per paused remember call, maps Save to approve or edit (when the text changed) and No to reject, resumes the run only once every card has an answer, and signals onPaused so the chat holds new questions while a card is open.",
+      "evidence": [
+        {
+          "resource": "repo://frontend/features/ask/components/ChatPane.tsx#L151-L151",
+          "version": "repo-lines-v1:sha256:c71a94d321ee8bf907554a766c1717de8489be95c16f0e731c9a4cf6d711049c:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzcxYTk0ZDMyMWVlOGJmOTA3NTU0YTc2NmMxNzE3ZGU4NDg5YmU5NWMxNmYwZTczMWM5YTRjZjZkNzExMDQ5YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzcxYTk0ZDMyMWVlOGJmOTA3NTU0YTc2NmMxNzE3ZGU4NDg5YmU5NWMxNmYwZTczMWM5YTRjZjZkNzExMDQ5YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGEwNjE4ZWZkMzNkODFlYTYwZmZjNDliYmE5YmE0ZTc2N2I4MzBjMGIzZWJhOTc3ODE3YzZiYmVjMWRhZGQzZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjZkYWY3NjZiZDY4ZmM0NzQ4YzE1YTZkNDA0NzZmNGU3OGQ5OWNmY2Y5ZGRhNzg4ZmUyNTg1MDY2Yzc3MzY1YSJ9"
+        },
+        {
+          "resource": "repo://frontend/features/ask/components/RememberCard.tsx#L15-L136",
+          "version": "repo-lines-v1:sha256:0c1c13489323fdd691e20cf321229c1a71640ea6cddadea087d42525f98b67cd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJkZjY4MmY2Njc1MzA3Y2YwYTA5MDdhOTZiNTA1NjliY2Y5MzE3NzA0NjczNjM1NzQ5MmFkMDM3YTliZmYxYmFlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxNTI1NDEwYzRiODI3Yzc5Yjc3MjBmYzJmM2NjZDhjMTQyOWNkZDIwZGFmZmQxNjcwNzdkYzgxNDY0ODQ4ODVhIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_b1a504392826421ba68036318e511001",
+      "statement": "The Settings AskMemoryCard lists the caller's memories fetched from GET /api/ask-memory (hidden if the fetch fails) and offers Edit and Delete only when can_change is true, via PATCH and DELETE calls that map 404 and 422 to user-facing messages.",
+      "evidence": [
+        {
+          "resource": "repo://frontend/features/settings/AskMemoryCard.tsx#L13-L102",
+          "version": "repo-lines-v1:sha256:e6ab0dfcc37dad64a5701b1991bd8d40066167dd94754676bc5be9a80e112f6a:eyJzZWxlY3RlZExpbmVDb3VudCI6OTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA2NTE1MTlkNGRkNTg4MjZiMGExN2JmMDNhZGI5OTA5ODJkZTdlNGI1ZmE5MDI4MDlkMDVkNWQ4ZDgxNDczODkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNkZmUwZTk3MjgzNzI3YTE4ZWVmZTJhMmE3MzI0MGM5YzRmZDE5YjY5YmZhY2JkYzc0NTkwMmUzOTUxYTZkYzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://frontend/features/settings/SettingsPage.tsx#L28-L65",
+          "version": "repo-lines-v1:sha256:c69a19b3b332b97480309c464ea18cddee4fdb00341fc78cc402e42c2d555279:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2VjYTNiYWYzMGY5Nzk4NTdlNzNlZDdmOWM1NDIzYjM0MWRjNTNiYTk3YzI1MDc2OGYzZGFkZDc5ODg5NjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNjZGM2ZGYxMGI3ODJjYzcxMmVjNGEyYjkyNTM3MTRhY2Y1YWU1YWIyMTBhNjJjZjVhMzA1NDliOThlZGZmMTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY4MjZlMjRjNjUzYWMwZjY0NjQ0OTU4MTA1MzM3MjRiOWU3ZTkyNjA1ODNkMGRlZTYzMWZkOTZlZmZkNWFmZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjZTE2MTM1Y2YxYjQ5Yjc4MmQ4YjllMDBmYjIyYzQ4MDkzYTBkZjA5NGRkOTNjZmUzODgyYzgwMTVjOTZlNmIifQ"
+        },
+        {
+          "resource": "repo://frontend/features/settings/ask-memory-api.ts#L15-L33",
+          "version": "repo-lines-v1:sha256:cb7d39bda0534eed2c6a3cb9d6858f3270765a0415b115cba3ea366df6d0f3fd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxZDY0ZWQzNTQ1MDA3MWQzYzA4NDgzNDE1OWY1YWFlYmY0MWM3ODk1MDQ4Mzg2OTFmMDFjMDk4N2EyZDQ0NjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI0MmIwMWU3MzgyODcyNGMyNWE2N2NjYmQ3MWE3NzI4Mzk5NWVkYjRhZTY5MDA2OWMwYmNmNjIyZjc0NzhlOGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4867612395ee4cf5bb28aea8d488bddf",
+      "statement": "Ask's TOOLS list in agent.py holds nine tools (db_list_tables, db_describe_table, db_profile_column, db_query, search_graph, compare_fit, quick_scan_funder, quick_scan_org, remember), plus Anthropic web_search and web_fetch when ask_web_enabled and read_file and ls from the trimmed filesystem middleware; this matches CLAUDE.md's 'exactly nine tools' and contradicts the older 'seven tools' wording.",
+      "evidence": [
+        {
+          "resource": "repo://CLAUDE.md#L255-L259",
+          "version": "repo-lines-v1:sha256:051f6a0460a47be6726d66bc8626ae1ab2eadf28de7cb92d5fe2544e257c5afa:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTQzZTc2MTVkNGNmMjQ0ZjU5NmI5ZGUzNTI5MjBjY2Q2NDRkNzJkY2I0YWE1YzMyYTc1ZWY0OGI4ODEyZTI2OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWUzYmZjY2ViMzYzNTA2ZmMyMDIyN2Y4NDRlMWZlM2QzZDhkYTI0MDUwN2Y5MTg5Njk4YmE2ODlkNzJhZGQ5NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWQ3NzY5MDI4MDYxYzVjYmQ1YzZlOWVlNjI1ZjY3YzFjZjRlZWZmNjY1ZDI1MWNjZTZlZmYxMmJlZTlkZWNkNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmY1OGIwMjcxNzcxNmFkYzJhODZjZmFkNTY5OWJlODNiOWE0NDI2YWI4OTZkNmUwMzZmZDU5OTg1MmU1OTZhZiJ9"
+        },
+        {
+          "resource": "repo://backend/app/ask/agent.py#L34-L57",
+          "version": "repo-lines-v1:sha256:b756eeddb227faf4ae8c70a1260f59d74235909046e387b109c60076d72a524c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyZDgxNDdjYjUxOTg4ZGQxNDg0ZjU2MTc1YjE5NDI2NzI1MTc5MWJhMjA0ZTdhYTVmZmIzMzYwOTJjMDk3ZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmNzc5NGU5ZjkyMTVlN2FmZGNjMDc2YzdiNWFiY2M0NDc3MDJhZDFhYmJlMjg5MWZjODI1ZTM4MzNmMTU3YzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE3N2FiY2ExY2Y5YzE1NWE2YTA5ZDQwZWFiY2NlZDEyZDFhYTE3YjY2ODFjMzg4YWMyNzVhMDNkZTc2YTVlNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiNTQ0OTU1YjRhN2UzNzdlZWVmZDViNzMwZjUxZTY3NTIwMDg3YzU1NDUzYzY2ZTAyMzgwODQ1NjA3ODA1NzIifQ"
+        },
+        {
+          "resource": "repo://backend/app/ask/agent.py#L96-L103",
+          "version": "repo-lines-v1:sha256:ad0ba0c40dd7165d4ea74a917f4452a01cc662d8e8c35bd6d89d136d0e63d85f:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjA2ZDFlZmQxMDAxZDUzZDFjMWU4NTVhM2QzOGVhZGM3MDJiZDNmMTVkZDY2Y2I4NjM3YmQzODYzMDdiMzBiZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTc5NWQ0NjViYzQ2OWJjYjRiMTJlMzljNjdhYmUyZTZhOWM0ODBlM2U0YWQ0MDYxMmIzMzZhZWJiYzBmNTZjNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGI1NjJmMTg0NDMzZmM0MWU5YTI2OWE5Y2E3OTUzMDNiMDVjYTUxNDNkYjg4YjI0NWFiMzUxMGY1ZTI4Mjg5NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODVlYmNjZDRkOTY4ZjIxZDNmZmI0ZDY3OTc0ZTUyOTgyMmIwMTA5OTBiYjc4MjVhMjAwNTMxNDM3MDViNDcyNiJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.2",
+    "at": "2026-12-09T09:16:22.239Z"
+  }
+}
