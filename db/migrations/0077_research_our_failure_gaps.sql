@@ -1,5 +1,6 @@
 -- A saved gap that blamed a staff file nobody chose loses that clause, and a pool row whose newest research hit a
--- full disk goes back to pending. Apply after the backend that stops carrying such gaps has deployed.
+-- full disk goes back to pending, flagged to fill its stub. Apply after the backend that stops carrying such gaps
+-- has deployed.
 
 UPDATE entity_research r
    SET gaps = (
@@ -29,5 +30,19 @@ UPDATE funder_pool p SET ingest_status = 'pending', last_error = NULL, attempts 
          FROM (SELECT gaps FROM entity_research r
                 WHERE r.slug = p.research_slug AND r.status <> 'wrong_entity'
                 ORDER BY r.researched_on DESC, r.researched_at DESC LIMIT 1) newest,
+              jsonb_array_elements(CASE WHEN jsonb_typeof(newest.gaps) = 'array' THEN newest.gaps ELSE '[]' END) g
+        WHERE g->>'detail' ~* 'disk space|no space left|enospc');
+
+-- A pending row whose funder is already a placeholder is skipped unless it fills a stub (job.fills_stub), so the
+-- disk-gap rows are flagged; rows from before research_slug match their research by name.
+UPDATE funder_pool p SET signals = p.signals || '{"research_existing": true}', updated_at = now()
+ WHERE p.ingest_status = 'pending'
+   AND NOT coalesce((p.signals->>'research_existing')::boolean, false)
+   AND EXISTS (
+       SELECT 1
+         FROM (SELECT DISTINCT ON (r.slug) r.slug, r.entity_name, r.gaps FROM entity_research r
+                WHERE r.status <> 'wrong_entity' AND (r.slug = p.research_slug
+                      OR (p.research_slug IS NULL AND lower(r.entity_name) = lower(p.name)))
+                ORDER BY r.slug, r.researched_on DESC, r.researched_at DESC) newest,
               jsonb_array_elements(CASE WHEN jsonb_typeof(newest.gaps) = 'array' THEN newest.gaps ELSE '[]' END) g
         WHERE g->>'detail' ~* 'disk space|no space left|enospc');

@@ -28,6 +28,8 @@ nor cleared. In the last 10 days of research, about 590 gaps name the disk and a
   pending, `last_error` NULL, one attempt refunded. Production has 31 such rows. The other 251 disk-gap funders are
   pool rows already back at pending (from the 3 Dec run, before `research_slug` existed); the code fix must deploy
   before the worker restarts, or their top-ups carry the disk gaps again. The worker stays stopped until asked.
+- Flag all of these pending rows `signals.research_existing` (the 251 matched to their research by name): a row whose
+  funder is already a placeholder is otherwise skipped by `job.fills_stub`. The worker still checks the placeholder.
 
 **Not doing.** Tool errors (about 30 gaps; too varied to match safely), source-read clearing (approach 2).
 
