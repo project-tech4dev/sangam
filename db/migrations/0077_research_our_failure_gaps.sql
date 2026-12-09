@@ -1,20 +1,20 @@
--- #593: a saved gap that blamed a staff file nobody chose loses that clause, and a pool row whose newest research
--- hit a full disk goes back to pending. Both are Sangam's failures, not the source's. Rerunning changes nothing.
+-- A saved gap that blamed a staff file nobody chose loses that clause, and a pool row whose newest research hit a
+-- full disk goes back to pending. Apply after the backend that stops carrying such gaps has deployed.
 
 UPDATE entity_research r
    SET gaps = (
        SELECT jsonb_agg(CASE WHEN e.g->>'detail' ~* '\mstaff\M[^.;]*\m(selected|chosen)\M|no staff (file|workbook|sheet)'
-                             -- Nothing left means nothing was looked for: not_reached, so the next run retries it.
+                             -- Nothing left: what a save writes for a field never looked at (contract.written_by_save).
                              THEN CASE WHEN length(x.c) < 3
-                                       THEN e.g || '{"reason": "not_reached", "detail": "Not looked for in this run."}'
+                                       THEN e.g || '{"reason": "not_reached", "detail": "Not recorded by the researcher."}'
                                        ELSE jsonb_set(e.g, '{detail}',
                                                       to_jsonb(CASE WHEN x.c ~ '[.!?]$' THEN x.c ELSE x.c || '.' END)) END
                              ELSE e.g END ORDER BY e.ord)
          FROM jsonb_array_elements(r.gaps) WITH ORDINALITY e(g, ord),
               LATERAL (SELECT regexp_replace(btrim(regexp_replace(
                   coalesce(e.g->>'detail', ''),
-                  -- A clause ends at ';' or at a '.' before a space, so 'csr.gov.in' stays whole.
-                  '\s*(?:[^.;]|\.(?=\S))*?(\mstaff\M(?:[^.;]|\.(?=\S))*?\m(selected|chosen)\M|no staff (file|workbook|sheet))'
+                  -- A clause starts after ';', ',' or a '.' before a space, so 'csr.gov.in' stays whole.
+                  '\s*(?:[^.;,]|\.(?=\S))*?(\mstaff\M(?:[^.;]|\.(?=\S))*?\m(selected|chosen)\M|no staff (file|workbook|sheet))'
                   '(?:[^.;]|\.(?=\S))*(?:[.;](?=\s|$))?', '', 'gi')),
                   '[\s;,]+$', '') AS c) x)
  WHERE jsonb_typeof(r.gaps) = 'array'

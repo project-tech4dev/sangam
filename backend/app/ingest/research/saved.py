@@ -77,9 +77,10 @@ class Saved:
 
     @property
     def worth_a_run(self) -> list[str]:
-        """What alone sends a researcher back: a field no researcher looked at waits for a run started for more."""
-        return [*self.unanswered, *(gap_line(g) for g in self.gaps
-                                    if retry(g) and not written_by_save(g) and not loaded_from_mca(g))]
+        """What alone sends a researcher back: a field no researcher looked at, or our own failure, waits for a run
+        started for more, since a staff-file gap would come back on every pool run."""
+        return [*self.unanswered, *(gap_line(g) for g in self.gaps if g.get("reason") in RETRY and not ours(g)
+                                    and not written_by_save(g) and not loaded_from_mca(g))]
 
 
 async def latest(conn: Any, names: list[str], entity_kind: str | None, wanted: list[str]) -> Saved | None:

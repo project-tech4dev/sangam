@@ -14,14 +14,16 @@ nor cleared. In the last 10 days of research, about 590 gaps name the disk and a
 **Design.**
 - `research/contract.py`: `ours(gap) -> bool`, true when the detail names the disk running out or a staff file
   not selected or chosen. One regex, beside `MCA_LOADED` and `written_by_save`.
-- `research/saved.py`: such a gap is retried as `not_reached` is: listed under "not reached" in `goal_lines`,
-  counted by `to_try` and `worth_a_run`, never under "Also open … do not record it again".
+- `research/saved.py`: such a gap is retried as `not_reached` is: listed under "not reached" in `goal_lines`
+  and counted by `to_try`, never under "Also open … do not record it again". It is not counted by `worth_a_run`:
+  a pool run never chooses staff files, so a staff gap alone would send a researcher back on every run.
 - `tools/research_tools.py::_merged`: the earlier row's `ours` gaps are dropped before today's are laid over.
   Today's own gaps are kept as recorded. A field left with nothing gets the save's usual "not recorded" gap.
 
 **Data fix (migration `0077`, applied by hand after the code deploys).**
 - Strip the staff-file clause from every saved gap detail; a gap left with no detail becomes
-  `not_reached`, "Not looked for in this run.", so the next run retries it (about 1,700 newest rows carry one).
+  `not_reached`, "Not recorded by the researcher." (what a save writes for a field never looked at), so the next run
+  retries it (about 1,700 newest rows carry one).
 - Requeue the `funder_pool` rows (done or not_saved) whose newest research holds a disk gap, as `0068` requeues:
   pending, `last_error` NULL, one attempt refunded. Production has 31 such rows. The other 251 disk-gap funders are
   pool rows already back at pending (from the 3 Dec run, before `research_slug` existed); the code fix must deploy

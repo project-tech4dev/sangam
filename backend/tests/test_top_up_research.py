@@ -183,7 +183,8 @@ class TestGoals:
     async def test_our_own_failure_is_retried_not_settled(self):
         disk = _gap("rfp", detail=DISK)
         top_up = saved_research.Saved("x", "X", "funder", date(2026, 11, 20), 3, [disk], [])
-        assert top_up.to_try == top_up.worth_a_run == [f"rfp (blocked): {DISK}"]
+        assert top_up.to_try == [f"rfp (blocked): {DISK}"]
+        assert top_up.worth_a_run == []  # alone it never starts a run: a staff-file gap would recur every time
         lines = saved_research.goal_lines(top_up)
         assert f"    not reached: rfp (blocked): {DISK}" in lines
         assert not any(line.startswith("Also open") for line in lines)
@@ -258,8 +259,10 @@ def test_an_every_year_gap_is_spread_over_its_run_years():
     ("Annual report silent; staff filing exports not chosen.", True),
     ("NSE timed out", False),
     ("staff strength not stated", False),
+    ("Staff workbook selected for this run; CSR column empty.", False),
+    ("Key staff chosen by the board are not disclosed.", False),
     (None, False),
+    ({}, False),
 ])
 def test_ours_is_a_gap_about_our_own_failure(detail, mine):
-    assert ours({"detail": detail}) is mine
-    assert ours({}) is False
+    assert ours(detail if isinstance(detail, dict) else {"detail": detail}) is mine

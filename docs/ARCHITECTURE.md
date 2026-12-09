@@ -198,7 +198,7 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   answers nothing). `save_research` lets those findings answer the contract (`unanswered(..., held=)`), so a run that
   filled two gaps is not refused for the 26 fields it never looked at. A first save today starts from the newest
   earlier row's gaps less those this run answered and those recording Sangam's own failure (a full disk, a
-  staff file nobody chose: `contract.ours`, retried like `not_reached`, never carried as settled); an every-year gap of a yearly concept is spread over the years its
+  staff file nobody chose: `contract.ours`, offered for retry when a run starts but never a reason to start one, and never carried as settled); an every-year gap of a yearly concept is spread over the years its
   run asked (`contract.spread`), so a new year is asked again. The private findings of that row are carried, as a
   refresh row carries them, since promotion reads them from the newest row only. A top-up that found nothing saves
   `partial`, since `complete` needs findings of its own. `check_changes` still matches by slug or one name inside the

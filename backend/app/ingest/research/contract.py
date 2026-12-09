@@ -79,7 +79,8 @@ def written_by_save(gap: dict[str, Any]) -> bool:
 
 
 # Sangam's own failures, not the source's: a full disk, or a staff file nobody chose for the run.
-OURS = re.compile(r"disk space|no space left|enospc|\bstaff\b[^.;]*\b(selected|chosen)\b|no staff (file|workbook|sheet)",
+OURS = re.compile(r"disk space|no space left|enospc|no staff (file|workbook|sheet)"
+                  r"|(\b(no|not|none|without)\b[^.;]*\bstaff\b|\bstaff\b[^.;]*\b(not|none)\b)[^.;]*\b(selected|chosen)\b",
                   re.IGNORECASE)
 
 
