@@ -1,0 +1,32 @@
+-- #593: a saved gap that blamed a staff file nobody chose loses that clause, and a pool row whose newest research
+-- hit a full disk goes back to pending. Both are Sangam's failures, not the source's. Rerunning changes nothing.
+
+UPDATE entity_research r
+   SET gaps = (
+       SELECT jsonb_agg(CASE WHEN e.g->>'detail' ~* '\mstaff\M[^.;]*\m(selected|chosen)\M|no staff (file|workbook|sheet)'
+                             THEN jsonb_set(e.g, '{detail}', to_jsonb(CASE WHEN length(x.c) < 3
+                                                                           THEN 'Not found in the public sources read.'
+                                                                           WHEN x.c ~ '[.!?]$' THEN x.c
+                                                                           ELSE x.c || '.' END))
+                             ELSE e.g END ORDER BY e.ord)
+         FROM jsonb_array_elements(r.gaps) WITH ORDINALITY e(g, ord),
+              LATERAL (SELECT regexp_replace(btrim(regexp_replace(
+                  coalesce(e.g->>'detail', ''),
+                  -- A clause ends at ';' or at a '.' before a space, so 'csr.gov.in' stays whole.
+                  '\s*(?:[^.;]|\.(?=\S))*?(\mstaff\M(?:[^.;]|\.(?=\S))*?\m(selected|chosen)\M|no staff (file|workbook|sheet))'
+                  '(?:[^.;]|\.(?=\S))*(?:[.;](?=\s|$))?', '', 'gi')),
+                  '[\s;,]+$', '') AS c) x)
+ WHERE jsonb_typeof(r.gaps) = 'array'
+   AND EXISTS (SELECT 1 FROM jsonb_array_elements(r.gaps) g
+                WHERE g->>'detail' ~* '\mstaff\M[^.;]*\m(selected|chosen)\M|no staff (file|workbook|sheet)');
+
+UPDATE funder_pool p SET ingest_status = 'pending', last_error = NULL, attempts = greatest(p.attempts - 1, 0),
+       updated_at = now()
+ WHERE p.ingest_status IN ('done', 'not_saved')
+   AND EXISTS (
+       SELECT 1
+         FROM (SELECT gaps FROM entity_research r
+                WHERE r.slug = p.research_slug AND r.status <> 'wrong_entity'
+                ORDER BY r.researched_on DESC, r.researched_at DESC LIMIT 1) newest,
+              jsonb_array_elements(CASE WHEN jsonb_typeof(newest.gaps) = 'array' THEN newest.gaps ELSE '[]' END) g
+        WHERE g->>'detail' ~* 'disk space|no space left|enospc');
