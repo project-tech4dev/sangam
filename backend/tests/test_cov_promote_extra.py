@@ -167,3 +167,46 @@ async def test_a_partner_line_links_by_its_csr1_at_write_time(db):
     line = await one(db, "SELECT partner_org_id FROM funder_activity WHERE funder_id = %s AND kind = 'partner'",
                      report["entity"]["id"])
     assert line["partner_org_id"] == oid
+
+
+async def test_a_csr1_row_with_no_number_links_no_line(db):
+    oid = await org(db, f"Zz Pending Trust {tag()}")
+    await db.execute("INSERT INTO org_identifiers (org_id, id_type, id_value, status) VALUES (%s, 'csr1', NULL, "
+                     "'applied')", (oid,))
+    fid = await funder(db, f"Zz Pending Giver {tag()}")
+    line = await one(db, "INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name) "
+                         "VALUES (%s, 'partner', 'FY2022-23', %s) RETURNING id", fid, f"Zz Unrelated {tag()}")
+    await link_partner_lines(db, oid)
+    assert (await one(db, "SELECT partner_org_id FROM funder_activity WHERE id = %s", line["id"]))[
+        "partner_org_id"] is None
+
+
+async def test_a_line_whose_csr1_is_another_orgs_does_not_link_by_name(db):
+    name = f"Zz Same Name Trust {tag()}"
+    oid = await csr1_org(db, name, f"CSR000Z{tag()[:5].upper()}")
+    fid = await funder(db, f"Zz Name Giver {tag()}")
+    line = await one(db, "INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name, partner_csr1) "
+                         "VALUES (%s, 'partner', 'FY2022-23', %s, 'CSR000ZOTHER') RETURNING id", fid, name)
+    assert await link_partner_lines(db, oid) == 0
+    report = await promote(db, await research(db, f"Zz Name Company {tag()}", [
+        finding("identity", "https://zz-name.example.org/r.pdf", name=f"Zz Name Company {tag()}"),
+        finding("partner", "https://zz-name.example.org/r.pdf", fiscal_year="FY2023-24", partner_name=name,
+                partner_csr1="CSR000ZOTHER", amount=money(0.5))]))
+    written_line = await one(db, "SELECT partner_org_id FROM funder_activity WHERE funder_id = %s AND kind = "
+                                 "'partner'", report["entity"]["id"])
+    assert written_line["partner_org_id"] is None
+    assert line["id"]
+
+
+async def test_re_research_after_a_csr1_link_writes_no_second_line(db):
+    csr1 = f"CSR000Z{tag()[:5].upper()}"
+    name, url = f"Zz Again Company {tag()}", f"https://zz-again-{tag()}.example.org/report.pdf"
+    findings = [finding("identity", url, name=name),
+                finding("partner", url, fiscal_year="FY2023-24", partner_name=f"Zz Spelt Otherwise {tag()}",
+                        partner_csr1=csr1, amount=money(0.5))]
+    fid = (await promote(db, await research(db, name, findings)))["entity"]["id"]
+    oid = await csr1_org(db, f"Zz Again Society {tag()}", csr1)
+    assert await link_partner_lines(db, oid) == 1
+    await promote(db, await research(db, name, findings))
+    lines = await rows(db, "SELECT partner_org_id FROM funder_activity WHERE funder_id = %s AND kind = 'partner'", fid)
+    assert [r["partner_org_id"] for r in lines] == [oid]

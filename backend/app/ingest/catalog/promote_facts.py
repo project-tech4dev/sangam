@@ -59,9 +59,15 @@ from app.ingest.taxonomy import resolve_classification, resolve_csr_sector
 async def _partner_org(conn: Any, name: str, csr1: str | None) -> tuple[int, str] | None:
     """(id, orgs.name) of the organisation a partner line names, only on a match the matcher would merge.
     Its CSR-1, when filed, is tried before the name."""
-    match = await resolve_org(conn, name, {"csr1": csr1.strip()} if csr1 and csr1.strip() else None)
+    csr1 = (csr1 or "").strip().upper()
+    match = await resolve_org(conn, name, {"csr1": csr1} if csr1 else None)
     if match.method not in MERGEABLE:
         return None
+    if csr1 and match.method != "identifier" and await (await conn.execute(
+        "SELECT 1 FROM org_identifiers WHERE org_id = %s AND id_type = 'csr1' AND btrim(id_value) <> ''",
+        (match.entity_id,),
+    )).fetchone():
+        return None  # the org holds a CSR-1 and it is not the line's: another organisation of that name
     found = await (await conn.execute("SELECT name FROM orgs WHERE id = %s", (match.entity_id,))).fetchone()
     return match.entity_id, found["name"]
 
@@ -384,8 +390,13 @@ async def write_facts(
                     line_funder, line_program, project = funder_id, program_id, f.project_name
                     org = await _partner_org(conn, f.partner_name, f.partner_csr1)
                     partner_org_id = org[0] if org else None
-                    # A catalogued partner is named as Sangam holds it, as 0034 and the seed do.
-                    line_name = org[1] if org else f.partner_name
+                    # A catalogued partner is named as Sangam holds it, as 0034 and the seed do, unless a line
+                    # linked later already carries the source's spelling: renaming it would write a twin.
+                    line_name = org[1] if org and not await (await conn.execute(
+                        "SELECT 1 FROM funder_activity WHERE funder_id = %s AND kind = 'partner' AND "
+                        "fiscal_year = %s AND partner_name = %s AND partner_org_id = %s",
+                        (funder_id, f.fiscal_year, f.partner_name, org[0]),
+                    )).fetchone() else f.partner_name
                     said = [f.notes]
                     if line_name != f.partner_name:
                         said.append(f"Named in the source as {f.partner_name!r}.")

@@ -222,7 +222,8 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   eight tools, including writes to real disk. A test walks the compiled subagent graphs.
 - **Geography is a closed list.** The matcher never creates a place; a weak near-match is held, not guessed.
 - **A partner line links to an org by its CSR-1 first, then its name.** At write time `resolve_org` tries the line's
-  `partner_csr1` before the name; `link_partner_lines` matches either when an org is promoted. Only an exact match links (#556).
+  `partner_csr1` before the name; `link_partner_lines` matches either when an org is promoted. A line and an org that
+  carry differing CSR-1s never link by name: they are two organisations of one name (#556).
 - **Undo replays `catalog_writes` newest-first**, and refuses when a row has changed since.
 - **Tools run on the owner pool**, so each checks `chat_scope` itself; private findings are stripped for non-staff.
 - **Scout is for staff and stewards only.** `require_scout` refuses everyone else (403) on the `/ingest` agent route
