@@ -256,3 +256,17 @@ async def test_promoting_a_new_org_links_a_partner_line_by_the_csr1_it_files(db)
         finding("org_identifier", url, id_type="csr1", id_value=csr1, status="registered", **DOC)], kind="org"))
     got = await one(db, "SELECT partner_org_id FROM funder_activity WHERE id = %s", line["id"])
     assert got["partner_org_id"] == report["entity"]["id"]
+
+
+async def test_a_new_ngo_naming_a_grant_its_funder_holds_unlinked_writes_no_twin(db):
+    t = tag()
+    name, url, gives = f"Zz Grant Society {t}", f"https://zz-grant-{t}.example.org/r.pdf", f"Zz Grant Giver {t}"
+    fid = await funder(db, gives)
+    early = await one(db, "INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name) "
+                          "VALUES (%s, 'partner', 'FY2023-24', %s) RETURNING id", fid, name)
+    report = await promote(db, await research(db, name, [
+        finding("org_identity", url, name=name, **DOC),
+        finding("partner", url, fiscal_year="FY2023-24", funder_name=gives, partner_name=name, **DOC)], kind="org"))
+    lines = await rows(db, "SELECT id, partner_org_id FROM funder_activity WHERE funder_id = %s AND kind = 'partner'",
+                       fid)
+    assert [(r["id"], r["partner_org_id"]) for r in lines] == [(early["id"], report["entity"]["id"])]

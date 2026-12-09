@@ -361,12 +361,12 @@ async def _promote_org(
     owner = Owner.org(org_id)
     docs = await write_documents(conn, row, findings, owner, report)
     programs = await write_programs(conn, row, findings, owner, docs, report)
-    await write_facts(
-        conn, row, findings, owner, programs, docs, report, order=ORG_WRITE_ORDER
-    )
-    # After the facts: the org's CSR-1 is an identifier finding, and the link and its guard read it.
+    # Identifiers first, then the link, then the rest: the link and its guard read the org's CSR-1, and the
+    # partner facts must find a funder's earlier line linked, or they write a twin of it.
+    await write_facts(conn, row, findings, owner, programs, docs, report, order=ORG_WRITE_ORDER[:1])
     if linked := await link_partner_lines(conn, org_id):
         report["written"].setdefault("funder_activity (partner link)", collections.Counter())["updated"] += linked
+    await write_facts(conn, row, findings, owner, programs, docs, report, order=ORG_WRITE_ORDER[1:])
     await write_document_links(conn, findings, owner, programs, docs, report)
     await _link_research(conn, row, org_id=org_id)
 
