@@ -30,7 +30,7 @@ class Gap(BaseModel):
     field: str | None = Field(default=None, description="one field, when the concept was found without it")
     reason: Literal["not_stated", "blocked", "not_reached"] = Field(
         description="'blocked' if the source could not be read (403, JS-only page, a staff file that "
-                    "failed or was not selected); 'not_stated' if it was read and does not say; "
+                    "failed); 'not_stated' if it was read and does not say; "
                     "'not_reached' if the run stopped before looking (name what was left unread)"
     )
     detail: str = Field(min_length=3, description="one sentence: which source, and what happened")

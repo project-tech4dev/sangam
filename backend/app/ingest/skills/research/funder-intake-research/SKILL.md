@@ -236,12 +236,17 @@ the first two. A source a list names may still be refused: `read_page`'s answer 
 **Indian CSR (`csr_company`, `csr_foundation` with Indian money)**
 1. **Statutory CSR filings for the corporate entity**, under the filer's registered name, then the
    foundation's. The filer carries the Section 135 obligation.
+   When your task says Sangam loads the MCA figures separately, skip this step.
 2. **The funder's own publications** — annual reports and the CSR annexure, CSR policy, annual action
    plan, impact-assessment reports, BRSR, the foundation's programme pages.
 3. **Recipient-side records** — partners' annual reports and grantee pages — for amounts per partner,
    which funders rarely publish.
 4. **Staff workbooks, last** — the files picked on the sources card, read with `read_source_rows`.
    Their layouts and units are in your prompt ("The staff sheets").
+
+**When your task gives the CIN, open no company-data site** (InstaFinancials, IndiaFilings, Zauba, Tofler
+and the like), not even as a lead: the CIN already identifies the company. Go to its own domain and the
+annual report it files with the stock exchange.
 
 **US foundations, corporate and community foundations, public charities**
 1. **IRS records** — the 990-PF (Part XV lists grants paid; a public charity's 990 Schedule F lists foreign
