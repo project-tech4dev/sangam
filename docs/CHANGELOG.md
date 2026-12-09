@@ -51,6 +51,7 @@ in the PR that ships a change, under its subsystem.
 - (unmerged) · #324 M2 · `0070`: `funders.section_135_bound` is `india_csr`. A corporate funder's NULL becomes true and its false NULL, a foreign funder's NULL or false becomes false, and every logged `catalog_writes` funder row gets the same change so undo still works. CSR-1 in Funder Match and Pitch reads `india_csr` alone; unknown is "Not judged" in a match, and asked but not hard in Pitch. `?section_135=` on `/api/funders` is `?india_csr=`. Saved match runs keep the old line until rerun (`make match`).
 - 2026-12-01 · (unmerged) · `0072`: `us_foundations`, one row per US organisation that e-filed a 990-PF in the IRS index 2022–2026 (144,290), keyed by EIN as `funders.external_ids` spells it; readable by everyone under RLS.
 - 2026-12-03 · (unmerged) · `0073`: `funder_filings`, a funder's yearly totals as a filing states them (990-PF now), apart from `funder_activity` so a worldwide total is never counted as Indian money; `funder_activity` gains `external_ref`, `flow_type`, `amount_basis`, `india_share`, `recipient_country` (ISO; NULL before 0073 is India), `recipient_address` and `duplicate_of` (a research line that repeats a filed grant: shown, never counted); lines a research save wrote are labelled `source_key = 'research'`, in the undo log too.
+- 2026-12-09 · (unmerged) · `0078`: unlinked Indian partner lines link once to the one org holding their CSR-1, else their exact name or alias.
 
 Which PR brought each remaining migration: `0011`–`0019` #58 · `0020` #61 · `0021` #89 · `0022` #74 ·
 `0023`–`0029` #92/#97 · `0030` #98 · `0032` #105 · `0035` #127 · `0036`–`0037` #100 · `0038` #130 ·
@@ -167,6 +168,7 @@ Which PR brought each remaining migration: `0011`–`0019` #58 · `0020` #61 · 
 - 2026-12-02 · (unmerged) · The note-in-name guard also catches a note that opens its brackets with a capital ("X (Now Y Limited)", "(CSR Arm of …)"), and a refused `canonical_name` counts toward moving the run to the strong model.
 - 2026-12-09 · (unmerged) · #593: a gap recording Sangam's own failure (a full disk, a staff file nobody chose) is retried and never carried into a top-up as settled (`contract.ours`). `0077` strips the staff-file clause from saved gap details and requeues done pool rows whose newest research hit a full disk, flagging those and the pending ones `research_existing` so a placeholder funder is researched rather than skipped; the deploy restarts the pool worker, which claims nothing while every category is off.
 - 2026-12-09 · (unmerged) · #600: a funder pool row loaded to fill a placeholder (`signals.research_existing`) now saves its own research, once it found the funder, onto that placeholder: the job re-runs the automatic save with the placeholder allowed, and a CIN the placeholder already holds is not a clash. Before, Scout held it as "already in Sangam" and the row ended `not_saved` or `needs_review`. Scout's own automatic save in chat is unchanged.
+- 2026-12-09 · (unmerged) · #556: a partner line links to the org whose CSR-1 it carries, at write time and when the org is promoted, whatever the spelling.
 
 ## Funder Match and the taxonomy
 

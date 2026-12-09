@@ -18,7 +18,15 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-from app.ingest.catalog.matcher import Match, _is_foundation, name_key, resolve_funder, resolve_org, variants
+from app.ingest.catalog.matcher import (
+    Match,
+    _is_foundation,
+    csr1_key_sql,
+    name_key,
+    resolve_funder,
+    resolve_org,
+    variants,
+)
 from app.ingest.catalog.promote_documents import (
     staff_dataset_rows,
     write_document_links,
@@ -225,18 +233,25 @@ def _answered(asking: Gate | None, table: str, name: str, match: Match, report: 
 
 async def link_partner_lines(conn: Any, org_id: int) -> int:
     """Funder partner lines that name this NGO but were written before Sangam held it, linked now. No model:
-    the line's name, or a variant of it, must be the NGO's name or one of its aliases."""
+    the line's CSR-1 is the NGO's, or, unless both carry differing CSR-1s, its name or a variant is the NGO's."""
     org = await (await conn.execute("SELECT name, aliases FROM orgs WHERE id = %s", (org_id,))).fetchone()
     if org is None:
         return 0
     keys = {name_key(n) for n in (org["name"], *(org["aliases"] or []))}
+    csr1s = {r["v"] for r in await (await conn.execute(
+        f"SELECT {csr1_key_sql('id_value')} AS v FROM org_identifiers WHERE org_id = %s AND id_type = 'csr1' "
+        f"AND {csr1_key_sql('id_value')} <> ''", (org_id,)
+    )).fetchall()}
     rows = await (await conn.execute(
-        "SELECT id, partner_name, partner_canonical FROM funder_activity "
+        f"SELECT id, partner_name, partner_canonical, {csr1_key_sql('partner_csr1')} AS csr1 FROM funder_activity "
         "WHERE kind = 'partner' AND partner_org_id IS NULL AND (recipient_country IS NULL OR recipient_country = 'IN')"
     )).fetchall()
+    # A line whose CSR-1 differs from the NGO's is another organisation of that name.
     ids = [r["id"] for r in rows
-           if keys & {name_key(n) for raw in (r["partner_name"], r["partner_canonical"]) if raw
-                      for n in (raw, *variants(raw))}]
+           if (r["csr1"] and r["csr1"] in csr1s)
+           or (not (r["csr1"] and csr1s)
+               and keys & {name_key(n) for raw in (r["partner_name"], r["partner_canonical"]) if raw
+                           for n in (raw, *variants(raw))})]
     if ids:
         await conn.execute("UPDATE funder_activity SET partner_org_id = %s WHERE id = ANY(%s)", (org_id, ids))
     return len(ids)
@@ -340,17 +355,18 @@ async def _promote_org(
     status, org_id, _, conflicts = await write_org(conn, record, match, parent_id=parent_id)
     report["entity"] = {"kind": "org", "status": status, "id": org_id, "name": record.name}
     settle_identity(report, findings, "org_identity", status, f"[org:{org_id}]")
-    if linked := await link_partner_lines(conn, org_id):
-        report["written"].setdefault("funder_activity (partner link)", collections.Counter())["updated"] += linked
     await write_record_tags(conn, "org_id", org_id, record, record.name, report)
     report["conflicts"].extend(c.describe() for c in conflicts)
 
     owner = Owner.org(org_id)
     docs = await write_documents(conn, row, findings, owner, report)
     programs = await write_programs(conn, row, findings, owner, docs, report)
-    await write_facts(
-        conn, row, findings, owner, programs, docs, report, order=ORG_WRITE_ORDER
-    )
+    # Identifiers first, then the link, then the rest: the link and its guard read the org's CSR-1, and the
+    # partner facts must find a funder's earlier line linked, or they write a twin of it.
+    await write_facts(conn, row, findings, owner, programs, docs, report, order=ORG_WRITE_ORDER[:1])
+    if linked := await link_partner_lines(conn, org_id):
+        report["written"].setdefault("funder_activity (partner link)", collections.Counter())["updated"] += linked
+    await write_facts(conn, row, findings, owner, programs, docs, report, order=ORG_WRITE_ORDER[1:])
     await write_document_links(conn, findings, owner, programs, docs, report)
     await _link_research(conn, row, org_id=org_id)
 
