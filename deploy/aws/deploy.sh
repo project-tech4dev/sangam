@@ -44,6 +44,8 @@ main() {
       echo "$sha $(date -u +%FT%TZ) $ref" >> "$here/deployed.txt"
       # Keep a week of commit images for a quick rollback.
       docker image prune -af --filter "until=168h" >/dev/null
+      # Every build leaves layers behind; left alone they filled a 32 GB disk.
+      docker builder prune -f --filter "until=168h" >/dev/null || true
       echo "healthy at $sha"
       exit 0
     fi
