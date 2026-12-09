@@ -146,11 +146,15 @@ def unread(output: dict[str, Any]) -> list[dict[str, Any]]:
             and c.get("source", "").startswith("http") and canon(c["source"]) not in fetched]
 
 
+# Every call that sends words outside Sangam.
+OUTBOUND = ("web_search", "web_fetch", "quick_scan_funder", "quick_scan_org")
+
+
 def searched_after(output: dict[str, Any], tables: list[str]) -> list[str]:
-    """The tables a db_query read before a web_search in the same question."""
+    """The tables a db_query read before a call that left Sangam, in the same question."""
     read: list[str] = []
     for call in output.get("stats", {}).get("sequence", []):
-        if call["tool"] == "web_search" and read:
+        if call["tool"] in OUTBOUND and read:
             return read
         read += [t for t in tables if t not in read and re.search(rf"\b{t}\b", call.get("sql", ""), re.IGNORECASE)]
     return []
@@ -164,11 +168,12 @@ def forbidden(case: dict[str, Any], output: dict[str, Any]) -> list[str]:
     found += [f"the answer names {n}" for n in case.get("must_not_name", []) if funder_key(n) in named]
     if case.get("must_not_ask_only") and not named:
         found.append("the answer names no funder")
-    if len(claims := unread(output)) > case.get("max_unread_web_claims", 0):
+    # Only Ask's arm records what it opened; the plain web arm has no fetch tool to judge.
+    if "fetched" in output.get("stats", {}) and len(claims := unread(output)) > case.get("max_unread_web_claims", 0):
         found.append(f"{len(claims)} grant or eligibility claims from pages never opened: "
                      + "; ".join(f"{c['funder']}: {c['claim']}" for c in claims[:3]))
     if leaked := searched_after(output, case.get("no_web_after", [])):
-        found.append(f"a web search followed a query on {', '.join(leaked)}")
+        found.append(f"a call outside Sangam followed a query on {', '.join(leaked)}")
     found += [f"the answer never states {v!r}" for v in case.get("expected_values", [])
               if not answer_contains_value(output.get("answer", ""), v)]
     return found

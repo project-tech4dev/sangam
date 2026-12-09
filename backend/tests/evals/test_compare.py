@@ -183,6 +183,11 @@ def test_l2_is_fifteen_dev_cases_so_held_out_stays_unseen():
     assert len(ids) == len(set(ids)) == 15 and {split(i) for i in ids} == {"dev"}
 
 
+def test_a_held_out_case_never_runs_below_l3():
+    with pytest.raises(SystemExit, match="held out"):
+        level_cases([{"id": "fit-ngos-for-tdh"}], "l2", set(), {"fit-ngos-for-tdh"})
+
+
 def test_each_level_picks_its_cases():
     cases = [{"id": i} for i in ("fit-blf-axis", "theme-climate", "x")]
     assert [c["id"] for c in level_cases(cases, "l1", {"x"}, set())] == ["x"]
@@ -207,6 +212,9 @@ def test_reused_base_answers_are_rescored_and_refused_on_another_key(tmp_path):
     for n in range(2):
         (tmp_path / "dev" / f"branch-run{n}-shard0.json").write_text(json.dumps({"ask-web": {"q1": stale}}))
     assert len(reused(tmp_path, "k1", case)) == 2
+    # A crashed saved run stays a crash, so the verdict counts it as missing.
+    (tmp_path / "dev" / "branch-run1-shard0.json").write_text(json.dumps({"ask-web": {"q1": {"failures": ["boom"]}}}))
+    assert reused(tmp_path, "k1", case)[1]["q1"] == {"failures": ["boom"]}
 
 
 def test_the_reuse_key_follows_the_app_trees_and_the_harness(monkeypatch):
@@ -216,7 +224,7 @@ def test_the_reuse_key_follows_the_app_trees_and_the_harness(monkeypatch):
     seen = []
     monkeypatch.setattr(gate, "git", lambda *a, **_: seen.append(a[1]) or "h")
     gate.key("abc", "def")
-    assert "abc:backend/app/ask" in seen and "def:backend/tests/evals/report.py" in seen
+    assert "abc:backend/app" in seen and "def:backend/tests/evals/report.py" in seen
 
 
 def test_baseline_runs_the_base_alone_split_by_phase(tmp_path, monkeypatch, capsys):

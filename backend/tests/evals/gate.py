@@ -28,9 +28,9 @@ LEVELS = {"l1": {"base": 2, "branch": 3, "judge": "off"}, "l2": {"base": 2, "bra
           "l3": {"base": 2, "branch": 2, "judge": "on"}}
 # What decides an answer and its claims: Ask's code and settings (the eval pins every tier to their defaults), and
 # the harness files that run it and check it. Scoring files are left out: reused answers are re-scored.
-KEY_PATHS = ("backend/app/ask", "backend/app/matching", "backend/app/agentkit", "backend/app/core/config.py",
-             "backend/app/repositories/matching.py")
-HARNESS_FILES = ("arms.py", "claims.py", "harness.py", "personas.py", "test_analyst_evals.py")
+KEY_PATHS = ("backend/app",)
+HARNESS_FILES = ("arms.py", "claims.py", "conftest.py", "experiment.py", "harness.py", "personas.py",
+                 "test_analyst_evals.py")
 
 
 def shards(cases: list[dict], n: int) -> list[list[dict]]:
@@ -55,6 +55,8 @@ def phase_cases(cases: list[dict], phase: str, targets: set[str]) -> list[dict]:
 
 def level_cases(cases: list[dict], level: str, targets: set[str], extra: set[str]) -> list[dict]:
     """L1: the targets; L2: the fixed set, the targets and any named case. L3 picks its cases by phase."""
+    if held := sorted(i for i in targets | extra if split(i) == "held_out"):
+        raise SystemExit(f"{held} are held out: L1 and L2 never run them, so L3 still sees cases no fix was tuned on")
     wanted = targets | extra | (set(json.loads(L2_SET.read_text())) if level == "l2" else set())
     return [c for c in cases if c["id"] in wanted]
 
@@ -67,13 +69,12 @@ def key(sha: str, harness: str) -> str:
 
 
 def load(dirs: list[Path], side: str) -> dict[str, list[dict]]:
-    """Every saved output of one side across gate work dirs, by case id."""
+    """Every saved output of one side across gate work dirs, by case id; a crashed run is kept as one."""
     found: dict[str, list[dict]] = {}
     for d in dirs:
         for path in sorted(d.glob(f"*/{side}-run*.json")):
             for case_id, output in json.loads(path.read_text()).get(ARM, {}).items():
-                if "claims" in output:
-                    found.setdefault(case_id, []).append(output)
+                found.setdefault(case_id, []).append(output)
     return found
 
 
@@ -89,7 +90,12 @@ def reused(saved: Path, want: str, cases: list[dict]) -> list[Run]:
         raise SystemExit(f"{saved} has fewer than two {side} answers for {short}")
     # Every saved run, so a target that passes on some base runs is still a target; aligned to the shortest case.
     n = min(len(found[c]) for c in by_id)
-    return [{c: {**found[c][i], "failures": failures(by_id[c], found[c][i])} for c in by_id} for i in range(n)]
+    return [{c: rescored(by_id[c], found[c][i]) for c in by_id} for i in range(n)]
+
+
+def rescored(case: dict, output: dict) -> dict:
+    """A saved answer under today's checks; a crashed run keeps its crash."""
+    return {**output, "failures": failures(case, output)} if "claims" in output else output
 
 
 def git(*args: str, cwd: Path = REPO) -> str:
@@ -226,8 +232,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{len(missing)} shards wrote nothing; read their logs in {work / phase}: {missing}")
                 return 2
             base_runs = saved or result_runs["base"]
+            # Saved answers ran in another session under other load: their seconds are not comparable.
             result = verdict(base_runs, result_runs["branch"], targets if phase != "held_out" else None, bands,
-                             args.usd_rise, args.seconds_rise)
+                             args.usd_rise, float("inf") if saved else args.seconds_rise)
             (work / f"{phase}-verdict.json").write_text(json.dumps(result, indent=2))
             report(phase, result)
             if same:
@@ -239,7 +246,7 @@ def main(argv: list[str] | None = None) -> int:
                 break
         print(f"\noutputs and logs: {work}")
         page = gate_log.write(work, sides["base"][1], sides["branch"][1], sorted(targets), level=args.level,
-                              reused=bool(args.reuse))
+                              reused=bool(args.reuse) and not same)
         print(f"every answer: {page}")
         return 0
     finally:

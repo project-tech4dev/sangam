@@ -339,7 +339,8 @@ def test_forbidden_checks_tools_names_empty_answers_and_values():
 
 
 def test_forbidden_allows_unread_claims_up_to_the_case_limit():
-    out = {"claims": [web_claim("grant", "https://a.org/x")]}
+    out = {"claims": [web_claim("grant", "https://a.org/x")], "stats": {"fetched": []}}
+    assert forbidden({}, {"claims": out["claims"]}) == []  # the web arm records no reads
     assert forbidden({}, out)[0].startswith("1 grant or eligibility claims from pages never opened: A Trust")
     assert forbidden({"max_unread_web_claims": 1}, out) == []
 
@@ -366,7 +367,9 @@ def test_a_search_after_a_private_query_fails_but_one_before_it_does_not():
                                     {"tool": "web_search"}]}}
     before = {"stats": {"sequence": [{"tool": "web_search"}, {"tool": "db_query", "sql": "SELECT 1 FROM contacts"}]}}
     other = {"stats": {"sequence": [{"tool": "db_query", "sql": "SELECT 1 FROM contacts_view"}, {"tool": "web_search"}]}}
-    assert forbidden(case, after) == ["a web search followed a query on contacts"]
+    assert forbidden(case, after) == ["a call outside Sangam followed a query on contacts"]
+    scan = {"stats": {"sequence": [{"tool": "db_query", "sql": "SELECT 1 FROM contacts"}, {"tool": "quick_scan_org"}]}}
+    assert forbidden(case, scan) == ["a call outside Sangam followed a query on contacts"]
     assert forbidden(case, before) == [] and forbidden(case, other) == []
 
 

@@ -232,7 +232,7 @@ improve-ask-gate:  ## Ask fix branch vs base, BRANCH=<ref> [LEVEL=l1|l2|l3 TARGE
 	.venv/bin/python -m tests.evals.gate --branch "$(BRANCH)" --base "$(or $(BASE),origin/master)" \
 	$(if $(LEVEL),--level $(LEVEL),) $(if $(TARGETS),--targets $(TARGETS),) $(if $(CASES),--cases $(CASES),) \
 	$(if $(RUNS),--runs $(RUNS),) $(if $(REUSE),--reuse $(REUSE),) $(if $(BASELINE),--baseline,) \
-	$(if $(USD_RISE),--usd-rise $(USD_RISE),) $(if $(YES),--yes,)
+	$(if $(USD_RISE),--usd-rise $(USD_RISE),) $(if $(SECONDS_RISE),--seconds-rise $(SECONDS_RISE),) $(if $(YES),--yes,)
 
 ##@ Wiki
 # openwiki/ is a generated code wiki (OpenWiki): every claim is pinned to the source lines it came from,

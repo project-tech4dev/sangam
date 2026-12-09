@@ -21,7 +21,7 @@ def rescore(cases: dict[str, dict], outputs: dict[str, list[dict]]) -> dict[str,
         case = cases.get(case_id)
         if case is None:
             continue
-        why = [failures(case, o) for o in outs]
+        why = [failures(case, o) if "claims" in o else o.get("failures") or ["crashed"] for o in outs]
         reasons = Counter(re.sub(r"\d+", "N", r.split(":")[0]) for w in why for r in w)
         table[case_id] = {"passed": sum(not w for w in why), "runs": len(outs), "reasons": dict(reasons)}
     return table
@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if not (path := os.environ.get("ANALYST_CASES")):
         parser.error("ANALYST_CASES must name the private case file")
-    cases = {c["id"]: c for c in map(json.loads, Path(path).read_text().splitlines()) if c}
+    cases = {c["id"]: c for c in (json.loads(line) for line in Path(path).read_text().splitlines() if line.strip())}
     table = rescore(cases, load(args.dirs, args.side))
     for case_id, row in table.items():
         reasons = "; ".join(f"{k} ×{v}" for k, v in row["reasons"].items())
