@@ -10,7 +10,7 @@ import pytest
 from app.ingest.brief import fact_key
 from app.ingest.research import draft
 from app.ingest.research import saved as saved_research
-from app.ingest.research.contract import spread
+from app.ingest.research.contract import ours, spread
 from app.ingest.research.expectations import concepts_for, recent_fiscal_years
 from app.ingest.tools import catalog_tools, research_tools
 from tests.cov_ingest_fakes import ScriptConn, ScriptPool, patch_catalog, save_in_run
@@ -38,6 +38,7 @@ def earlier(**over):
 SLUG = "example-foundation"
 SPREAD = spread(EARLIER_GAPS, [FIRST, MIDDLE, LAST])  # an every-year gap carries forward once per year asked
 STAFF_URL = "https://staff-sources.sangam.invalid/csr.xlsx"
+DISK = "ERROR: Sangam's server ran out of disk space while downloading the report."
 
 
 @pytest.fixture
@@ -117,6 +118,24 @@ class TestSavingATopUp:
         stored = inserted(saving)["findings"]
         assert [f["source_url"] for f in stored if f.get("carried")] == [STAFF_URL]
 
+    async def test_our_own_failures_are_not_carried_and_a_stated_gap_is(self, saving):
+        disk = _gap("csr_spend", LAST, detail=DISK)
+        staff = _gap("identity", reason="not_stated", detail="No filing readable; no staff files selected.")
+        gaps = [g for g in EARLIER_GAPS if g["concept"] != "identity" and g["fiscal_year"] != LAST] + [disk, staff]
+        saving.rules = [(n, a if n != "researched_on < current_date" else [[earlier(gaps=gaps)]])
+                        for n, a in saving.rules]
+        await save_in_run(research(findings=[spend(fiscal_year=MIDDLE)], gaps=[]), STAFF, top_up=SLUG)
+        row = inserted(saving)["gaps"]
+        assert not [g for g in row if ours(g)]
+        assert {"concept": "identity", "field": None, "fiscal_year": None, "reason": "not_reached",
+                "detail": "Not recorded by the researcher."} in row
+        assert any(g["reason"] == "not_stated" and g["detail"] == "not in the report" for g in row)
+
+    async def test_todays_own_disk_gap_is_kept(self, saving):
+        await save_in_run(research(findings=[spend(fiscal_year=MIDDLE)], gaps=[_gap("csr_spend", LAST, detail=DISK)]),
+                          STAFF, top_up=SLUG)
+        assert [g["detail"] for g in inserted(saving)["gaps"] if g["concept"] == "csr_spend"] == [DISK]
+
     async def test_an_every_year_gap_does_not_answer_a_new_year(self, saving):
         every = [_gap(c, reason="not_stated", detail="not in the report") for c in concepts_for("funder")]
         saving.rules = [(n, a if n != "researched_on < current_date"
@@ -160,6 +179,14 @@ class TestGoals:
         current = saved_research.Saved("x", "X", "funder", date(2026, 11, 20), 3, [_gap("rfp")], [])
         lines = saved_research.goal_lines(current)
         assert current.to_try == [] and any(line.strip().startswith("Nothing.") for line in lines)
+
+    async def test_our_own_failure_is_retried_not_settled(self):
+        disk = _gap("rfp", detail=DISK)
+        top_up = saved_research.Saved("x", "X", "funder", date(2026, 11, 20), 3, [disk], [])
+        assert top_up.to_try == top_up.worth_a_run == [f"rfp (blocked): {DISK}"]
+        lines = saved_research.goal_lines(top_up)
+        assert f"    not reached: rfp (blocked): {DISK}" in lines
+        assert not any(line.startswith("Also open") for line in lines)
 
     async def test_without_top_up_it_is_a_full_research(self, conn):
         # A name match no model saw once saved "Infosys" into "Infosys Foundation"'s research.
@@ -221,3 +248,18 @@ def test_an_every_year_gap_is_spread_over_its_run_years():
     every = _gap("csr_spend")
     assert [g["fiscal_year"] for g in spread([every], [FIRST, MIDDLE])] == [FIRST, MIDDLE]
     assert spread([every], []) == [every] and spread([_gap("rfp")], [FIRST]) == [_gap("rfp")]
+
+
+@pytest.mark.parametrize("detail, mine", [
+    (DISK, True),
+    ("[Errno 28] No space left on device", True),
+    ("No CSR filing or annual report readable; no staff files selected.", True),
+    ("Not on the website; staff workbooks not selected for this run.", True),
+    ("Annual report silent; staff filing exports not chosen.", True),
+    ("NSE timed out", False),
+    ("staff strength not stated", False),
+    (None, False),
+])
+def test_ours_is_a_gap_about_our_own_failure(detail, mine):
+    assert ours({"detail": detail}) is mine
+    assert ours({}) is False

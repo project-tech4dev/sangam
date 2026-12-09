@@ -78,6 +78,16 @@ def written_by_save(gap: dict[str, Any]) -> bool:
     return gap.get("reason") == "not_reached" and str(gap.get("detail") or "").endswith(UNRECORDED)
 
 
+# Sangam's own failures, not the source's: a full disk, or a staff file nobody chose for the run.
+OURS = re.compile(r"disk space|no space left|enospc|\bstaff\b[^.;]*\b(selected|chosen)\b|no staff (file|workbook|sheet)",
+                  re.IGNORECASE)
+
+
+def ours(gap: dict[str, Any]) -> bool:
+    """A gap that records our failure, so it is retried and never carried as settled."""
+    return bool(OURS.search(str(gap.get("detail") or "")))
+
+
 def loaded_from_mca(gap: dict[str, Any]) -> bool:
     """A gap a researcher left on purpose because MCA data fills it, so no researcher is sent back for it."""
     return MCA_LOADED.lower() in str(gap.get("detail") or "").lower()

@@ -34,7 +34,7 @@ from app.ingest.reading.access import check_url
 from app.ingest.reading.fetch import downloads_dir, fetch_document_file, read_page_text
 from app.ingest.reading.staff_sources import is_staff_source_url
 from app.ingest.research import draft
-from app.ingest.research.contract import quoted_only, spread, unanswered, written_by_save
+from app.ingest.research.contract import ours, quoted_only, spread, unanswered, written_by_save
 from app.ingest.research.expectations import concepts_for
 from app.ingest.research.finding_types import SCHEMA_VERSION, STORED
 from app.ingest.research.findings import EntityResearch, Gap
@@ -304,7 +304,7 @@ def _merged(head: dict[str, Any], current: draft.Draft, prior: dict[str, Any] | 
             # 'complete' needs findings of its own; the saved ones stay in the brief.
             head = {**head, "status": "partial", "stopped_reason": head["stopped_reason"]
                     or "This top-up found nothing new; the findings are from earlier research."}
-        open_gaps = spread(_json(earlier[0]["gaps"]), list(earlier[0].get("years") or []))
+        open_gaps = spread([g for g in _json(earlier[0]["gaps"]) if not ours(g)], list(earlier[0].get("years") or []))
         # Promotion reads private findings from the newest row only, as a refresh row's carry does.
         found = {fact_key(f) for f in current.findings}
         carried = [{**f, CARRIED: True} for f in _json(earlier[0]["findings"])
