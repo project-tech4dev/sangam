@@ -200,9 +200,44 @@ class TestProcess:
         async def research(row):
             return [{"slug": "acme", "saved": True}, {"slug": "acme-group", "saved": True}]
 
+        stub.conn.replies["SELECT r.slug"].append({"slug": "acme-group", "entity_name": "Acme Group", "canonical_name": None,
+                                                   "status": "complete", "auto_save": {}, "resolved_funder_id": None,
+                                                   "cin": "L9"})
         assert await job.process(FakePool(stub.conn), _row(signals={"research_existing": True}), research) == ("done", None)
-        assert stub.filled == [("acme", job.WORKER, 5), ("acme-group", job.WORKER, 5)]
+        assert stub.filled == [("acme", job.WORKER, 5)]  # never the parent's research
         assert stub.conn.ran("INSERT INTO ingest_run_items")[-1][3] == "added"
+
+    async def test_a_failed_fill_leaves_the_row_held_for_review(self, stub, monkeypatch):
+        stub.conn.replies["SELECT r.slug"][0].update(auto_save={"outcome": "held", "reason": "already in Sangam."},
+                                                     resolved_funder_id=None, cin=None)
+
+        async def autosave(slug, caller, *, stub=None):
+            raise RuntimeError("database went away")
+
+        async def research(row):
+            return [{"slug": "acme", "saved": True}]
+
+        monkeypatch.setattr(job, "autosave", autosave)
+        status, error = await job.process(FakePool(stub.conn), _row(signals={"research_existing": True}), research)
+        assert (status, error) == ("not_saved", "held for Review: already in Sangam.")
+
+    @pytest.mark.parametrize("summaries, research_status", [
+        ([{"slug": "acme", "saved": False}, {"slug": "acme-group", "saved": True}], "complete"),  # own save failed
+        ([{"slug": "acme", "saved": True}], "not_found"),                                         # funder not found
+    ])
+    async def test_no_fill_when_the_research_is_not_the_row_s_own_find(self, stub, summaries, research_status):
+        stub.conn.replies["SELECT r.slug"] = [{"slug": "acme-group", "entity_name": "Acme Group", "canonical_name": None,
+                                               "status": research_status, "auto_save": {}, "resolved_funder_id": None,
+                                               "cin": None}]
+
+        async def research(row):
+            return summaries
+
+        try:
+            await job.process(FakePool(stub.conn), _row(signals={"research_existing": True}), research)
+        except RuntimeError:
+            pass
+        assert stub.filled == []
 
     async def test_the_placeholder_s_own_cin_is_not_a_clash(self, stub, monkeypatch):
         stub.conn.replies["SELECT r.slug"][0].update(auto_save={"outcome": "held", "reason": "23% complete."},

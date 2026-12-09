@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 from uuid import UUID
@@ -16,6 +17,7 @@ from app.ingest.pool import queue
 from app.ingest.runner import record_item
 
 SOURCE = "funder_pool"
+log = logging.getLogger("funder_pool")
 # The worker researches and saves as this staff user (0069_funder_pool_worker_user.sql).
 WORKER = CallerScope(user_id=UUID("00000000-0000-0000-0000-000000000002"), is_staff=True)
 
@@ -159,8 +161,7 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
             earlier = await (await conn.execute(EARLIER, {"name": row["name"]})).fetchone()
         slugs = [earlier["slug"]] if earlier else []
     if stub:  # Scout held it as "already in Sangam"; saved here, before the transaction below locks the same rows
-        for slug in slugs:
-            await autosave(slug, WORKER, stub=stub)
+        await fill(pool, stub, slugs, row["name"], unsaved)
     async with pool.connection() as conn, conn.transaction():
         saved = await (await conn.execute(IDENTITY_CIN, (slugs,))).fetchall()
         if not saved:
@@ -197,6 +198,21 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
         await queue.finish(conn, row, status, funder_id=funder_id, cin=found["cin"], error=error,
                            research_slug=found["slug"] if status in ("done", "not_saved") else None)
     return status, error
+
+
+async def fill(pool: Any, stub: int, slugs: list[str], name: str, unsaved: set[str]) -> None:
+    """Save the row's own research onto its placeholder, only when the checks below would call it done."""
+    async with pool.connection() as conn:
+        saved = await (await conn.execute(IDENTITY_CIN, (slugs,))).fetchall()
+    if not saved or (unsaved and not named(saved, name)):
+        return
+    own = pick(saved, name)
+    if verdict(own)[0] != "done":
+        return
+    try:
+        await autosave(own["slug"], WORKER, stub=stub)
+    except Exception:  # the row then ends not_saved, held for Review, as before
+        log.exception("filling placeholder failed funder_id=%s slug=%s", stub, own["slug"])
 
 
 def verdict(saved: dict[str, Any]) -> tuple[str, str | None]:
