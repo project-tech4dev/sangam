@@ -14,9 +14,11 @@ from app.ingest.catalog.autosave import autosave
 from app.ingest.catalog.matcher import Match, resolve_funder
 from app.ingest.catalog.writer_funder import cin_holder
 from app.ingest.pool import queue
+from app.ingest.reading.search_health import HEALTH
 from app.ingest.runner import record_item
 
 SOURCE = "funder_pool"
+OUTAGE = "search outage:"
 log = logging.getLogger("funder_pool")
 # The worker researches and saves as this staff user (0069_funder_pool_worker_user.sql).
 WORKER = CallerScope(user_id=UUID("00000000-0000-0000-0000-000000000002"), is_staff=True)
@@ -154,12 +156,19 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
     summaries = await research(row)
     slugs = [s["slug"] for s in summaries if s.get("slug") and s.get("saved") is not False]
     unsaved = {s["slug"] for s in summaries if s.get("saved") is False} - set(slugs)
-    if summaries and not slugs:
-        raise RuntimeError(f"researchers ran but saved nothing (researchers: {len(summaries)})")
-    if not slugs:
+    if not slugs and not summaries:
         async with pool.connection() as conn:
             earlier = await (await conn.execute(EARLIER, {"name": row["name"]})).fetchone()
         slugs = [earlier["slug"]] if earlier else []
+    if HEALTH.down and not slugs:  # researched blind and saved nothing: back to the queue
+        error = f"{OUTAGE} {HEALTH.last_error}"[:1000]
+        async with pool.connection() as conn:
+            if (row.get("last_error") or "").startswith(OUTAGE):  # put back once already: now it counts, so it can fail
+                return await queue.fail(conn, row, error), error
+            await queue.finish(conn, row, "pending", error=error, refund=True)
+        return "pending", error
+    if summaries and not slugs:
+        raise RuntimeError(f"researchers ran but saved nothing (researchers: {len(summaries)})")
     if stub:  # Scout held it as "already in Sangam"; saved here, before the transaction below locks the same rows
         await fill(pool, stub, slugs, row["name"], unsaved)
     async with pool.connection() as conn, conn.transaction():

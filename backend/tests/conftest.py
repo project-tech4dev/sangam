@@ -40,6 +40,16 @@ def _no_langfuse(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _search_healthy():
+    """Failed searches in one test must not pause the pool in the next."""
+    from app.ingest.reading.search_health import HEALTH
+
+    HEALTH.__init__()
+    yield
+    HEALTH.__init__()
+
+
+@pytest.fixture(autouse=True)
 def _plain_buckets(monkeypatch):
     """A shell's STORAGE_BUCKET_SUFFIX would rename every bucket a test expects."""
     monkeypatch.delenv("STORAGE_BUCKET_SUFFIX", raising=False)
