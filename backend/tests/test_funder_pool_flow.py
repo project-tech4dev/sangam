@@ -341,6 +341,19 @@ class TestProcess:
         assert ended[0] == "pending" and ended[6] == 1  # the attempt is given back
         assert not conn.ran("SET run_id")
 
+    async def test_a_row_put_back_for_an_outage_before_is_charged_the_next_time(self, conn, unmatched, monkeypatch):
+        monkeypatch.setattr(job, "HEALTH", search_health.Health(failed=search_health.FAILS_TO_PAUSE, last_error="down"))
+        conn.replies["SELECT max_attempts"] = [{"max_attempts": 3}]
+
+        async def research(row):
+            return [{"slug": "acme-ltd", "saved": False}]
+
+        again = _row(attempts=2, last_error="search outage: earlier")
+        assert await job.process(FakePool(conn), again, research) == ("pending", "search outage: down")
+        assert conn.ran("UPDATE funder_pool SET ingest_status")[0][6] == 0  # no refund: the attempt counts
+        last = _row(attempts=3, last_error="search outage: earlier")
+        assert (await job.process(FakePool(conn), last, research))[0] == "failed"  # so a partial outage ends
+
     async def test_research_that_saved_before_an_outage_is_not_requeued(self, conn, unmatched, monkeypatch):
         monkeypatch.setattr(job, "HEALTH", search_health.Health(failed=search_health.FAILS_TO_PAUSE))
 
