@@ -1,6 +1,6 @@
 -- A saved gap that blamed a staff file nobody chose loses that clause, and a pool row whose newest research hit a
--- full disk goes back to pending, flagged to fill its stub. Restart the pool worker only once the backend that stops
--- carrying such gaps is live.
+-- full disk goes back to pending, flagged to fill its stub. The deploy restarts the worker; it claims these once a
+-- category is on.
 
 UPDATE entity_research r
    SET gaps = (
@@ -47,8 +47,10 @@ UPDATE funder_pool p SET signals = p.signals || '{"research_existing": true}', u
    AND EXISTS (SELECT 1 FROM jsonb_array_elements(newest.gaps) g WHERE g->>'detail' ~* 'disk space|no space left|enospc');
 
 UPDATE funder_pool p SET signals = p.signals || '{"research_existing": true}', updated_at = now()
-  FROM (SELECT DISTINCT ON (r.slug) lower(r.entity_name) AS name, r.gaps FROM entity_research r
-         WHERE r.status <> 'wrong_entity' ORDER BY r.slug, r.researched_on DESC, r.researched_at DESC) newest
+  -- The newest research of that name, so a newer clean run under another slug wins.
+  FROM (SELECT DISTINCT ON (lower(r.entity_name)) lower(r.entity_name) AS name, r.gaps FROM entity_research r
+         WHERE r.status <> 'wrong_entity'
+         ORDER BY lower(r.entity_name), r.researched_on DESC, r.researched_at DESC) newest
  WHERE p.ingest_status = 'pending' AND p.research_slug IS NULL
    AND NOT coalesce((p.signals->>'research_existing')::boolean, false)
    AND newest.name = lower(p.name)
