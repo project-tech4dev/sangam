@@ -278,6 +278,11 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   as a reviewer's would be; a reviewer's own answer is never asked again. Answering a parked close name puts every pool
   row of that name still parked back to `pending` (`answer_queue`), since the worker claims nothing else, and gives
   back the attempt that claim spent.
+- **The request says what the row already holds** (`worker.request`): CIN, aliases, parent, IATI id or EIN, and for an
+  MCA filer its three-year average spend, MCA themes and last filed year. It tells the researcher that the statutory
+  yearly figures come from MCA data, not mca.gov.in or csr.gov.in, and that no staff file is chosen, so neither is a gap
+  or a reason for `partial`. Those years, themes and Funder Match come from `make csr-funder-data` after a pool batch:
+  dry run first, then `APPLY=1`, since its `themes` step calls a model.
 - **The loader never resets progress.** A rerun of `make pool-load` updates name, rank, score, spend, signals and
   export version only; status, `funder_id`, `cin`, attempts and locks are the worker's.
 - **The pool is not Ask's.** `funder_pool`, `funder_ingest_settings` and `funder_pool_status` are in `KNOWN_EXCLUDED`;
