@@ -151,6 +151,7 @@ pool-load:  ## Load FILE=<funder_pool_load.csv> into funder_pool; safe to rerun,
 		python -m app.ingest.pool.load /pool/$(notdir $(FILE))
 
 pool-worker:  ## Start the funder pool worker; it claims nothing until a category is enabled
+	-docker builder prune -f --filter "until=168h" >/dev/null  # a full disk fails every PDF the worker downloads
 	$(COMPOSE) --profile pool up -d pool-worker
 
 source-check:  ## Check SLUG=<slug>'s sources for change, up to UNTIL=<stage>; WRITE=1 saves, REFRESH=1 also saves a delta
