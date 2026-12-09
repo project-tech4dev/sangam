@@ -9,8 +9,8 @@ from tests.evals.report import percentile
 
 Run = dict[str, dict[str, Any]]  # {case id: output}, one arm of one ANALYST_OUT file
 
-# Until an A/A run stores its own: absolute swings in the share of cases passing and in ungrounded claims per funder.
-BANDS = {"pass_rate": 0.10, "per_funder": 0.10}
+# Absolute swings between runs of one commit, re-scored 2026-12-09: pass rate 0.03-0.05, per funder 0.08-0.14.
+BANDS = {"pass_rate": 0.10, "per_funder": 0.15}
 USD_RISE = 0.10
 SECONDS_RISE = 0.20
 MISSING_SHARE = 0.10

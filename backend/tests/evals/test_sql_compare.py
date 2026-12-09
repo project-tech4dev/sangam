@@ -134,6 +134,8 @@ class TestEmptyResults:
 def test_answer_contains_value_handles_money():
     assert answer_contains_value("The grant was ₹15,000,000.", Decimal(15000000))
     assert not answer_contains_value("The grant was ₹15,000,000.", Decimal(16000000))
+    assert answer_contains_value("The grant was ₹1,50,00,000.", Decimal(15000000))
+    assert answer_contains_value("₹12,50,000 a year", 1250000) and answer_contains_value("₹500", 500)
 
 
 class TestDeclineDetection:
