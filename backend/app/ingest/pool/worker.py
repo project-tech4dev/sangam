@@ -57,8 +57,30 @@ def request(row: dict[str, Any]) -> str:
         if grants := signals.get("irs_india_grants"):
             lines.append(f"Its IRS 990-PF returns list {grants} grants to India "
                          f"totalling USD {signals.get('irs_india_usd', 0):,}.")
+    if "mca_csr" in (signals.get("sources") or []):
+        lines += mca_lines(row.get("csr_spend_3y_avg_cr"), signals)
+    lines.append("No staff files are chosen for this run: do not call read_source_rows, and a staff file is never a gap.")
     lines.append("Research this one organisation only and report back.")
     return " ".join(lines)
+
+
+def mca_lines(avg: Any, signals: dict[str, Any]) -> list[str]:
+    """What the MCA export already says, and that its yearly figures load separately (make csr-funder-data)."""
+    lines = []
+    try:
+        spend = float(avg)
+    except (TypeError, ValueError):
+        spend = 0
+    if spend > 0:
+        year = signals.get("last_india_year")
+        lines.append(f"Its MCA CSR filings average ₹{spend:.2f} crore a year over three years"
+                     + (f", the latest for {year}." if year else "."))
+    if isinstance(themes := signals.get("themes"), list) and themes:
+        lines.append(f"MCA lists its CSR work under: {', '.join(map(str, themes))}.")
+    lines.append("Sangam loads its yearly statutory CSR figures from MCA data separately: do not look for them on "
+                 "mca.gov.in or csr.gov.in. Record CSR spend its own annual report states; otherwise one csr_spend gap "
+                 'for every year, reason not_reached, detail "loaded from MCA data separately".')
+    return lines
 
 
 def summaries(state: dict[str, Any]) -> list[dict[str, Any]]:

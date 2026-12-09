@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 
 import pytest
 
@@ -62,6 +63,42 @@ class TestScoutRequest:
         text = worker.request({"name": "Acme", "category": "indian_csr", "cin": None,
                                "signals": {"aliases": ["Acme", "Acme Corp"]}})
         assert "known as: Acme, Acme Corp." in text
+
+    MCA = {"sources": ["mca_csr"], "themes": ["education", "health care"], "last_india_year": "FY2024-25"}
+
+    def test_an_mca_filer_gets_its_spend_themes_and_where_the_years_come_from(self):
+        text = worker.request({"name": "Acme Ltd", "category": "indian_csr", "cin": "U00000MH2000PLC000000",
+                               "csr_spend_3y_avg_cr": Decimal("2.597"), "signals": self.MCA})
+        assert "average ₹2.60 crore a year over three years, the latest for FY2024-25." in text
+        assert "MCA lists its CSR work under: education, health care." in text
+        assert "do not look for them on mca.gov.in or csr.gov.in" in text
+        assert text.endswith("Research this one organisation only and report back.")
+
+    def test_no_spend_sentence_without_a_positive_average(self):
+        for avg in (None, 0, "0", "n/a"):
+            text = worker.request({"name": "Acme", "category": "indian_csr", "cin": None,
+                                   "csr_spend_3y_avg_cr": avg, "signals": self.MCA})
+            assert "₹" not in text and "loaded from MCA data separately" in text
+
+    def test_the_spend_sentence_drops_a_missing_year(self):
+        text = worker.request({"name": "Acme", "category": "indian_csr", "cin": None, "csr_spend_3y_avg_cr": "1.5",
+                               "signals": {"sources": ["mca_csr"]}})
+        assert "average ₹1.50 crore a year over three years." in text
+
+    def test_themes_that_are_not_a_list_are_left_out(self):
+        for themes in (None, [], "education"):
+            text = worker.request({"name": "Acme", "category": "indian_csr", "cin": None,
+                                   "csr_spend_3y_avg_cr": "1.5", "signals": {**self.MCA, "themes": themes}})
+            assert "lists its CSR work" not in text
+
+    def test_a_row_not_from_mca_gets_no_mca_lines(self):
+        text = worker.request({"name": "Sweden", "category": "bilateral_multilateral", "cin": None,
+                               "csr_spend_3y_avg_cr": None, "signals": {"sources": ["oecd_philanthropy"]}})
+        assert "MCA" not in text and "mca.gov.in" not in text
+
+    def test_every_request_says_no_staff_files(self):
+        text = worker.request({"name": "Acme", "category": "indian_csr", "cin": None, "signals": {}})
+        assert "No staff files are chosen for this run" in text
 
     def test_summaries_are_read_from_task_results_only(self):
         from langchain_core.messages import AIMessage, ToolMessage
