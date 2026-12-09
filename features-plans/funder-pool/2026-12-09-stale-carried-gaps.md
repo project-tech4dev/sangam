@@ -20,7 +20,7 @@ nor cleared. In the last 10 days of research, about 590 gaps name the disk and a
 - `tools/research_tools.py::_merged`: the earlier row's `ours` gaps are dropped before today's are laid over.
   Today's own gaps are kept as recorded. A field left with nothing gets the save's usual "not recorded" gap.
 
-**Data fix (migration `0077`, applied by hand after the code deploys).**
+**Data fix (migration `0077`, applied by the deploy just before the new backend starts).**
 - Strip the staff-file clause from every saved gap detail; a gap left with no detail becomes
   `not_reached`, "Not recorded by the researcher." (what a save writes for a field never looked at), so the next run
   retries it (about 1,700 newest rows carry one).

@@ -1,6 +1,6 @@
 -- A saved gap that blamed a staff file nobody chose loses that clause, and a pool row whose newest research hit a
--- full disk goes back to pending, flagged to fill its stub. Apply after the backend that stops carrying such gaps
--- has deployed.
+-- full disk goes back to pending, flagged to fill its stub. Restart the pool worker only once the backend that stops
+-- carrying such gaps is live.
 
 UPDATE entity_research r
    SET gaps = (
