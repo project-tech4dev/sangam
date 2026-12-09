@@ -84,7 +84,7 @@ export type PartnerLineRow = {
 export type ActivityLineRow = {
   id: number; funder_id: number; funder_slug: string; funder_name: string;
   kind: "spend" | "footprint" | "partner" | "programme"; fiscal_year: string; amount: number | null;
-  partner_name: string | null; partner_org_slug: string | null; program_name: string | null; place_name: string | null;
+  partner_name: string | null; project_name: string | null; partner_org_slug: string | null; program_name: string | null; place_name: string | null;
   source_name: string | null; source_url: string | null; fetched_at: string | null;
 };
 

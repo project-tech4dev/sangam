@@ -88,7 +88,7 @@ describe("TraceCard", () => {
     expect(screen.queryByText("Count orgs")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Show steps" }));
     expect(screen.getByText("Count orgs")).toBeInTheDocument();
-    rerender(<TraceCard steps={[]} streaming />);
+    rerender(<TraceCard steps={steps.slice(0, 1)} streaming />);
     expect(screen.getByText("Working…")).toBeInTheDocument();
     rerender(<TraceCard steps={[]} streaming={false} />);
     expect(container).toBeEmptyDOMElement();

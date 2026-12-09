@@ -9,7 +9,7 @@ import type { TraceStep } from "../lib/useSangamChat";
 export function TraceCard({ steps: visible, streaming }: { steps: TraceStep[]; streaming: boolean }) {
   const [open, setOpen] = useState(false);
   if (visible.length === 0 && !streaming) return null;
-  const current = [...visible].reverse().find((step) => step.running) ?? visible[visible.length - 1];
+  const current = visible.findLast((step) => step.running);
 
   return (
     <div

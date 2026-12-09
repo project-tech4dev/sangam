@@ -52,7 +52,7 @@ export const citedActivityEntry = (l: ActivityLineRow): IndexPayload["activities
   return {
     id: l.id,
     href: l.partner_org_slug ? `/registry/${l.partner_org_slug}` : `/registry/funders/${l.funder_slug}`,
-    title: l.kind === "partner" ? short : `${l.funder_name} · ${short}`,
+    title: l.kind === "partner" ? `${short}${l.project_name ? `: ${l.project_name}` : ""}` : `${l.funder_name} · ${short}`,
     short,
     sourceUrl: l.source_url,
     sourceName: l.source_name,
