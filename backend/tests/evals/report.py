@@ -142,8 +142,10 @@ def canon(url: str) -> str:
 def unread(output: dict[str, Any]) -> list[dict[str, Any]]:
     """Grant, grantee and eligibility claims resting on a web page Ask never fetched, unless the answer hedged them."""
     fetched = {canon(u) for u in output.get("stats", {}).get("fetched", [])}
+    # Only pages the web returned: a Sangam row's own source URL is a record Ask read, not a page it skipped.
+    web = {canon(s) for s in output.get("sources", []) if s.startswith("http")}
     return [c for c in output.get("claims", []) if c["kind"] in READ_KINDS and not c.get("hedged")
-            and c.get("source", "").startswith("http") and canon(c["source"]) not in fetched]
+            and canon(c.get("source", "")) in web - fetched]
 
 
 # Every call that sends words outside Sangam.

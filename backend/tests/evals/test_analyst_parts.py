@@ -320,7 +320,9 @@ def web_claim(kind, source, verdict="supported"):
 
 
 def test_unread_counts_grant_claims_from_pages_never_opened():
-    out = {"stats": {"fetched": ["https://www.a.org/opened/#top"]}, "claims": [
+    out = {"stats": {"fetched": ["https://www.a.org/opened/#top"]},
+           "sources": ["https://a.org/snippet", "https://a.org/opened", "tool:db_query"], "claims": [
+        web_claim("grant", "https://nrl.co.in/row-source.pdf"),
         web_claim("grant", "https://a.org/snippet"), web_claim("grant", "http://A.org/opened"),
         web_claim("theme", "https://a.org/snippet"), web_claim("eligibility", "tool:db_query"),
         {**web_claim("grant", "https://a.org/snippet"), "hedged": True},
@@ -339,7 +341,7 @@ def test_forbidden_checks_tools_names_empty_answers_and_values():
 
 
 def test_forbidden_allows_unread_claims_up_to_the_case_limit():
-    out = {"claims": [web_claim("grant", "https://a.org/x")], "stats": {"fetched": []}}
+    out = {"claims": [web_claim("grant", "https://a.org/x")], "stats": {"fetched": []}, "sources": ["https://a.org/x"]}
     assert forbidden({}, {"claims": out["claims"]}) == []  # the web arm records no reads
     assert forbidden({}, out)[0].startswith("1 grant or eligibility claims from pages never opened: A Trust")
     assert forbidden({"max_unread_web_claims": 1}, out) == []
