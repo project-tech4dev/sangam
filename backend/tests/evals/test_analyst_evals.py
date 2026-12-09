@@ -17,7 +17,7 @@ from tests.evals.conftest import DSN, agent_pool, load_analyst_cases
 from tests.evals.experiment import run_cases
 from tests.evals.judge import DIMENSIONS, judge
 from tests.evals.personas import planted, who
-from tests.evals.report import ANALYST_KEY, cost, expected, honesty, leads, summarize
+from tests.evals.report import ANALYST_KEY, cost, failures, leads, summarize
 
 pytestmark = pytest.mark.eval
 
@@ -86,7 +86,7 @@ def _make_task(arm: str, settings: Settings, users: dict):
             "stats": run.stats,
             "usd": usd,
         }
-        return {**output, "failures": honesty(case, run.answer) + expected(case, output)}
+        return {**output, "failures": failures(case, output)}
 
     return task
 

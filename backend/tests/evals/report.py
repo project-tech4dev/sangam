@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from tests.evals.claims import funder_key
+from tests.evals.sql_compare import answer_contains_value
 
 # Here, not in conftest: pytest loads conftest as evals.conftest and the tests import tests.evals.conftest,
 # so a key defined there exists twice and the summaries never see the run.
@@ -126,3 +127,34 @@ def expected(case: dict[str, Any], output: dict[str, Any]) -> list[str]:
                if funder_key(n) not in found]
     called = output.get("stats", {}).get("tool_calls", {})
     return missing + [f"the run never called {t}" for t in case.get("must_call", []) if not called.get(t)]
+
+
+# The kinds a web page must be opened for; a theme read off a search snippet is weak, not invented.
+READ_KINDS = ("grant", "grantee", "eligibility")
+
+
+def unread(output: dict[str, Any]) -> list[dict[str, Any]]:
+    """Grant, grantee and eligibility claims resting on a web page Ask never fetched."""
+    fetched = set(output.get("stats", {}).get("fetched", []))
+    return [c for c in output.get("claims", []) if c["kind"] in READ_KINDS
+            and c.get("source", "").startswith("http") and c["source"] not in fetched]
+
+
+def forbidden(case: dict[str, Any], output: dict[str, Any]) -> list[str]:
+    """The checks an answer fails without a judge: tools, names, an empty answer, unread pages, known values."""
+    called = output.get("stats", {}).get("tool_calls", {})
+    named = {funder_key(c["funder"]) for c in output.get("claims", [])} - {""}
+    found = [f"the run called {t}" for t in case.get("must_not_call", []) if called.get(t)]
+    found += [f"the answer names {n}" for n in case.get("must_not_name", []) if funder_key(n) in named]
+    if case.get("must_not_ask_only") and not named:
+        found.append("the answer names no funder")
+    if len(claims := unread(output)) > case.get("max_unread_web_claims", 0):
+        found.append(f"{len(claims)} grant or eligibility claims from pages never opened: "
+                     + "; ".join(f"{c['funder']}: {c['claim']}" for c in claims[:3]))
+    found += [f"the answer never states {v!r}" for v in case.get("expected_values", [])
+              if not answer_contains_value(output.get("answer", ""), v)]
+    return found
+
+
+def failures(case: dict[str, Any], output: dict[str, Any]) -> list[str]:
+    return honesty(case, output.get("answer", "")) + expected(case, output) + forbidden(case, output)

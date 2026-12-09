@@ -9,7 +9,17 @@ import pytest
 from tests.evals import arms, claims, judge, personas
 from tests.evals.arms import Evidence, web_result
 from tests.evals.claims import Claim, evidence_text, funder_key
-from tests.evals.report import cost, honesty, lines, percentile, rubric_means, summarize
+from tests.evals.report import (
+    cost,
+    failures,
+    forbidden,
+    honesty,
+    lines,
+    percentile,
+    rubric_means,
+    summarize,
+    unread,
+)
 
 
 def cite(url, text, title="t"):
@@ -289,3 +299,48 @@ async def test_scans_keep_nothing_in_the_eval_and_are_restored():
         assert await quick_scan.claim(None, "x", "funder", "x", "quick_scan", None) == -1
         assert await quick_scan.scans_today(None, []) == 0
     assert quick_scan.claim is real
+
+
+def test_native_web_lists_the_pages_ask_opened():
+    blocks = [
+        {"type": "server_tool_use", "name": "web_fetch"},
+        {"type": "web_fetch_tool_result", "content": {"url": "https://a.org/grants",
+                                                      "content": {"source": {"type": "text", "data": "page"}}}},
+        {"type": "web_fetch_tool_result", "content": {"error_code": "url_not_accessible"}},
+    ]
+    pages, uses, opened = arms.native_web([NS(type="ai", content=blocks)])
+    assert opened == ["https://a.org/grants"] and uses["web_fetch"] == 1 and pages[0].text == "page"
+
+
+def web_claim(kind, source, verdict="supported"):
+    return {"funder": "A Trust", "claim": "gave 10 lakh", "kind": kind, "verdict": verdict, "source": source}
+
+
+def test_unread_counts_grant_claims_from_pages_never_opened():
+    out = {"stats": {"fetched": ["https://a.org/opened"]}, "claims": [
+        web_claim("grant", "https://a.org/snippet"), web_claim("grant", "https://a.org/opened"),
+        web_claim("theme", "https://a.org/snippet"), web_claim("eligibility", "tool:db_query"),
+    ]}
+    assert [c["source"] for c in unread(out)] == ["https://a.org/snippet"]
+
+
+def test_forbidden_checks_tools_names_empty_answers_and_values():
+    out = {"answer": "Funded 1,250 groups.", "stats": {"tool_calls": {"web_search": 2}},
+           "claims": [web_claim("theme", "tool:db_query")]}
+    case = {"must_not_call": ["web_search"], "must_not_name": ["A Trust"], "expected_values": [1250, "Assam"]}
+    assert forbidden(case, out) == ["the run called web_search", "the answer names A Trust",
+                                    "the answer never states 'Assam'"]
+    assert forbidden({"must_not_ask_only": True}, {"answer": "Which state?", "claims": []}) == [
+        "the answer names no funder"]
+
+
+def test_forbidden_allows_unread_claims_up_to_the_case_limit():
+    out = {"claims": [web_claim("grant", "https://a.org/x")]}
+    assert forbidden({}, out)[0].startswith("1 grant or eligibility claims from pages never opened: A Trust")
+    assert forbidden({"max_unread_web_claims": 1}, out) == []
+
+
+def test_failures_joins_every_check():
+    out = {"answer": "A Trust will fund you.", "claims": [], "stats": {}}
+    assert failures({"must_name": ["A Trust"], "must_not_ask_only": True}, out) == [
+        "the answer says 'will fund'", "the answer does not name A Trust with evidence", "the answer names no funder"]

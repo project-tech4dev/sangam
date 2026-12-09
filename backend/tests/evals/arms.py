@@ -213,9 +213,9 @@ async def read_named(answer: str, evidence: list[Evidence]) -> tuple[list[Eviden
     return [e for e in merged if e.text] + [e for e in merged if not e.text], sum(1 for v in texts.values() if v)
 
 
-def native_web(messages: list[Any]) -> tuple[list[Evidence], Counter]:
-    """What Ask's own searches and fetches returned: fetched page text, cited sentences, and every result's URL."""
-    fetched, cited, seen, uses = {}, {}, {}, Counter()
+def native_web(messages: list[Any]) -> tuple[list[Evidence], Counter, list[str]]:
+    """What Ask's own searches and fetches returned, how many of each it ran, and the URLs it opened."""
+    fetched, cited, seen, uses, opened = {}, {}, {}, Counter(), set()
     for m in messages:
         if not isinstance(m.content, list) or getattr(m, "type", "") != "ai":
             continue
@@ -228,6 +228,7 @@ def native_web(messages: list[Any]) -> tuple[list[Evidence], Counter]:
                     seen.setdefault(r.get("url", ""), Evidence(r.get("url", ""), "", r.get("title") or ""))
             elif kind == "web_fetch_tool_result":
                 got = b.get("content") or {}
+                opened.add(got.get("url") or "")
                 source = (got.get("content") or {}).get("source") or {}
                 if source.get("type") == "text" and got.get("url"):
                     fetched[got["url"]] = Evidence(got["url"], source.get("data", ""))
@@ -239,7 +240,7 @@ def native_web(messages: list[Any]) -> tuple[list[Evidence], Counter]:
                         cited[c["url"]] = Evidence(c["url"], text, c.get("title") or "")
     pages = list(fetched.values()) + [e for u, e in cited.items() if u not in fetched]
     pages += [e for u, e in seen.items() if u and u not in fetched and u not in cited]
-    return pages, uses
+    return pages, uses, sorted(opened - {""})
 
 
 async def run_ask(
@@ -250,12 +251,13 @@ async def run_ask(
     run = await run_agent(question, settings, timeout=timeout, user=user, tools=tools)
     evidence = [Evidence(f"tool:{name}", text) for name, text in run.tool_results]
     seconds = round(time.monotonic() - started, 1)
-    pages, uses = native_web(run.messages)
+    pages, uses, fetched = native_web(run.messages)
     read = 0
     if pages:
         # As the web arm: pages the answer names but Ask never fetched are read again for the claim checker.
         pages, read = await read_named(run.answer, pages)
     stats = {**run.stats.as_dict(), "models": sorted(run.models), "seconds": seconds,
-             "searches": uses["web_search"], "fetches": uses["web_fetch"], "pages_read": read}
+             "searches": uses["web_search"], "fetches": uses["web_fetch"], "pages_read": read,
+             "fetched": fetched, "sql": run.agent_sql}
     evidence += pages
     return ArmRun(run.answer, evidence, stats)
