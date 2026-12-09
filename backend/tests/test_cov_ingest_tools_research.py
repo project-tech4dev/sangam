@@ -14,7 +14,7 @@ import httpx
 import pytest
 
 from app.ingest.catalog.matcher import Match
-from app.ingest.reading import fetch, snapshots
+from app.ingest.reading import fetch, search_health, snapshots
 from app.ingest.research import draft
 from app.ingest.research.expectations import concepts_for
 from app.ingest.tools import research_tools
@@ -92,6 +92,21 @@ class TestSearch:
     async def test_a_failed_search_is_returned(self, search):
         search(RuntimeError("quota"))
         assert await research_tools.search_public_sources.ainvoke({"query": "x"}) == "search failed: RuntimeError: quota"
+
+    async def test_a_tavily_error_is_never_no_results(self, search, monkeypatch):
+        health = search_health.Health()
+        monkeypatch.setattr(research_tools, "HEALTH", health)
+        search({"error": ValueError("Error 432: plan limit")})
+        out = await research_tools.search_public_sources.ainvoke({"query": "x"})
+        assert out == "search failed: ValueError: Error 432: plan limit"
+        assert health.failed == 1 and "432" in health.last_error
+
+    async def test_a_search_that_answers_clears_the_count(self, search, monkeypatch):
+        health = search_health.Health(failed=3)
+        monkeypatch.setattr(research_tools, "HEALTH", health)
+        search({"results": []})
+        await research_tools.search_public_sources.ainvoke({"query": "x"})
+        assert health.failed == 0
 
     async def test_a_string_answer_is_not_iterated(self, search):
         search({"results": "rate limited"})

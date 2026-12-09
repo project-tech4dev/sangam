@@ -23,6 +23,7 @@ from app.db.checkpointer import make_pool
 from app.ingest.agent import build_ingest_agent
 from app.ingest.pool import job, queue
 from app.ingest.reading import fetch
+from app.ingest.reading.search_health import HEALTH
 from app.ingest.research.contract import MCA_LOADED
 from app.integrations.tracing import configure_langfuse, flush_traces
 
@@ -153,6 +154,10 @@ async def tick(pool: Any, worker_id: str, research: job.Research, running: set[a
     free = await asyncio.to_thread(fetch.free_disk_mb)
     if free < settings.pool_min_free_disk_mb:  # a full disk reads as a gap in every source, so claim nothing
         log.warning("heartbeat paused: low disk free=%d MB running=%d", free, len(running))
+        return
+    if HEALTH.down and not await HEALTH.recovered(settings.tavily_api_key):  # empty research still costs ~$1 a row
+        why = "credit or key, restart the worker once fixed" if HEALTH.needs_a_person else "outage, retrying"
+        log.warning("heartbeat paused: web search failing (%s): %s running=%d", why, HEALTH.last_error, len(running))
         return
     async with pool.connection() as conn:
         enabled = await queue.enabled_settings(conn)

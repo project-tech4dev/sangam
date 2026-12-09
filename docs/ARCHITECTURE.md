@@ -311,6 +311,11 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   8 hex of its URL's hash and is written aside then renamed in, so two sources' `report.pdf` stay apart and a run
   reading the same URL never sees half a file; the archive drops the prefix and keeps the publisher's name. Only the
   worker prunes: the backend's own downloads wait for #513.
+- **A search outage pauses the worker; it never researches blind.** Tavily's client returns an error as a result, so
+  `search_public_sources` reports `search failed: …` and counts it in `reading/search_health.py`, shared by every run in
+  the process. After 10 failures in a row the worker claims nothing: an outage is re-tested at 5 min, 15 min, then hourly;
+  a spent plan or bad key (401/432/433) waits for a restart. A row whose research ended while search was down goes back to
+  `pending` with its attempt. Nothing notifies anyone yet; the worker's log says why it paused.
 - **The loader never resets progress.** A rerun of `make pool-load` updates name, rank, score, spend, signals and
   export version only; status, `funder_id`, `cin`, attempts and locks are the worker's.
 - **The pool is not Ask's.** `funder_pool`, `funder_ingest_settings` and `funder_pool_status` are in `KNOWN_EXCLUDED`;

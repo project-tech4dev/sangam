@@ -14,6 +14,7 @@ from app.ingest.catalog.autosave import autosave
 from app.ingest.catalog.matcher import Match, resolve_funder
 from app.ingest.catalog.writer_funder import cin_holder
 from app.ingest.pool import queue
+from app.ingest.reading.search_health import HEALTH
 from app.ingest.runner import record_item
 
 SOURCE = "funder_pool"
@@ -152,6 +153,11 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
             return "needs_review", reason
 
     summaries = await research(row)
+    if HEALTH.down:  # researched blind: back to the queue with its attempt, not done with empty research
+        error = f"search outage: {HEALTH.last_error}"[:1000]
+        async with pool.connection() as conn:
+            await queue.finish(conn, row, "pending", error=error, refund=True)
+        return "pending", error
     slugs = [s["slug"] for s in summaries if s.get("slug") and s.get("saved") is not False]
     unsaved = {s["slug"] for s in summaries if s.get("saved") is False} - set(slugs)
     if summaries and not slugs:

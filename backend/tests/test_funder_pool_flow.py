@@ -14,6 +14,7 @@ import pytest
 from app.ingest.catalog import identity
 from app.ingest.catalog.matcher import Match
 from app.ingest.pool import job, load, queue, worker
+from app.ingest.reading import search_health
 
 
 class _Result:
@@ -315,6 +316,19 @@ class TestProcess:
 
         assert (await job.process(FakePool(conn), _row(), research))[0] == "not_saved"
         assert conn.ran("SET run_id")[0] == (7, ["acme-old"])
+
+    async def test_research_during_a_search_outage_goes_back_to_the_queue(self, conn, unmatched, monkeypatch):
+        health = search_health.Health(failed=search_health.FAILS_TO_PAUSE, last_error="Exception: Error 503: down")
+        monkeypatch.setattr(job, "HEALTH", health)
+
+        async def research(row):
+            return [{"slug": "acme-ltd"}]
+
+        status, error = await job.process(FakePool(conn), _row(), research)
+        assert (status, error) == ("pending", "search outage: Exception: Error 503: down")
+        ended = conn.ran("UPDATE funder_pool SET ingest_status")[0]
+        assert ended[0] == "pending" and ended[6] == 1  # the attempt is given back
+        assert not conn.ran("SET run_id")
 
     async def test_research_that_saved_nothing_raises(self, conn, unmatched):
         async def research(row):
@@ -645,6 +659,23 @@ class TestTick:
             return []
 
         monkeypatch.setattr(worker.fetch, "free_disk_mb", lambda: worker.get_settings().pool_min_free_disk_mb - 1)
+        monkeypatch.setattr(worker.queue, "enabled_settings", settings)
+        monkeypatch.setattr(worker.queue, "claim", claim)
+        await worker.tick(FakePool(FakeConn()), "w1", None, set())
+        assert claimed == []
+
+    async def test_a_search_outage_claims_nothing(self, monkeypatch):
+        claimed = []
+
+        async def claim(conn, category, worker_id, limit=None):
+            claimed.append(category)
+            return []
+
+        async def settings(conn):
+            return [{"category": "indian_csr"}]
+
+        monkeypatch.setattr(worker, "HEALTH", search_health.Health(failed=search_health.FAILS_TO_PAUSE,
+                                                                   last_error="Exception: Error 432: limit"))
         monkeypatch.setattr(worker.queue, "enabled_settings", settings)
         monkeypatch.setattr(worker.queue, "claim", claim)
         await worker.tick(FakePool(FakeConn()), "w1", None, set())
