@@ -225,17 +225,21 @@ def _answered(asking: Gate | None, table: str, name: str, match: Match, report: 
 
 async def link_partner_lines(conn: Any, org_id: int) -> int:
     """Funder partner lines that name this NGO but were written before Sangam held it, linked now. No model:
-    the line's name, or a variant of it, must be the NGO's name or one of its aliases."""
+    the line's CSR-1 is the NGO's, or its name, or a variant of it, is the NGO's name or one of its aliases."""
     org = await (await conn.execute("SELECT name, aliases FROM orgs WHERE id = %s", (org_id,))).fetchone()
     if org is None:
         return 0
     keys = {name_key(n) for n in (org["name"], *(org["aliases"] or []))}
+    csr1s = {r["v"] for r in await (await conn.execute(
+        "SELECT upper(btrim(id_value)) AS v FROM org_identifiers WHERE org_id = %s AND id_type = 'csr1'", (org_id,)
+    )).fetchall()}
     rows = await (await conn.execute(
-        "SELECT id, partner_name, partner_canonical FROM funder_activity "
+        "SELECT id, partner_name, partner_canonical, upper(btrim(partner_csr1)) AS csr1 FROM funder_activity "
         "WHERE kind = 'partner' AND partner_org_id IS NULL AND (recipient_country IS NULL OR recipient_country = 'IN')"
     )).fetchall()
     ids = [r["id"] for r in rows
-           if keys & {name_key(n) for raw in (r["partner_name"], r["partner_canonical"]) if raw
+           if r["csr1"] in csr1s
+           or keys & {name_key(n) for raw in (r["partner_name"], r["partner_canonical"]) if raw
                       for n in (raw, *variants(raw))}]
     if ids:
         await conn.execute("UPDATE funder_activity SET partner_org_id = %s WHERE id = ANY(%s)", (org_id, ids))

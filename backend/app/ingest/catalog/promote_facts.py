@@ -56,9 +56,10 @@ from app.ingest.research.finding_types import Money
 from app.ingest.taxonomy import resolve_classification, resolve_csr_sector
 
 
-async def _partner_org(conn: Any, name: str) -> tuple[int, str] | None:
-    """(id, orgs.name) of the organisation a partner line names, only on a match the matcher would merge."""
-    match = await resolve_org(conn, name)
+async def _partner_org(conn: Any, name: str, csr1: str | None) -> tuple[int, str] | None:
+    """(id, orgs.name) of the organisation a partner line names, only on a match the matcher would merge.
+    Its CSR-1, when filed, is tried before the name."""
+    match = await resolve_org(conn, name, {"csr1": csr1.strip()} if csr1 and csr1.strip() else None)
     if match.method not in MERGEABLE:
         return None
     found = await (await conn.execute("SELECT name FROM orgs WHERE id = %s", (match.entity_id,))).fetchone()
@@ -381,7 +382,7 @@ async def write_facts(
                              "partner_canonical": catalogued, "notes": "\n".join(s for s in said if s)}
                 else:
                     line_funder, line_program, project = funder_id, program_id, f.project_name
-                    org = await _partner_org(conn, f.partner_name)
+                    org = await _partner_org(conn, f.partner_name, f.partner_csr1)
                     partner_org_id = org[0] if org else None
                     # A catalogued partner is named as Sangam holds it, as 0034 and the seed do.
                     line_name = org[1] if org else f.partner_name

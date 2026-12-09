@@ -133,3 +133,37 @@ async def test_link_partner_lines_matches_a_variant_and_ignores_a_missing_org(db
     assert (await one(db, "SELECT partner_org_id FROM funder_activity WHERE id = %s", abroad["id"]))[
         "partner_org_id"] is None
     assert await link_partner_lines(db, -1) == 0
+
+
+async def csr1_org(db, name: str, csr1: str) -> int:
+    oid = await org(db, name)
+    await db.execute("INSERT INTO org_identifiers (org_id, id_type, id_value, status) VALUES (%s, 'csr1', %s, "
+                     "'registered')", (oid, csr1))
+    return oid
+
+
+async def test_link_partner_lines_matches_the_csr1_not_the_name(db):
+    csr1 = f"CSR000Z{tag()[:5].upper()}"
+    oid = await csr1_org(db, f"Zz Csr Trust {tag()}", csr1)
+    fid = await funder(db, f"Zz Csr Giver {tag()}")
+    insert = ("INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name, partner_csr1) "
+              "VALUES (%s, 'partner', 'FY2022-23', %s, %s) RETURNING id")
+    same = await one(db, insert, fid, f"Zz Other Spelling {tag()}", f" {csr1.lower()} ")
+    other = await one(db, insert, fid, f"Zz Another Spelling {tag()}", f"{csr1}9")
+    assert await link_partner_lines(db, oid) == 1
+    linked = {r["id"]: r["partner_org_id"] for r in await rows(
+        db, "SELECT id, partner_org_id FROM funder_activity WHERE id = ANY(%s)", [same["id"], other["id"]])}
+    assert linked == {same["id"]: oid, other["id"]: None}
+
+
+async def test_a_partner_line_links_by_its_csr1_at_write_time(db):
+    csr1 = f"CSR000Z{tag()[:5].upper()}"
+    oid = await csr1_org(db, f"Zz Csr Society {tag()}", csr1)
+    name, url = f"Zz Csr Company {tag()}", f"https://zz-csr-{tag()}.example.org/report.pdf"
+    report = await promote(db, await research(db, name, [
+        finding("identity", url, name=name),
+        finding("partner", url, fiscal_year="FY2023-24", partner_name=f"Zz Spelt Otherwise {tag()}",
+                partner_csr1=csr1, amount=money(0.5))]))
+    line = await one(db, "SELECT partner_org_id FROM funder_activity WHERE funder_id = %s AND kind = 'partner'",
+                     report["entity"]["id"])
+    assert line["partner_org_id"] == oid
