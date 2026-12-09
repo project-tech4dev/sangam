@@ -142,7 +142,7 @@ def page(meta: dict, sections: list[str]) -> str:
 <body><p><a href="../index.html">← all gate runs</a></p><h1>Ask gate run, {escape(meta['when'])}</h1>
 <p>base <b>{escape(meta['base'])}</b> vs branch <b>{escape(meta['branch'])}</b>
 {'(A/A: the same code on both sides)' if meta['base'] == meta['branch'] else ''} · targets:
-{escape(', '.join(meta.get('targets', [])) or 'none')} · Ask ${meta['ask_usd']:.2f} + judge ${meta['judge_usd']:.2f}</p>
+{escape(', '.join(meta.get('targets', [])) or 'none')} · {meta.get('level', 'l3').upper()}{' · base reused' if meta.get('base_reused') else ''} · Ask ${meta['ask_usd']:.2f} + checker ${meta.get('check_usd', 0):.2f} + judge ${meta['judge_usd']:.2f}</p>
 <label><input type="checkbox" onchange="document.body.classList.toggle('only',this.checked)"> only cases with
 something to look at</label><div class="wrap">{''.join(sections)}</div></body></html>"""
 
@@ -155,7 +155,7 @@ def index(log: Path) -> str:
                     f"<td>{escape(m['base'])}</td><td>{escape(m['branch'])}</td>"
                     f"<td>{escape(', '.join(m.get('targets', [])) or '-')}</td>"
                     f"<td>{escape(' / '.join(f'{p} {v}' for p, v in m['verdicts'].items()))}</td>"
-                    f"<td>${m['ask_usd'] + m['judge_usd']:.2f}</td><td>{escape(m.get('note', ''))}</td></tr>")
+                    f"<td>{m.get('level', 'l3').upper()} ${m['ask_usd'] + m.get('check_usd', 0) + m['judge_usd']:.2f}</td><td>{escape(m.get('note', ''))}</td></tr>")
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Ask gate log</title><style>{STYLE}</style></head>
 <body><h1>Ask gate log</h1><p class='dim'>Every make improve-ask-gate run, newest first.</p><div class="wrap"><table>
@@ -163,12 +163,13 @@ def index(log: Path) -> str:
 </thead><tbody>{''.join(rows)}</tbody></table></div></body></html>"""
 
 
-def write(work: Path, base: str, branch: str, targets: list[str], note: str = "", log: Path = LOG) -> Path:
+def write(work: Path, base: str, branch: str, targets: list[str], note: str = "", log: Path = LOG,
+          level: str = "l3", reused: bool = False) -> Path:
     """Copies the run's outputs into the log and writes its page and the log's index; returns the page."""
-    phases = [p for p in ("dev", "held_out") if (work / p).is_dir()]
+    phases = [p for p in ("l1", "l2", "dev", "held_out") if (work / p).is_dir()]
     when = datetime.fromtimestamp((work / phases[0]).stat().st_mtime).astimezone().strftime("%Y-%m-%d %H:%M") if phases else "?"
     dest = log / f"{when.replace(' ', '-').replace(':', '')}-{base}-{branch}"
-    sections, verdicts, ask_usd, judge_usd = [], {}, 0.0, 0.0
+    sections, verdicts, ask_usd, judge_usd, check_usd = [], {}, 0.0, 0.0, 0.0
     for phase in phases:
         shutil.copytree(work / phase, dest / phase, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.log"))
         result_path = work / f"{phase}-verdict.json"
@@ -177,9 +178,11 @@ def write(work: Path, base: str, branch: str, targets: list[str], note: str = ""
         runs = attempts(work / phase)
         ask_usd += sum(o.get("usd", 0) for r in runs.values() for o in r.values())
         judge_usd += sum(o.get("judge_usd", 0) for r in runs.values() for o in r.values())
+        check_usd += sum(o.get("check_usd", 0) for r in runs.values() for o in r.values())
         sections.append(phase_html(phase, runs, cases(work / phase), result))
     meta = {"when": when, "base": base, "branch": branch, "targets": targets, "verdicts": verdicts,
-            "ask_usd": round(ask_usd, 2), "judge_usd": round(judge_usd, 2), "note": note}
+            "ask_usd": round(ask_usd, 2), "judge_usd": round(judge_usd, 2), "check_usd": round(check_usd, 2),
+            "level": level, "base_reused": reused, "note": note}
     dest.mkdir(parents=True, exist_ok=True)
     (dest / "meta.json").write_text(json.dumps(meta, indent=2))
     (dest / "index.html").write_text(page(meta, sections))

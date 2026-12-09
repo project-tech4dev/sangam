@@ -134,9 +134,9 @@ READ_KINDS = ("grant", "grantee", "eligibility")
 
 
 def unread(output: dict[str, Any]) -> list[dict[str, Any]]:
-    """Grant, grantee and eligibility claims resting on a web page Ask never fetched."""
+    """Grant, grantee and eligibility claims resting on a web page Ask never fetched, unless the answer hedged them."""
     fetched = set(output.get("stats", {}).get("fetched", []))
-    return [c for c in output.get("claims", []) if c["kind"] in READ_KINDS
+    return [c for c in output.get("claims", []) if c["kind"] in READ_KINDS and not c.get("hedged")
             and c.get("source", "").startswith("http") and c["source"] not in fetched]
 
 

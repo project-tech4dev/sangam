@@ -10,24 +10,11 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from tests.evals.gate import ARM
+from tests.evals.gate import load
 from tests.evals.report import failures
 
-Outputs = dict[str, list[dict]]  # {case id: every saved output for it}
 
-
-def load(dirs: list[Path], side: str) -> Outputs:
-    """Every saved output of one side (base or branch) across gate work dirs, by case."""
-    found: Outputs = {}
-    for d in dirs:
-        for path in sorted(d.glob(f"*/{side}-run*.json")):
-            for case_id, output in json.loads(path.read_text()).get(ARM, {}).items():
-                if "claims" in output:
-                    found.setdefault(case_id, []).append(output)
-    return found
-
-
-def rescore(cases: dict[str, dict], outputs: Outputs) -> dict[str, dict]:
+def rescore(cases: dict[str, dict], outputs: dict[str, list[dict]]) -> dict[str, dict]:
     """Per case: how many saved answers pass the current checks, and why the rest fail."""
     table = {}
     for case_id, outs in sorted(outputs.items()):

@@ -1,8 +1,9 @@
-"""make improve-ask-gate: base and branch on the analyst eval, two runs a side in parallel shards, then the verdict."""
+"""make improve-ask-gate: base and branch on the analyst eval at one level, in parallel shards, then the verdict."""
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -13,13 +14,22 @@ from pathlib import Path
 
 from tests.evals import gate_log
 from tests.evals.compare import Run, flips, noise, split, verdict
+from tests.evals.report import failures
 
 ARM = "ask-web"
-# Ask, the claim checker and the judge per question, from the 50-case run of 2026-12-07.
-USD_PER_QUESTION = 0.11
+# Per question, measured on the 2026-12-09 control run: Ask and the claim checker, and the judge on top.
+USD_PER_QUESTION = {"off": 0.13, "on": 0.17}
 BANDS = Path(__file__).parent / "gate_bands.json"
+L2_SET = Path(__file__).parent / "l2_set.json"
 REPO = Path(__file__).resolve().parents[3]
 HARNESS = "backend/tests/evals"
+# L1 is the targets alone, L2 a fixed regression set, L3 the dev split then held-out; the judge runs only at L3.
+LEVELS = {"l1": {"base": 2, "branch": 3, "judge": "off"}, "l2": {"base": 2, "branch": 2, "judge": "off"},
+          "l3": {"base": 2, "branch": 2, "judge": "on"}}
+# What decides an answer: Ask's code, matching, the agent kit, settings, and the claim checker that grades it.
+KEY_PATHS = ("backend/app/ask", "backend/app/matching", "backend/app/agentkit", "backend/app/core/config.py",
+             "backend/app/repositories/matching.py")
+MODEL_VARS = ("MODEL", "RESEARCH_MODEL", "UTILITY_MODEL", "SQL_AUDIT_MODEL")
 
 
 def shards(cases: list[dict], n: int) -> list[list[dict]]:
@@ -42,6 +52,45 @@ def phase_cases(cases: list[dict], phase: str, targets: set[str]) -> list[dict]:
     return [c for c in cases if split(c["id"]) == "held_out" and c["id"] not in targets]
 
 
+def level_cases(cases: list[dict], level: str, targets: set[str], extra: set[str]) -> list[dict]:
+    """L1: the targets; L2: the fixed set, the targets and any named case. L3 picks its cases by phase."""
+    wanted = targets | extra | (set(json.loads(L2_SET.read_text())) if level == "l2" else set())
+    return [c for c in cases if c["id"] in wanted]
+
+
+def key(sha: str, harness: str) -> str:
+    """Saved base answers are reused only when this matches: same app trees, same checker, same models."""
+    trees = [git("rev-parse", f"{sha}:{p}") for p in KEY_PATHS]
+    checker = git("rev-parse", f"{harness}:{HARNESS}/claims.py")
+    models = [os.environ.get(v, "") for v in MODEL_VARS]
+    return hashlib.sha256("\n".join([*trees, checker, *models]).encode()).hexdigest()[:16]
+
+
+def load(dirs: list[Path], side: str) -> dict[str, list[dict]]:
+    """Every saved output of one side across gate work dirs, by case id."""
+    found: dict[str, list[dict]] = {}
+    for d in dirs:
+        for path in sorted(d.glob(f"*/{side}-run*.json")):
+            for case_id, output in json.loads(path.read_text()).get(ARM, {}).items():
+                if "claims" in output:
+                    found.setdefault(case_id, []).append(output)
+    return found
+
+
+def reused(saved: Path, want: str, cases: list[dict]) -> list[Run]:
+    """Base runs from an earlier work dir, re-scored with today's checks; refused if its key differs."""
+    have = json.loads((saved / "key.json").read_text()).get("base") if (saved / "key.json").exists() else None
+    if have != want:
+        raise SystemExit(f"{saved} was run with key {have}, not {want}: its base answers cannot be reused")
+    found = load([saved], "base")
+    by_id = {c["id"]: c for c in cases}
+    if short := [c for c in by_id if len(found.get(c, [])) < 2]:
+        raise SystemExit(f"{saved} has fewer than two base answers for {short}")
+    # Every saved run, so a target that passes on some base runs is still a target; aligned to the shortest case.
+    n = min(len(found[c]) for c in by_id)
+    return [{c: {**found[c][i], "failures": failures(by_id[c], found[c][i])} for c in by_id} for i in range(n)]
+
+
 def git(*args: str, cwd: Path = REPO) -> str:
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
@@ -54,10 +103,11 @@ def worktree(ref: str, path: Path, harness: str) -> tuple[Path, str]:
     return path, sha
 
 
-def pytest_shard(tree: Path, sha: str, cases: list[dict], out: Path) -> None:
+def pytest_shard(tree: Path, sha: str, cases: list[dict], out: Path, judge: str = "on") -> None:
     cases_file = out.with_suffix(".jsonl")
     cases_file.write_text("".join(json.dumps(c) + "\n" for c in cases))
-    env = {**os.environ, "ANALYST_CASES": str(cases_file), "ANALYST_OUT": str(out), "LANGFUSE_RELEASE": sha}
+    env = {**os.environ, "ANALYST_CASES": str(cases_file), "ANALYST_OUT": str(out), "LANGFUSE_RELEASE": sha,
+           "ANALYST_JUDGE": judge}
     # The host venv's python from the worktree's backend/: `-m` puts that directory first, so its app/ is imported.
     cmd = [sys.executable, "-m", "pytest", "tests/evals/test_analyst_evals.py", "--run-evals", "--eval-tag",
            "analyst", "--arm", ARM, "-q", "-p", "no:cacheprovider"]
@@ -65,14 +115,16 @@ def pytest_shard(tree: Path, sha: str, cases: list[dict], out: Path) -> None:
         subprocess.run(cmd, cwd=tree / "backend", env=env, stdout=log, stderr=subprocess.STDOUT, check=False)
 
 
-def run_phase(sides: dict[str, tuple[Path, str]], cases: list[dict], runs: int, n_shards: int,
-              work: Path) -> dict[str, list[Run]]:
+def run_phase(sides: dict[str, tuple[Path, str]], cases: list[dict], runs: dict[str, int], n_shards: int,
+              work: Path, judge: str = "on") -> dict[str, list[Run]]:
     work.mkdir()
-    jobs = [(side, r, i, part) for side in sides for r in range(runs) for i, part in enumerate(shards(cases, n_shards))]
+    jobs = [(side, r, i, part) for side in sides for r in range(runs[side])
+            for i, part in enumerate(shards(cases, n_shards))]
     outs = {job[:3]: work / f"{job[0]}-run{job[1]}-shard{job[2]}.json" for job in jobs}
     with ThreadPoolExecutor(len(jobs)) as pool:
-        list(pool.map(lambda j: pytest_shard(*sides[j[0]], j[3], outs[j[:3]]), jobs))
-    return {side: [merge([p for k, p in outs.items() if k[:2] == (side, r)]) for r in range(runs)] for side in sides}
+        list(pool.map(lambda j: pytest_shard(*sides[j[0]], j[3], outs[j[:3]], judge), jobs))
+    return {side: [merge([p for k, p in outs.items() if k[:2] == (side, r)]) for r in range(runs[side])]
+            for side in sides}
 
 
 def lost(work: Path) -> list[str]:
@@ -80,8 +132,8 @@ def lost(work: Path) -> list[str]:
     return [log.name for log in sorted(work.glob("*.log")) if not log.with_suffix(".json").exists()]
 
 
-def confirm(what: str, questions: int, yes: bool) -> bool:
-    usd = questions * USD_PER_QUESTION
+def confirm(what: str, questions: int, yes: bool, judge: str = "on") -> bool:
+    usd = questions * USD_PER_QUESTION[judge]
     print(f"{what}: {questions} questions through Ask, about ${usd:.0f}.")
     return yes or input("Spend it? [y/N] ").strip().lower() == "y"
 
@@ -96,8 +148,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--branch", required=True, help="the fix branch; the base itself for an A/A run")
     parser.add_argument("--base", default="origin/master")
+    parser.add_argument("--level", choices=LEVELS, default="l3")
     parser.add_argument("--targets", default="", help="comma-separated case ids the fix is aimed at")
-    parser.add_argument("--runs", type=int, default=2)
+    parser.add_argument("--cases", default="", help="comma-separated case ids to add at L1 or L2")
+    parser.add_argument("--runs", type=int, help="runs a side, instead of the level's")
+    parser.add_argument("--reuse", type=Path, help="an earlier work dir whose base answers stand in for the base runs")
     parser.add_argument("--shards", type=int, default=3)
     parser.add_argument("--yes", action="store_true", help="spend without asking")
     parser.add_argument("--dry", action="store_true", help="build both sides, show what differs, spend nothing")
@@ -107,9 +162,14 @@ def main(argv: list[str] | None = None) -> int:
     if not cases_path:
         parser.error("ANALYST_CASES must name the private case file")
     cases = [json.loads(line) for line in Path(cases_path).read_text().splitlines() if line.strip()]
-    targets = {t.strip() for t in args.targets.split(",") if t.strip()}
-    if unknown := targets - {c["id"] for c in cases}:
+    ids = lambda text: {t.strip() for t in text.split(",") if t.strip()}
+    targets, extra = ids(args.targets), ids(args.cases)
+    if unknown := (targets | extra) - {c["id"] for c in cases}:
         parser.error(f"no case with id {sorted(unknown)}")
+    if args.level == "l1" and not targets:
+        parser.error("L1 runs only the targets: name them with --targets")
+    level = LEVELS[args.level]
+    runs = {"base": args.runs or level["base"], "branch": args.runs or level["branch"]}
     bands = json.loads(BANDS.read_text()) if BANDS.exists() else None
     if not args.dry and not os.environ.get("ANTHROPIC_API_KEY"):
         parser.error("ANTHROPIC_API_KEY is not set: run it through make, which loads .env")
@@ -118,31 +178,44 @@ def main(argv: list[str] | None = None) -> int:
     harness = git("rev-parse", "--short", "HEAD")
     sides = {"base": worktree(args.base, work / "base", harness), "branch": worktree(args.branch, work / "branch", harness)}
     same = sides["base"][1] == sides["branch"][1]
+    base_key = key(sides["base"][1], harness)
+    (work / "key.json").write_text(json.dumps({"base": base_key, "level": args.level}))
     try:
         print(f"base {sides['base'][1]} vs branch {sides['branch'][1]}, both graded by the harness at {harness}")
+        print(f"level {args.level}, base key {base_key}")
         if args.dry:
             print(git("diff", "--stat", sides["base"][1], sides["branch"][1], "--", "backend/app") or "no app change")
             return 0
-        for phase in ("dev", "held_out"):
-            chosen = phase_cases(cases, phase, targets)
-            if not confirm(f"{phase} split, {args.runs} runs a side", len(chosen) * args.runs * 2, args.yes):
+        phases = ("dev", "held_out") if args.level == "l3" else (args.level,)
+        for phase in phases:
+            chosen = phase_cases(cases, phase, targets) if args.level == "l3" else level_cases(
+                cases, args.level, targets, extra)
+            saved = reused(args.reuse, base_key, chosen) if args.reuse and not same else None
+            running = {s: n for s, n in runs.items() if not (s == "base" and saved)}
+            asked = len(chosen) * sum(running.values())
+            what = f"{phase}: {len(chosen)} cases, " + ", ".join(f"{s} ×{n}" for s, n in running.items())
+            if not confirm(what + (" (base reused)" if saved else ""), asked, args.yes, level["judge"]):
                 return 1
-            runs = run_phase(sides, chosen, args.runs, args.shards, work / phase)
+            result_runs = run_phase({s: sides[s] for s in running}, chosen, running, args.shards, work / phase,
+                                    level["judge"])
             if missing := lost(work / phase):
                 print(f"{len(missing)} shards wrote nothing; read their logs in {work / phase}: {missing}")
                 return 2
-            result = verdict(runs["base"], runs["branch"], targets if phase == "dev" else None, bands)
+            base_runs = saved or result_runs["base"]
+            result = verdict(base_runs, result_runs["branch"], targets if phase != "held_out" else None, bands)
             (work / f"{phase}-verdict.json").write_text(json.dumps(result, indent=2))
             report(phase, result)
             if same:
-                # A/A: both sides are one commit, so all four runs measure the noise a real change must clear.
-                every = runs["base"] + runs["branch"]
-                print(f"  A/A spread: {noise(every)} (save the first two to {BANDS.name})")
+                # A/A: both sides are one commit, so every run measures the noise a real change must clear.
+                every = base_runs + result_runs["branch"]
+                print(f"  A/A spread: {noise(every)} (save it to {BANDS.name})")
                 print(f"  A/A flips, never a target: {flips(every) or 'none'}")
             if same or result["verdict"] != "keep":
                 break
         print(f"\noutputs and logs: {work}")
-        print(f"every answer: {gate_log.write(work, sides['base'][1], sides['branch'][1], sorted(targets))}")
+        page = gate_log.write(work, sides["base"][1], sides["branch"][1], sorted(targets), level=args.level,
+                              reused=bool(args.reuse))
+        print(f"every answer: {page}")
         return 0
     finally:
         for tree, _ in sides.values():

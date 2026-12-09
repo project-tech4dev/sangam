@@ -119,6 +119,8 @@ def test_evidence_text_cuts_every_arm_the_same_way(monkeypatch):
     assert "its text was not returned" in text
     monkeypatch.setattr(claims, "EVIDENCE_CHARS", 30)
     assert evidence_text([Evidence("s", "y" * 9)] * 5)[0].endswith("[remaining evidence cut]")
+    monkeypatch.setattr(claims, "EVIDENCE_CHARS", 400_000)
+    assert evidence_text([Evidence("tool:compare_fit", "z" * 50)]) == (f"[1] source: tool:compare_fit\n{'z' * 50}", False)
 
 
 async def test_check_parses_the_claims():
@@ -127,10 +129,10 @@ async def test_check_parses_the_claims():
 
     async def parse(**kw):
         seen.update(kw)
-        return NS(parsed_output=reply)
+        return NS(parsed_output=reply, usage=NS(input_tokens=1_000_000, output_tokens=0))
 
-    out = await claims.check("q", "a", [Evidence("u", "t")], client=NS(messages=NS(parse=parse)))
-    assert out == reply.claims
+    out, usd = await claims.check("q", "a", [Evidence("u", "t")], client=NS(messages=NS(parse=parse)))
+    assert out == reply.claims and usd == 0.1
     assert seen["model"] == claims.CHECK_MODEL and seen["output_format"] is claims.Claims
 
 
@@ -320,6 +322,7 @@ def test_unread_counts_grant_claims_from_pages_never_opened():
     out = {"stats": {"fetched": ["https://a.org/opened"]}, "claims": [
         web_claim("grant", "https://a.org/snippet"), web_claim("grant", "https://a.org/opened"),
         web_claim("theme", "https://a.org/snippet"), web_claim("eligibility", "tool:db_query"),
+        {**web_claim("grant", "https://a.org/snippet"), "hedged": True},
     ]}
     assert [c["source"] for c in unread(out)] == ["https://a.org/snippet"]
 

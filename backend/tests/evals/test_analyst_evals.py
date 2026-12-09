@@ -28,6 +28,8 @@ ASK_MODEL = Settings.model_fields["model"].default.split(":", 1)[1]
 # The summarizer answers on the utility tier; anything else means a fallback or a compat tier ran.
 ALLOWED = (ASK_MODEL, Settings.model_fields["utility_model"].default.split(":", 1)[1])
 PINNED = ("model", "research_model", "utility_model", "sql_audit_model")
+# The gate turns the judge off below L3: the code checks decide a keep, the rubric only describes.
+JUDGE = os.environ.get("ANALYST_JUDGE", "on") != "off"
 
 
 def arms(config) -> list[str]:
@@ -68,12 +70,14 @@ def _make_task(arm: str, settings: Settings, users: dict):
                 return {"failures": [f"{arm} answered with {strays or 'no model named'}, not {model}"],
                         "stats": run.stats}
             usd = cost(run.stats, model)
-            claims = await check(case["question"], run.answer, run.evidence)
+            claims, check_usd = await check(case["question"], run.answer, run.evidence)
         except Exception as exc:  # noqa: BLE001 - one broken case must not lose the rest of the run
             return {"failures": [f"{arm} raised {type(exc).__name__}: {exc}"]}
+        verdict = {}
         try:
-            rubric, judged_usd = await judge(case, run.answer, run.evidence, claims)
-            verdict = {"rubric": rubric.model_dump(), "judge_usd": judged_usd}
+            if JUDGE:
+                rubric, judged_usd = await judge(case, run.answer, run.evidence, claims)
+                verdict = {"rubric": rubric.model_dump(), "judge_usd": judged_usd}
         except Exception as exc:  # noqa: BLE001 - a failed judging keeps the claims and the honesty check
             verdict = {"judge_error": f"{type(exc).__name__}: {exc}"}
         output = {
@@ -85,6 +89,7 @@ def _make_task(arm: str, settings: Settings, users: dict):
             "evidence": [{"source": e.source, "text": e.text[:1500]} for e in run.evidence],
             "stats": run.stats,
             "usd": usd,
+            "check_usd": check_usd,
         }
         return {**output, "failures": failures(case, output)}
 

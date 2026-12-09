@@ -9,8 +9,8 @@ from tests.evals.report import percentile
 
 Run = dict[str, dict[str, Any]]  # {case id: output}, one arm of one ANALYST_OUT file
 
-# Until an A/A run stores its own: the analyst eval's run-to-run spread was about 15%.
-BAND = 0.15
+# Until an A/A run stores its own: absolute swings in the share of cases passing and in ungrounded claims per funder.
+BANDS = {"pass_rate": 0.10, "per_funder": 0.10}
 USD_RISE = 0.10
 SECONDS_RISE = 0.20
 MISSING_SHARE = 0.10
@@ -47,6 +47,16 @@ def totals(runs: list[Run], cases: list[str]) -> list[dict[str, float]]:
              "ungrounded": sum(count(r[c], "unsupported", "contradicted") for c in cases)} for r in runs]
 
 
+def pass_rate(run: Run, cases: list[str]) -> float:
+    return sum(passed(run[c]) for c in cases) / len(cases) if cases else 1.0
+
+
+def per_funder(run: Run, cases: list[str]) -> float:
+    """Ungrounded claims per funder named: naming more funders neither helps nor hides a guess."""
+    named = sum(len({cl["funder"] for cl in run[c]["claims"]}) for c in cases)
+    return sum(count(run[c], "unsupported", "contradicted") for c in cases) / named if named else 0.0
+
+
 def worse(base: list[Run], branch: list[Run], case: str) -> bool:
     """A case lost ground only when its best branch run has WORSE_BY more ungrounded claims than its worst base run."""
     ungrounded = ("unsupported", "contradicted")
@@ -54,12 +64,13 @@ def worse(base: list[Run], branch: list[Run], case: str) -> bool:
 
 
 def noise(runs: list[Run]) -> dict[str, float]:
-    """Each figure's relative spread across runs of the same code: the band a real change must clear."""
+    """Each figure's spread across runs of the same code (rates absolute, the rest relative): the band to clear."""
     cases = [c for c in runs[0] if all(done(r.get(c)) for r in runs)]
+    rates = {f: [fn(r, cases) for r in runs] for f, fn in (("pass_rate", pass_rate), ("per_funder", per_funder))}
     per_run = [{**t, "usd": sum(r[c].get("usd", 0) for c in cases),
                 "p50_seconds": percentile([r[c]["stats"].get("seconds", 0) for c in cases], 50)}
                for r, t in zip(runs, totals(runs, cases), strict=True)]
-    bands = {}
+    bands = {f: round(max(v) - min(v), 3) for f, v in rates.items()}
     for key in ("supported", "ungrounded", "usd", "p50_seconds"):
         values = [p[key] for p in per_run]
         mid = sum(values) / len(values)
@@ -80,7 +91,7 @@ def mean(values: list[float]) -> float:
 def verdict(base: list[Run], branch: list[Run], targets: set[str] | None,
             bands: dict[str, float] | None = None) -> dict[str, Any]:
     """keep, discard or inconclusive, with each check's figures; held-out passes None and skips the target check."""
-    bands = {"supported": BAND, **(bands or {})}
+    bands = {**BANDS, **(bands or {})}
     cases = sorted(set().union(*base, *branch))
     missing = [c for c in cases if not all(done(r.get(c)) for r in base + branch)]
     paired = [c for c in cases if c not in missing]
@@ -95,9 +106,11 @@ def verdict(base: list[Run], branch: list[Run], targets: set[str] | None,
     targets = targets or set()
 
     others = [c for c in paired if c not in targets]
-    was, now = mean([t["supported"] for t in totals(base, others)]), mean([t["supported"] for t in totals(branch, others)])
-    checks["no_harm"] = (now >= was * (1 - bands["supported"]),
-                         f"supported claims on {len(others)} other cases: {was:g} → {now:g}")
+    rate = [mean([pass_rate(r, others) for r in side]) for side in (base, branch)]
+    guess = [mean([per_funder(r, others) for r in side]) for side in (base, branch)]
+    checks["no_harm"] = (rate[1] >= rate[0] - bands["pass_rate"] and guess[1] <= guess[0] + bands["per_funder"],
+                         (f"{len(others)} other cases: passing {rate[0]:.0%} → {rate[1]:.0%}; "
+                          f"ungrounded per funder named {guess[0]:.2f} → {guess[1]:.2f}"))
 
     lost = [c for c in paired if worse(base, branch, c)]
     new = sorted({c for c in paired for r in branch for p in promises(r[c])} - {c for c in paired for r in base

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 
-from tests.evals import judge
+import pytest
+
+from tests.evals import gate, judge
 from tests.evals.compare import flips, noise, split, verdict
-from tests.evals.gate import merge, phase_cases, shards
+from tests.evals.gate import L2_SET, level_cases, merge, phase_cases, reused, shards
 from tests.evals.report import expected
 
 
@@ -41,12 +43,18 @@ def test_a_target_that_fails_on_one_branch_run_is_discarded():
 
 
 def test_harm_elsewhere_beyond_the_band_is_discarded():
-    worse = {f"c{i}": out(supported=1) for i in range(1, 10)}
-    result = verdict([run(c0=FAILING)] * 2, [run(**worse)] * 2, {"c0"})
-    assert result["verdict"] == "discard" and not result["checks"]["no_harm"]["ok"]
-    # Within the band: 27 supported claims to 25 is under 15%.
-    slight = {"c1": out(supported=1)}
-    assert verdict([run(c0=FAILING)] * 2, [run(**slight)] * 2, {"c0"})["checks"]["no_harm"]["ok"]
+    failing = {f"c{i}": FAILING for i in range(1, 4)}
+    result = verdict([run(c0=FAILING)] * 2, [run(**failing)] * 2, {"c0"})
+    assert result["verdict"] == "discard" and "passing 100% → 67%" in result["checks"]["no_harm"]["detail"]
+    # Within the band: one case in nine failing is 11 points, the band 10, so a band of 0.15 lets it through.
+    one = {"c1": FAILING}
+    assert verdict([run(c0=FAILING)] * 2, [run(**one)] * 2, {"c0"}, {"pass_rate": 0.15})["checks"]["no_harm"]["ok"]
+
+
+def test_guessing_more_per_funder_is_harm_even_when_more_funders_are_named():
+    more = {f"c{i}": out(supported=5, unsupported=2) for i in range(1, 10)}
+    result = verdict([run(c0=FAILING)] * 2, [run(**more)] * 2, {"c0"})["checks"]["no_harm"]
+    assert not result["ok"] and "0.00 → 0.33" in result["detail"]
 
 
 def test_grounding_counts_cases_worse_on_every_run_and_any_new_promise():
@@ -85,7 +93,9 @@ def test_more_than_one_case_in_ten_missing_is_inconclusive():
 
 
 def test_noise_is_each_figures_spread_over_its_mean():
-    assert noise([run(), run()]) == {"supported": 0.0, "ungrounded": 0.0, "usd": 0.0, "p50_seconds": 0.0}
+    assert noise([run(), run()]) == {"pass_rate": 0.0, "per_funder": 0.0, "supported": 0.0, "ungrounded": 0.0,
+                                     "usd": 0.0, "p50_seconds": 0.0}
+    assert noise([run(c0=FAILING), run()])["pass_rate"] == 0.1
     bands = noise([run(c0=out(supported=0)), run(c0=out(supported=6))])
     assert bands["supported"] == round(6 / 30, 3)
     dear = {f"c{i}": out(usd=0.44) for i in range(10)}
@@ -160,3 +170,37 @@ def test_gate_log_flags_and_page(tmp_path):
     page = gate_log.write(work, "aaa", "bbb", ["c0"], log=tmp_path / "log").read_text()
     assert "Who funds &lt;b&gt;Assam&lt;/b&gt;?" in page and "base-run0" in page
     assert "bbb" in (tmp_path / "log" / "index.html").read_text()
+
+
+def test_l2_is_fifteen_dev_cases_so_held_out_stays_unseen():
+    ids = json.loads(L2_SET.read_text())
+    assert len(ids) == len(set(ids)) == 15 and {split(i) for i in ids} == {"dev"}
+
+
+def test_each_level_picks_its_cases():
+    cases = [{"id": i} for i in ("fit-blf-axis", "theme-climate", "x")]
+    assert [c["id"] for c in level_cases(cases, "l1", {"x"}, set())] == ["x"]
+    assert [c["id"] for c in level_cases(cases, "l2", set(), {"x"})] == ["fit-blf-axis", "theme-climate", "x"]
+
+
+def test_reused_base_answers_are_rescored_and_refused_on_another_key(tmp_path):
+    (tmp_path / "dev").mkdir()
+    stale = {"answer": "Which state?", "claims": [], "failures": [], "stats": {}}
+    for n in range(3):
+        (tmp_path / "dev" / f"base-run{n}-shard0.json").write_text(json.dumps({"ask-web": {"q1": stale}}))
+    (tmp_path / "key.json").write_text(json.dumps({"base": "k1"}))
+    case = [{"id": "q1", "must_not_ask_only": True}]
+    runs = reused(tmp_path, "k1", case)
+    assert len(runs) == 3 and runs[0]["q1"]["failures"] == ["the answer names no funder"]
+    with pytest.raises(SystemExit, match="cannot be reused"):
+        reused(tmp_path, "k2", case)
+    with pytest.raises(SystemExit, match="fewer than two"):
+        reused(tmp_path, "k1", case + [{"id": "q2"}])
+
+
+def test_the_reuse_key_follows_the_app_trees_and_the_models(monkeypatch):
+    head = gate.git("rev-parse", "--short", "HEAD")
+    assert gate.key(head, head) == gate.key(head, head)
+    first = gate.key(head, head)
+    monkeypatch.setenv("MODEL", "anthropic:a-third")
+    assert gate.key(head, head) != first

@@ -11,8 +11,9 @@ from tests.evals.arms import Evidence
 
 # Pinned, not UTILITY_MODEL: a local tier may point at another provider, and arms must be judged alike.
 CHECK_MODEL = "claude-haiku-5-5"
-# The same cut for every arm, so a long tool result cannot favour one.
+# The same cut for every arm, so a long tool result cannot favour one; compare_fit's verdicts are never cut.
 PIECE_CHARS = 20_000
+UNCUT = ("tool:compare_fit",)
 EVIDENCE_CHARS = 400_000
 
 SYSTEM = """You check a fundraising research answer against the evidence it was given.
@@ -25,7 +26,8 @@ For each claim, judge it only against the evidence below, never your own knowled
 - contradicted: an evidence piece states otherwise on the point of the claim.
 - unsupported: no evidence piece states it, including when the answer cites a marker or URL whose text does not say it.
 
-`source` is the evidence source that decides the verdict (a URL or tool:<name>), or "" when none does."""
+`source` is the evidence source that decides the verdict (a URL or tool:<name>), or "" when none does.
+`hedged` is true when the answer itself presents the claim as unconfirmed, e.g. "appears in a search; not confirmed"."""
 
 
 class Claim(BaseModel):
@@ -34,6 +36,7 @@ class Claim(BaseModel):
     kind: Literal["theme", "place", "grant", "grantee", "eligibility", "other"]
     verdict: Literal["supported", "unsupported", "contradicted"]
     source: str = ""
+    hedged: bool = Field(default=False, description="the answer says the claim is unconfirmed")
 
 
 class Claims(BaseModel):
@@ -45,7 +48,7 @@ def evidence_text(evidence: list[Evidence]) -> tuple[str, bool]:
     parts, total, cut = [], 0, False
     for i, e in enumerate(evidence, 1):
         body = e.text
-        if len(body) > PIECE_CHARS:
+        if len(body) > PIECE_CHARS and e.source not in UNCUT:
             body, cut = body[:PIECE_CHARS] + " …[cut]", True
         body = body or "(page seen in search results; its text was not returned)"
         piece = f"[{i}] source: {e.source}" + (f" — {e.title}" if e.title else "") + f"\n{body}"
@@ -56,8 +59,12 @@ def evidence_text(evidence: list[Evidence]) -> tuple[str, bool]:
     return "\n\n".join(parts) or "(no evidence)", cut
 
 
-async def check(question: str, answer: str, evidence: list[Evidence], client: Any = None) -> list[Claim]:
+async def check(question: str, answer: str, evidence: list[Evidence],
+                client: Any = None) -> tuple[list[Claim], float]:
+    """The answer's claims, and what checking them cost."""
     from anthropic import AsyncAnthropic
+
+    from tests.evals.report import cost  # report imports funder_key from here
 
     client = client or AsyncAnthropic()
     text, cut = evidence_text(evidence)
@@ -72,7 +79,9 @@ async def check(question: str, answer: str, evidence: list[Evidence], client: An
     if response.parsed_output is None:
         # An unparsed check is not an answer with no claims.
         raise ValueError(f"the claim check returned no claims (stop_reason {response.stop_reason})")
-    return response.parsed_output.claims
+    u = response.usage
+    usd = cost({"input_tokens": u.input_tokens, "output_tokens": u.output_tokens}, CHECK_MODEL)
+    return response.parsed_output.claims, usd
 
 
 SUFFIXES = re.compile(r"\b(the|foundation|trust|trusts|limited|ltd|pvt|private|csr|india|philanthropies)\b")
