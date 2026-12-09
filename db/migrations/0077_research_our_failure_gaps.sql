@@ -4,7 +4,7 @@
 
 UPDATE entity_research r
    SET gaps = (
-       SELECT jsonb_agg(CASE WHEN e.g->>'detail' ~* '\m(no|not|none|without)\M[^.;]*\mstaff\M[^.;]*\m(selected|chosen)\M|\mstaff\M[^.;]*\m(not|none)\M[^.;]*\m(selected|chosen)\M|no staff (file|workbook|sheet)'
+       SELECT jsonb_agg(CASE WHEN e.g->>'detail' ~* '\m(no|not|none|without)\M[^.;,]*\mstaff\M[^.;]*\m(selected|chosen)\M|\mstaff\M[^.;]*\m(not|none)\M[^.;]*\m(selected|chosen)\M|no staff (file|workbook|sheet)'
                              -- Nothing left: what a save writes for a field never looked at (contract.written_by_save).
                              THEN CASE WHEN length(x.c) < 3
                                        THEN e.g || '{"reason": "not_reached", "detail": "Not recorded by the researcher."}'
@@ -15,13 +15,13 @@ UPDATE entity_research r
               LATERAL (SELECT regexp_replace(btrim(regexp_replace(
                   coalesce(e.g->>'detail', ''),
                   -- A clause starts after ';', ',' or a '.' before a space, so 'csr.gov.in' stays whole.
-                  '\s*(?:[^.;,]|\.(?=\S))*?(\m(?:no|not|none|without)\M(?:[^.;]|\.(?=\S))*?\mstaff\M(?:[^.;]|\.(?=\S))*?\m(?:selected|chosen)\M'
+                  '\s*(?:[^.;,]|\.(?=\S))*?(\m(?:no|not|none|without)\M(?:[^.;,]|\.(?=\S))*?\mstaff\M(?:[^.;]|\.(?=\S))*?\m(?:selected|chosen)\M'
                   '|\mstaff\M(?:[^.;]|\.(?=\S))*?\m(?:not|none)\M(?:[^.;]|\.(?=\S))*?\m(?:selected|chosen)\M|no staff (?:file|workbook|sheet))'
                   '(?:[^.;]|\.(?=\S))*(?:[.;](?=\s|$))?', '', 'gi')),
                   '[\s;,]+$', '') AS c) x)
  WHERE jsonb_typeof(r.gaps) = 'array'
    AND EXISTS (SELECT 1 FROM jsonb_array_elements(r.gaps) g
-                WHERE g->>'detail' ~* '\m(no|not|none|without)\M[^.;]*\mstaff\M[^.;]*\m(selected|chosen)\M|\mstaff\M[^.;]*\m(not|none)\M[^.;]*\m(selected|chosen)\M|no staff (file|workbook|sheet)');
+                WHERE g->>'detail' ~* '\m(no|not|none|without)\M[^.;,]*\mstaff\M[^.;]*\m(selected|chosen)\M|\mstaff\M[^.;]*\m(not|none)\M[^.;]*\m(selected|chosen)\M|no staff (file|workbook|sheet)');
 
 UPDATE funder_pool p SET ingest_status = 'pending', last_error = NULL, attempts = greatest(p.attempts - 1, 0),
        updated_at = now()
