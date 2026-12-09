@@ -6,7 +6,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from app.ingest.catalog.matcher import resolve_funder, resolve_org
+from app.ingest.catalog.matcher import Match, csr1_key, csr1_key_sql, resolve_funder, resolve_org
 from app.ingest.catalog.promote_documents import Programmes
 from app.ingest.catalog.promote_records import (
     MERGEABLE,
@@ -58,14 +58,23 @@ from app.ingest.taxonomy import resolve_classification, resolve_csr_sector
 
 async def _partner_org(conn: Any, name: str, csr1: str | None) -> tuple[int, str] | None:
     """(id, orgs.name) of the organisation a partner line names, only on a match the matcher would merge.
-    Its CSR-1, when filed, is tried before the name."""
-    csr1 = (csr1 or "").strip().upper()
-    match = await resolve_org(conn, name, {"csr1": csr1} if csr1 else None)
+    Its CSR-1, when filed, is tried before the name, in one canonical form so spacing and case do not matter."""
+    key = csr1_key(csr1)
+    if key:
+        holders = await (await conn.execute(
+            f"SELECT DISTINCT org_id FROM org_identifiers WHERE id_type = 'csr1' AND {csr1_key_sql('id_value')} = %s",
+            (key,),
+        )).fetchall()
+        match = Match("identifier", holders[0]["org_id"]) if len(holders) == 1 else await resolve_org(conn, name)
+    else:
+        match = await resolve_org(conn, name)
     if match.method not in MERGEABLE:
         return None
-    if csr1 and match.method != "identifier" and await (await conn.execute(
-        "SELECT 1 FROM org_identifiers WHERE org_id = %s AND id_type = 'csr1' AND btrim(id_value) <> ''",
-        (match.entity_id,),
+    if key and match.method != "identifier" and await (await conn.execute(
+        f"SELECT 1 FROM org_identifiers WHERE org_id = %s AND id_type = 'csr1' AND {csr1_key_sql('id_value')} <> '' "
+        f"AND NOT EXISTS (SELECT 1 FROM org_identifiers WHERE org_id = %s AND id_type = 'csr1' "
+        f"AND {csr1_key_sql('id_value')} = %s) LIMIT 1",
+        (match.entity_id, match.entity_id, key),
     )).fetchone():
         return None  # the org holds a CSR-1 and it is not the line's: another organisation of that name
     found = await (await conn.execute("SELECT name FROM orgs WHERE id = %s", (match.entity_id,))).fetchone()
@@ -391,10 +400,10 @@ async def write_facts(
                     org = await _partner_org(conn, f.partner_name, f.partner_csr1)
                     partner_org_id = org[0] if org else None
                     # A catalogued partner is named as Sangam holds it, as 0034 and the seed do, unless a line
-                    # linked later already carries the source's spelling: renaming it would write a twin.
+                    # in the source's spelling, unlinked or linked to it, exists: renaming it would write a twin.
                     line_name = org[1] if org and not await (await conn.execute(
                         "SELECT 1 FROM funder_activity WHERE funder_id = %s AND kind = 'partner' AND "
-                        "fiscal_year = %s AND partner_name = %s AND partner_org_id = %s",
+                        "fiscal_year = %s AND partner_name = %s AND (partner_org_id = %s OR partner_org_id IS NULL)",
                         (funder_id, f.fiscal_year, f.partner_name, org[0]),
                     )).fetchone() else f.partner_name
                     said = [f.notes]

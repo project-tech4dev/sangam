@@ -17,6 +17,16 @@ TRIGRAM_FLOOR = 0.35
 UNMATCHABLE_ID_TYPES = frozenset({"reg_no"})
 CORE_FLOOR = 0.62
 
+
+def csr1_key(value: str | None) -> str:
+    """A CSR-1 for comparison only: letters and digits, upper case ('CSR 0001', 'csr-0001' and 'CSR0001' agree)."""
+    return re.sub(r"[^A-Za-z0-9]", "", value or "").upper()
+
+
+def csr1_key_sql(column: str) -> str:
+    """csr1_key in SQL, for a column or expression."""
+    return f"upper(regexp_replace({column}, '[^A-Za-z0-9]', '', 'g'))"
+
 # Words that almost every Indian corporate and philanthropic name carries. Left in,
 # they dominate the score: "Bata India Limited" and "BASF India Limited" score 0.73
 # against each other on the raw string, which is a near-miss for two unrelated firms.

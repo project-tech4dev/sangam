@@ -18,7 +18,15 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-from app.ingest.catalog.matcher import Match, _is_foundation, name_key, resolve_funder, resolve_org, variants
+from app.ingest.catalog.matcher import (
+    Match,
+    _is_foundation,
+    csr1_key_sql,
+    name_key,
+    resolve_funder,
+    resolve_org,
+    variants,
+)
 from app.ingest.catalog.promote_documents import (
     staff_dataset_rows,
     write_document_links,
@@ -231,11 +239,11 @@ async def link_partner_lines(conn: Any, org_id: int) -> int:
         return 0
     keys = {name_key(n) for n in (org["name"], *(org["aliases"] or []))}
     csr1s = {r["v"] for r in await (await conn.execute(
-        "SELECT upper(btrim(id_value)) AS v FROM org_identifiers WHERE org_id = %s AND id_type = 'csr1' "
-        "AND btrim(id_value) <> ''", (org_id,)
+        f"SELECT {csr1_key_sql('id_value')} AS v FROM org_identifiers WHERE org_id = %s AND id_type = 'csr1' "
+        f"AND {csr1_key_sql('id_value')} <> ''", (org_id,)
     )).fetchall()}
     rows = await (await conn.execute(
-        "SELECT id, partner_name, partner_canonical, upper(btrim(partner_csr1)) AS csr1 FROM funder_activity "
+        f"SELECT id, partner_name, partner_canonical, {csr1_key_sql('partner_csr1')} AS csr1 FROM funder_activity "
         "WHERE kind = 'partner' AND partner_org_id IS NULL AND (recipient_country IS NULL OR recipient_country = 'IN')"
     )).fetchall()
     # A line whose CSR-1 differs from the NGO's is another organisation of that name.
@@ -347,8 +355,6 @@ async def _promote_org(
     status, org_id, _, conflicts = await write_org(conn, record, match, parent_id=parent_id)
     report["entity"] = {"kind": "org", "status": status, "id": org_id, "name": record.name}
     settle_identity(report, findings, "org_identity", status, f"[org:{org_id}]")
-    if linked := await link_partner_lines(conn, org_id):
-        report["written"].setdefault("funder_activity (partner link)", collections.Counter())["updated"] += linked
     await write_record_tags(conn, "org_id", org_id, record, record.name, report)
     report["conflicts"].extend(c.describe() for c in conflicts)
 
@@ -358,6 +364,9 @@ async def _promote_org(
     await write_facts(
         conn, row, findings, owner, programs, docs, report, order=ORG_WRITE_ORDER
     )
+    # After the facts: the org's CSR-1 is an identifier finding, and the link and its guard read it.
+    if linked := await link_partner_lines(conn, org_id):
+        report["written"].setdefault("funder_activity (partner link)", collections.Counter())["updated"] += linked
     await write_document_links(conn, findings, owner, programs, docs, report)
     await _link_research(conn, row, org_id=org_id)
 
