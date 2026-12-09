@@ -546,7 +546,8 @@ async def write_facts(
         return status
 
     for concept in order:
-        for f in validated(findings, concept, report):
+        # The strongest source first, so a third party's twin of a row never takes it from an official one.
+        for f in sorted(validated(findings, concept, report), key=lambda m: getattr(m, "source_class", None) or 3):
             mark = Mark(report, conflicts)
             mark.settle(f, await write(concept, f))
     report["conflicts"].extend(c.describe() for c in conflicts)

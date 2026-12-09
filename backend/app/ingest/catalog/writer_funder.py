@@ -85,6 +85,15 @@ def by_claims(
     return normal, forced
 
 
+def keep_band(existing: dict[str, Any], proposed: dict[str, Any], *changed: dict[str, Any]) -> list[dict[str, Any]]:
+    """The grant band is one unit: drop both ends from every dict when the ends written would invert it."""
+    ends = ("grant_size_min", "grant_size_max")
+    lo, hi = (proposed[c] if any(c in d for d in changed) else existing[c] for c in ends)
+    if lo is None or hi is None or lo <= hi:
+        return list(changed)
+    return [{c: v for c, v in d.items() if c not in ends} for d in changed]
+
+
 def still_claimed(
     stored: dict[str, str], claims: dict[str, str], proposed: dict[str, Any], written: dict[str, Any]
 ) -> dict[str, str]:
@@ -134,6 +143,7 @@ async def write_funder(
         stored = dict(existing["claimed_fields"] or {})
         changes, forced = by_claims(
             dict(existing), diff_row({c: existing[c] for c in FUNDER_UPDATABLE}, proposed), _claims(rec), stored)
+        changes, forced = keep_band(existing, proposed, changes, forced)
         if changes and gate and gate.on_change(
             "funders", {"name": existing["name"]}, dict(existing), changes, proposed
         ) != "update":
@@ -141,6 +151,7 @@ async def write_funder(
         if forced and gate:
             gate.on_stronger("funders", {"name": existing["name"]}, dict(existing), forced)
         changes |= forced
+        changes, = keep_band(existing, proposed, changes)  # a declined end can leave the other one alone
         marks = still_claimed(stored, _claims(rec), proposed, changes)
         held = list(existing["aliases"] or [])
         added = new_aliases(held, rec.aliases, existing["name"])
@@ -254,7 +265,7 @@ async def write_csr_year(
         return "matched", {}
     if gate:
         # A row the MCA load wrote is not overwritten by newer research without a person's say.
-        verdict = gate.on_stronger("funder_csr_years", key, dict(existing), changes) if stronger else \
+        verdict = gate.on_stronger("funder_csr_years", key, dict(existing), changes) if stronger and not mca_note else \
             gate.on_change("funder_csr_years", key, dict(existing), changes, proposed, ask=bool(mca_note))
         if verdict != "update":
             return ("kept" if verdict == "keep" else "asked"), {}

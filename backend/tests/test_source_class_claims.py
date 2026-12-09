@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from app.ingest.catalog.promote import _match_ids, _replaces_claim
 from app.ingest.catalog.promote_records import merged_identity
 from app.ingest.catalog.writer import RANKED_PROVENANCE, ranked_values
-from app.ingest.catalog.writer_funder import by_claims
+from app.ingest.catalog.writer_funder import by_claims, keep_band
 
 
 def test_a_third_party_that_writes_no_value_does_not_repoint_the_source():
@@ -67,3 +67,65 @@ async def test_a_confirmed_rename_keeps_its_key_when_a_third_party_proposes_it()
 def test_an_official_registry_number_is_tried_before_a_third_partys():
     record = SimpleNamespace(external_ids={"iati_org_id": "GB-1"}, match_ids={"ein": "12-3456789", "iati_org_id": "X"})
     assert list(_match_ids(record)) == ["iati_org_id", "ein"] and _match_ids(record)["iati_org_id"] == "GB-1"
+
+
+def test_a_weaker_money_origin_never_vetoes_a_stronger_one():
+    own = {"concept": "identity", "name": "Axis Foundation", "source_url": "https://axis.org/a", "source_class": 2,
+           "money_origin": "foreign"}
+    news = {**own, "source_url": "https://news.example/a", "source_class": 3, "money_origin": "domestic"}
+    fields, _ = merged_identity([news, own], "identity", {"reasons": []})
+    assert fields["money_origin"] == "foreign"
+    other = {**own, "source_url": "https://other.org/a", "money_origin": "domestic"}
+    fields, _ = merged_identity([own, other], "identity", {"reasons": []})
+    assert fields["money_origin"] == "unknown"  # two sources of the same strength still disagree
+
+
+def test_a_grant_band_is_held_whole_when_one_end_alone_would_invert_it():
+    existing = {"grant_size_min": 5_000_000, "grant_size_max": None}
+    proposed = {"grant_size_min": 1_000_000, "grant_size_max": 2_500_000}
+    only_max = {"grant_size_max": {"old": None, "new": 2_500_000}}
+    assert keep_band(existing, proposed, only_max, {}) == [{}, {}]
+    both = {**only_max, "grant_size_min": {"old": 5_000_000, "new": 1_000_000}}
+    assert keep_band(existing, proposed, both) == [both]  # a whole, consistent band is written as it is
+    assert keep_band(existing, proposed, {"website": {"old": None, "new": "x"}}) == [{"website": {"old": None, "new": "x"}}]
+
+
+async def test_a_row_the_mca_load_wrote_still_asks_whatever_its_stored_class():
+    from app.ingest.catalog.rows import FunderCsrYearRecord
+    from app.ingest.catalog.writer import GATE
+    from app.ingest.catalog.writer_funder import CSR_YEAR_UPDATABLE, write_csr_year
+
+    stored = dict.fromkeys(CSR_YEAR_UPDATABLE) | {"notes": "MCA load 2025", "source_class": 3, "prescribed_csr": 1.0}
+    calls: list[str] = []
+
+    class Gate:
+        plan = False
+        same = 0
+
+        def on_stronger(self, *a):
+            calls.append("stronger")
+            return "update"
+
+        def on_change(self, *a, ask=False):
+            calls.append(f"change ask={ask}")
+            return "keep"
+
+    class Conn:
+        async def execute(self, text, params=()):
+            outer = stored
+
+            class Result:
+                async def fetchone(self):
+                    return outer
+
+            return Result()
+
+    rec = FunderCsrYearRecord(funder_name="Axis Foundation", fiscal_year="FY2023-24", prescribed_csr=9.0,
+                              source_class=2, source_url="https://axis.org/ar", source_name="Axis",
+                              fetched_at="2026-12-01T00:00:00Z")
+    token = GATE.set(Gate())
+    try:
+        status, _ = await write_csr_year(Conn(), rec, 1, None)
+    finally:
+        GATE.reset(token)
+    assert calls == ["change ask=True"] and status == "kept"

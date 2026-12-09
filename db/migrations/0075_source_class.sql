@@ -14,3 +14,14 @@ ALTER TABLE rfps             ADD COLUMN source_class smallint CHECK (source_clas
 -- source's host: {"founded_year": "finanvo.in"}. A field leaves it when a class 1 or 2 source states it.
 ALTER TABLE funders
   ADD COLUMN claimed_fields jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(claimed_fields) = 'object');
+
+-- Undo matches to_jsonb(row) with the logged row, so every logged row gets the new columns at their defaults (0071).
+UPDATE catalog_writes
+   SET new_row = '{"claimed_fields": {}}'::jsonb || new_row,
+       old_row = '{"claimed_fields": {}}'::jsonb || old_row
+ WHERE table_name = 'funders';
+UPDATE catalog_writes
+   SET new_row = '{"source_class": null}'::jsonb || new_row,
+       old_row = '{"source_class": null}'::jsonb || old_row
+ WHERE table_name IN ('funder_csr_years', 'funder_activity', 'funder_locations', 'programs', 'metrics', 'contacts',
+                      'documents', 'rfps');

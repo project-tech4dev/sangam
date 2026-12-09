@@ -410,7 +410,7 @@ def merged_identity(
             elif str(v).strip().lower() != str(fields[k]).strip().lower():
                 if k == "name" and v not in fields["aliases"]:
                     fields["aliases"].append(v)
-                if k == "money_origin":
+                if k == "money_origin" and (f.get("source_class") or 3) <= (given[k].get("source_class") or 3):
                     conflicted = True  # a cited foreign must not lose to an earlier domestic: leave it a gap
                 reasons.append(f"{concept}: {k} {fields[k]!r} kept over {v!r} ({f.get('source_url')})")
     if conflicted:
