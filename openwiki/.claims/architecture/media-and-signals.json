@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:75d6b5a3b20902d2f6f88aad5c997eab9cc73938263f6d00230fa34295777402",
+  "pageVersion": "sha256:ddc295afcacc3f9e6ddb3148452217fb5447a647af454d4a2ab208f079dbd351",
   "claims": [
     {
       "id": "claim_01345909426749c9a9ea637374f7feca",
@@ -103,11 +103,11 @@
       "statement": "Classification is one structured model call per (link, subject) at PROMPT_VERSION signals-v2, run on the utility (Haiku) model; pairs already scored at that version, duplicate URLs, profile/directory/job pages and items dated before the floor are skipped. A per-run cap (news_max_classify, 2000) refuses the overflow and holds those watermarks, and each verdict is saved as it lands so a killed run keeps its work.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/config.py#L25-L27",
+          "resource": "repo://backend/app/core/config.py#L26-L28",
           "version": "repo-lines-v1:sha256:7a58b93d681c294e6b113d701feec7cf592b07858b42637ab67d56b2d3e5239e:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDQwMzVlY2FlYzBhYWRiZDYxYmM0M2FlMjRiNzk0ODBhNzBhNDM0ZGQwMTExODNlNjgwZmM2OTUxYWYxNmQyYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDI3NmQ5ODcwODNhNzYyOWNmMGNmZjRjZTk1NTJiNDZkZGE4MzMxZGJlNTg4NGEzZGM1NzVjMDliZTQzNmIxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODhkZDgwMzI3MmY4ZjVlYTA1ODdmYjE0OTY2OTgyYzVhYmNjZjk1MTY2ZjE5MDFiNzllMmI1OGFmYTIyMWRmMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTRlZjFkZDRmZjIyOTM2MWM2MjkxMDJkY2M0ODRiZmJiMDI5OGYyM2EwNjExNmU3NTM1MjY5YmNmNjRlMTgzNCJ9"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L80-L83",
+          "resource": "repo://backend/app/core/config.py#L85-L88",
           "version": "repo-lines-v1:sha256:261d5829c990d386e16b3efa11dd49b4c99ae8b7c9ec35b7a3cac85cfc95726d:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTdhNDU0MjQzMTUzZGFlODRjYzAzNTliZTkwMzdjYjVkMThmYjc3Zjk2MGRkNjRjZjYxNDQyMTEzYWUxN2FjZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzkwMzhhNTEwMjk4MWFlNjJjMzczM2RhMzRkZWVmMTVlM2EzOTIxNDRiNzcxYzZlODE4MDBlMDZlNjNmYjBmYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWIyZjliNzM2ODIzZDBhMzVlMjZhNWY4NWUxMTA4NGYyNDk3YWQwNGQ4ZTMzNDM2Njk3NGIzOWVhOTQ3Y2JmZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWNhMjhkMDdhOWRjZTkxNTBlMjYwZjdiNDU2Y2JmM2UyZmEwZTc3YjgzNTgxYzFhZDBiY2M4N2Y4Zjc1N2JjYiJ9"
         },
         {
@@ -125,7 +125,7 @@
       "statement": "Model tiers by stage: Scout supervisor and Ask use MODEL (Opus), per-link entity/topic classification and headline writing use UTILITY_MODEL (Haiku), story grouping uses RESEARCH_MODEL (Sonnet) with json_schema structured output because forced tool calls are unsupported on that tier, and the verifier agent uses RESEARCH_MODEL with a fallback to MODEL.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/config.py#L16-L30",
+          "resource": "repo://backend/app/core/config.py#L17-L31",
           "version": "repo-lines-v1:sha256:d90b7df3eddd12e69a68a9ffaefdaa83dd5cc686931d6a529df961399aeec658:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxMDNhNmU4NWQwMTNjNzg1MjNkZTMxMDZlZGU5MDgyODM1NjNlMDAwMmVmNmU4ZmU2YWU0YzQyOTAyZjIxMTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0YzBjNDcyZTRiZDhlOThmYWIyZjRhMzg0ZTY3ZWUwZWM4YmQwNmJjZTI3YTIxMTdmOTlmZGFjNWMxMmQxYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2ZTJiMGJiZWNjNzE3NTBlMzcwN2VlM2JmMDFlMGEzN2FjMzFlYzVmNGMyMzhiNThkZTM3ZDE1ODhkYjQ4ZGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRjZjRjNTRjNWNiNDVlNDg4NTkzOTRmMmJkOTRjNzMzMGZjZmZkZDQxMjhlYmUwZjU1NDZiNjZhNDc1MGQ5NjkifQ"
         },
         {
@@ -147,7 +147,7 @@
       "statement": "The verifier is off while NEWS_VERIFY_MAX=0 (the default): Deps.from_settings only builds it when news_verify_max > 0, and _Checks.settle returns the first read unchanged when no verifier exists. The plan line shows 'up to N checks' and their cost only when checks are non-zero.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/config.py#L85-L91",
+          "resource": "repo://backend/app/core/config.py#L90-L96",
           "version": "repo-lines-v1:sha256:d593a38c266ba344522dc4c758f8f8b1364527343111407deff1770e38e39233:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODRhMGFhZTc1NmE5ZjBiYzE2MTI0NDBmNDBlYjc5YWRjN2Q0ZTUwN2NkZTQ5Y2JmYzI3N2U3ZWU0OWM0YTFlMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmZhNmI2ZjdhYWJhODE2NTdjZDBiMWNlYmRlODIyYWZlZGFlZTgzNzE5M2JjODgyMGY4NDE5OWNhMzdmMmRlNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTliY2RjNGJmMTE2MmQxYTA4NGNlY2ZmYzU3MWQ1MWFhZmEzNWUwYTNhYjFiZmE5OTczMzZjM2E1ZjJkZjQ2YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjQ5OWQyNmI2NjhiNWMzZDgwNzk3NDIyZjAzZmE5MDNjMTRkZGU5ODE1NGM5NGZlOTg0Y2MyZjA2MzBiNzg3OCJ9"
         },
         {
@@ -191,7 +191,7 @@
       "statement": "The verifier is a read-only deep agent (read_page, search_public_sources, read_file floor; no subagents, no checkpointer) limited by ReadingLimit (3 page reads) and call_limit (8 calls), returning a slim Check merged onto the first read with verified=True. A check may raise match, confidence or flip on_target only if read_page actually returned the page named in evidence_url; otherwise the first read's values stand and the evidence is annotated, so injected page text cannot lift a score unread.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/config.py#L89-L90",
+          "resource": "repo://backend/app/core/config.py#L94-L95",
           "version": "repo-lines-v1:sha256:ee0c3e6c3ba9b3a2c4b9187a3d1bd79c334cdc3416e39c9fc551d4d61fdca820:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGU1MzBmMzBhMjIxMzliZjEyMmNmOTZlNmQxMmVmZGI5ZDIyNTNkYjkwN2NkNWE0ZWY3MTJhY2NjMjFmMjExYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTIxMTNhNTMwOGQzNzljZjc1Njk4MTljNTQxYjI5Y2UxOTM3ZTRkMDgwMDc4NDViMzNhYTVkNDI5ZjUxYTgwNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWQ0OTAzYzk1NjU5ODI2MzExZGY3YzIyNDIyNWY1ZDZlZWJmMDYyOTZmNGI0NDMyYTgxODNkOTFkOWIxYTIxOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmJhOGYyZTYwY2ExODc1NWUwMjE5NWFiZDVmNWM0NGE4YjViMWE5OTM0YTdjODNkZGExZDIxNmJkMDI4MjkyNiJ9"
         },
         {
@@ -227,7 +227,7 @@
       "statement": "Visibility bars are applied in code from Settings: an entity link is public at match>=0.7 and confidence>=0.9 (0.9/0.95 for negative stance) when the story is news, listed at 0.6/0.8, otherwise hidden; an undated non-news item is hidden. A topic story is listed only if match>=news_topic_match (0.75), news, dated and not international, and stays listed once listed. upsert_entity_link only overwrites when the new (match, confidence) is at least the old one and keeps staff-hidden links hidden; recompute_visibility (make news-visibility) rewrites visibility from stored scores but leaves staff-hidden rows.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/config.py#L71-L77",
+          "resource": "repo://backend/app/core/config.py#L76-L82",
           "version": "repo-lines-v1:sha256:0a645e00f250468dde2afb5180f1a2f792cd943c83797c232075d7ed40b1b3e6:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTcxZmU5ZGQ0MDgzMmY1NDg3ZGY5OThhZDJiNjcxODkzMDM2MDYxZDg1MzRhNDhmM2UzYTgxN2ViM2UzNzEwMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzJiMTVhNTEzMGRkMDFiMzJlNWFjMzE2OGU1YWFhOTYxYTdhOTA4Y2NjOTcwZTYwZjJiOGQ3Y2E1NTcwMmJjMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2MxM2Q3ZWIzZjNhZmVmZWQ2MDRiMTgzY2UzNTQ5MDNkY2I1NzU0OWU4NTAyZDQxNzhlODg1ZGRhNjQ2N2FhZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzEwMGFjMDEzMWQ1NDI4MTAyYzU3NzY5M2E3OTZlOGY5NmFkMWIwNGYzZTQ5ODNmMDlhZGVjZjA1NWI5YWE2MCJ9"
         },
         {
@@ -263,8 +263,8 @@
       "statement": "Ask's SQL catalog (backend/app/ask/tools/sql/catalog.py) exposes news_stories, news_links, news_story_entities, news_story_locations and news_story_tags (news ids cite [news:N]) while news_link_scores, news_watch, ingest_runs and ingest_run_items are in KNOWN_EXCLUDED, so verifier evidence and watermarks are not queryable from Ask; tests pin the five catalogued tables, the news cite and the news_link_scores/news_watch exclusion.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1068-L1122",
-          "version": "repo-lines-v1:sha256:45b7732dd6c54ffacb0c9c394bf65f6aff3e8c2b056237c346bc2bba1a20fb77:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNjRkZmVkZjFlNTExMGY0NTkzZTIzZDczMmNmMGZlZmZjZDlhZjliZmQ5MDNiOWM5OGMyMjc5MmJmZjZjYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllOGVjMGI1NDVlM2E1ZDUwZWY5MDNkNGMwN2NiNjc4Nzk3YjNhYjg1MGI0ZjUzOTdhZWQzM2RkOGZiZDI0ZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlNDIzZTczMTUzNWQxNmY4Y2E2OWRlNDg4NjQ5ZDU5NjM4N2JiZTY1NGE4ZDg3NDZjN2Q4ZjM1YjgwNDM1MDEifQ"
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1068-L1124",
+          "version": "repo-lines-v1:sha256:3cb37985813d2f38b9d066c997f7aa6aa6076074a62a32f74d88fed2fdcc0007:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNjRkZmVkZjFlNTExMGY0NTkzZTIzZDczMmNmMGZlZmZjZDlhZjliZmQ5MDNiOWM5OGMyMjc5MmJmZjZjYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllOGVjMGI1NDVlM2E1ZDUwZWY5MDNkNGMwN2NiNjc4Nzk3YjNhYjg1MGI0ZjUzOTdhZWQzM2RkOGZiZDI0ZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlNDIzZTczMTUzNWQxNmY4Y2E2OWRlNDg4NjQ5ZDU5NjM4N2JiZTY1NGE4ZDg3NDZjN2Q4ZjM1YjgwNDM1MDEifQ"
         },
         {
           "resource": "repo://backend/app/ask/tools/sql/catalog.py#L496-L584",
@@ -401,7 +401,7 @@
       "statement": "Default model tiers in Settings are MODEL=anthropic:claude-opus-5-5, RESEARCH_MODEL=anthropic:claude-sonnet-5-5 and UTILITY_MODEL=anthropic:claude-haiku-5-5; the news pipeline resolves the utility model for entity/topic classification and headlines and the research model for story grouping.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/config.py#L16-L27",
+          "resource": "repo://backend/app/core/config.py#L17-L28",
           "version": "repo-lines-v1:sha256:5eb78d3ee24e483f1cbce7e60bb032f4ac4d9f07ca44403dc1243365ba6b6d1b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxMDNhNmU4NWQwMTNjNzg1MjNkZTMxMDZlZGU5MDgyODM1NjNlMDAwMmVmNmU4ZmU2YWU0YzQyOTAyZjIxMTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAyNzZkOTg3MDgzYTc2MjljZjBjZmY0Y2U5NTUyYjQ2ZGRhODMzMWRiZTU4ODRhM2RjNTc1YzA5YmU0MzZiMTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2ZTJiMGJiZWNjNzE3NTBlMzcwN2VlM2JmMDFlMGEzN2FjMzFlYzVmNGMyMzhiNThkZTM3ZDE1ODhkYjQ4ZGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE0ZWYxZGQ0ZmYyMjkzNjFjNjI5MTAyZGNjNDg0YmZiYjAyOThmMjNhMDYxMTZlNzUzNTI2OWJjZjY0ZTE4MzQifQ"
         },
         {
@@ -427,6 +427,6 @@
   ],
   "verification": {
     "by": "openwiki/0.7.2",
-    "at": "2026-12-04T09:10:24.969Z"
+    "at": "2026-12-09T09:16:22.239Z"
   }
 }

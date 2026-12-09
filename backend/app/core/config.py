@@ -7,7 +7,7 @@ from typing import Literal
 from urllib.parse import urlparse
 
 from psycopg.conninfo import conninfo_to_dict
-from pydantic import ValidationInfo, field_validator, model_validator
+from pydantic import Field, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -51,6 +51,10 @@ class Settings(BaseSettings):
 
     # Where Import's research tools save the files they fetch.
     downloads_dir: str = "/tmp/sangam-downloads"
+    # The funder pool worker claims nothing while less than this is free where downloads are written.
+    pool_min_free_disk_mb: int = 2048
+    # Each pool tick deletes downloads older than this; at least a run's 30 min cap, so none is still being read.
+    downloads_max_age_min: int = Field(60, ge=30)
 
     # Supabase Storage: the provenance archive for fetched documents and the
     # Doc Vault for org uploads. The service-role key bypasses RLS, so it never
@@ -165,6 +169,7 @@ class Settings(BaseSettings):
         "max_parallel_research", "research_page_limit", "research_model_call_limit", "ask_model_call_limit",
         "ask_web", "free_questions", "quick_scan_daily_cap", "scout_auto_save", "auto_save_floor",
         "db_pool_max_size", "db_pool_timeout_s", "db_connect_timeout_s", "db_statement_timeout_ms",
+        "pool_min_free_disk_mb", "downloads_max_age_min",
         mode="before",
     )
     @classmethod

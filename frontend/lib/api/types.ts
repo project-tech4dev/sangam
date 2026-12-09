@@ -80,6 +80,14 @@ export type PartnerLineRow = {
   duplicate_of?: number | null; // the filed grant this line repeats: shown, never counted
 };
 
+/** One funder_activity line of any kind, looked up by id to name an [activity:N] chip. */
+export type ActivityLineRow = {
+  id: number; funder_id: number; funder_slug: string; funder_name: string;
+  kind: "spend" | "footprint" | "partner" | "programme"; fiscal_year: string; amount: number | null;
+  partner_name: string | null; project_name: string | null; partner_org_slug: string | null; program_name: string | null; place_name: string | null;
+  source_name: string | null; source_url: string | null; fetched_at: string | null;
+};
+
 export type StoryEntity = {
   kind: "org" | "funder"; id: number; slug: string; name: string;
   stance: string | null; visibility: string; match_level: string; confidence_level: string;

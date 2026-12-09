@@ -187,6 +187,13 @@ class TestPublicGuard:
                                      reply="ERROR: download of https://rchiips.org/a.pdf failed (ConnectError)")
         assert state.unopened == {"rchiips.org"}
 
+    async def test_a_full_disk_on_our_side_does_not_mark_the_site_unopened(self):
+        from app.ingest.reading.fetch import DISK_FULL
+
+        url = "https://rchiips.org/a.pdf"
+        _, _, state = await self.run("fetch_document", {"url": url}, reply=DISK_FULL.format(url=url))
+        assert state.unopened == set()
+
 
 class TestEachReaderRunsOnlyItsTools:
     def test_the_file_reader(self, built):

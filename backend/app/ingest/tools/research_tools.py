@@ -192,7 +192,7 @@ def read_document_pages(
     """
     destination = downloads_dir() / safe_name(filename)
     if not destination.exists():
-        available = ", ".join(sorted(p.name for p in downloads_dir().iterdir())) or "(none)"
+        available = ", ".join(sorted(p.name for p in downloads_dir().iterdir() if p.suffix != ".part")) or "(none)"
         return f"ERROR: {filename} is not in the downloads folder. Available: {available}"
     if find is not None:
         return _find_pages(filename, destination, find)

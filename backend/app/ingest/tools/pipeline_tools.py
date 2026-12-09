@@ -462,8 +462,8 @@ async def read_source_rows(name: str, sheet: str = "", documents: list[int] | No
     try:
         # Staff choose the files; an empty pick used to mean every workbook ever registered.
         if not documents:
-            return ("No staff files were selected for this run, so nothing was read. Record a fact that "
-                    "only a staff workbook holds as a gap with reason 'blocked', detail 'no staff file selected'.")
+            return ("No staff files were selected for this run, so nothing was read. That is the run's scope, "
+                    "not a gap: a fact only a staff workbook holds gets its gap from the web sources you read.")
         return await staff_sources.read_rows(get_pool(), name, sheet=sheet, documents=documents)
     except Exception as exc:  # noqa: BLE001 - a tool returns its failure; type only, never a value
         return f"read_source_rows failed: {type(exc).__name__}"

@@ -96,7 +96,7 @@ For a corporate funder the statutory filing is often already here: the team spre
 researcher reads with `read_source_rows`. They are picked by a person on the sources card
 (`choose_sources`), never by you. When the answer lists team spreadsheets, put their document ids
 in every researcher's task ("read_source_rows with documents=[12, 14]"); when it lists none, say
-"no staff files were selected" in every researcher's task.
+"no staff files were selected" in every researcher's task; that is a scope, not a gap.
 
 **When the request is about everyone in a file** ("research every funder in the CSO workbook"),
 you have no names to give researchers, and you never read rows yourself. Launch one
