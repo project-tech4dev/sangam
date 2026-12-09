@@ -32,7 +32,7 @@ from app.ingest.catalog.writer import slugify
 from app.ingest.reading import snapshots
 from app.ingest.reading.access import check_url
 from app.ingest.reading.fetch import downloads_dir, fetch_document_file, read_page_text
-from app.ingest.reading.search_health import HEALTH, error_of
+from app.ingest.reading.search_health import HEALTH, NO_RESULTS, error_of
 from app.ingest.reading.staff_sources import is_staff_source_url
 from app.ingest.research import draft
 from app.ingest.research.contract import UNRECORDED, ours, quoted_only, spread, unanswered, written_by_save
@@ -77,6 +77,7 @@ async def search_public_sources(query: str, max_results: int = 6) -> str:
             "SEARCH UNAVAILABLE: no TAVILY_API_KEY is configured, so nothing can be "
             "discovered. Ask the user for a URL instead, and say why."
         )
+    raw: Any = None
     try:
         # max_results is a constructor argument, not an invoke one: passing it in
         # the payload is silently ignored and the default is used.
@@ -86,6 +87,8 @@ async def search_public_sources(query: str, max_results: int = 6) -> str:
         error = f"{type(exc).__name__}: {exc}"
     else:
         error = error_of(raw)
+    if NO_RESULTS in (error or (raw if isinstance(raw, str) else "")):  # an empty answer, not a failure
+        raw, error = {"results": []}, None
     if error:  # never "No results": the researcher would reword and save an empty run
         HEALTH.record(error)
         logger.warning("search failed: %s", error)

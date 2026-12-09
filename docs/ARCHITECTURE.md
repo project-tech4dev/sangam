@@ -313,7 +313,7 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   worker prunes: the backend's own downloads wait for #513.
 - **A search outage pauses the worker; it never researches blind.** Tavily's client returns an error as a result, so
   `search_public_sources` reports `search failed: …` and counts it in `reading/search_health.py`, shared by every run in
-  the process. After 10 failures in a row the worker claims nothing: an outage is re-tested at 5 min, 15 min, then hourly;
+  the process. After 10 failures in a row (an empty answer or a bad query, any other 4xx, is not one) the worker claims nothing: an outage is re-tested at 5 min, 15 min, then hourly;
   a spent plan or bad key (401/432/433) waits for a restart. A row whose research ended while search was down and saved nothing goes back to
   `pending` with its attempt. Nothing notifies anyone yet; the worker's log says why it paused.
 - **The loader never resets progress.** A rerun of `make pool-load` updates name, rank, score, spend, signals and

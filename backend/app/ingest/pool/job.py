@@ -155,6 +155,10 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
     summaries = await research(row)
     slugs = [s["slug"] for s in summaries if s.get("slug") and s.get("saved") is not False]
     unsaved = {s["slug"] for s in summaries if s.get("saved") is False} - set(slugs)
+    if not slugs and not summaries:
+        async with pool.connection() as conn:
+            earlier = await (await conn.execute(EARLIER, {"name": row["name"]})).fetchone()
+        slugs = [earlier["slug"]] if earlier else []
     if HEALTH.down and not slugs:  # researched blind and saved nothing: back to the queue with its attempt
         error = f"search outage: {HEALTH.last_error}"[:1000]
         async with pool.connection() as conn:
@@ -162,10 +166,6 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
         return "pending", error
     if summaries and not slugs:
         raise RuntimeError(f"researchers ran but saved nothing (researchers: {len(summaries)})")
-    if not slugs:
-        async with pool.connection() as conn:
-            earlier = await (await conn.execute(EARLIER, {"name": row["name"]})).fetchone()
-        slugs = [earlier["slug"]] if earlier else []
     if stub:  # Scout held it as "already in Sangam"; saved here, before the transaction below locks the same rows
         await fill(pool, stub, slugs, row["name"], unsaved)
     async with pool.connection() as conn, conn.transaction():

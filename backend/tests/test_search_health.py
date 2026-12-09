@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from app.ingest.reading import search_health
@@ -81,3 +83,30 @@ async def test_a_probe_that_raises_keeps_the_pause(clock, tavily):
     answer(TimeoutError("slow"))
     health = Health(failed=FAILS_TO_PAUSE, last_error="Exception: Error 503: down", probe_at=clock[0])
     assert not await health.recovered("k") and health.last_error == "TimeoutError: slow"
+
+
+def test_only_the_status_marks_a_credit_or_key_failure():
+    health = Health(failed=FAILS_TO_PAUSE, last_error="ConnectError: port 433 refused")
+    assert health.down and not health.needs_a_person
+
+
+def test_a_rate_limit_counts_but_a_bad_query_does_not():
+    health = Health()
+    health.record("Exception: Error 400: bad")
+    assert health.failed == 0
+    health.record("Exception: Error 429: slow down")
+    assert health.failed == 1
+
+
+async def test_a_hung_probe_times_out_and_keeps_the_pause(monkeypatch):  # no clock: the loop reads it too
+    class Search:
+        def __init__(self, **kw):
+            pass
+
+        async def ainvoke(self, payload):
+            await asyncio.sleep(60)
+
+    monkeypatch.setattr(search_health, "TavilySearch", Search)
+    monkeypatch.setattr(search_health, "PROBE_TIMEOUT", 0.01)
+    health = Health(failed=FAILS_TO_PAUSE, last_error="Exception: Error 503: down")
+    assert not await health.recovered("k") and health.last_error.startswith("TimeoutError")

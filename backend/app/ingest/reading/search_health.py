@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 import time
 from dataclasses import dataclass
@@ -11,10 +12,15 @@ from langchain_tavily import TavilySearch
 
 FAILS_TO_PAUSE = 10
 # A spent plan (432), a spent pay-as-you-go limit (433) or a bad key (401) needs a person, not a retry.
-NEEDS_A_PERSON = re.compile(r"\b(401|432|433)\b")
+NEEDS_A_PERSON = re.compile(r"\bError (401|432|433)\b")
+# Any other 4xx is the query's fault (too long, malformed), not search being down.
+QUERY_ERROR = re.compile(r"\bError 4(?!01|29|32|33)\d\d\b")
+# langchain_tavily raises an empty answer as an error with this text.
+NO_RESULTS = "No search results found"
 # Seconds to the next test search while paused: 5 min, 15 min, then hourly.
 RETRY_AFTER = (300, 900, 3600)
 PROBE_QUERY = "annual report"
+PROBE_TIMEOUT = 30
 
 
 def error_of(raw: Any) -> str | None:
@@ -33,6 +39,8 @@ class Health:
     probe_at: float = 0.0
 
     def record(self, error: str | None) -> None:
+        if error and QUERY_ERROR.search(error):
+            return
         if error is None:
             self.failed, self.probes = 0, 0
             return
@@ -54,7 +62,8 @@ class Health:
         if self.needs_a_person or time.monotonic() < self.probe_at:
             return False
         try:
-            error = error_of(await TavilySearch(max_results=1, tavily_api_key=api_key).ainvoke({"query": PROBE_QUERY}))
+            probe = TavilySearch(max_results=1, tavily_api_key=api_key).ainvoke({"query": PROBE_QUERY})
+            error = error_of(await asyncio.wait_for(probe, timeout=PROBE_TIMEOUT))  # a hung probe must not stall the tick
         except Exception as exc:  # noqa: BLE001 - a failed probe keeps the pause
             error = f"{type(exc).__name__}: {exc}"
         self.record(error)

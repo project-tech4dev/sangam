@@ -12,6 +12,7 @@ from uuid import UUID
 
 import httpx
 import pytest
+from langchain_core.tools import ToolException
 
 from app.ingest.catalog.matcher import Match
 from app.ingest.reading import fetch, search_health, snapshots
@@ -107,6 +108,24 @@ class TestSearch:
         search({"results": []})
         await research_tools.search_public_sources.ainvoke({"query": "x"})
         assert health.failed == 0
+
+    @pytest.mark.parametrize("raw", [
+        "No search results found for 'x'. Suggestions: drop include_domains.",
+        ToolException("No search results found for 'x'."),
+    ])
+    async def test_an_empty_answer_is_no_results_not_a_failure(self, search, monkeypatch, raw):
+        health = search_health.Health(failed=3)
+        monkeypatch.setattr(research_tools, "HEALTH", health)
+        search(raw)
+        assert (await research_tools.search_public_sources.ainvoke({"query": "x"})).startswith("No results for 'x'")
+        assert health.failed == 0
+
+    async def test_a_bad_query_is_returned_but_not_counted(self, search, monkeypatch):
+        health = search_health.Health(failed=3)
+        monkeypatch.setattr(research_tools, "HEALTH", health)
+        search({"error": ValueError("Error 400: query is too long")})
+        out = await research_tools.search_public_sources.ainvoke({"query": "x"})
+        assert out == "search failed: ValueError: Error 400: query is too long" and health.failed == 3
 
     async def test_a_string_answer_is_not_iterated(self, search):
         search({"results": "rate limited"})

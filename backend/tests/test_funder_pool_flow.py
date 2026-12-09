@@ -317,6 +317,17 @@ class TestProcess:
         assert (await job.process(FakePool(conn), _row(), research))[0] == "not_saved"
         assert conn.ran("SET run_id")[0] == (7, ["acme-old"])
 
+    async def test_earlier_research_still_finishes_a_row_during_an_outage(self, conn, unmatched, monkeypatch):
+        monkeypatch.setattr(job, "HEALTH", search_health.Health(failed=search_health.FAILS_TO_PAUSE))
+        conn.replies["SELECT slug FROM entity_research"] = [{"slug": "acme-old"}]
+        conn.replies["FROM entity_research r"] = [
+            {"slug": "acme-old", "entity_name": "Acme Ltd", "status": "partial", "cin": None}]
+
+        async def research(row):
+            return []
+
+        assert (await job.process(FakePool(conn), _row(), research))[0] == "not_saved"
+
     async def test_research_during_a_search_outage_goes_back_to_the_queue(self, conn, unmatched, monkeypatch):
         health = search_health.Health(failed=search_health.FAILS_TO_PAUSE, last_error="Exception: Error 503: down")
         monkeypatch.setattr(job, "HEALTH", health)
