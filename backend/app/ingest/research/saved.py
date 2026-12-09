@@ -9,7 +9,15 @@ from typing import Any
 
 from app.ingest.brief import merge_findings
 from app.ingest.catalog.writer import slugify
-from app.ingest.research.contract import holes, loaded_from_mca, spread, stored, written_by_save
+from app.ingest.research.contract import (
+    full_disk,
+    holes,
+    loaded_from_mca,
+    ours,
+    spread,
+    stored,
+    written_by_save,
+)
 
 # Newest first, another organisation's (wrong_entity) left out: what research on a later day builds on.
 EARLIER_SQL = """
@@ -56,6 +64,10 @@ FOUND_SQL = """
 RETRY = ("not_reached",)
 
 
+def retry(g: dict[str, Any]) -> bool:
+    return g.get("reason") in RETRY or ours(g)
+
+
 @dataclass(frozen=True)
 class Saved:
     slug: str
@@ -69,13 +81,14 @@ class Saved:
     @property
     def to_try(self) -> list[str]:
         """What a top-up researcher can answer: fields never answered, a new year among them, and gaps not reached."""
-        return [*self.unanswered, *(gap_line(g) for g in self.gaps if g.get("reason") in RETRY and not loaded_from_mca(g))]
+        return [*self.unanswered, *(gap_line(g) for g in self.gaps if retry(g) and not loaded_from_mca(g))]
 
     @property
     def worth_a_run(self) -> list[str]:
-        """What alone sends a researcher back: a field no researcher looked at waits for a run started for more."""
-        return [*self.unanswered, *(gap_line(g) for g in self.gaps
-                                    if g.get("reason") in RETRY and not written_by_save(g) and not loaded_from_mca(g))]
+        """What alone sends a researcher back: a field no researcher looked at, or a full disk. A staff-file gap waits
+        for a run started for more, since it would come back on every pool run."""
+        return [*self.unanswered, *(gap_line(g) for g in self.gaps if full_disk(g) or (
+            g.get("reason") in RETRY and not ours(g) and not written_by_save(g) and not loaded_from_mca(g)))]
 
 
 async def latest(conn: Any, names: list[str], entity_kind: str | None, wanted: list[str]) -> Saved | None:
@@ -115,10 +128,10 @@ def goal_lines(saved: Saved | None) -> list[str]:
             f"{saved.findings} findings. They are kept: do not look for them again, and a page that research read "
             "answers ALREADY READ. Research ONLY these:")]
     out += [f"    not answered: {m} (record a finding or a gap)" for m in saved.unanswered]
-    out += [f"    not reached: {gap_line(g)}" for g in saved.gaps if g.get("reason") in RETRY]
+    out += [f"    not reached: {gap_line(g)}" for g in saved.gaps if retry(g)]
     if not saved.to_try:
         out.append("    Nothing. Look only for what is newer than that date: a new report, year or call.")
-    if settled := [g for g in saved.gaps if g.get("reason") not in RETRY]:
+    if settled := [g for g in saved.gaps if not retry(g)]:
         out.append("Also open, but read before and not stated, or blocked: fill one only from another source you meet "
                    "on the way. A gap you do not fill stays open by itself: do not record it again.")
         out += [f"    {gap_line(g)}" for g in settled]
