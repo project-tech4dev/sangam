@@ -131,6 +131,15 @@ class TestSavingATopUp:
                 "detail": "Not recorded by the researcher."} in row
         assert any(g["reason"] == "not_stated" and g["detail"] == "not in the report" for g in row)
 
+    async def test_an_earlier_disk_gap_beside_a_stated_one_stays_open_as_not_reached(self, saving):
+        disk = _gap("rfp", detail=DISK)
+        saving.rules = [(n, a if n != "researched_on < current_date" else [[earlier(gaps=[*EARLIER_GAPS, disk])]])
+                        for n, a in saving.rules]
+        await save_in_run(research(findings=[spend(fiscal_year=MIDDLE)], gaps=[]), STAFF, top_up=SLUG)
+        row = inserted(saving)["gaps"]
+        assert not [g for g in row if ours(g)]
+        assert sorted(g["reason"] for g in row if g["concept"] == "rfp") == ["not_reached", "not_stated"]
+
     async def test_todays_own_disk_gap_is_kept(self, saving):
         await save_in_run(research(findings=[spend(fiscal_year=MIDDLE)], gaps=[_gap("csr_spend", LAST, detail=DISK)]),
                           STAFF, top_up=SLUG)
@@ -184,7 +193,10 @@ class TestGoals:
         disk = _gap("rfp", detail=DISK)
         top_up = saved_research.Saved("x", "X", "funder", date(2026, 11, 20), 3, [disk], [])
         assert top_up.to_try == [f"rfp (blocked): {DISK}"]
-        assert top_up.worth_a_run == []  # alone it never starts a run: a staff-file gap would recur every time
+        assert top_up.worth_a_run == [f"rfp (blocked): {DISK}"]  # a full disk is gone next run, so it starts one
+        staff = _gap("rfp", detail="No filing readable; no staff files selected.")
+        staff_only = saved_research.Saved("x", "X", "funder", date(2026, 11, 20), 3, [staff], [])
+        assert staff_only.to_try and staff_only.worth_a_run == []  # a staff-file gap would recur on every pool run
         lines = saved_research.goal_lines(top_up)
         assert f"    not reached: rfp (blocked): {DISK}" in lines
         assert not any(line.startswith("Also open") for line in lines)

@@ -4,7 +4,7 @@
 
 UPDATE entity_research r
    SET gaps = (
-       SELECT jsonb_agg(CASE WHEN e.g->>'detail' ~* '\mstaff\M[^.;]*\m(selected|chosen)\M|no staff (file|workbook|sheet)'
+       SELECT jsonb_agg(CASE WHEN e.g->>'detail' ~* '\m(no|not|none|without)\M[^.;]*\mstaff\M[^.;]*\m(selected|chosen)\M|\mstaff\M[^.;]*\m(not|none)\M[^.;]*\m(selected|chosen)\M|no staff (file|workbook|sheet)'
                              -- Nothing left: what a save writes for a field never looked at (contract.written_by_save).
                              THEN CASE WHEN length(x.c) < 3
                                        THEN e.g || '{"reason": "not_reached", "detail": "Not recorded by the researcher."}'
@@ -15,12 +15,13 @@ UPDATE entity_research r
               LATERAL (SELECT regexp_replace(btrim(regexp_replace(
                   coalesce(e.g->>'detail', ''),
                   -- A clause starts after ';', ',' or a '.' before a space, so 'csr.gov.in' stays whole.
-                  '\s*(?:[^.;,]|\.(?=\S))*?(\mstaff\M(?:[^.;]|\.(?=\S))*?\m(selected|chosen)\M|no staff (file|workbook|sheet))'
+                  '\s*(?:[^.;,]|\.(?=\S))*?(\m(?:no|not|none|without)\M(?:[^.;]|\.(?=\S))*?\mstaff\M(?:[^.;]|\.(?=\S))*?\m(?:selected|chosen)\M'
+                  '|\mstaff\M(?:[^.;]|\.(?=\S))*?\m(?:not|none)\M(?:[^.;]|\.(?=\S))*?\m(?:selected|chosen)\M|no staff (?:file|workbook|sheet))'
                   '(?:[^.;]|\.(?=\S))*(?:[.;](?=\s|$))?', '', 'gi')),
                   '[\s;,]+$', '') AS c) x)
  WHERE jsonb_typeof(r.gaps) = 'array'
    AND EXISTS (SELECT 1 FROM jsonb_array_elements(r.gaps) g
-                WHERE g->>'detail' ~* '\mstaff\M[^.;]*\m(selected|chosen)\M|no staff (file|workbook|sheet)');
+                WHERE g->>'detail' ~* '\m(no|not|none|without)\M[^.;]*\mstaff\M[^.;]*\m(selected|chosen)\M|\mstaff\M[^.;]*\m(not|none)\M[^.;]*\m(selected|chosen)\M|no staff (file|workbook|sheet)');
 
 UPDATE funder_pool p SET ingest_status = 'pending', last_error = NULL, attempts = greatest(p.attempts - 1, 0),
        updated_at = now()
@@ -34,15 +35,22 @@ UPDATE funder_pool p SET ingest_status = 'pending', last_error = NULL, attempts 
         WHERE g->>'detail' ~* 'disk space|no space left|enospc');
 
 -- A pending row whose funder is already a placeholder is skipped unless it fills a stub (job.fills_stub), so the
--- disk-gap rows are flagged; rows from before research_slug match their research by name.
+-- disk-gap rows are flagged: by research_slug, else (rows from before it) by name. One equality join each, so each
+-- can hash; an OR join timed out on production (0074).
 UPDATE funder_pool p SET signals = p.signals || '{"research_existing": true}', updated_at = now()
+  FROM (SELECT DISTINCT ON (r.slug) r.slug, r.gaps FROM entity_research r WHERE r.status <> 'wrong_entity'
+         ORDER BY r.slug, r.researched_on DESC, r.researched_at DESC) newest
  WHERE p.ingest_status = 'pending'
    AND NOT coalesce((p.signals->>'research_existing')::boolean, false)
-   AND EXISTS (
-       SELECT 1
-         FROM (SELECT DISTINCT ON (r.slug) r.slug, r.entity_name, r.gaps FROM entity_research r
-                WHERE r.status <> 'wrong_entity' AND (r.slug = p.research_slug
-                      OR (p.research_slug IS NULL AND lower(r.entity_name) = lower(p.name)))
-                ORDER BY r.slug, r.researched_on DESC, r.researched_at DESC) newest,
-              jsonb_array_elements(CASE WHEN jsonb_typeof(newest.gaps) = 'array' THEN newest.gaps ELSE '[]' END) g
-        WHERE g->>'detail' ~* 'disk space|no space left|enospc');
+   AND newest.slug = p.research_slug
+   AND jsonb_typeof(newest.gaps) = 'array'
+   AND EXISTS (SELECT 1 FROM jsonb_array_elements(newest.gaps) g WHERE g->>'detail' ~* 'disk space|no space left|enospc');
+
+UPDATE funder_pool p SET signals = p.signals || '{"research_existing": true}', updated_at = now()
+  FROM (SELECT DISTINCT ON (r.slug) lower(r.entity_name) AS name, r.gaps FROM entity_research r
+         WHERE r.status <> 'wrong_entity' ORDER BY r.slug, r.researched_on DESC, r.researched_at DESC) newest
+ WHERE p.ingest_status = 'pending' AND p.research_slug IS NULL
+   AND NOT coalesce((p.signals->>'research_existing')::boolean, false)
+   AND newest.name = lower(p.name)
+   AND jsonb_typeof(newest.gaps) = 'array'
+   AND EXISTS (SELECT 1 FROM jsonb_array_elements(newest.gaps) g WHERE g->>'detail' ~* 'disk space|no space left|enospc');

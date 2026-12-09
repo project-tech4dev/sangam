@@ -9,7 +9,15 @@ from typing import Any
 
 from app.ingest.brief import merge_findings
 from app.ingest.catalog.writer import slugify
-from app.ingest.research.contract import holes, loaded_from_mca, ours, spread, stored, written_by_save
+from app.ingest.research.contract import (
+    full_disk,
+    holes,
+    loaded_from_mca,
+    ours,
+    spread,
+    stored,
+    written_by_save,
+)
 
 # Newest first, another organisation's (wrong_entity) left out: what research on a later day builds on.
 EARLIER_SQL = """
@@ -77,10 +85,10 @@ class Saved:
 
     @property
     def worth_a_run(self) -> list[str]:
-        """What alone sends a researcher back: a field no researcher looked at, or our own failure, waits for a run
-        started for more, since a staff-file gap would come back on every pool run."""
-        return [*self.unanswered, *(gap_line(g) for g in self.gaps if g.get("reason") in RETRY and not ours(g)
-                                    and not written_by_save(g) and not loaded_from_mca(g))]
+        """What alone sends a researcher back: a field no researcher looked at, or a full disk. A staff-file gap waits
+        for a run started for more, since it would come back on every pool run."""
+        return [*self.unanswered, *(gap_line(g) for g in self.gaps if full_disk(g) or (
+            g.get("reason") in RETRY and not ours(g) and not written_by_save(g) and not loaded_from_mca(g)))]
 
 
 async def latest(conn: Any, names: list[str], entity_kind: str | None, wanted: list[str]) -> Saved | None:
