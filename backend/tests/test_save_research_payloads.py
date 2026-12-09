@@ -295,7 +295,7 @@ class TestAnOfficesMailbox:
 class TestTheStaffOnlyGapRule:
     def test_the_prompt_puts_it_under_its_own_concept(self):
         prompt = (Path(__file__).parents[1] / "app/ingest/prompts/entity_researcher.md").read_text()
-        assert "under the concept it belongs to" in prompt
+        assert "a concept only a staff file would hold gets its gap from the web sources you read" in prompt
 
 
 class TestWhatTheModelIsSent:

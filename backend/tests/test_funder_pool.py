@@ -222,3 +222,16 @@ class TestSeparateFilers:
         pool = self._Pool({7})
         verdict, _ = await job.same_or_not(pool, self._row(**row), self._match(7))
         assert verdict.decision == "UNSURE" and pool.asked == 0
+
+
+class TestResearchPromptScope:
+    def test_no_staff_file_is_a_gap_when_none_were_chosen(self):
+        from importlib.resources import files
+
+        prompt = (files("app.ingest") / "prompts" / "entity_researcher.md").read_text(encoding="utf-8")
+        assert "never a gap's source and never a reason for `partial`" in prompt
+        assert "was not selected" not in prompt
+        skill = (files("app.ingest") / "skills" / "research" / "funder-intake-research" / "SKILL.md").read_text(
+            encoding="utf-8")
+        assert "When your task gives the CIN, open no company-data site" in skill
+        assert "Sangam loads the MCA figures separately, skip this step" in skill
