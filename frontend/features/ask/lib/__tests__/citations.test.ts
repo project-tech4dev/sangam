@@ -33,13 +33,13 @@ describe("linkifyCitations", () => {
 });
 
 describe("missingCitations", () => {
-  it("lists cited orgs, scores and partner lines the index lacks, once each", () => {
-    const text = "KABIL [org:1], Udalguri NGO [org:812] [org:812] [score:3] [score:40] [activity:5] [activity:77] [funder:9] [news:2]";
-    expect(missingCitations(text, index)).toEqual({ org: [812], score: [40], activity: [77] });
+  it("lists cited orgs, funders, scores and activity lines the index lacks, once each", () => {
+    const text = "KABIL [org:1], Udalguri NGO [org:812] [org:812] [score:3] [score:40] [activity:5] [activity:77] [funder:2] [funder:9] [news:2]";
+    expect(missingCitations(text, index)).toEqual({ org: [812], funder: [9], score: [40], activity: [77] });
   });
 
   it("skips ids a lookup cannot ask for", () => {
-    expect(missingCitations("[org:abc] [graph:1f2e3d4c]", index)).toEqual({ org: [], score: [], activity: [] });
+    expect(missingCitations("[org:abc] [graph:1f2e3d4c]", index)).toEqual({ org: [], funder: [], score: [], activity: [] });
   });
 });
 

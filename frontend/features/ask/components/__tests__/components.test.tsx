@@ -31,6 +31,7 @@ import { ChatPane } from "@/features/ask/components/ChatPane";
 import { EvidenceRail } from "@/features/ask/components/EvidenceRail";
 import { Sidebar } from "@/features/ask/components/Sidebar";
 import { TraceCard } from "@/features/ask/components/TraceCard";
+import { humanizeTool } from "@/features/ask/lib/toolLabels";
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
@@ -81,10 +82,14 @@ describe("TraceCard", () => {
     expect(screen.queryByText("Count orgs")).toBeNull();
   });
 
-  it("shows every step while streaming, and nothing with no steps", () => {
-    const { container, rerender } = render(<TraceCard steps={steps.slice(0, 1)} streaming />);
-    expect(screen.getByText("Working…")).toBeInTheDocument();
+  it("stays folded while streaming, naming the running step, and nothing with no steps", async () => {
+    const { container, rerender } = render(<TraceCard steps={steps} streaming />);
+    expect(screen.getByText(`Working… · ${humanizeTool("db_list_tables").label}`)).toBeInTheDocument();
+    expect(screen.queryByText("Count orgs")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Show steps" }));
     expect(screen.getByText("Count orgs")).toBeInTheDocument();
+    rerender(<TraceCard steps={[]} streaming />);
+    expect(screen.getByText("Working…")).toBeInTheDocument();
     rerender(<TraceCard steps={[]} streaming={false} />);
     expect(container).toBeEmptyDOMElement();
   });

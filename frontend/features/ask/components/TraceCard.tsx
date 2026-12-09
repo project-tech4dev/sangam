@@ -4,12 +4,12 @@ import { useState } from "react";
 import { humanizeTool } from "../lib/toolLabels";
 import type { TraceStep } from "../lib/useSangamChat";
 
-/** The per-step activity log: what Sangam is doing, one line each. The high-level task,
- *  the sources and the SQL live in the rail, so nothing here is repeated there. */
+/** The per-step activity log, folded to one line until opened, so the answer stays the main thing.
+ *  The high-level task, the sources and the SQL live in the rail, so nothing here is repeated there. */
 export function TraceCard({ steps: visible, streaming }: { steps: TraceStep[]; streaming: boolean }) {
   const [open, setOpen] = useState(false);
-  const expanded = streaming || open;
   if (visible.length === 0 && !streaming) return null;
+  const current = [...visible].reverse().find((step) => step.running) ?? visible[visible.length - 1];
 
   return (
     <div
@@ -25,9 +25,11 @@ export function TraceCard({ steps: visible, streaming }: { steps: TraceStep[]; s
     >
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <span style={{ fontSize: "var(--fs-xs)", fontWeight: 600, color: "var(--color-accent-2-900)" }}>
-          {streaming ? "Working…" : `How this answer was made — ${visible.length} step${visible.length === 1 ? "" : "s"}`}
+          {streaming
+            ? `Working…${current ? ` · ${humanizeTool(current.tool).label}` : ""}`
+            : `How this answer was made — ${visible.length} step${visible.length === 1 ? "" : "s"}`}
         </span>
-        {!streaming && visible.length > 0 && (
+        {visible.length > 0 && (
           <button
             className="btn btn-ghost"
             style={{ padding: 0, fontSize: "var(--fs-xs)", marginLeft: "auto" }}
@@ -37,7 +39,7 @@ export function TraceCard({ steps: visible, streaming }: { steps: TraceStep[]; s
           </button>
         )}
       </div>
-      {expanded &&
+      {open &&
         visible.map((step) => {
           const label = humanizeTool(step.tool);
           return (
