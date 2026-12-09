@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from app.ingest.catalog.promote import _match_ids, _replaces_claim
 from app.ingest.catalog.promote_records import merged_identity
 from app.ingest.catalog.writer import RANKED_PROVENANCE, ranked_values
-from app.ingest.catalog.writer_funder import by_claims, keep_band
+from app.ingest.catalog.writer_funder import by_claims, keep_band, still_claimed
 
 
 def test_a_third_party_that_writes_no_value_does_not_repoint_the_source():
@@ -88,6 +88,15 @@ def test_a_grant_band_is_held_whole_when_one_end_alone_would_invert_it():
     both = {**only_max, "grant_size_min": {"old": 5_000_000, "new": 1_000_000}}
     assert keep_band(existing, proposed, both) == [both]  # a whole, consistent band is written as it is
     assert keep_band(existing, proposed, {"website": {"old": None, "new": "x"}}) == [{"website": {"old": None, "new": "x"}}]
+
+
+def test_a_claimed_end_keeps_its_mark_when_the_stronger_value_was_not_written():
+    stored = {"grant_size_max": "news.example"}
+    existing = {"grant_size_min": 50, "grant_size_max": 60}
+    proposed = {"grant_size_min": 10, "grant_size_max": 20, "website": "https://f.org"}
+    assert still_claimed(stored, {}, proposed, {}, existing) == stored  # the band was held whole, 60 stays a claim
+    assert still_claimed(stored, {}, proposed, {"grant_size_max": {}}, existing) == {}
+    assert still_claimed(stored, {}, {"grant_size_max": 60}, {}, existing) == {}  # the stronger source agrees
 
 
 async def test_a_row_the_mca_load_wrote_still_asks_whatever_its_stored_class():

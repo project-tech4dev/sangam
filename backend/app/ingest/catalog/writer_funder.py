@@ -95,11 +95,12 @@ def keep_band(existing: dict[str, Any], proposed: dict[str, Any], *changed: dict
 
 
 def still_claimed(
-    stored: dict[str, str], claims: dict[str, str], proposed: dict[str, Any], written: dict[str, Any]
+    stored: dict[str, str], claims: dict[str, str], proposed: dict[str, Any], written: dict[str, Any],
+    existing: dict[str, Any],
 ) -> dict[str, str]:
-    """The fields still only a third party gives: a field a class 1 or 2 source states leaves the list."""
+    """The fields still only a third party gives: a class 1 or 2 value that is stored (or already was) clears it."""
     weak = {_column(k) for k in claims}
-    strong = {c for c, v in proposed.items() if v is not None and c not in weak}
+    strong = {c for c, v in proposed.items() if v is not None and c not in weak and (c in written or v == existing.get(c))}
     out = {k: host for k, host in stored.items() if _column(k) not in strong}
     out.update({k: host for k, host in claims.items() if _column(k) in written or k in stored})
     return out
@@ -152,7 +153,7 @@ async def write_funder(
             gate.on_stronger("funders", {"name": existing["name"]}, dict(existing), forced)
         changes |= forced
         changes, = keep_band(existing, proposed, changes)  # a declined end can leave the other one alone
-        marks = still_claimed(stored, _claims(rec), proposed, changes)
+        marks = still_claimed(stored, _claims(rec), proposed, changes, existing)
         held = list(existing["aliases"] or [])
         added = new_aliases(held, rec.aliases, existing["name"])
         # Registry numbers only grow, like aliases; a differing one was held by the caller.
