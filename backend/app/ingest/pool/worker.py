@@ -24,6 +24,7 @@ from app.db.checkpointer import make_pool
 from app.ingest.agent import build_ingest_agent
 from app.ingest.pool import job, queue
 from app.ingest.reading import fetch
+from app.ingest.research.contract import MCA_LOADED
 from app.integrations.tracing import configure_langfuse, flush_traces
 
 log = logging.getLogger("funder_pool")
@@ -80,7 +81,7 @@ def mca_lines(avg: Any, signals: dict[str, Any]) -> list[str]:
         lines.append(f"MCA lists its CSR work under: {', '.join(map(str, themes))}.")
     lines.append("Sangam loads its yearly statutory CSR figures from MCA data separately: do not look for them on "
                  "mca.gov.in or csr.gov.in. Record CSR spend its own annual report states; otherwise one csr_spend gap "
-                 'for every year, reason not_reached, detail "loaded from MCA data separately".')
+                 f'for every year, reason not_reached, detail "{MCA_LOADED}".')
     return lines
 
 

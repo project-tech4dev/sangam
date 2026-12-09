@@ -47,6 +47,8 @@ def spread(gaps: list[dict[str, Any]], years: list[str]) -> list[dict[str, Any]]
 
 # What a save writes for a field the researcher left with neither a finding nor a gap: it was not looked for.
 UNRECORDED = "Not recorded by the researcher."
+# The detail of a yearly csr_spend gap a pool run leaves for the figures `make csr-funder-data` loads from MCA data.
+MCA_LOADED = "loaded from MCA data separately"
 
 
 @dataclass(frozen=True)
@@ -74,6 +76,11 @@ class Hole:
 def written_by_save(gap: dict[str, Any]) -> bool:
     """A gap the save wrote for a field the researcher never looked at, not one a researcher recorded."""
     return gap.get("reason") == "not_reached" and str(gap.get("detail") or "").endswith(UNRECORDED)
+
+
+def loaded_from_mca(gap: dict[str, Any]) -> bool:
+    """A gap a researcher left on purpose because MCA data fills it, so no researcher is sent back for it."""
+    return MCA_LOADED.lower() in str(gap.get("detail") or "").lower()
 
 
 def holes(entity_kind: str, years: list[str], findings: list[Any], gaps: list[Any]) -> list[Hole]:
