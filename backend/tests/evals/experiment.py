@@ -28,8 +28,8 @@ NUMERIC_SCORES = (
 Task = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
 
 
-def item_id(case: dict[str, Any]) -> str:
-    return f"{ITEM_PREFIX}{case['id']}"
+def item_id(case: dict[str, Any], prefix: str = ITEM_PREFIX) -> str:
+    return f"{prefix}{case['id']}"
 
 
 def run_name() -> str:
@@ -69,19 +69,28 @@ def _pass_rate(*, item_results: list[Any], **_: Any) -> Any:
     return Evaluation(name="pass_rate", value=passed / len(item_results) if item_results else 0.0)
 
 
-def sync_dataset(client: Any, cases: list[dict[str, Any]]) -> None:
-    """golden.jsonl stays the source of truth; the dataset is a copy, upserted by id."""
+def sync_dataset(client: Any, cases: list[dict[str, Any]], dataset: str = DATASET, prefix: str = ITEM_PREFIX) -> None:
+    """The case file stays the source of truth; the dataset is a copy, upserted by id."""
     try:
-        client.get_dataset(DATASET, fetch_items_page_size=1)
+        client.get_dataset(dataset, fetch_items_page_size=1)
     except Exception:  # noqa: BLE001 - not found is the expected first-run case
-        client.create_dataset(name=DATASET, description="Ask Sangam golden questions (tests/evals/cases)")
+        client.create_dataset(name=dataset, description="Ask Sangam eval questions (tests/evals/cases)")
     for case in cases:
         client.create_dataset_item(
-            dataset_name=DATASET, id=item_id(case), input={"question": case["question"]}, metadata=case
+            dataset_name=dataset, id=item_id(case, prefix), input={"question": case["question"]}, metadata=case
         )
 
 
-def run_cases(cases: list[dict[str, Any]], task: Task, *, traced: bool) -> tuple[dict[str, dict], str | None]:
+def run_cases(
+    cases: list[dict[str, Any]],
+    task: Task,
+    *,
+    traced: bool,
+    dataset: str = DATASET,
+    prefix: str = ITEM_PREFIX,
+    label: str = "",
+    evaluator: Callable[..., list[Any]] = _item_evaluator,
+) -> tuple[dict[str, dict], str | None]:
     """{case id: task output}, and the Langfuse run's URL when there is one."""
     if not traced:
         async def loop() -> dict[str, dict]:
@@ -92,19 +101,19 @@ def run_cases(cases: list[dict[str, Any]], task: Task, *, traced: bool) -> tuple
     from langfuse import get_client
 
     client = get_client()
-    sync_dataset(client, cases)
-    wanted = {item_id(c): c for c in cases}
-    items = [i for i in client.get_dataset(DATASET).items if i.id in wanted]
+    sync_dataset(client, cases, dataset, prefix)
+    wanted = {item_id(c, prefix): c for c in cases}
+    items = [i for i in client.get_dataset(dataset).items if i.id in wanted]
 
     async def item_task(*, item: Any, **_: Any) -> dict[str, Any]:
         return await task(wanted[item.id])
 
     result = client.run_experiment(
-        name=DATASET,
-        run_name=run_name(),
+        name=dataset,
+        run_name="-".join(p for p in (run_name(), label) if p),
         data=items,
         task=item_task,
-        evaluators=[_item_evaluator],
+        evaluators=[evaluator],
         run_evaluators=[_pass_rate],
         max_concurrency=MAX_CONCURRENCY,
     )

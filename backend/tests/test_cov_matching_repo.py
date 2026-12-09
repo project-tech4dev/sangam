@@ -6,6 +6,7 @@ import uuid
 
 import pytest
 
+from app.core.security import CurrentUser, _db_identity
 from app.matching.rules import Themes
 from app.repositories import matching
 from tests.test_cov_promote import funder, one, org, tag
@@ -149,3 +150,36 @@ async def test_a_loan_or_a_worldwide_total_is_not_money_given_in_india(db):
                          (fid, amount, theme, flow, basis, f"{flow} {basis}"))
     f = (await matching._funders(db, [fid], await matching._taxonomy(db)))[0]
     assert f.tagged_spend == 60 and [y for _, y in f.spend].count("FY2020-21") == 1
+
+
+async def _caller(db, *, staff: bool) -> tuple[str, str]:
+    auth = uuid.uuid4()
+    await db.execute("INSERT INTO users (email, auth_user_id, is_staff) VALUES (%s, %s, %s)",
+                     (f"zz-{auth.hex[:8]}@zz.test", auth, staff))
+    return _db_identity(CurrentUser(id=uuid.uuid4(), is_staff=staff, auth_user_id=auth, email="zz@zz.test"))
+
+
+async def test_a_described_org_never_sees_a_hidden_funder_unless_staff(db):
+    assam = await _state(db, "Assam")
+    sub = await _tag(db, "sub_theme-vocational-foundational")
+    shown = await funder(db, f"Zz Shown {tag()}")
+    hidden = await funder(db, f"Zz Hidden {tag()}", registry_status="hidden")
+    for fid in (shown, hidden):
+        await db.execute("INSERT INTO funder_locations (funder_id, location_id, role) VALUES (%s, %s, 'funds')",
+                         (fid, assam))
+    member, staff = await _caller(db, staff=False), await _caller(db, staff=True)
+    seen = {}
+    for who, caller in (("member", member), ("staff", staff)):
+        # Each read sets the caller for the rest of the test's transaction, so it runs in its own savepoint.
+        async with db.transaction(force_rollback=True):
+            d = await matching.load_described(_PoolOf(db), caller, [shown, hidden], [assam], [sub], [])
+        seen[who] = {f.id for f in d.funders}
+        assert d.unknown == [] and d.org.described and "Assam (state" in d.read_as
+    assert seen == {"member": {shown}, "staff": {shown, hidden}}
+
+
+async def test_a_described_org_refuses_ids_that_do_not_exist_or_are_the_wrong_kind(db):
+    assam = await _state(db, "Assam")
+    women = await _tag(db, "population-women")
+    d = await matching.load_described(_PoolOf(db), await _caller(db, staff=False), None, [assam, -1], [women], [women])
+    assert d.unknown == ["place -1", f"theme {women}"] and d.funders == []

@@ -1,5 +1,7 @@
 import { apiGet } from "@/lib/api";
 import { createClient } from "@/lib/supabase/server";
+import type { AskMemory } from "./ask-memory-api";
+import { AskMemoryCard } from "./AskMemoryCard";
 import { OrgMembersCard } from "./OrgMembersCard";
 import type { OrgMember } from "./members-api";
 import { StaffMembersCard, type OrgOption } from "./StaffMembersCard";
@@ -20,9 +22,10 @@ export async function SettingsPage() {
   const user = data.user;
   const me = user ? maybeMe : null;
   const adminOrgs = me && !me.is_staff ? me.memberships.filter((m) => m.role === "admin") : [];
-  const [members, allOrgs] = await Promise.all([
+  const [members, allOrgs, memory] = await Promise.all([
     Promise.all(adminOrgs.map((m) => apiGet<OrgMember[]>(`/api/orgs/${m.org_id}/members`))),
     me?.is_staff ? apiGet<OrgOption[]>("/api/orgs") : Promise.resolve([] as OrgOption[]),
+    me ? apiGet<AskMemory[]>("/api/ask-memory").catch(() => null) : Promise.resolve(null),
   ]);
 
   return (
@@ -59,6 +62,7 @@ export async function SettingsPage() {
             )}
           </section>
         ) : null}
+        {memory && <AskMemoryCard initial={memory} />}
         {me &&
           adminOrgs.map((m, i) => (
             <OrgMembersCard

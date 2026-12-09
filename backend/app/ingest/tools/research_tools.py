@@ -42,6 +42,7 @@ from app.ingest.research.saved import earlier_rows
 from app.ingest.research.source_guards import is_private_source
 from app.integrations.storage import safe_name
 from app.integrations.tracing import score_answer
+from app.matching.scan_org import ALL_SCANS
 
 logger = logging.getLogger(__name__)
 
@@ -191,7 +192,7 @@ def read_document_pages(
     """
     destination = downloads_dir() / safe_name(filename)
     if not destination.exists():
-        available = ", ".join(sorted(p.name for p in downloads_dir().iterdir())) or "(none)"
+        available = ", ".join(sorted(p.name for p in downloads_dir().iterdir() if p.suffix != ".part")) or "(none)"
         return f"ERROR: {filename} is not in the downloads folder. Available: {available}"
     if find is not None:
         return _find_pages(filename, destination, find)
@@ -393,6 +394,8 @@ async def save_research(
             # Only a top-up builds on earlier days; a full research answers every field itself.
             earlier = await earlier_rows(conn, slug) if current.slug else []
         # One row per entity per day is shared, so only staff add to what someone else saved.
+        if prior and prior["stopped_reason"] in ALL_SCANS:
+            prior = None  # an Ask quick scan is an unchecked draft: a researcher's save replaces it
         if prior and not caller.is_staff and prior["researched_by"] != caller.user_id:
             return (f"REFUSED: {slug} was already researched and saved today. Report back with "
                     f"slug={slug!r} and saved=true, and say the research on file is today's.")

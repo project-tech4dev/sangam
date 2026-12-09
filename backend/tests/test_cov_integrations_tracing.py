@@ -45,12 +45,12 @@ def test_mask_clips_long_strings_and_walks_lists(monkeypatch):
     assert len(out[0]) == tracing.MAX_IO_CHARS and out[1:] == [3, {"k": "v"}]
 
 
-def test_mask_failure_sends_the_payload(monkeypatch):
+def test_mask_failure_drops_the_payload_rather_than_sending_it(monkeypatch):
     def boom():
         raise RuntimeError
 
     monkeypatch.setattr(tracing, "masking_enabled", boom)
-    assert tracing.mask_payload(data="raw") == "raw"
+    assert tracing.mask_payload(data="raw") == "[redacted: the trace mask failed]"
 
 
 # --- export filter, flush, configure -------------------------------------------

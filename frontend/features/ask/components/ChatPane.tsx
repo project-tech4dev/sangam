@@ -9,6 +9,7 @@ import { useSangamChat } from "../lib/useSangamChat";
 import { AnswerCard } from "./AnswerCard";
 import { ComposerNotice } from "./ComposerNotice";
 import { FreeQuestionsLine, FreeQuestionsSpent } from "./FreeQuestions";
+import { RememberCard } from "./RememberCard";
 import { TraceCard } from "./TraceCard";
 
 const SUGGESTIONS = [
@@ -44,6 +45,7 @@ export function ChatPane({
   const { turns, send, isRunning, isReady: agentReady, isLoadingHistory } = useSangamChat(threadId, resume);
   // Not ready while a past chat loads, so a question typed meanwhile is not replaced by its history.
   const isReady = agentReady && !isLoadingHistory;
+  const [paused, setPaused] = useState(false);
   const [draft, setDraft] = useState(seed ?? "");
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -63,7 +65,7 @@ export function ChatPane({
 
   async function submit(text?: string) {
     const question = (text ?? draft).trim();
-    if (!question || isRunning) return;
+    if (!question || isRunning || paused) return;
     setDraft("");
     // A suggestion pill disappears once sent; keep the cursor in the box for the follow-up.
     inputRef.current?.focus();
@@ -98,7 +100,7 @@ export function ChatPane({
         }}
       />
       <div className="composer-row">
-        <span className="muted-2 composer-hint">{isReady ? "⌘↵ to send" : isLoadingHistory && agentReady ? "Loading this chat…" : "Connecting to the agent…"}</span>
+        <span className="muted-2 composer-hint">{paused ? "Answer Save or No above first" : isReady ? "⌘↵ to send" : isLoadingHistory && agentReady ? "Loading this chat…" : "Connecting to the agent…"}</span>
         <div className="composer-actions">
           {/* Stubs: attaching a file and asking by voice are not built yet. */}
           <button type="button" className="btn btn-icon composer-stub" aria-disabled="true" title="Attach a file (coming soon)" aria-label="Attach a file (coming soon)">
@@ -107,7 +109,7 @@ export function ChatPane({
           <button type="button" className="btn btn-icon composer-stub" aria-disabled="true" title="Ask by voice (coming soon)" aria-label="Ask by voice (coming soon)">
             <Mic className="icon icon-sm" aria-hidden />
           </button>
-          <button className="btn btn-primary" onClick={() => submit()} disabled={!isReady || isRunning || !draft.trim()}>
+          <button className="btn btn-primary" onClick={() => submit()} disabled={!isReady || isRunning || paused || !draft.trim()}>
             {isRunning ? "Working…" : "Ask Sangam"}
           </button>
         </div>
@@ -120,7 +122,7 @@ export function ChatPane({
   // A past chat that is still loading is not a new one: no greeting or suggestions while it arrives.
   const empty = turns.length === 0 && !isLoadingHistory;
 
-  // One tree for both states, with the question box always the second child, so React keeps
+  // One tree for both states, with the remember card and question box always the next children, so React keeps
   // the same textarea when the first question is sent and the cursor stays in it.
   return (
     <div className={empty ? "chat-pane is-empty" : "chat-pane"}>
@@ -145,6 +147,8 @@ export function ChatPane({
           </div>
         </div>
       )}
+      {/* Always mounted once the agent is registered, so a first-question run starts with its listener. */}
+      {agentReady && <RememberCard agentId={`sangam-chat-${threadId}`} index={index} onPaused={setPaused} />}
       {composer}
       {empty && !spent && (
         <div className="chat-suggestions">

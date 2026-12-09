@@ -23,6 +23,7 @@ from app.db import pool as db_pool
 from app.db.checkpointer import make_pool
 from app.ingest.agent import build_ingest_agent
 from app.ingest.pool import job, queue
+from app.ingest.reading import fetch
 from app.integrations.tracing import configure_langfuse, flush_traces
 
 log = logging.getLogger("funder_pool")
@@ -148,6 +149,13 @@ async def run_one(pool: Any, row: dict[str, Any], research: job.Research) -> Non
 
 
 async def tick(pool: Any, worker_id: str, research: job.Research, running: set[asyncio.Task]) -> None:
+    settings = get_settings()
+    if pruned := await asyncio.to_thread(fetch.prune_downloads, settings.downloads_max_age_min):
+        log.info("pruned downloads=%d", pruned)
+    free = await asyncio.to_thread(fetch.free_disk_mb)
+    if free < settings.pool_min_free_disk_mb:  # a full disk reads as a gap in every source, so claim nothing
+        log.warning("heartbeat paused: low disk free=%d MB running=%d", free, len(running))
+        return
     async with pool.connection() as conn:
         enabled = await queue.enabled_settings(conn)
     claimed = 0

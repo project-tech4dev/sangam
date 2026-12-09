@@ -51,6 +51,22 @@ describe("SettingsPage", () => {
     expect(get).not.toHaveBeenCalledWith("/api/orgs");
   });
 
+  it("shows what Ask remembers once the list loads, and nothing when it fails", async () => {
+    signedIn(user);
+    api({
+      "/api/me": { id: "u1", is_staff: false, memberships: [] },
+      "/api/ask-memory": [{ id: 1, org_id: null, org_name: null, kind: "preference", text: "short tables",
+        saved_at: "2026-12-05T00:00:00Z", can_change: true }],
+    });
+    const { unmount } = render(await SettingsPage());
+    expect(screen.getByRole("heading", { name: "What Ask remembers" })).toBeInTheDocument();
+    expect(screen.getByText("short tables")).toBeInTheDocument();
+    unmount();
+    api({ "/api/me": { id: "u1", is_staff: false, memberships: [] }, "/api/ask-memory": new Error("500") });
+    render(await SettingsPage());
+    expect(screen.queryByRole("heading", { name: "What Ask remembers" })).not.toBeInTheDocument();
+  });
+
   it("tells a user with no organisation so", async () => {
     signedIn({ email: "new@x.org", user_metadata: {} });
     api({ "/api/me": { id: "u3", is_staff: false, memberships: [] } });

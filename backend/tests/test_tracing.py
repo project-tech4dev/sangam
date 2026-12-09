@@ -401,13 +401,13 @@ class TestMasking:
 
         assert len(mask_payload(data="x" * 50_000)) == MAX_IO_CHARS
 
-    def test_a_broken_mask_does_not_drop_the_batch(self, monkeypatch):
+    def test_a_broken_mask_drops_the_payload_not_the_batch(self, monkeypatch):
         from app.integrations import tracing
 
         monkeypatch.setattr(
             tracing, "masking_enabled", lambda: (_ for _ in ()).throw(RuntimeError("boom"))
         )
-        assert tracing.mask_payload(data="payload") == "payload"
+        assert tracing.mask_payload(data="payload") == "[redacted: the trace mask failed]"
 
 
 async def test_a_cancelled_turn_is_not_an_error(fake_langfuse):

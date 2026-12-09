@@ -104,6 +104,8 @@ class OrgProfile:
     total_income: Decimal | None = None  # the latest year that records one, INR
     doc_types: list[str] = field(default_factory=list)
     partner_lines: list[PartnerLine] = field(default_factory=list)
+    # Described in chat rather than recorded: what Sangam does not hold about it was never asked, not missing.
+    described: bool = False
 
 
 @dataclass
@@ -128,6 +130,7 @@ class FunderProfile:
     spend_lines: list[tuple[Decimal, Themes]] = field(default_factory=list)
     tagged_spend: Decimal = Decimal(0)  # lines with a theme tag or a clause, each once
     sub_theme_count: int = 0  # the funder's own sub-theme tags
+    scanned: bool = False  # read from the web by a quick scan: a place not found is unknown, not none
 
 
 @dataclass
@@ -203,6 +206,10 @@ def _side(org_has: bool) -> str:
     return "funder" if org_has else "organisation"
 
 
+def _unrecorded(note: str, org: OrgProfile) -> str:
+    return "not asked: the organisation was described, not looked up" if org.described else note
+
+
 # ---- theme, geography, population: what the two have in common ----------------------------------------
 
 
@@ -271,7 +278,9 @@ def geography(org: OrgProfile, funder: FunderProfile, places: Places) -> Finding
             return _found("geography", pts["region"], f"region {places.name(r)} includes {_names(places, inside)}",
                           cites, f"Gives in {places.name(r)}")
     if not org.location_ids:
-        return _found("geography", None, "no places recorded for the organisation", [])
+        return _found("geography", None, _unrecorded("no places recorded for the organisation", org), [])
+    if not funder.location_ids and funder.scanned:
+        return _found("geography", None, "the quick scan found no place the funder names", [])
     if not funder.location_ids:
         return _found("geography", 0, "the funder has no recorded place", cites, "Location not recorded")
     if any(not places.members(r) for r in regions):
@@ -292,7 +301,8 @@ def population(org: OrgProfile, funder: FunderProfile) -> Finding:
         return _found("population", 0,
                       f"{_words(org.population, labels)} against {_words(funder.population, labels)}", cites,
                       "Serves a different population")
-    return _found("population", None, f"no population recorded for the {_side(bool(org.population))}", [])
+    note = f"no population recorded for the {_side(bool(org.population))}"
+    return _found("population", None, _unrecorded(note, org), [])
 
 
 # ---- checks: the organisation's papers against what this funder needs; they earn no points -------------
@@ -337,9 +347,11 @@ def _audits(org: OrgProfile) -> tuple[str, str]:
 
 def checks(org: OrgProfile, funder: FunderProfile, *, today: date) -> tuple[list[Check], list[str]]:
     """The checks this funder's type calls for, and the lines left unjudged."""
-    states = {"12a": _credential("12a", org, today), "80g": _credential("80g", org, today), "audits": _audits(org)}
     not_judged = [f"The funder's own bar (document {doc_id}) [funder:{funder.id}]: {text}"
                   for doc_id, text in funder.bars]
+    if org.described:
+        return [], not_judged
+    states = {"12a": _credential("12a", org, today), "80g": _credential("80g", org, today), "audits": _audits(org)}
     # CSR-1 follows the money, not the type: a foreign company's foundation is typed csr_foundation too.
     if funder.india_csr:
         states["csr1"] = _credential("csr1", org, today)
@@ -358,6 +370,8 @@ def checks(org: OrgProfile, funder: FunderProfile, *, today: date) -> tuple[list
 
 
 def relationship(org: OrgProfile, funder: FunderProfile) -> Finding:
+    if org.described:
+        return _found("relationship", None, "not asked: the organisation was described, not looked up", [])
     lines = [p for p in org.partner_lines if p.funder_id == funder.id]
     confirmed = [p for p in lines if p.relationship_status != "unconfirmed"]
     if confirmed:
@@ -384,7 +398,7 @@ def funding_size(org: OrgProfile, funder: FunderProfile) -> Finding:
     if funder.grant_size_min is None and funder.grant_size_max is None:
         return _found("funding_size", None, "the funder publishes no grant range", [])
     if org.total_income is None:
-        return _found("funding_size", None, "no annual income recorded for the organisation", [])
+        return _found("funding_size", None, _unrecorded("no annual income recorded for the organisation", org), [])
     cites = [f"[org:{org.id}]", f"[funder:{funder.id}]"]
     smallest = funder.grant_size_min or Decimal(0)
     band = " to ".join(_inr(a) for a in (funder.grant_size_min, funder.grant_size_max) if a is not None)

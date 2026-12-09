@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app.api.routes import (
+    ask_memory,
     contacts,
     documents,
     funder_matches,
@@ -45,6 +46,7 @@ OPENAPI_TAGS = [
     {"name": "meta", "description": "Shared vocabularies: tags and locations"},
     {"name": "me", "description": "The signed-in user and their org roles"},
     {"name": "threads", "description": "Ask Sangam chats: the caller's list and one chat's saved messages"},
+    {"name": "ask-memory", "description": "What Ask remembers about the caller: list, edit, delete"},
 ]
 
 api_router = APIRouter(prefix="/api")
@@ -71,5 +73,6 @@ for _router in (
     news_runs.router,
     me.router,
     threads.router,
+    ask_memory.router,
 ):
     api_router.include_router(_router)

@@ -65,6 +65,8 @@ services:
       TAVILY_API_KEY: ${TAVILY_API_KEY:-}
       # Post-answer audit of SQL answers; off = disabled. See docs/SQL_AGENT.md.
       SQL_AUDIT_MODEL: ${SQL_AUDIT_MODEL:-}
+      # Ask's web search and fetch: native (default) or off.
+      ASK_WEB: ${ASK_WEB:-}
       # make source-check's relevance judge, one call per changed page.
       SOURCE_CHECK_JUDGE_MODEL: ${SOURCE_CHECK_JUDGE_MODEL:-}
       SOURCE_CHECK_GAP_MODEL: ${SOURCE_CHECK_GAP_MODEL:-}
@@ -79,6 +81,8 @@ services:
       DB_STATEMENT_TIMEOUT_MS: ${DB_STATEMENT_TIMEOUT_MS:-}
       # The funder pool worker's jobs at once; blank = 2. See POOL_WORKER_MEM_LIMIT.
       POOL_MAX_JOBS: ${POOL_MAX_JOBS:-}
+      POOL_MIN_FREE_DISK_MB: ${POOL_MIN_FREE_DISK_MB:-}
+      DOWNLOADS_MAX_AGE_MIN: ${DOWNLOADS_MAX_AGE_MIN:-}
       # Hard stops per researcher; empty = the defaults in config.py.
       RESEARCH_PAGE_LIMIT: ${RESEARCH_PAGE_LIMIT:-}
       RESEARCH_MODEL_CALL_LIMIT: ${RESEARCH_MODEL_CALL_LIMIT:-}
@@ -86,6 +90,7 @@ services:
       AUTO_SAVE_FLOOR: ${AUTO_SAVE_FLOOR:-}
       ASK_MODEL_CALL_LIMIT: ${ASK_MODEL_CALL_LIMIT:-}
       FREE_QUESTIONS: ${FREE_QUESTIONS:-}
+      QUICK_SCAN_DAILY_CAP: ${QUICK_SCAN_DAILY_CAP:-}
       # Supabase Storage. Unset = archiving skipped, uploads 503; everything
       # else runs. Forwarded here because a variable absent from this block
       # never reaches the container however it is set in .env — which is how

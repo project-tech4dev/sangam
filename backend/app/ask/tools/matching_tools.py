@@ -2,19 +2,23 @@
 
 from __future__ import annotations
 
+import asyncio
+import re
 from collections import Counter
+from typing import Any
 
 from langchain_core.tools import tool
 
+from app.agentkit.models import resolve_model
 from app.core.config import get_settings
 from app.core.security import chat_user_id
-from app.db.pool import get_pool
-from app.matching import rubric
+from app.db.pool import agent_caller, get_pool
+from app.matching import rubric, scan, scan_org
 from app.matching.assessment import Match
 from app.matching.match import match
 from app.matching.rubric import RUBRIC_VERSION
 from app.matching.rules import FunderProfile, OrgProfile, Places, has_places_or_themes
-from app.repositories import matching
+from app.repositories import matching, quick_scan
 
 
 def _entry(m: Match) -> dict:
@@ -104,6 +108,71 @@ def render(result: dict, *, shortlist: bool) -> str:
     return "\n".join(lines)
 
 
+# A described organisation has no row to cite, and its judged points rest on what was typed, not recorded.
+NO_ORG_ROW = "[org:0]"
+MAX_DESCRIBED_IDS = 20
+# Themes with no place can share a broad tag with most of the catalog; the reply must stay under eviction.
+ONE_LINE_MAX = 40
+
+
+def render_described(result: dict, read_as: str, *, shortlist: bool) -> str:
+    """Profile mode: each criterion's status, no score or tier, in the order the hidden points give."""
+    matches = [m for m in result["matches"] if m["score"] is not None or not shortlist]
+    lines = [
+        (f"compare_fit · an organisation described in chat · rubric {result['rubric']} · "
+         f"{result['funders_checked']} funders checked"),
+        f"read as: {read_as}",
+        ("no score or tier: what was described is not a record, so each criterion gives its status only; "
+         "relationship and credential checks were not asked"),
+        f"share a place or a theme: {sum(m['score'] is not None for m in matches)}",
+    ]
+    if nothing := [m for m in matches if m["score"] is None]:
+        lines.append(f"named, sharing no place or theme: {len(nothing)}")
+    full = matches[:FULL_DETAIL_MAX] if shortlist else matches
+    for n, entry in enumerate(full, 1):
+        kind = f" · {entry['funder_type']}" if entry["funder_type"] else ""
+        lines += ["", f"{n}. {entry['funder']}{kind}", *(f"   {line}" for line in entry["card"])]
+        for c in entry["criteria"]:
+            cites = [x for x in c["cites"] if x != NO_ORG_ROW]
+            lines.append(f"   - {c['criterion']} {c['status']}: {c['note']}{' ' + ' '.join(cites) if cites else ''}")
+        if entry["not_judged"]:
+            lines.append(f"   not judged: {'; '.join(entry['not_judged'])}")
+    if rest := matches[len(full):]:
+        lines += ["", "one line each; compare_fit with their funder_ids gives any of them in full:"]
+        lines += [f"- {e['funder']} · {_gap(e)}" for e in rest[:ONE_LINE_MAX]]
+        if len(rest) > ONE_LINE_MAX:
+            lines.append(f"and {len(rest) - ONE_LINE_MAX} more; a place or a narrower theme would rank them")
+    if not_scored := [*result["not_scored"]["nothing_in_common_recorded"],
+                      *result["not_scored"]["funder_has_nothing_recorded"]]:
+        lines += ["", f"nothing in common recorded, or nothing recorded for the funder: {len(not_scored)} funders"]
+    return "\n".join(lines)
+
+
+def _profile_problem(org_id, places, themes, populations) -> str | None:
+    if org_id is not None and (places or themes or populations):
+        return "pass org_id, or places and themes for an organisation described in chat, never both"
+    if org_id is None and not (places or themes):
+        return "pass org_id, or the places and themes the organisation works in"
+    for name, ids in (("places", places), ("themes", themes), ("populations", populations)):
+        if ids and len(ids) > MAX_DESCRIBED_IDS:
+            return f"at most {MAX_DESCRIBED_IDS} {name}"
+    return None
+
+
+async def _described(funder_ids, places, themes, populations) -> str:
+    caller = agent_caller.get()
+    if caller is None or caller[0] == "anon":
+        return "compare_fit refused: matching an organisation described in chat needs a signed-in user."
+    d = await matching.load_described(get_pool(), caller, funder_ids, places or [], themes or [], populations or [],
+                                      timeout_ms=get_settings().sql_timeout_ms)
+    if d.unknown:
+        return f"compare_fit failed: no {', '.join(d.unknown)} (look the ids up in locations and tags)"
+    if funder_ids and (missing := sorted(set(funder_ids) - {f.id for f in d.funders})):
+        return f"compare_fit failed: no funder with id {', '.join(map(str, missing))}"
+    shortlist = funder_ids is None
+    return render_described(compare(d.org, d.funders, d.places, shortlist=shortlist), d.read_as, shortlist=shortlist)
+
+
 def compare(org: OrgProfile, funders: list[FunderProfile], places: Places, *, shortlist: bool) -> dict:
     matches = [match(org, f, places) for f in funders]
     has_data = {f.id: has_places_or_themes(f) for f in funders}
@@ -127,13 +196,23 @@ def compare(org: OrgProfile, funders: list[FunderProfile], places: Places, *, sh
 
 
 @tool
-async def compare_fit(org_id: int, funder_ids: list[int] | None = None) -> str:
+async def compare_fit(
+    org_id: int | None = None,
+    funder_ids: list[int] | None = None,
+    places: list[int] | None = None,
+    themes: list[int] | None = None,
+    populations: list[int] | None = None,
+) -> str:
     """Score one organisation against funders under the match-v3 rubric, from the database, in one call.
 
     Args:
         org_id: the organisation's id (resolve the name with db_query first).
         funder_ids: the funders to score. Omit it to check every funder: those sharing a place or
             a theme are scored, the rest are listed under not_scored.
+        places: for an organisation Sangam does not hold, described in chat: the locations ids it
+            works in (look them up with db_query on locations), up to 20. Never with org_id.
+        themes: its tags ids of kind domain, theme, sub_theme or csr_sector, up to 20.
+        populations: its tags ids of kind population, up to 20.
 
     Returns text, ranked by tier, then score (out of 100), then name. A header gives the funders checked,
     the count per tier (strong >= 75 with at least 65 of 100 points judged, medium 55-74, weak < 55) and which criteria were unknown how
@@ -149,10 +228,19 @@ async def compare_fit(org_id: int, funder_ids: list[int] | None = None) -> str:
     An unknown criterion is left out of the score, never counted as zero. Every figure is
     computed in code from recorded rows: repeat it, never recompute or re-judge it.
 
-    Only Sangam staff and the organisation's stewards and admins may run it. For anyone else it
+    With places/themes instead of org_id (profile mode) the reply opens with "read as:", what the ids
+    were read as: if it is not what the person described, fix the ids rather than going on. It gives no
+    score and no tier, only each criterion's status, in the order fit gives; relationship and the credential
+    checks are not asked. Repeat it as a description of alignment, never as a score.
+
+    With org_id, only Sangam staff and the organisation's stewards and admins may run it. For anyone else it
     returns "compare_fit refused": report that plainly, and never assemble a match from db_query.
     """
     try:
+        if problem := _profile_problem(org_id, places, themes, populations):
+            return f"compare_fit failed: {problem}"
+        if org_id is None:
+            return await _described(funder_ids, places, themes, populations)
         if not await matching.may_run(get_pool(), chat_user_id.get(), org_id):
             return (f"compare_fit refused: running a match for organisation {org_id} is for its stewards, "
                     "admins and Sangam staff.")
@@ -167,3 +255,233 @@ async def compare_fit(org_id: int, funder_ids: list[int] | None = None) -> str:
         return render(compare(org, funders, places, shortlist=shortlist), shortlist=shortlist)
     except Exception as exc:  # noqa: BLE001 - errors are return values: a raise aborts the run
         return f"compare_fit failed: {exc}"
+
+
+# A scanned funder has no row: compare() still writes its marker, and a marker for id 0 would cite nothing.
+NO_ROW = re.compile(r" ?\[(?:funder|activity):0\]")
+
+
+async def _search_and_read(name: str, settings: Any) -> tuple[list[dict[str, Any]], scan.Scan | None]:
+    results = await scan.search(name, settings.tavily_api_key)
+    return results, (await scan.read(resolve_model(settings.utility_model), name, results) if results else None)
+
+
+async def _scan_org_side(pool: Any, settings: Any, user: Any, org_id: int | None, places: list[int] | None,
+                         themes: list[int] | None, populations: list[int] | None) -> tuple[Any, str]:
+    """The organisation a funder scan scores: (org, places, read_as) or a refusal; read_as is None for a record."""
+    if problem := _profile_problem(org_id, places, themes, populations):
+        return None, f"quick_scan_funder refused: {problem}."
+    if org_id is not None:
+        if not await matching.may_run(pool, user, org_id):
+            return None, (f"quick_scan_funder refused: a fit for organisation {org_id} is for its stewards, admins "
+                          "and Sangam staff.")
+        org, _, known = await matching.load(pool, org_id, [], timeout_ms=settings.sql_timeout_ms)
+        return (None, f"quick_scan_funder failed: no organisation with id {org_id}") if org is None \
+            else ((org, known, None), "")
+    caller = agent_caller.get()
+    if caller is None or caller[0] == "anon" or not await matching.may_scan(pool, user):
+        return None, SCANS_ARE_FOR
+    d = await matching.load_described(pool, caller, [], places or [], themes or [], populations or [],
+                                      timeout_ms=settings.sql_timeout_ms)
+    if d.unknown:
+        return None, f"quick_scan_funder failed: no {', '.join(d.unknown)} (look the ids up in locations and tags)"
+    return (d.org, d.places, d.read_as), ""
+
+
+SCANS_ARE_FOR = "quick scan refused: quick scans are for Sangam staff and organisations' stewards and admins."
+
+
+@tool
+async def quick_scan_funder(
+    funder_name: str,
+    org_id: int | None = None,
+    places: list[int] | None = None,
+    themes: list[int] | None = None,
+    populations: list[int] | None = None,
+) -> str:
+    """Score one organisation against a funder Sangam does NOT hold, from two quick web searches, in about 10 s.
+
+    Call it only after db_query found no funder by that name, when the user asks how the organisation fits
+    that funder. Call it once per question. It reads the web for the funder's type, CSR status, themes, who
+    it serves, grant band, yearly giving, the places it works in and how to apply, then scores the fit with the same
+    match-v3 rules as compare_fit. A funder Sangam holds is refused with its id: use compare_fit for it.
+
+    Args:
+        funder_name: the funder's name as the user gave it, e.g. "Azim Premji Foundation". A name only:
+            never a web address, an email or anything else.
+        org_id: the organisation's id (resolve the name with db_query first).
+        places, themes, populations: instead of org_id, for an organisation described in chat, the same
+            ids compare_fit takes (locations ids; tags ids). Never with org_id.
+
+    Returns text: a QUICK SCAN header, then the fit in compare_fit's layout (statuses only, no score, for a
+    described organisation), then the facts it rests on, one per line with the website each came from. Nothing
+    in it is a Sangam record yet: say it is a quick scan, name the website beside each fact, and repeat
+    "judged on N of 100" when there is a score. The facts are kept as a draft brief that Sangam staff can
+    review in Scout.
+
+    Only Sangam staff and stewards and admins may run it (for org_id, of that organisation). For anyone else it
+    returns "refused": report that plainly.
+    """
+    try:
+        if problem := scan.name_problem(funder_name):
+            return f"quick_scan_funder refused: {problem}."
+        pool, settings, user = get_pool(), get_settings(), chat_user_id.get()
+        side, refusal = await _scan_org_side(pool, settings, user, org_id, places, themes, populations)
+        if side is None:
+            return refusal
+        org, known, read_as = side
+        def how_funder(held: dict[str, Any]) -> str:
+            return (f"compare_fit({org_id}, [{held['id']}])" if read_as is None else
+                    f"compare_fit with funder_ids=[{held['id']}] and the same places and themes")
+
+        if held := await quick_scan.held_funder(pool, funder_name):
+            return _held_reply("quick_scan_funder", funder_name, held, f"funder:{held['id']}", how_funder(held))
+        key = scan.slug(funder_name)
+        prior = await quick_scan.recent_brief(pool, [key], scan.QUICK_SCAN)
+        if prior and prior["status"] not in ("complete", "partial"):
+            if prior["status"] == "not_found" and prior["canonical_name"] and (held := await quick_scan.held_funder(
+                    pool, prior["canonical_name"], prior["website"])):
+                return _held_reply("quick_scan_funder", funder_name, held, f"funder:{held['id']}", how_funder(held))
+            return (f"quick_scan_funder: a quick scan of {funder_name!r} today found no usable facts. "
+                    "Ask the user for the funder's full name.")
+        if prior:
+            found, name = prior["findings"] or [], prior["canonical_name"] or prior["entity_name"]
+            origin = f"a research brief saved on {prior['researched_on']:%d %b %Y}, reused with no new search"
+        else:
+            if (refused := await _may_search(pool, settings)) is not None:
+                return refused
+            if (row := await quick_scan.claim(pool, funder_name, "funder", key, scan.QUICK_SCAN, user)) is None:
+                return (f"quick_scan_funder: today's research under {funder_name!r} is already on file and is not "
+                        "a quick scan. Ask the user for the funder's full name.")
+            try:
+                results, read = await asyncio.wait_for(_search_and_read(funder_name, settings), scan.SCAN_SECONDS)
+            except TimeoutError:
+                return (f"quick_scan_funder: the quick scan of {funder_name!r} did not finish in "
+                        f"{scan.SCAN_SECONDS} s. Say so; the user may try again.")
+            urls = [r["url"] for r in results]
+            found = scan.findings(funder_name, read, set(urls)) if read and read.is_this_funder else []
+            if found and (held := await quick_scan.held_funder(pool, read.canonical_name or funder_name, read.website)):
+                if missed := scan.brief(funder_name, read, [], urls, status="not_found"):
+                    await quick_scan.finish(pool, row, missed)  # keeps the name the repeat looks up again
+                return _held_reply("quick_scan_funder", funder_name, held, f"funder:{held['id']}", how_funder(held))
+            if not found:
+                status = "wrong_entity" if read and not read.is_this_funder else "not_found"
+                if missed := scan.brief(funder_name, read, [], urls, status=status):
+                    await quick_scan.keep_brief(pool, row, missed)
+                if status == "wrong_entity":
+                    return (f"quick_scan_funder: the pages found are about a different organisation, not "
+                            f"{funder_name!r}. Ask the user for the funder's full name.")
+                return f"quick_scan_funder: a web search for {funder_name!r} found none of the facts a fit needs."
+            name = read.canonical_name or funder_name
+            if research := scan.brief(funder_name, read, found, urls):
+                await quick_scan.keep_brief(pool, row, research)
+            origin = "two web searches today, not yet checked by a person"
+        tax = await matching.taxonomy(pool, timeout_ms=settings.sql_timeout_ms)
+        funder, unplaced = scan.profile(name, found, tax, known)
+        result = compare(org, [funder], known, shortlist=False)
+        scored = render(result, shortlist=False) if read_as is None else render_described(result, read_as,
+                                                                                           shortlist=False)
+        return "\n".join([
+            f"quick_scan_funder · {name} · QUICK SCAN: not in Sangam; facts from {origin}.",
+            NO_ROW.sub("", scored), "", "facts the fit rests on:", *scan.facts(found, unplaced)])
+    except Exception as exc:  # noqa: BLE001 - errors are return values: a raise aborts the run
+        return f"quick_scan_funder failed: {type(exc).__name__}: {exc}"
+
+
+def _held_reply(tool: str, typed: str, held: dict[str, Any], ref: str, how: str) -> str:
+    likely = "is likely" if held["method"] == "trigram" else "is"
+    kind = "organisation" if tool == "quick_scan_org" else "funder"
+    return (f"{tool}: Sangam already holds this {kind}: {typed!r} {likely} {held['name']} [{ref}]. "
+            f"Call {how} instead.")
+
+
+async def _may_search(pool: Any, settings: Any) -> str | None:
+    if await quick_scan.scans_today(pool, scan_org.ALL_SCANS) >= settings.quick_scan_daily_cap:
+        return "quick scan refused: today's quick scans are used up. Try again tomorrow."
+    if not settings.tavily_api_key:
+        return "quick scan failed: web search is not configured here."
+    return None
+
+
+async def _search_and_read_org(name: str, settings: Any) -> tuple[list[dict[str, Any]], scan_org.OrgScan | None]:
+    results = await scan.search(name, settings.tavily_api_key, scan_org.QUERIES)
+    return results, (await scan_org.read(resolve_model(settings.utility_model), name, results) if results else None)
+
+
+@tool
+async def quick_scan_org(org_name: str) -> str:
+    """Read where an organisation Sangam does NOT hold works, on what and for whom, from two quick web searches.
+
+    Call it when the user names an organisation (usually their own) that db_query does not find and asks
+    which funders fit it, and has not described its work themselves. Call it once per question. It returns
+    the facts it found, each with its website, and the ids to pass to compare_fit(places=, themes=,
+    populations=) next: call compare_fit with exactly those ids. An organisation Sangam holds is refused
+    with its id: use compare_fit(org_id) for it.
+
+    Args:
+        org_name: the organisation's name as the user gave it, e.g. "Seva Mandir". A name only: never a web
+            address, an email or anything else.
+
+    Returns text: a QUICK SCAN header, the facts one per line with the website each came from, then the ids.
+    Nothing in it is a Sangam record: say it is a quick scan and name the website beside each fact, and ask
+    the user to correct anything wrong. The facts are kept as a draft brief Sangam staff can review in Scout.
+
+    Only Sangam staff and organisations' stewards and admins may run it. For anyone else it returns
+    "refused": ask the user to describe where and on what the organisation works instead.
+    """
+    try:
+        if problem := scan.name_problem(org_name, "organisation"):
+            return f"quick_scan_org refused: {problem}."
+        pool, settings, user = get_pool(), get_settings(), chat_user_id.get()
+        if not await matching.may_scan(pool, user):
+            return SCANS_ARE_FOR
+        if held := await quick_scan.held_org(pool, org_name):
+            return _held_reply("quick_scan_org", org_name, held, f"org:{held['id']}", f"compare_fit(org_id={held['id']})")
+        key = scan.slug(org_name)
+        prior = await quick_scan.recent_brief(pool, [key], scan_org.QUICK_SCAN_ORG, kind="org")
+        if prior and prior["status"] not in ("complete", "partial"):
+            if prior["status"] == "not_found" and prior["canonical_name"] and (held := await quick_scan.held_org(
+                    pool, prior["canonical_name"], prior["website"])):
+                return _held_reply("quick_scan_org", org_name, held, f"org:{held['id']}", f"compare_fit(org_id={held['id']})")
+            return (f"quick_scan_org: a quick scan of {org_name!r} today found nothing usable. Ask the user "
+                    "where and on what it works.")
+        if prior:
+            found, name = prior["findings"] or [], prior["canonical_name"] or prior["entity_name"]
+            origin = f"a research brief saved on {prior['researched_on']:%d %b %Y}, reused with no new search"
+        else:
+            if (refused := await _may_search(pool, settings)) is not None:
+                return refused
+            if (row := await quick_scan.claim(pool, org_name, "org", key, scan_org.QUICK_SCAN_ORG, user)) is None:
+                return (f"quick_scan_org: today's research under {org_name!r} is already on file and is not a quick "
+                        "scan. Ask the user where and on what it works.")
+            try:
+                results, read = await asyncio.wait_for(_search_and_read_org(org_name, settings), scan.SCAN_SECONDS)
+            except TimeoutError:
+                return f"quick_scan_org: the quick scan of {org_name!r} did not finish in {scan.SCAN_SECONDS} s."
+            urls = [r["url"] for r in results]
+            found = scan_org.findings(org_name, read, set(urls)) if read and read.is_this_org else []
+            if found and (held := await quick_scan.held_org(pool, read.canonical_name or org_name, read.website)):
+                if missed := scan_org.brief(org_name, read, [], urls, status="not_found"):
+                    await quick_scan.finish(pool, row, missed)  # keeps the name the repeat looks up again
+                return _held_reply("quick_scan_org", org_name, held, f"org:{held['id']}", f"compare_fit(org_id={held['id']})")
+            if not found:
+                status = "wrong_entity" if read and not read.is_this_org else "not_found"
+                if missed := scan_org.brief(org_name, read, [], urls, status=status):
+                    await quick_scan.keep_brief(pool, row, missed)
+                return (f"quick_scan_org: a web search for {org_name!r} found nothing about its work. Ask the user "
+                        "where and on what it works.")
+            name = read.canonical_name or org_name
+            if research := scan_org.brief(org_name, read, found, urls):
+                await quick_scan.keep_brief(pool, row, research)
+            origin = "two web searches today, not yet checked by a person"
+        tax, known, pops = await matching.scan_reference(pool, timeout_ms=settings.sql_timeout_ms)
+        place_ids, theme_ids, population_ids, unplaced = scan_org.ids(found, tax, pops, known)
+        lines = [f"quick_scan_org · {name} · QUICK SCAN: not in Sangam; facts from {origin}.", "",
+                 "facts:", *scan.facts(found, unplaced), ""]
+        if not (place_ids or theme_ids):
+            return "\n".join([*lines, ("found neither a place nor a theme Sangam knows: compare_fit cannot "
+                                        "match it. Ask the user where and on what it works.")])
+        return "\n".join([*lines, (f"for compare_fit: places={place_ids} themes={theme_ids} "
+                                    f"populations={population_ids}")])
+    except Exception as exc:  # noqa: BLE001 - errors are return values: a raise aborts the run
+        return f"quick_scan_org failed: {type(exc).__name__}: {exc}"
