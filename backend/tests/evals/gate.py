@@ -144,6 +144,22 @@ def report(phase: str, result: dict) -> None:
         print(f"  {'ok ' if check['ok'] else 'NO '} {name:<10} {check['detail']}")
 
 
+def baseline(base: tuple[Path, str], cases: list[dict], runs: int, n_shards: int, work: Path, judge: str,
+             yes: bool) -> int:
+    """Base answers for every case, saved for --reuse; held-out stays in its own folder, read only by L3."""
+    for phase in ("dev", "held_out"):
+        chosen = [c for c in cases if split(c["id"]) == phase]
+        if not confirm(f"baseline {phase}: {len(chosen)} cases, base ×{runs}", len(chosen) * runs, yes, judge):
+            return 1
+        got = run_phase({"base": base}, chosen, {"base": runs}, n_shards, work / phase, judge)["base"]
+        if missing := lost(work / phase):
+            print(f"{len(missing)} shards wrote nothing; read their logs in {work / phase}: {missing}")
+            return 2
+        print(f"{phase} spread: {noise(got)}; flips: {flips(got) or 'none'}")
+    print(f"\nbaseline saved: {work}  (pass REUSE={work})")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--branch", required=True, help="the fix branch; the base itself for an A/A run")
@@ -153,6 +169,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cases", default="", help="comma-separated case ids to add at L1 or L2")
     parser.add_argument("--runs", type=int, help="runs a side, instead of the level's")
     parser.add_argument("--reuse", type=Path, help="an earlier work dir whose base answers stand in for the base runs")
+    parser.add_argument("--baseline", action="store_true",
+                        help="the base alone on every case, for later --reuse; prints its noise and flips")
     parser.add_argument("--shards", type=int, default=3)
     parser.add_argument("--yes", action="store_true", help="spend without asking")
     parser.add_argument("--dry", action="store_true", help="build both sides, show what differs, spend nothing")
@@ -186,6 +204,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.dry:
             print(git("diff", "--stat", sides["base"][1], sides["branch"][1], "--", "backend/app") or "no app change")
             return 0
+        if args.baseline:
+            return baseline(sides["base"], cases, args.runs or 2, args.shards, work, level["judge"], args.yes)
         phases = ("dev", "held_out") if args.level == "l3" else (args.level,)
         for phase in phases:
             chosen = phase_cases(cases, phase, targets) if args.level == "l3" else level_cases(

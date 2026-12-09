@@ -204,3 +204,19 @@ def test_the_reuse_key_follows_the_app_trees_and_the_models(monkeypatch):
     first = gate.key(head, head)
     monkeypatch.setenv("MODEL", "anthropic:a-third")
     assert gate.key(head, head) != first
+
+
+def test_baseline_runs_the_base_alone_split_by_phase(tmp_path, monkeypatch, capsys):
+    asked = []
+
+    def fake(sides, chosen, runs, n_shards, work, judge):
+        asked.append((set(sides), {c["id"] for c in chosen}, runs, judge))
+        work.mkdir()
+        return {"base": [{c["id"]: out() for c in chosen}] * runs["base"]}
+
+    monkeypatch.setattr(gate, "run_phase", fake)
+    cases = [{"id": i} for i in ("fit-blf-axis", "theme-climate", "fit-ngos-for-tdh")]
+    assert gate.baseline((tmp_path, "abc"), cases, 2, 3, tmp_path, "off", yes=True) == 0
+    assert [a[1] for a in asked] == [{"fit-blf-axis", "theme-climate"}, {"fit-ngos-for-tdh"}]
+    assert all(a[0] == {"base"} and a[2] == {"base": 2} and a[3] == "off" for a in asked)
+    assert "REUSE=" in capsys.readouterr().out

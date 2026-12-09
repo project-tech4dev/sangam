@@ -86,7 +86,8 @@ def _make_task(arm: str, settings: Settings, users: dict):
             "answer": run.answer,
             "claims": [c.model_dump() for c in claims],
             "sources": sorted({e.source for e in run.evidence}),
-            "evidence": [{"source": e.source, "text": e.text[:1500]} for e in run.evidence],
+            # Whole, so a changed claim checker re-checks saved answers instead of re-running Ask.
+            "evidence": [{"source": e.source, "text": e.text, "title": e.title} for e in run.evidence],
             "stats": run.stats,
             "usd": usd,
             "check_usd": check_usd,
