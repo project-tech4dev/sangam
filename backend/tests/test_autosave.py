@@ -145,6 +145,17 @@ class TestAutosave:
         out = await auto.autosave("hdfc", STAFF)
         assert out == auto.Outcome("held", "already in Sangam as HDFC Bank [funder:12].")
 
+    async def test_the_placeholder_a_pool_row_fills_is_saved_onto(self, run):
+        run.plan = {"entity": {"kind": "funder", "id": 12, "name": "Acme Foundation"}, "reasons": []}
+        run.saved = {"entity": {"kind": "funder", "id": 12, "name": "Acme Foundation"}}
+        out = await auto.autosave("acme", STAFF, stub=12)
+        assert out == auto.Outcome("saved", "saved as Acme Foundation.") and run.decisions == {}
+
+    async def test_a_stub_never_excuses_another_funder(self, run):
+        run.plan = {"entity": {"kind": "funder", "id": 13, "name": "Zenith Trust"}, "reasons": []}
+        out = await auto.autosave("acme", STAFF, stub=12)
+        assert out == auto.Outcome("held", "already in Sangam as Zenith Trust [funder:13].")
+
     async def test_a_funder_with_no_entity_and_no_question_waits_with_the_reasons(self, run):
         run.plan = {"entity": None, "reasons": ["no identity finding to build a funder from"]}
         out = await auto.autosave("ambuja", STAFF)
