@@ -3,16 +3,23 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
+from uuid import UUID
 
+from app.core.security import CallerScope
 from app.ingest.catalog import identity
+from app.ingest.catalog.autosave import autosave
 from app.ingest.catalog.matcher import Match, resolve_funder
 from app.ingest.catalog.writer_funder import cin_holder
 from app.ingest.pool import queue
 from app.ingest.runner import record_item
 
 SOURCE = "funder_pool"
+log = logging.getLogger("funder_pool")
+# The worker researches and saves as this staff user (0069_funder_pool_worker_user.sql).
+WORKER = CallerScope(user_id=UUID("00000000-0000-0000-0000-000000000002"), is_staff=True)
 
 Research = Callable[[dict[str, Any]], Awaitable[list[dict[str, Any]]]]
 
@@ -104,7 +111,8 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
         ein = (row["signals"] or {}).get("ein")
         match = await resolve_funder(conn, row["name"], cin=row["cin"], website=website,
                                      external_ids={"ein": ein} if ein else None)
-        if match.resolved and not await fills_stub(conn, row, match.entity_id):
+        stub = match.entity_id if match.resolved and await fills_stub(conn, row, match.entity_id) else None
+        if match.resolved and not stub:
             await record_item(conn, run_id, SOURCE, "funder", "matched", subject=row["name"], target_table="funders",
                               target_id=str(match.entity_id), match_method=method(match.method))
             await queue.finish(conn, row, "skipped", funder_id=match.entity_id)
@@ -146,12 +154,15 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
     summaries = await research(row)
     slugs = [s["slug"] for s in summaries if s.get("slug") and s.get("saved") is not False]
     unsaved = {s["slug"] for s in summaries if s.get("saved") is False} - set(slugs)
-    async with pool.connection() as conn, conn.transaction():
-        if summaries and not slugs:
-            raise RuntimeError(f"researchers ran but saved nothing (researchers: {len(summaries)})")
-        if not slugs:
+    if summaries and not slugs:
+        raise RuntimeError(f"researchers ran but saved nothing (researchers: {len(summaries)})")
+    if not slugs:
+        async with pool.connection() as conn:
             earlier = await (await conn.execute(EARLIER, {"name": row["name"]})).fetchone()
-            slugs = [earlier["slug"]] if earlier else []
+        slugs = [earlier["slug"]] if earlier else []
+    if stub:  # Scout held it as "already in Sangam"; saved here, before the transaction below locks the same rows
+        await fill(pool, stub, slugs, row["name"], unsaved)
+    async with pool.connection() as conn, conn.transaction():
         saved = await (await conn.execute(IDENTITY_CIN, (slugs,))).fetchall()
         if not saved:
             raise RuntimeError(f"research saved nothing (researchers: {len(summaries)})")
@@ -166,6 +177,8 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
         # A re-run of a funder an earlier attempt saved is held as "already in Sangam" and still names it.
         funder_id = found.get("resolved_funder_id") if status == "done" else None
         holder = await cin_holder(conn, found["cin"]) if found["cin"] and not funder_id else None
+        if holder and holder["id"] == stub:  # the placeholder this row fills holds its own CIN
+            holder = None
         if holder:
             status, error = "needs_review", f"CIN {found['cin']} is already on {holder['name']} [funder:{holder['id']}]"
         elif status == "done" and not funder_id:  # done always names its funder; this waits for a person's save
@@ -185,6 +198,21 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
         await queue.finish(conn, row, status, funder_id=funder_id, cin=found["cin"], error=error,
                            research_slug=found["slug"] if status in ("done", "not_saved") else None)
     return status, error
+
+
+async def fill(pool: Any, stub: int, slugs: list[str], name: str, unsaved: set[str]) -> None:
+    """Save the row's own research onto its placeholder, only when the checks below would call it done."""
+    async with pool.connection() as conn:
+        saved = await (await conn.execute(IDENTITY_CIN, (slugs,))).fetchall()
+    if not saved or (unsaved and not named(saved, name)):
+        return
+    own = pick(saved, name)
+    if verdict(own)[0] != "done":
+        return
+    try:
+        await autosave(own["slug"], WORKER, stub=stub)
+    except Exception:  # the row then ends not_saved, held for Review, as before
+        log.exception("filling placeholder failed funder_id=%s slug=%s", stub, own["slug"])
 
 
 def verdict(saved: dict[str, Any]) -> tuple[str, str | None]:

@@ -277,12 +277,14 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   one job peaked near 940 MiB, so `POOL_WORKER_MEM_LIMIT` (default 2g) rises with it, about 1g a job. A category's
   `max_parallel` defaults to 5 (`0067`), so on one machine `POOL_MAX_JOBS` is normally the limit that binds.
 - **`done` means saved as a funder, and always carries its `funder_id`; Scout's automatic save decides which.** The worker
-  runs Scout as the pool worker's user (`WORKER_USER_ID`, `0069`) and links the `entity_research` row to the row's
+  runs Scout as the pool worker's user (`job.WORKER`, `0069`) and links the `entity_research` row to the row's
   `ingest_runs` entry. A new funder is saved and its id goes on the row. Research held, or saved as something other than a
   funder, is `not_saved` (`0074`), with the reason in `last_error`; saving it from Review makes the row `done` with that
   funder (`catalog/save.py`, found by the row's `research_slug`), and undoing that save makes it `not_saved` again. A funder
-  already in Sangam is `skipped`; a CIN already on another funder, or research that did not find the funder, is
-  `needs_review`. Only a researcher that saved counts, and research for other entities with none named for the row
+  already in Sangam is `skipped`, unless it is still a placeholder and the row was loaded to fill it
+  (`signals.research_existing`): then the row is researched, and its own research, once it found the funder, is saved
+  onto that placeholder by the job (`autosave(..., stub=)`), since Scout's own save holds it as already in Sangam. A
+  CIN already on another funder, or research that did not find the funder, is `needs_review`. Only a researcher that saved counts, and research for other entities with none named for the row
   never gives it a CIN or a funder.
 - **A close name is asked of the model before research** when the pool row has a CIN or website to compare, on its
   name, CIN, website and parent against each candidate (`job.same_or_not`, `identity.against_all`): SAME is `skipped` with that funder, DIFFERENT from every candidate is researched,

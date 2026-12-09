@@ -168,9 +168,110 @@ class TestProcess:
         async def research(row):
             return [{"slug": "acme"}]
 
+        async def autosave(slug, caller, *, stub=None):
+            return None
+
         monkeypatch.setattr(job, "resolve_funder", resolve)
+        monkeypatch.setattr(job, "autosave", autosave)
         status, _ = await job.process(FakePool(conn), _row(signals=signals), research if researched else self._no_research)
         assert status == ("done" if researched else "skipped")
+
+    @pytest.fixture
+    def stub(self, monkeypatch):
+        """A row loaded to fill placeholder 5, whose research Scout held as already in Sangam."""
+        conn = FakeConn({"INSERT INTO ingest_runs": [{"id": 7}], "RETURNING last_run_id": [{"last_run_id": 7}],
+                         "AS stub FROM funders": [{"stub": True}],
+                         "SELECT r.slug": [{"slug": "acme", "entity_name": "Acme Ltd", "canonical_name": None,
+                                            "status": "complete", "auto_save": {"outcome": "saved"},
+                                            "resolved_funder_id": 5, "cin": "L1"}]})
+        filled = []
+
+        async def resolve(c, name, cin=None, website=None, external_ids=None):
+            return Match("exact", entity_id=5)
+
+        async def autosave(slug, caller, *, stub=None):
+            filled.append((slug, caller, stub))
+
+        monkeypatch.setattr(job, "resolve_funder", resolve)
+        monkeypatch.setattr(job, "autosave", autosave)
+        return SimpleNamespace(conn=conn, filled=filled)
+
+    async def test_a_placeholder_row_s_research_is_saved_onto_it(self, stub):
+        async def research(row):
+            return [{"slug": "acme", "saved": True}, {"slug": "acme-group", "saved": True}]
+
+        stub.conn.replies["SELECT r.slug"].append({"slug": "acme-group", "entity_name": "Acme Group", "canonical_name": None,
+                                                   "status": "complete", "auto_save": {}, "resolved_funder_id": None,
+                                                   "cin": "L9"})
+        assert await job.process(FakePool(stub.conn), _row(signals={"research_existing": True}), research) == ("done", None)
+        assert stub.filled == [("acme", job.WORKER, 5)]  # never the parent's research
+        assert stub.conn.ran("INSERT INTO ingest_run_items")[-1][3] == "added"
+
+    async def test_a_failed_fill_leaves_the_row_held_for_review(self, stub, monkeypatch):
+        stub.conn.replies["SELECT r.slug"][0].update(auto_save={"outcome": "held", "reason": "already in Sangam."},
+                                                     resolved_funder_id=None, cin=None)
+
+        async def autosave(slug, caller, *, stub=None):
+            raise RuntimeError("database went away")
+
+        async def research(row):
+            return [{"slug": "acme", "saved": True}]
+
+        monkeypatch.setattr(job, "autosave", autosave)
+        status, error = await job.process(FakePool(stub.conn), _row(signals={"research_existing": True}), research)
+        assert (status, error) == ("not_saved", "held for Review: already in Sangam.")
+
+    @pytest.mark.parametrize("summaries, research_status", [
+        ([{"slug": "acme", "saved": False}, {"slug": "acme-group", "saved": True}], "complete"),  # own save failed
+        ([{"slug": "acme", "saved": True}], "not_found"),                                         # funder not found
+    ])
+    async def test_no_fill_when_the_research_is_not_the_row_s_own_find(self, stub, summaries, research_status):
+        stub.conn.replies["SELECT r.slug"] = [{"slug": "acme-group", "entity_name": "Acme Group", "canonical_name": None,
+                                               "status": research_status, "auto_save": {}, "resolved_funder_id": None,
+                                               "cin": None}]
+
+        async def research(row):
+            return summaries
+
+        try:
+            await job.process(FakePool(stub.conn), _row(signals={"research_existing": True}), research)
+        except RuntimeError:
+            pass
+        assert stub.filled == []
+
+    async def test_the_placeholder_s_own_cin_is_not_a_clash(self, stub, monkeypatch):
+        stub.conn.replies["SELECT r.slug"][0].update(auto_save={"outcome": "held", "reason": "23% complete."},
+                                                     resolved_funder_id=None)
+
+        async def holder(c, cin):
+            return {"id": 5, "name": "Acme Ltd"}
+
+        async def research(row):
+            return [{"slug": "acme", "saved": True}]
+
+        monkeypatch.setattr(job, "cin_holder", holder)
+        status, error = await job.process(FakePool(stub.conn), _row(signals={"research_existing": True}), research)
+        assert (status, error) == ("not_saved", "held for Review: 23% complete.")
+
+    async def test_a_row_that_fills_no_stub_saves_nothing_itself(self, conn, monkeypatch):
+        async def resolve(c, name, cin=None, website=None, external_ids=None):
+            return Match("none")
+
+        async def no_holder(c, cin):
+            return None
+
+        async def autosave(slug, caller, *, stub=None):
+            raise AssertionError("only a placeholder row saves from the job")
+
+        async def research(row):
+            return [{"slug": "acme", "saved": True}]
+
+        monkeypatch.setattr(job, "resolve_funder", resolve)
+        monkeypatch.setattr(job, "cin_holder", no_holder)
+        monkeypatch.setattr(job, "autosave", autosave)
+        conn.replies["FROM entity_research r"] = [
+            {"slug": "acme", "entity_name": "Acme Ltd", "status": "complete", "cin": None}]
+        assert (await job.process(FakePool(conn), _row(), research))[0] == "not_saved"
 
     async def test_a_close_name_goes_to_review_not_research(self, conn, monkeypatch):
         async def resolve(c, name, cin=None, website=None, external_ids=None):
@@ -481,7 +582,7 @@ class TestUntilDone:
 
         monkeypatch.setattr(scout, "_until_done", until_done)
         assert await scout.research(_row()) == [{"slug": "acme"}]
-        assert worker.chat_scope.get().is_staff and worker.chat_scope.get().user_id == worker.WORKER_USER_ID
+        assert worker.chat_scope.get() == job.WORKER and job.WORKER.is_staff
 
 
 class TestRunOne:
