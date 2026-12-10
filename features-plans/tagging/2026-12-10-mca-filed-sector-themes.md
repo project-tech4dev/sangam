@@ -17,7 +17,8 @@ uses them.
   or a theme on a line), it adds the clauses of its pool sectors as `funder_tags` rows, `tagged_by='mca-filed-sector'`,
   `is_inferred`, note naming the filed sector. When it does hold one, it deletes this module's rows. Never touches
   another writer's tag.
-- On save: `_promote_funder` calls `sync` after `write_facts`, except in a plan.
+- On save: `_promote_funder` calls `sync` after `write_facts`, except in a plan. The pool row is not linked to the
+  funder until the worker finishes, so `sync` also finds it by the saving run (`funder_pool.last_run_id`).
 - Backfill: a `sectors` step of `make csr-funder-data` (dry run unless `APPLY=1`, inside an undo promotion); with
   `OUT=` it writes `funders_without_theme_or_place.csv` for staff (id, name, filed sectors).
 
