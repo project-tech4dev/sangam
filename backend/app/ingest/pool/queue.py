@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.ingest.funder_data import sectors
+
 SETTINGS = "SELECT * FROM funder_ingest_settings WHERE enabled ORDER BY category"
 
 # A lock older than the timeout was cut off: retry it, or fail it once it has used its attempts.
@@ -78,11 +80,13 @@ async def finish(conn: Any, row: dict[str, Any], status: str, *, funder_id: int 
         "UPDATE funder_pool SET ingest_status = %s, funder_id = coalesce(%s, funder_id), cin = coalesce(%s, cin), "
         "last_error = %s, research_slug = coalesce(%s, research_slug), last_completed_at = CASE WHEN %s THEN now() ELSE last_completed_at END, "
         "attempts = attempts - %s, locked_at = NULL, locked_by = NULL, updated_at = now() "
-        "WHERE id = %s AND locked_by = %s AND attempts = %s RETURNING last_run_id",
+        "WHERE id = %s AND locked_by = %s AND attempts = %s RETURNING last_run_id, funder_id",
         (status, funder_id, cin, error, research_slug, completed, int(refund), row["id"], row["locked_by"], row["attempts"]),
     )).fetchone()
     if not ended:
         return
+    if completed and ended.get("funder_id"):
+        await sectors.sync(conn, ended["funder_id"])
     await conn.execute(
         "UPDATE ingest_runs SET status = %s, finished_at = now(), notes = coalesce(notes, '') || %s "
         "WHERE id = %s AND status = 'running'",

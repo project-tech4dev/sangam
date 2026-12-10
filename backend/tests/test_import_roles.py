@@ -300,13 +300,19 @@ class _TxPool:
 
 
 class TestStaffUndoAndDelete:
+    resynced: list[int] = []
+
     @pytest.fixture
     def app_as(self, monkeypatch):
         from app.api.routes import ingest as ingest_api
         from app.db.pool import get_pool
         from app.ingest.catalog import undo
+        from app.ingest.funder_data import sectors
         from tests.conftest import make_app
         from tests.test_access import as_caller
+
+        async def fake_resync(conn, promotion_id):
+            self.resynced.append(promotion_id)
 
         async def fake_undo(conn, promotion_id, user_id):
             if promotion_id == 404:
@@ -319,6 +325,8 @@ class TestStaffUndoAndDelete:
             return {"saved": None, "gone": 0}.get(slug, 2)
 
         monkeypatch.setattr(undo, "undo", fake_undo)
+        monkeypatch.setattr(sectors, "resync", fake_resync)
+        self.resynced.clear()
         monkeypatch.setattr(undo, "delete_research", fake_delete)
 
         def _make(principal):
@@ -344,6 +352,7 @@ class TestStaffUndoAndDelete:
             missing = await c.post("/api/ingest/promotions/404/undo")
             refused = await c.post("/api/ingest/promotions/409/undo")
         assert done.json() == {"promotion_id": 5, "slug": "acme", "removed": 3, "restored": 1}
+        assert self.resynced == [5]  # only the undo that went through gives the funder its clauses back
         assert missing.status_code == 404
         assert refused.status_code == 409 and refused.json()["detail"].startswith("Nothing was undone: a funders row")
 

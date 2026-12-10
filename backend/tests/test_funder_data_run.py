@@ -198,6 +198,10 @@ def steps(monkeypatch):
         calls.append(("themes", kw["funder"]))
         return {"lines": 0}
 
+    async def sectors_run(_pool, **kw):
+        calls.append(("sectors", kw["apply"]))
+        return {"tags added": 0}
+
     async def match_main(org):
         calls.append(("match", org))
 
@@ -205,13 +209,14 @@ def steps(monkeypatch):
     monkeypatch.setattr(csr, "get_settings", lambda: SimpleNamespace(database_url="x"))
     monkeypatch.setattr(csr.mca, "run", mca_run)
     monkeypatch.setattr(csr.themes, "run", themes_run)
+    monkeypatch.setattr(csr.sectors, "run", sectors_run)
     monkeypatch.setattr(csr.match, "main", match_main)
     return calls
 
 
 async def test_a_dry_run_skips_match_and_writes_held_figures_for_a_person(steps, tmp_path, capsys):
     await csr.main(list(csr.STEPS), funder=7, org=None, apply=False, out=str(tmp_path))
-    assert steps == [("mca", False), ("themes", 7), "closed"]
+    assert steps == [("mca", False), ("themes", 7), ("sectors", False), "closed"]
     assert "Dry run" in capsys.readouterr().out
     assert "differs more than 2x" in (tmp_path / "mca_held.csv").read_text()
     assert "several funders" in (tmp_path / "mca_skipped.csv").read_text()

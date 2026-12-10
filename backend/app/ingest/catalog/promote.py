@@ -58,6 +58,7 @@ from app.ingest.catalog.rows import (
 from app.ingest.catalog.writer import GATE, Gate, Owner
 from app.ingest.catalog.writer_funder import cin_holder, write_csr_year, write_funder
 from app.ingest.catalog.writer_org import org_alias_holders, write_org
+from app.ingest.funder_data import sectors
 from app.ingest.reading import staff_sources, vault
 from app.ingest.research import source_guards
 from app.ingest.research.expectations import PROMOTABLE
@@ -328,6 +329,7 @@ async def _promote_funder(
     if not (gate and gate.plan):
         await write_document_links(conn, findings, owner, programs, docs, report)
         await _link_research(conn, row, funder_id=funder_id)
+        await sectors.sync(conn, funder_id)
 
 
 async def _promote_org(

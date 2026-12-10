@@ -82,12 +82,17 @@ async def test_a_pool_row_waiting_on_the_research_is_done_by_the_save_and_waits_
     staff = await _staff(db)
     await _research(db)
     await db.execute(
-        "INSERT INTO funder_pool (pool_funder_id, category, name, ingest_status, research_slug) "
-        "VALUES ('zz-undo-test', 'indian_csr', 'Zz Undo Test Foundation', 'not_saved', %s)", (SLUG,))
+        "INSERT INTO funder_pool (pool_funder_id, category, name, ingest_status, research_slug, signals) "
+        "VALUES ('zz-undo-test', 'indian_csr', 'Zz Undo Test Foundation', 'not_saved', %s, "
+        "'{\"themes\": [\"training to promote sports\"]}')", (SLUG,))
     pool_row = "SELECT ingest_status, funder_id FROM funder_pool WHERE pool_funder_id = 'zz-undo-test'"
     promo = await _save(db, monkeypatch, staff)
     saved = await (await db.execute(pool_row)).fetchone()
     assert saved["ingest_status"] == "done" and saved["funder_id"]
+    tagged = await (await db.execute(
+        "SELECT t.slug FROM funder_tags ft JOIN tags t ON t.id = ft.tag_id "
+        "WHERE ft.funder_id = %s AND ft.tagged_by = 'mca-filed-sector'", (saved["funder_id"],))).fetchall()
+    assert [r["slug"] for r in tagged] == ["csr-sports"]  # its filed sector, now that the row names the funder
     await undo.undo(db, promo["id"], staff.user_id)
     assert await (await db.execute(pool_row)).fetchone() == {"ingest_status": "not_saved", "funder_id": None}
 

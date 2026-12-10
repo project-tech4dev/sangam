@@ -42,6 +42,8 @@ class Owner(NamedTuple):
 # Recorded on any tag we attach, because a Schedule VII clause chosen from a
 # funder's own wording is an inference and the row should say so.
 EXTRACTOR_TAGGER = "sangam-import"
+# funder_data/sectors.py's tags: research naming the same tag takes the row over.
+FILED_SECTOR_TAGGER = "mca-filed-sector"
 
 
 def slugify(name: str) -> str:
@@ -483,9 +485,10 @@ async def write_tags(conn: Any, column: str, subject_id: int, rec: Any,
                 continue
             cur = await conn.execute(
                 sql.SQL("INSERT INTO {t} ({c}, tag_id, role, is_inferred, tagged_by, note) "
-                        "VALUES (%s, %s, %s, true, %s, %s) ON CONFLICT DO NOTHING").format(
+                        "VALUES (%s, %s, %s, true, %s, %s) ON CONFLICT ({c}, tag_id) DO UPDATE "
+                        "SET tagged_by = excluded.tagged_by, note = excluded.note WHERE {t}.tagged_by = %s").format(
                     t=sql.Identifier(TAG_TABLES[column]), c=sql.Identifier(column)),
-                (subject_id, row["id"], role, EXTRACTOR_TAGGER, rec.tag_note),
+                (subject_id, row["id"], role, EXTRACTOR_TAGGER, rec.tag_note, FILED_SECTOR_TAGGER),
             )
             added += cur.rowcount
     return added, reasons
