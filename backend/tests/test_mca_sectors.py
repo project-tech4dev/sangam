@@ -190,8 +190,8 @@ async def test_the_catch_all_domain_is_not_a_theme():
         await sectors.sync(conn, fid)
         await _tag(conn, fid, "domain", "domain-others")
         line = await conn.execute(
-            "INSERT INTO funder_activity (funder_id, kind, fiscal_year, domain_tag_id) "
-            "SELECT %s, 'spend', 'FY2023-24', id FROM tags WHERE slug = 'domain-others'", (fid,))
+            "INSERT INTO funder_activity (funder_id, kind, fiscal_year, amount, domain_tag_id, classified_by) "
+            "SELECT %s, 'spend', 'FY2023-24', 1, id, 'report' FROM tags WHERE slug = 'domain-others'", (fid,))
         assert line.rowcount == 1
         assert await sectors.sync(conn, fid) == 0
         assert await _ours(conn, fid) == {"csr-education-and-livelihoods"}
