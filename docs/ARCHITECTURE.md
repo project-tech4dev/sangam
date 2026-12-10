@@ -259,8 +259,8 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 
 ### Funder data refresh (`make csr-funder-data`)
 
-- **Three steps, in order, each runnable alone** (`app/ingest/funder_data/csr.py`, `STEPS=`): MCA figures, activity
-  themes, then Funder Match, since match reads both. Run by hand for now; a schedule belongs to #513.
+- **Four steps, in order, each runnable alone** (`app/ingest/funder_data/csr.py`, `STEPS=`): MCA figures, activity
+  themes, filed-sector themes, then Funder Match, since match reads all three. Run by hand for now; a schedule belongs to #513.
 - **MCA figures win unless they conflict badly** (`mca.decide`): a gap is filled, a figure within 2x or off by a unit
   is replaced, anything else is held back for a person (`OUT=` writes them). A company two funders claim, or a
   foundation matched only to its parent, is skipped. An existing row keeps its own source columns; `notes` say what MCA filled or replaced.
@@ -269,6 +269,9 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   domain is left open, not refused for good. A line it cannot place is noted and not asked again. Confirmed lines are never touched, and
   funder tags it adds are `secondary`, inferred, `tagged_by = 'activity-classifier'`.
 - **A dry run never pays the model for the whole catalog**: it counts the lines, and asks only with `FUNDER=`.
+- **Filed sectors stand in only while a funder has no theme of its own** (`funder_data/sectors.py`): the MCA sectors on
+  its pool rows become clause tags (`tagged_by = 'mca-filed-sector'`), never a sub-theme, and are deleted once research
+  or a line gives it a theme. Every save runs the same `sync`; `OUT=` lists the funders still with no theme or place.
 
 ### Funder pool worker
 

@@ -418,3 +418,38 @@ async def test_a_programmes_tags_roll_up_to_its_funder_as_secondary(db):
                           "WHERE ft.funder_id = %s ORDER BY 1", report["entity"]["id"])
     assert [(r["slug"], r["role"]) for r in held] == [
         ("population-youth", "secondary"), ("sub_theme-livelihood-diversification", "secondary")]
+
+
+# --- filed sectors (#560) ------------------------------------------------------------------------
+
+
+async def pooled_research(db, name: str, site: str, sectors: list[str]) -> dict[str, Any]:
+    """A pool run's research: the pool row knows the run, not yet the funder."""
+    run = (await one(db, "INSERT INTO ingest_runs (requested_sources, subjects) VALUES ('{funder_pool}', %s) "
+                         "RETURNING id", [name]))["id"]
+    await db.execute("INSERT INTO funder_pool (pool_funder_id, category, name, rank_in_category, last_run_id, signals) "
+                     "VALUES (%s, 'zz_test', %s, 1, %s, %s::jsonb)", (f"zz-{tag()}", name, run,
+                                                                      json.dumps({"themes": sectors})))
+    ident = {k: v for k, v in funder_findings(name, site)[0].items() if k not in ("themes", "populations")}
+    row = await research(db, name, [ident])
+    await db.execute("UPDATE entity_research SET run_id = %s WHERE id = %s", (run, row["id"]))
+    return {**row, "run_id": run}
+
+
+async def test_a_save_tags_a_themeless_funder_from_its_filed_sectors(db):
+    t = tag()
+    name = f"Zz Kestrel Foundation {t}"
+    report = await promote(db, await pooled_research(db, name, f"https://zz-sec-{t}.example.org",
+                                                     ["Training to promote sports", "nec/not mentioned"]))
+    tags = await rows(db, "SELECT t.slug FROM funder_tags ft JOIN tags t ON t.id = ft.tag_id "
+                          "WHERE ft.funder_id = %s AND ft.tagged_by = 'mca-filed-sector'", report["entity"]["id"])
+    assert [r["slug"] for r in tags] == ["csr-sports"]
+
+
+async def test_a_plan_writes_no_filed_sector_tags(db):
+    t = tag()
+    name = f"Zz Heron Foundation {t}"
+    await promote(db, await pooled_research(db, name, f"https://zz-secp-{t}.example.org", ["education"]),
+                  gate=Gate(plan=True))
+    assert not await one(db, "SELECT 1 FROM funder_tags WHERE tagged_by = 'mca-filed-sector' AND note LIKE %s",
+                         "%education%")

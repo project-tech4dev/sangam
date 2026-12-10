@@ -49,7 +49,7 @@ FILED = """
 SELECT DISTINCT lower(btrim(s)) AS sector
   FROM funder_pool p, jsonb_array_elements_text(
        CASE WHEN jsonb_typeof(p.signals->'themes') = 'array' THEN p.signals->'themes' ELSE '[]'::jsonb END) s
- WHERE p.funder_id = %(f)s
+ WHERE p.funder_id = %(f)s OR p.last_run_id = %(run)s::bigint
 """
 DROP = f"DELETE FROM funder_tags WHERE funder_id = %(f)s AND tagged_by = '{TAGGER}'"
 ADD = f"""
@@ -79,9 +79,10 @@ def clause_of(sector: str) -> str | None:
     return CLAUSE_OF.get(sector.strip().lower())
 
 
-async def sync(conn: Any, funder_id: int) -> int:
-    """Adds the filed sectors' clauses to a funder with no theme, or drops them once it has one. Rows added, or minus dropped."""
-    p = {"f": funder_id}
+async def sync(conn: Any, funder_id: int, run_id: int | None = None) -> int:
+    """Adds the filed sectors' clauses to a funder with no theme, or drops them once it has one. Rows added, or minus dropped.
+    run_id finds a pool row whose save is this run, before the worker sets its funder_id."""
+    p = {"f": funder_id, "run": run_id}
     if (await (await conn.execute(THEMED, p)).fetchone())["themed"]:
         return -(await conn.execute(DROP, p)).rowcount
     by_clause: dict[str, list[str]] = collections.defaultdict(list)

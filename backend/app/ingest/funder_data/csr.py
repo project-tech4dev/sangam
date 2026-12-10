@@ -1,4 +1,6 @@
-"""make csr-funder-data: load MCA CSR figures, theme new activity lines, then re-run Funder Match. Dry run unless --apply."""
+"""make csr-funder-data: load MCA CSR figures, theme activity lines, tag themeless funders from filed sectors, re-run Match.
+
+Dry run unless --apply."""
 
 from __future__ import annotations
 
@@ -10,10 +12,10 @@ from datetime import UTC, datetime
 
 from app.core.config import get_settings
 from app.db.checkpointer import make_pool
-from app.ingest.funder_data import mca, themes
+from app.ingest.funder_data import mca, sectors, themes
 from app.matching import run as match
 
-STEPS = ("mca", "themes", "match")
+STEPS = ("mca", "themes", "sectors", "match")
 
 
 def _report(name: str, result: dict, out: str | None) -> None:
@@ -37,6 +39,8 @@ async def main(steps: list[str], funder: int | None, org: str | None, apply: boo
             _report("mca", await mca.run(pool, funder=funder, apply=apply, today=today), out)
         if "themes" in steps:
             _report("themes", await themes.run(pool, funder=funder, apply=apply, today=today), out)
+        if "sectors" in steps:
+            _report("sectors", await sectors.run(pool, funder=funder, apply=apply, out=out), out)
     finally:
         await pool.close()
     if "match" in steps:
@@ -52,10 +56,10 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--steps", default=",".join(STEPS), help="comma-separated, from: " + ", ".join(STEPS))
-    p.add_argument("--funder", type=int, help="limit the mca and themes steps to this funder; match still re-runs per --org")
+    p.add_argument("--funder", type=int, help="limit the mca, themes and sectors steps to this funder; match still re-runs per --org")
     p.add_argument("--org", help="match only this org's slug or id")
     p.add_argument("--apply", action="store_true", help="write; without it nothing is saved and no match runs")
-    p.add_argument("--out", help="a folder for the MCA held and skipped figures as CSV")
+    p.add_argument("--out", help="a folder for the MCA held and skipped figures and the funders without a theme or place, as CSV")
     a = p.parse_args()
     chosen = [s.strip() for s in a.steps.split(",") if s.strip()]
     if bad := set(chosen) - set(STEPS):
