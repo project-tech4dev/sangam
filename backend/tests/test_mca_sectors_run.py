@@ -153,3 +153,16 @@ async def test_the_worker_syncs_the_funder_a_finished_row_is_linked_to(monkeypat
     await queue.finish(conn, row, "done")
     await queue.finish(conn, row, "failed")  # an unfinished row has nothing to tag yet
     assert seen == [12]
+
+
+async def test_an_undo_resyncs_each_funder_the_save_touched(monkeypatch):
+    synced = []
+
+    async def sync(conn, funder_id):
+        synced.append(funder_id)
+
+    monkeypatch.setattr(sectors, "sync", sync)
+    conn = Conn({sectors.TOUCHED: [{"id": 4}, {"id": 7}]})
+    await sectors.resync(conn, 31)
+    assert synced == [4, 7]
+    assert conn.ran == [(sectors.TOUCHED, (31,))]

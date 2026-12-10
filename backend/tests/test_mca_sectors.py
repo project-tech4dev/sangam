@@ -173,3 +173,27 @@ async def test_nothing_usable_gives_nothing(signals):
         assert await _ours(conn, fid) == set()
 
     await _run(check, signals)
+
+
+@pytest.mark.integration
+async def test_a_null_among_the_filed_sectors_is_skipped():
+    async def check(conn, fid):
+        assert await sectors.sync(conn, fid) == 1
+        assert await _ours(conn, fid) == {"csr-education-and-livelihoods"}
+
+    await _run(check, [{"themes": ["education", None]}])
+
+
+@pytest.mark.integration
+async def test_the_catch_all_domain_is_not_a_theme():
+    async def check(conn, fid):
+        await sectors.sync(conn, fid)
+        await _tag(conn, fid, "domain", "domain-others")
+        line = await conn.execute(
+            "INSERT INTO funder_activity (funder_id, kind, fiscal_year, domain_tag_id) "
+            "SELECT %s, 'spend', 'FY2023-24', id FROM tags WHERE slug = 'domain-others'", (fid,))
+        assert line.rowcount == 1
+        assert await sectors.sync(conn, fid) == 0
+        assert await _ours(conn, fid) == {"csr-education-and-livelihoods"}
+
+    await _run(check, [{"themes": ["education"]}])

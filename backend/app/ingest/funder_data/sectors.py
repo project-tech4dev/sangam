@@ -10,6 +10,7 @@ from typing import Any
 
 from app.ingest.catalog import undo
 from app.ingest.catalog.writer import FILED_SECTOR_TAGGER
+from app.matching.rules import CATCH_ALL_DOMAIN
 
 log = logging.getLogger(__name__)
 
@@ -39,11 +40,14 @@ CLAUSE_OF: dict[str, str | None] = {
 
 # The activity lines Funder Match reads a theme from (repositories/matching.py).
 MATCHED_LINE = "(a.recipient_country IS NULL OR a.recipient_country = 'IN') AND (a.flow_type IS NULL OR a.flow_type = 'grant')"
-THEME_LINE = f"coalesce(a.domain_tag_id, a.theme_tag_id, a.csr_sector_id) IS NOT NULL AND {MATCHED_LINE}"
+# The catch-all domain is no theme to Match, so it is none here.
+THEME_LINE = f"""EXISTS (SELECT 1 FROM tags lt WHERE lt.id IN (a.domain_tag_id, a.theme_tag_id, a.csr_sector_id)
+                    AND lt.slug <> '{CATCH_ALL_DOMAIN}') AND {MATCHED_LINE}"""
+THEME_TAG = f"t.kind IN ('domain', 'theme', 'sub_theme', 'csr_sector') AND t.slug <> '{CATCH_ALL_DOMAIN}'"
 # The themes Funder Match reads, less our own rows.
 THEMED = f"""
 SELECT EXISTS (SELECT 1 FROM funder_tags ft JOIN tags t ON t.id = ft.tag_id
-                WHERE ft.funder_id = %(f)s AND t.kind IN ('domain', 'theme', 'sub_theme', 'csr_sector')
+                WHERE ft.funder_id = %(f)s AND {THEME_TAG}
                   AND ft.tagged_by IS DISTINCT FROM '{TAGGER}')
     OR EXISTS (SELECT 1 FROM funder_activity a WHERE a.funder_id = %(f)s AND {THEME_LINE}) AS themed
 """
@@ -51,7 +55,7 @@ FILED = """
 SELECT DISTINCT lower(btrim(s)) AS sector
   FROM funder_pool p, jsonb_array_elements_text(
        CASE WHEN jsonb_typeof(p.signals->'themes') = 'array' THEN p.signals->'themes' ELSE '[]'::jsonb END) s
- WHERE p.funder_id = %(f)s
+ WHERE p.funder_id = %(f)s AND s IS NOT NULL
 """
 DROP = f"DELETE FROM funder_tags WHERE funder_id = %(f)s AND tagged_by = '{TAGGER}'"
 ADD = f"""
@@ -68,7 +72,7 @@ SELECT f.id, f.name, (SELECT string_agg(DISTINCT s, '; ') FROM funder_pool p, js
         WHERE p.funder_id = f.id) AS filed_sectors
   FROM funders f
  WHERE NOT EXISTS (SELECT 1 FROM funder_tags ft JOIN tags t ON t.id = ft.tag_id
-                    WHERE ft.funder_id = f.id AND t.kind IN ('domain', 'theme', 'sub_theme', 'csr_sector'))
+                    WHERE ft.funder_id = f.id AND {THEME_TAG})
    AND NOT EXISTS (SELECT 1 FROM funder_activity a WHERE a.funder_id = f.id AND {THEME_LINE})
    AND NOT EXISTS (SELECT 1 FROM funder_locations l WHERE l.funder_id = f.id AND l.role IS DISTINCT FROM 'registered')
    AND NOT EXISTS (SELECT 1 FROM funder_activity a WHERE a.funder_id = f.id AND a.kind = 'footprint'
@@ -96,6 +100,20 @@ async def sync(conn: Any, funder_id: int) -> int:
         note = "MCA filed sector: " + "; ".join(sorted(names))
         added += (await conn.execute(ADD, {**p, "slug": slug, "note": note})).rowcount
     return added
+
+
+# Funders a save wrote to or created, which still exist.
+TOUCHED = """
+SELECT id FROM funders WHERE id IN (
+  SELECT CASE WHEN table_name = 'funders' THEN (new_row->>'id')::bigint ELSE (new_row->>'funder_id')::bigint END
+    FROM catalog_writes WHERE promotion_id = %s)
+"""
+
+
+async def resync(conn: Any, promotion_id: int) -> None:
+    """After an undo: a save's filed-sector delete is not logged, so each funder it touched gets its clauses back."""
+    for row in await (await conn.execute(TOUCHED, (promotion_id,))).fetchall():
+        await sync(conn, row["id"])
 
 
 def _write_csv(path: str, rows: list[dict]) -> None:
