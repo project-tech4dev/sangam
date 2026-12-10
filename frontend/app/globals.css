@@ -228,6 +228,53 @@ body > main { flex: 1 0 auto; }
 }
 @media (min-width: 640px) { .nav-menu { display: none; } }
 
+/* Resources in the bar is a menu of two pages; on a phone they list under it, indented. */
+.nav-dd { position: relative; }
+.nav-dd-button { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; }
+.nav-dd-menu {
+  position: absolute; right: 0; top: calc(100% + 12px); min-width: 240px; padding: 6px;
+  display: flex; flex-direction: column; white-space: normal;
+  background: var(--color-bg); border: 1px solid var(--color-divider); border-radius: var(--radius-surface); box-shadow: var(--shadow-md);
+}
+.nav-dd-item { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: var(--radius-row); color: var(--color-text); text-decoration: none; }
+.nav-dd-item:hover, .nav-dd-item[aria-current="page"] { background: var(--color-accent-2-100); color: var(--color-text); text-decoration: none; }
+.nav-dd-item b { font-size: var(--fs-sm); }
+.nav-dd-item small { font-size: var(--fs-xs); color: var(--color-neutral-700); }
+.nav-menu-group { padding: 14px 4px 4px; font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-neutral-700); }
+.nav-menu-link.nav-menu-sub { padding-left: 16px; }
+
+/* Resources › Articles: posts from the Tech4Dev blog, a lead card across the grid, then two columns. */
+.articles-head h1 { font-size: var(--fs-2xl); }
+.section-label { display: flex; align-items: center; gap: 12px; }
+.section-label span { font-size: var(--fs-xs); letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-neutral-700); font-weight: 600; white-space: nowrap; }
+.section-label::after { content: ""; flex: 1; height: 1px; background: var(--color-divider); }
+.article-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.article-card {
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: var(--radius-surface);
+}
+.article-card-img { aspect-ratio: 16 / 9; max-width: 100%; background: var(--color-accent-2-200); border-bottom: 1px solid var(--color-divider); }
+.article-card-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.article-card-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 20px 20px 14px; }
+.article-card-meta { font-size: var(--fs-xs); color: var(--color-neutral-700); }
+.article-card-title { margin: 0; font-size: var(--fs-md); font-weight: 600; line-height: 1.35; }
+.article-card-desc { margin: 0; font-size: var(--fs-sm); color: var(--color-neutral-700); line-height: 1.6; }
+.article-card-foot { display: flex; justify-content: flex-end; padding: 12px 20px; border-top: 1px solid var(--color-divider); background: var(--color-bg); }
+.article-card-foot a { font-size: var(--fs-sm); font-weight: 600; }
+.article-card-lead { grid-column: 1 / -1; display: grid; grid-template-columns: 2fr 3fr; grid-template-rows: 1fr auto; }
+.article-card-lead .article-card-img { grid-row: 1 / 3; aspect-ratio: 16 / 10; border-bottom: 0; border-right: 1px solid var(--color-divider); }
+.article-card-lead .article-card-body { align-self: center; padding: 28px; }
+.article-card-lead .article-card-title { font-size: var(--fs-lg); }
+.article-card-lead .article-card-foot { grid-column: 2; }
+.article-card-lead:not(:has(.article-card-img)) { display: flex; }
+.article-card-lead:not(:has(.article-card-img)) .article-card-body { align-self: stretch; }
+@media (max-width: 719px) {
+  .article-grid { grid-template-columns: minmax(0, 1fr); }
+  .article-card-lead { display: flex; }
+  .article-card-lead .article-card-img { aspect-ratio: 16 / 9; border-right: 0; border-bottom: 1px solid var(--color-divider); }
+  .article-card-lead .article-card-body { padding: 20px 20px 14px; }
+}
+
 /* Home's "how the agent works": one card. Five columns on a wide screen; a numbered timeline on a narrow one. */
 .home-steps {
   list-style: none; margin: 0; padding: 16px; display: flex; flex-direction: column;

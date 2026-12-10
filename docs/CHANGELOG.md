@@ -222,6 +222,7 @@ Which PR brought each remaining migration: `0011`–`0019` #58 · `0020` #61 · 
 - 2026-10-27 · #346 · Five bugs pinned by `it.fails`/`xfail(strict)` tests fixed and their markers removed (#345): a metric of 0 prints in the Import brief; a year before a comma is not a missed number; a news run with one working scope classifies its hits; Ask's step label lists a table once; the staff members picker drops a slow answer for an organisation no longer picked.
 - 2026-12-03 · (unmerged) · Funder profile, Giving tab: Money to India in rupees by source with a Counted column (the IRS filing, else IATI, else research, never their sum); Giving by country from the latest 990-PF; Projects in India from IATI; Partners lists grants abroad with their country and marks a research line that repeats a filed grant. Empty CSR and programme cards are hidden for a funder outside Section 135.
 - 2026-12-05 · (unmerged) · No markdown image loads anywhere: Ask's answers, Scout's replies, Pitch's research brief, a funder's mandate and the Registry brief show an image as its alt text (`lib/markdown.tsx` `noImages`), because an `<img>` loads with no click and could send data out in its URL. A test fails on any new `ReactMarkdown` without it.
+- 2026-12-10 · (unmerged) · Resources is a navbar menu of two pages: How Sangam works (unchanged) and Articles (`/resources/articles`), the Tech4Dev blog's `sangam` posts read from WordPress on the server, refreshed hourly, links and images kept only on projecttech4dev.org, with a fallback to the blog (#607).
 
 ## Proposals
 
