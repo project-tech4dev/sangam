@@ -329,7 +329,7 @@ async def _promote_funder(
     if not (gate and gate.plan):
         await write_document_links(conn, findings, owner, programs, docs, report)
         await _link_research(conn, row, funder_id=funder_id)
-        await sectors.sync(conn, funder_id, row.get("run_id"))
+        await sectors.sync(conn, funder_id)
 
 
 async def _promote_org(

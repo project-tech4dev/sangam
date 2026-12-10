@@ -33,7 +33,7 @@ save and a new `sectors` step of `make csr-funder-data` both call `sync`.
 table, integration for `sync`).
 
 **Interfaces:** Produces `CLAUSE_OF: dict[str, str | None]`, `TAGGER = "mca-filed-sector"`,
-`async def sync(conn, funder_id: int, run_id: int | None = None) -> int` (rows added, or minus rows dropped).
+`async def sync(conn, funder_id: int) -> int` (rows added, or minus rows dropped).
 
 - [ ] Tests: `test_every_name_maps_or_is_excluded` (sports → `csr-sports`, nec/funds → None);
   integration on invented funder + pool row: `test_a_funder_with_no_theme_gets_clauses`,

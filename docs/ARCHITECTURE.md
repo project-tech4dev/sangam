@@ -271,7 +271,9 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 - **A dry run never pays the model for the whole catalog**: it counts the lines, and asks only with `FUNDER=`.
 - **Filed sectors stand in only while a funder has no theme of its own** (`funder_data/sectors.py`): the MCA sectors on
   its pool rows become clause tags (`tagged_by = 'mca-filed-sector'`), never a sub-theme, and are deleted once research
-  or a line gives it a theme. Every save runs the same `sync`; `OUT=` lists the funders still with no theme or place.
+  or a line Match reads (India, grant) gives it a theme; research naming the same clause takes the row over. `sync` runs
+  when a pool row is linked to its funder (`queue.finish`, a Review save) and on a funder save; `OUT=` lists the
+  funders still with no theme or place.
 
 ### Funder pool worker
 

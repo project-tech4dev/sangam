@@ -15,6 +15,7 @@ from app.ingest.catalog.rows import (
 from app.ingest.catalog.writer import (
     CLASSIFICATION,
     EXTRACTOR_TAGGER,
+    FILED_SECTOR_TAGGER,
     GATE,
     NOT_FACTS,
     OFFICIAL_SOURCES,
@@ -635,6 +636,7 @@ async def write_funder_tag(conn: Any, funder_id: int, tag_id: int, *, note: str 
     await conn.execute(
         "INSERT INTO funder_tags (funder_id, tag_id, role, is_inferred, tagged_by, note) "
         "VALUES (%s, %s, 'primary', true, %s, %s) "
-        "ON CONFLICT (funder_id, tag_id) DO NOTHING",
-        (funder_id, tag_id, EXTRACTOR_TAGGER, note),
+        "ON CONFLICT (funder_id, tag_id) DO UPDATE SET tagged_by = excluded.tagged_by, note = excluded.note "
+        "WHERE funder_tags.tagged_by = %s",  # a clause research names is no longer only a filed sector's
+        (funder_id, tag_id, EXTRACTOR_TAGGER, note, FILED_SECTOR_TAGGER),
     )

@@ -1,6 +1,5 @@
-"""Schedule VII clause tags from the sectors a funder filed with MCA, for a funder with no other theme (#560).
-
-The sectors come from its funder_pool row (signals.themes). A clause, not a sub-theme: "education" names fourteen."""
+"""Schedule VII clause tags from the MCA sectors on a funder's pool rows, for a funder with no other theme.
+A clause, not a sub-theme: "education" alone spans fourteen sub-themes."""
 
 from __future__ import annotations
 
@@ -10,10 +9,11 @@ import logging
 from typing import Any
 
 from app.ingest.catalog import undo
+from app.ingest.catalog.writer import FILED_SECTOR_TAGGER
 
 log = logging.getLogger(__name__)
 
-TAGGER = "mca-filed-sector"
+TAGGER = FILED_SECTOR_TAGGER
 
 # Every sector name seen in the pool. None: not a theme ("nec/not mentioned", "other") or a fund, not a cause.
 CLAUSE_OF: dict[str, str | None] = {
@@ -37,40 +37,43 @@ CLAUSE_OF: dict[str, str | None] = {
                      "other central government funds", "swachh bharat kosh", "clean ganga fund"), None),
 }
 
-# The themes Funder Match reads (repositories/matching.py), less our own rows.
+# The activity lines Funder Match reads a theme from (repositories/matching.py).
+MATCHED_LINE = "(a.recipient_country IS NULL OR a.recipient_country = 'IN') AND (a.flow_type IS NULL OR a.flow_type = 'grant')"
+THEME_LINE = f"coalesce(a.domain_tag_id, a.theme_tag_id, a.csr_sector_id) IS NOT NULL AND {MATCHED_LINE}"
+# The themes Funder Match reads, less our own rows.
 THEMED = f"""
 SELECT EXISTS (SELECT 1 FROM funder_tags ft JOIN tags t ON t.id = ft.tag_id
                 WHERE ft.funder_id = %(f)s AND t.kind IN ('domain', 'theme', 'sub_theme', 'csr_sector')
                   AND ft.tagged_by IS DISTINCT FROM '{TAGGER}')
-    OR EXISTS (SELECT 1 FROM funder_activity
-                WHERE funder_id = %(f)s AND coalesce(domain_tag_id, theme_tag_id, csr_sector_id) IS NOT NULL) AS themed
+    OR EXISTS (SELECT 1 FROM funder_activity a WHERE a.funder_id = %(f)s AND {THEME_LINE}) AS themed
 """
 FILED = """
 SELECT DISTINCT lower(btrim(s)) AS sector
   FROM funder_pool p, jsonb_array_elements_text(
        CASE WHEN jsonb_typeof(p.signals->'themes') = 'array' THEN p.signals->'themes' ELSE '[]'::jsonb END) s
- WHERE p.funder_id = %(f)s OR p.last_run_id = %(run)s::bigint
+ WHERE p.funder_id = %(f)s
 """
 DROP = f"DELETE FROM funder_tags WHERE funder_id = %(f)s AND tagged_by = '{TAGGER}'"
 ADD = f"""
 INSERT INTO funder_tags (funder_id, tag_id, role, is_inferred, tagged_by, note)
-SELECT %(f)s, id, 'primary', true, '{TAGGER}', %(note)s FROM tags WHERE slug = %(slug)s AND kind = 'csr_sector'
+SELECT %(f)s, id, 'primary', true, '{TAGGER}', %(note)s FROM tags
+ WHERE slug = %(slug)s AND kind = 'csr_sector' AND status <> 'deprecated'
 ON CONFLICT (funder_id, tag_id) DO NOTHING
 """
 CANDIDATES = "SELECT DISTINCT funder_id FROM funder_pool WHERE funder_id IS NOT NULL ORDER BY 1"
 # Funders Match still cannot place anywhere: no theme and no place it reads.
-WITHOUT = """
+WITHOUT = f"""
 SELECT f.id, f.name, (SELECT string_agg(DISTINCT s, '; ') FROM funder_pool p, jsonb_array_elements_text(
          CASE WHEN jsonb_typeof(p.signals->'themes') = 'array' THEN p.signals->'themes' ELSE '[]'::jsonb END) s
         WHERE p.funder_id = f.id) AS filed_sectors
   FROM funders f
  WHERE NOT EXISTS (SELECT 1 FROM funder_tags ft JOIN tags t ON t.id = ft.tag_id
                     WHERE ft.funder_id = f.id AND t.kind IN ('domain', 'theme', 'sub_theme', 'csr_sector'))
-   AND NOT EXISTS (SELECT 1 FROM funder_activity a WHERE a.funder_id = f.id
-                    AND coalesce(a.domain_tag_id, a.theme_tag_id, a.csr_sector_id) IS NOT NULL)
+   AND NOT EXISTS (SELECT 1 FROM funder_activity a WHERE a.funder_id = f.id AND {THEME_LINE})
    AND NOT EXISTS (SELECT 1 FROM funder_locations l WHERE l.funder_id = f.id AND l.role IS DISTINCT FROM 'registered')
    AND NOT EXISTS (SELECT 1 FROM funder_activity a WHERE a.funder_id = f.id AND a.kind = 'footprint'
                     AND coalesce(a.location_id, a.state_location_id) IS NOT NULL)
+   AND (%(f)s::bigint IS NULL OR f.id = %(f)s)
  ORDER BY f.id
 """
 
@@ -79,10 +82,9 @@ def clause_of(sector: str) -> str | None:
     return CLAUSE_OF.get(sector.strip().lower())
 
 
-async def sync(conn: Any, funder_id: int, run_id: int | None = None) -> int:
-    """Adds the filed sectors' clauses to a funder with no theme, or drops them once it has one. Rows added, or minus dropped.
-    run_id finds a pool row whose save is this run, before the worker sets its funder_id."""
-    p = {"f": funder_id, "run": run_id}
+async def sync(conn: Any, funder_id: int) -> int:
+    """Adds the filed sectors' clauses to a funder with no theme, or drops them once it has one. Rows added, or minus dropped."""
+    p = {"f": funder_id}
     if (await (await conn.execute(THEMED, p)).fetchone())["themed"]:
         return -(await conn.execute(DROP, p)).rowcount
     by_clause: dict[str, list[str]] = collections.defaultdict(list)
@@ -117,8 +119,9 @@ async def run(pool: Any, *, funder: int | None, apply: bool, out: str | None = N
             for fid in ids:
                 n = await sync(conn, fid)
                 stats["funders tagged" if n > 0 else "funders dropped" if n < 0 else "funders unchanged"] += 1
-                stats["tags added" if n > 0 else "tags dropped"] += abs(n)
-            without = await (await conn.execute(WITHOUT)).fetchall()
+                if n:
+                    stats["tags added" if n > 0 else "tags dropped"] += abs(n)
+            without = await (await conn.execute(WITHOUT, {"f": funder})).fetchall()
             stats["funders still without a theme or place"] = len(without)
             if out:
                 _write_csv(f"{out}/funders_without_theme_or_place.csv", without)
