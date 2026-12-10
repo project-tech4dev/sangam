@@ -40,11 +40,12 @@ export function topicBar(c: CoverageConcept): { kept: number; updated: number; a
 
 const REASON: Record<Exclude<CoverageCell["status"], "found">, string> = {
   not_written: "Found, nowhere to save it",
+  claimed: "Third-party only",
   blocked: "Couldn't read",
   not_stated: "Not on their website",
   not_attempted: "Not looked for",
 };
-const ORDER: Exclude<CoverageCell["status"], "found">[] = ["not_written", "blocked", "not_stated", "not_attempted"];
+const ORDER: Exclude<CoverageCell["status"], "found">[] = ["not_written", "claimed", "blocked", "not_stated", "not_attempted"];
 
 /** Why a topic has nothing in Sangam, or null when it has something. */
 export function emptyReason(c: CoverageConcept): string | null {

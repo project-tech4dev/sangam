@@ -182,6 +182,14 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   `ResearchJudge` scores correctness, completeness, relevance, consistency and source quality to Langfuse, from public
   findings only, and never retries. It reads the row as saved, merged with today's earlier one, and runs in the
   background, so the researcher's return never waits on it; the hook's Langfuse run is taken before, since it has ended by then.
+- **A funder's source is classed in code, not by the researcher (#512).** `research/source_class.py` stamps every
+  finding with `source_class` from its URL: 1 a filing or official record (`.gov.in`, `.nic.in`, a registry entry
+  marked 1), 2 the funder's own or its parent's site, a staff sheet or a partner's own report, 3 anything else,
+  so an unknown host is never trusted. For a funder, a class 3 value is kept but answers no field, closes no gap,
+  loses to an official copy, shows as "third-party only" in coverage and "Claimed" on the review card, and is held at
+  promotion (`source_guards.claimed`). Wikipedia never supports a money field and gives an identity only its name,
+  founded year, parent and aliases. One deny list (`core/untrusted.py`) serves Import, Pitch and the gap search. NGO
+  findings keep the `evidence_tier` path; M2 extends the classes to other funder types and bulk tables.
 - **Research again reads only what is new.** `read_page` fetches and fingerprints every page, but a version a saved
   research row of the same entity already read (`source_snapshots` joined to `entity_research.snapshot_ids`, on the
   slug `research_goals` matched) answers `ALREADY READ` with the date, not its text; a second `read_page` in the same

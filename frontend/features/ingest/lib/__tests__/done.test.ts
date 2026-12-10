@@ -57,6 +57,7 @@ describe("emptyReason", () => {
 
   it("names the most telling reason first", () => {
     expect(emptyReason(concept({ cells: [cell("not_attempted"), cell("blocked")] }))).toBe("Couldn't read");
+    expect(emptyReason(concept({ cells: [cell("claimed")] }))).toBe("Third-party only");
     expect(emptyReason(concept({ cells: [cell("not_stated")] }))).toBe("Not on their website");
     expect(emptyReason(concept({ cells: [cell("not_written"), cell("blocked")] }))).toBe("Found, nowhere to save it");
     expect(emptyReason(concept({ cells: [cell("found")] }))).toBe("Found, nowhere to save it");
