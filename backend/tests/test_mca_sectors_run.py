@@ -165,4 +165,4 @@ async def test_an_undo_resyncs_each_funder_the_save_touched(monkeypatch):
     conn = Conn({sectors.TOUCHED: [{"id": 4}, {"id": 7}]})
     await sectors.resync(conn, 31)
     assert synced == [4, 7]
-    assert conn.ran == [(sectors.TOUCHED, (31,))]
+    assert conn.ran == [(sectors.TOUCHED, (31, 31, sectors.BACKFILL))]

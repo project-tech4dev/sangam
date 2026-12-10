@@ -102,17 +102,21 @@ async def sync(conn: Any, funder_id: int) -> int:
     return added
 
 
-# Funders a save wrote to or created, which still exist.
+BACKFILL = "csr-funder-data sectors"
+
+
+# Funders a save wrote to or created, which still exist; the backfill's own promotion yields none.
 TOUCHED = """
 SELECT id FROM funders WHERE id IN (
   SELECT CASE WHEN table_name = 'funders' THEN (new_row->>'id')::bigint ELSE (new_row->>'funder_id')::bigint END
-    FROM catalog_writes WHERE promotion_id = %s)
+    FROM catalog_writes WHERE promotion_id = %s
+     AND NOT EXISTS (SELECT 1 FROM promotions WHERE id = %s AND slug = %s))
 """
 
 
 async def resync(conn: Any, promotion_id: int) -> None:
     """After an undo: a save's filed-sector delete is not logged, so each funder it touched gets its clauses back."""
-    for row in await (await conn.execute(TOUCHED, (promotion_id,))).fetchall():
+    for row in await (await conn.execute(TOUCHED, (promotion_id, promotion_id, BACKFILL))).fetchall():
         await sync(conn, row["id"])
 
 
@@ -132,7 +136,7 @@ async def run(pool: Any, *, funder: int | None, apply: bool, out: str | None = N
     stats: collections.Counter = collections.Counter()
     try:
         async with pool.connection() as conn, conn.transaction():
-            promotion = await undo.start(conn, None, "csr-funder-data sectors", None)
+            promotion = await undo.start(conn, None, BACKFILL, None)
             ids = [funder] if funder else [r["funder_id"] for r in await (await conn.execute(CANDIDATES)).fetchall()]
             for fid in ids:
                 n = await sync(conn, fid)
