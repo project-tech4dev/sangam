@@ -138,9 +138,10 @@ export function MethodologyArticle() {
       <ArticleSection id="limits" title="Known limits">
         <div className="card" style={{ background: "var(--color-accent-100)", border: "none" }}>
           <div className="card-body measure" style={{ color: "var(--color-accent-900)" }}>
-            The base covers a small vetted cohort today, and signal collection is manual by design.
-            Fit scores are single-rater assessments, not ground truth — which is why every number
-            links back to its criteria, justifications and adjustment history.
+            The base covers a fraction of the funders and NGOs working today, and the signals we
+            collect grow every day. Fit scores are incomplete: read them as signals of where a
+            relationship is worth a closer look, not as a verdict. That is why every number links
+            back to its criteria, justifications and adjustment history.
           </div>
         </div>
       </ArticleSection>
