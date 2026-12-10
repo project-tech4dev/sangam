@@ -27,7 +27,7 @@ BOOKKEEPING: frozenset[str] = frozenset(FindingBase.model_fields) | {"concept"}
 
 
 def claimed(finding: dict[str, Any], entity_kind: str | None) -> bool:
-    """A funder's finding only a third party states: kept, but it answers no field (M1 is funders only, #512)."""
+    """A funder's finding only a third party states: written marked, but it answers no field (#512)."""
     return entity_kind == "funder" and finding.get("source_class") == 3
 
 
@@ -100,10 +100,6 @@ def problems(
     """Why this finding may not be saved (at='save') or promoted (at='promote'); empty when it may."""
     if wiki := _wikipedia(concept, finding):
         return wiki
-    if at == "promote" and claimed(finding, entity_kind):
-        host = url_host(str(finding.get("source_url") or ""))
-        return [(f"{concept} from {host}: a third-party source, so it stays research until a filing or the "
-                 f"funder's own report states it.")]
     label = labelled_by(str(finding.get("source_url") or ""))
     if label is None:
         if finding.get("source_type") == "prior_research":
@@ -115,7 +111,9 @@ def problems(
                                   or finding.get("evidence_tier") != "claimed"):
         return [(f"{concept} from {name}: set source_type='{source_type}' and evidence_tier='claimed'. A value "
                  f"from {name} is claimed until its own source is re-read and saved as its own finding.")]
-    if at == "promote" and not (entity_kind == "org" and concept in TIERED_ORG_CONCEPTS):
+    # A funder's table marks a third party's value with its class , so it is written, marked.
+    if at == "promote" and not claimed(finding, entity_kind) \
+            and not (entity_kind == "org" and concept in TIERED_ORG_CONCEPTS):
         return [(f"{concept} from {name}: its table cannot mark a value claimed, so it stays research until "
                  f"a primary source states it.")]
     return []

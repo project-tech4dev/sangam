@@ -152,6 +152,11 @@ async def _reconcile_org_aliases(
     return record.model_copy(update={"aliases": kept})
 
 
+def _replaces_claim(stored: Any, record: Any, field: str) -> bool:
+    """A stored value only a third party gave, and a record that states it from a stronger source."""
+    return field in (stored["claimed_fields"] or {}) and field not in record.claimed_fields
+
+
 async def _reconcile_with_stored(
     conn: Any, record: FunderRecord, match: Match, report: dict[str, Any]
 ) -> FunderRecord:
@@ -165,7 +170,7 @@ async def _reconcile_with_stored(
     if match.entity_id is not None:
         stored = await (
             await conn.execute(
-                "SELECT cin, external_ids, grant_size_min, grant_size_max FROM funders WHERE id = %s",
+                "SELECT cin, external_ids, grant_size_min, grant_size_max, claimed_fields FROM funders WHERE id = %s",
                 (match.entity_id,),
             )
         ).fetchone()
@@ -183,7 +188,7 @@ async def _reconcile_with_stored(
                 f"so it is not written on {record.name!r}. One CIN is one company."
             )
             update["cin"] = None
-        elif stored and stored["cin"] and stored["cin"] != record.cin:
+        elif stored and stored["cin"] and stored["cin"] != record.cin and not _replaces_claim(stored, record, "cin"):
             report["held"].append(
                 f"CIN {record.cin} differs from {stored['cin']} already stored on "
                 f"{record.name!r}. Not written — a person decides which is current."
@@ -283,6 +288,11 @@ async def org_match(conn: Any, row: dict[str, Any], asking: Gate | None = None) 
     return _answered(asking, "orgs", name, match, {"reasons": []}) if match.method == "trigram" else match
 
 
+def _match_ids(record: Any) -> dict[str, str]:
+    """Every number the record holds, an official one tried before one only a third party gave."""
+    return {**record.external_ids, **{k: v for k, v in record.match_ids.items() if k not in record.external_ids}}
+
+
 async def _promote_funder(
     conn: Any, row: dict[str, Any], findings: list[dict[str, Any]], report: dict[str, Any],
     asking: Gate | None = None,
@@ -293,7 +303,7 @@ async def _promote_funder(
         return
 
     match = await _resolved(conn, row) or await resolve_funder(
-        conn, record.name, record.cin, record.website, record.external_ids
+        conn, record.name, record.cin, record.website, _match_ids(record)
     )
     if match.method == "trigram":
         match = _answered(asking, "funders", record.name, match, report)

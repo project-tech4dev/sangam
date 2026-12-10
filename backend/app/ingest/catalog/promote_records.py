@@ -38,6 +38,7 @@ from app.ingest.catalog.rows import (
     normalise_cin,
 )
 from app.ingest.catalog.writer import SOURCE_PRECEDENCE, Conflict, Owner, write_tags
+from app.ingest.reading.registry import url_host
 from app.ingest.research.finding_types import FINDING_MODELS, MAX_THEMES, SCHEMA_VERSION, STORED, to_inr
 from app.ingest.taxonomy import TAG_KINDS
 
@@ -121,6 +122,7 @@ def provenance(finding: dict[str, Any] | Any, fetched: datetime) -> dict[str, An
         "fetched_at": fetched,
         "content_hash": hashlib.sha256(f"{url}\n{evidence}".encode()).hexdigest(),
         "extractor_version": EXTRACTOR_VERSION,
+        "source_class": get("source_class"),
     }
 
 
@@ -290,9 +292,10 @@ _IDENTITY_META = frozenset({"concept", "evidence", "source_url", "source_name", 
                             "source_type", "evidence_tier", "tag_note", "source_class"})
 
 
-def _source_rank(f: dict[str, Any]) -> tuple[int, bool]:
-    """An org finding's source as write_org ranks it; a funder's identity has no tier, so all tie and order rules."""
-    return SOURCE_PRECEDENCE.get(f.get("source_type"), 0), f.get("evidence_tier") == "evidenced"
+def _source_rank(f: dict[str, Any]) -> tuple[int, bool, int]:
+    """An org finding's source as write_org ranks it; a funder's identity has no tier, so its class ranks it."""
+    return (SOURCE_PRECEDENCE.get(f.get("source_type"), 0), f.get("evidence_tier") == "evidenced",
+            -(f.get("source_class") or 3))
 
 
 def _keys(f: dict[str, Any]) -> set[str]:
@@ -377,11 +380,17 @@ def merged_identity(
         return None
     fields: dict[str, Any] = {k: [] for k in _IDENTITY_LISTS}
     used = [ranked[0]]
+    given: dict[str, dict[str, Any]] = {}
     vague = conflicted = False
     for f in ranked:
         for k, v in f.items():
             if k in _IDENTITY_META or v is None or v == "" or v == [] or v == {}:
                 continue
+            if concept == "identity" and f.get("source_class") == 3 and (k == "external_ids" or k in TAG_KINDS):
+                if k == "external_ids":  # no mark to write it under, but it still finds or rules out a funder
+                    for a, b in v.items():
+                        fields.setdefault("match_ids", {}).setdefault(a, b)
+                continue  # no unverified mark on a tag or a registry number, so a third party's stays unwritten
             if k == "external_ids":  # each number from the strongest source naming it
                 fields[k] = {**v, **fields.get(k, {})}
                 continue
@@ -393,6 +402,7 @@ def merged_identity(
                 fields[k].extend(x for x in v if x not in fields[k])
             elif k not in fields:
                 fields[k] = v
+                given[k] = f
                 if k == "money_origin":
                     fields["money_origin_source"] = f.get("source_url")
                 if f not in used:
@@ -400,7 +410,7 @@ def merged_identity(
             elif str(v).strip().lower() != str(fields[k]).strip().lower():
                 if k == "name" and v not in fields["aliases"]:
                     fields["aliases"].append(v)
-                if k == "money_origin":
+                if k == "money_origin" and (f.get("source_class") or 3) <= (given[k].get("source_class") or 3):
                     conflicted = True  # a cited foreign must not lose to an earlier domestic: leave it a gap
                 reasons.append(f"{concept}: {k} {fields[k]!r} kept over {v!r} ({f.get('source_url')})")
     if conflicted:
@@ -412,6 +422,9 @@ def merged_identity(
     fields["themes"] = fields["themes"][:MAX_THEMES]
     notes = dict.fromkeys(n.strip() for f in ranked if (n := f.get("tag_note")) and n.strip())
     fields["tag_note"] = " · ".join(notes) or None
+    if concept == "identity":  # the funders row marks each field only a third party gave (#512)
+        fields["claimed_fields"] = {k: url_host(str(f.get("source_url") or "")) for k, f in given.items()
+                                    if f.get("source_class") == 3}
     return fields, min(used, key=_source_rank)
 
 
@@ -445,6 +458,7 @@ def funder_from(row: dict[str, Any], findings: list[dict[str, Any]],
             parent_name=ident.get("parent_name"),
             cin=ident.get("cin") or (cins[0] if cins else None),
             external_ids=ident.get("external_ids") or {},
+            match_ids=ident.get("match_ids") or {},
             aliases=[*(ident.get("aliases") or []), *old.get("name", [])],
             intake_mode=ident.get("intake_mode"),
             funds_external=ident.get("funds_external"),
@@ -454,6 +468,7 @@ def funder_from(row: dict[str, Any], findings: list[dict[str, Any]],
             legal_form=ident.get("legal_form"),
             founded_year=ident.get("founded_year"),
             registered_address=ident.get("registered_address"),
+            claimed_fields=ident.get("claimed_fields") or {},
             as_of=ident.get("as_of"),
             **_tags(ident),
             **provenance(anchor, row["researched_at"]),

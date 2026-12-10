@@ -87,20 +87,24 @@ def test_coverage_shows_a_claimed_only_year_as_claimed():
     assert [c.status for c in line.cells] == ["claimed"]
 
 
-class TestHeldAtPromotion:
-    def test_a_claimed_funder_finding_is_held(self):
+class TestWrittenMarkedAtPromotion:
+    def test_a_claimed_funder_finding_is_promoted_with_its_class(self):
         kept, held = source_guards.hold_at_promote([claimed_spend(), own_spend()], "funder")
-        assert [f["source_url"] for f in kept] == [OWN] and "indiacsr.in" in held[0]
+        assert [(f["source_url"], f["source_class"]) for f in kept] == [(AGGREGATOR, 3), (OWN, 2)] and held == []
 
-    def test_a_finding_saved_before_classes_existed_is_classed_from_its_url_and_held(self):
+    def test_a_finding_saved_before_classes_existed_is_classed_from_its_url_and_promoted(self):
         kept, held = source_guards.hold_at_promote(classed([spend(source_url=AGGREGATOR)]), "funder")
-        assert kept == [] and "indiacsr.in" in held[0]
+        assert [f["source_class"] for f in kept] == [3] and held == []
 
     def test_an_old_finding_on_the_funders_own_site_is_kept(self):
         identity = {"concept": "identity", "name": "Coal India Limited", "website": "https://www.coalindia.in",
                     "source_url": "https://www.coalindia.in/about"}
         kept, held = source_guards.hold_at_promote(classed([identity, spend(source_url=OWN)]), "funder")
         assert [f["concept"] for f in kept] == ["identity", "csr_spend"] and held == []
+
+    def test_wikipedia_money_is_still_held(self):
+        kept, held = source_guards.hold_at_promote(classed([spend(source_url=WIKI)]), "funder")
+        assert kept == [] and "Wikipedia" in held[0]
 
 
 class TestClassedBeforePromotion:
