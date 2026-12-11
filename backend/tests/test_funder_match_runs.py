@@ -48,7 +48,7 @@ class TestRows:
         [row] = service.rows([match(ORG, NOTHING, PLACES)])
         assert row["score"] is None
         assert row["card"]["reasons"] == [{"kind": "gap", "criterion": "overlap",
-                                           "text": "No shared place or theme recorded"}]
+                                           "text": "No shared place or theme earns points"}]
         assert row["card"]["judged"] is None
         assert row["detail"]["criteria"] == [] and row["detail"]["improve"] == []
 

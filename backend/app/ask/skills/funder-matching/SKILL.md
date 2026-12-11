@@ -1,6 +1,6 @@
 ---
 name: funder-matching
-description: Use when someone asks which funders an organisation could apply to, should approach, or fits — "Which funders can KABIL apply to?", "find funders for Goonj", "who should we pitch?". From the organisation's name to one compare_fit call that scores every funder in the catalog under the match-v3 rubric, ready to write up. The write-up itself is funder-shortlist-brief. When the user names the funders to judge, use funder-comparison instead.
+description: Use when someone asks which funders an organisation could apply to, should approach, or fits — "Which funders can KABIL apply to?", "find funders for Goonj", "who should we pitch?". From the organisation's name to one compare_fit call that scores every funder in the catalog under the match-v4 rubric, ready to write up. The write-up itself is funder-shortlist-brief. When the user names the funders to judge, use funder-comparison instead.
 ---
 
 # From an organisation to a shortlist
@@ -34,7 +34,7 @@ catalog and replies in text:
 | `unknown across the N scored: …` | each criterion, and how many scored funders it was unknown for |
 | numbered entries | the top strong and medium fits (up to 10), in full, ranked highest first |
 | `- …` one-line entries | every other scored funder: score, tier and its first gap |
-| `not scored, nothing in common recorded` | places or themes recorded on both sides, none shared |
+| `not scored, nothing in common earns points` | places or themes recorded on both sides; none shared, or a shared place holds too little of the funder's spend to earn points |
 | `not scored, the funder has nothing recorded` | no places and no themes recorded: unknown, not a poor fit |
 
 The reply is complete for the write-up. Call compare_fit again only when the

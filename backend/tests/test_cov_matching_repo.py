@@ -152,6 +152,21 @@ async def test_a_loan_or_a_worldwide_total_is_not_money_given_in_india(db):
     assert f.tagged_spend == 60 and [y for _, y in f.spend].count("FY2020-21") == 1
 
 
+async def test_spend_places_take_every_placed_india_grant_tagged_or_not(db):
+    _, fid, _, _, ids = await _profiles(db)
+    odisha = await _state(db, "Odisha")
+    await db.execute("INSERT INTO funder_locations (funder_id, location_id, role) VALUES (%s, %s, 'priority')",
+                     (fid, odisha))
+    for amount, state, flow, basis in [(70, ids["assam"], "grant", "india_only"), (30, None, "grant", "india_only"),
+                                       (900, ids["bihar"], "loan", "india_only"), (800, ids["bihar"], "grant", "worldwide")]:
+        await db.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, amount, state_location_id, "
+                         "classified_by, flow_type, amount_basis, project_name) VALUES (%s, 'spend', 'FY2019-20', %s, "
+                         "%s, 'report', %s, %s, %s)", (fid, amount, state, flow, basis, f"{amount}"))
+    f = (await matching._funders(db, [fid], await matching._taxonomy(db)))[0]
+    assert f.spend_places == [(70, None, ids["assam"])] and f.placed_spend == 70
+    assert f.priority_ids == {odisha} and odisha in f.location_ids
+
+
 async def _caller(db, *, staff: bool) -> tuple[str, str]:
     auth = uuid.uuid4()
     await db.execute("INSERT INTO users (email, auth_user_id, is_staff) VALUES (%s, %s, %s)",

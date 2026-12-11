@@ -147,3 +147,26 @@ def test_a_funder_is_tagged_only_with_themes_enough_of_its_lines_share():
     # 5% of 101 lines is 5.05: a population noted at 3 and seen twice more is 5, still short; a small funder's one line counts
     assert keep == {(1, 10): 95, (2, 12): 1}
     assert sorted(drop) == [(1, 12), (1, 20)]
+
+
+class _India:
+    """A connection that knows only India's row."""
+    def __init__(self):
+        self.calls = 0
+
+    async def execute(self, sql, *args):
+        self.calls += 1
+        assert sql == mca.INDIA
+        return self
+
+    async def fetchone(self):
+        return {"id": 1}
+
+
+async def test_a_line_filed_as_pan_india_is_placed_in_india_and_not_mentioned_is_not():
+    conn, cache = _India(), {}
+    assert await mca.place(conn, "PAN India", "", cache) == (None, 1)
+    assert await mca.place(conn, "Pan India (Other Centralized Funds)", None, cache) == (None, 1)
+    assert await mca.place(conn, "NEC/ Not Mentioned", "NEC/ Not Mentioned", cache) == (None, None)
+    assert await mca.place(conn, None, None, cache) == (None, None)
+    assert conn.calls == 1

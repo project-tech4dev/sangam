@@ -1,4 +1,4 @@
-"""compare_fit: an organisation against funders, judged and scored in code under match-v3."""
+"""compare_fit: an organisation against funders, judged and scored in code under match-v4."""
 
 from __future__ import annotations
 
@@ -101,7 +101,7 @@ def render(result: dict, *, shortlist: bool) -> str:
         lines += ["", "one line each; compare_fit(org_id, funder_ids) gives any of them in full:"]
         lines += [f"- {_headline(e)} · {_gap(e)}" for e in short]
     if not_scored["nothing_in_common_recorded"]:
-        lines += ["", "not scored, nothing in common recorded: " + ", ".join(not_scored["nothing_in_common_recorded"])]
+        lines += ["", "not scored, nothing in common earns points: " + ", ".join(not_scored["nothing_in_common_recorded"])]
     if not_scored["funder_has_nothing_recorded"]:
         lines += ["", "not scored, the funder has nothing recorded (unknown, not a poor fit): "
                   + ", ".join(not_scored["funder_has_nothing_recorded"])]
@@ -144,7 +144,7 @@ def render_described(result: dict, read_as: str, *, shortlist: bool) -> str:
             lines.append(f"and {len(rest) - ONE_LINE_MAX} more; a place or a narrower theme would rank them")
     if not_scored := [*result["not_scored"]["nothing_in_common_recorded"],
                       *result["not_scored"]["funder_has_nothing_recorded"]]:
-        lines += ["", f"nothing in common recorded, or nothing recorded for the funder: {len(not_scored)} funders"]
+        lines += ["", f"nothing in common earns points, or nothing recorded for the funder: {len(not_scored)} funders"]
     return "\n".join(lines)
 
 
@@ -203,7 +203,7 @@ async def compare_fit(
     themes: list[int] | None = None,
     populations: list[int] | None = None,
 ) -> str:
-    """Score one organisation against funders under the match-v3 rubric, from the database, in one call.
+    """Score one organisation against funders under the match-v4 rubric, from the database, in one call.
 
     Args:
         org_id: the organisation's id (resolve the name with db_query first).
@@ -224,7 +224,7 @@ async def compare_fit(
     with its summary. Without, the top strong and medium fits (up to 10) are in full and every
     other scored funder is one line: score, tier and its first gap; call
     compare_fit(org_id, [their ids]) once for any you need in full. Last come the funders not
-    scored: nothing in common recorded, and nothing recorded at all (unknown, never a poor fit).
+    scored: nothing in common earns points, and nothing recorded at all (unknown, never a poor fit).
     An unknown criterion is left out of the score, never counted as zero. Every figure is
     computed in code from recorded rows: repeat it, never recompute or re-judge it.
 
@@ -304,7 +304,7 @@ async def quick_scan_funder(
     Call it only after db_query found no funder by that name, when the user asks how the organisation fits
     that funder. Call it once per question. It reads the web for the funder's type, CSR status, themes, who
     it serves, grant band, yearly giving, the places it works in and how to apply, then scores the fit with the same
-    match-v3 rules as compare_fit. A funder Sangam holds is refused with its id: use compare_fit for it.
+    match-v4 rules as compare_fit. A funder Sangam holds is refused with its id: use compare_fit for it.
 
     Args:
         funder_name: the funder's name as the user gave it, e.g. "Azim Premji Foundation". A name only:

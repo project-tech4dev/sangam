@@ -253,6 +253,8 @@ async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> li
             continue
         # Where it is registered is not where it gives.
         (f.registered_ids if r["role"] == "registered" else f.location_ids).add(r["location_id"])
+        if r["role"] == "priority":
+            f.priority_ids.add(r["location_id"])
 
     # Its own tags, and what each activity line was classified under: a line says what it funds.
     tag_rows: dict[int, list[dict]] = defaultdict(list)
@@ -287,14 +289,16 @@ async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> li
         if r["funder_id"] in funders:
             funders[r["funder_id"]].sub_theme_count = r["n"]
 
-    # What each spend line funds: a theme tag, else a clause; a domain-only line is not tagged.
+    # Where each spend line went, and what it funds: a theme tag, else a clause; a domain-only line is not tagged.
     for r in await _rows(conn, f"""
-        SELECT funder_id, amount, theme_tag_id, csr_sector_id FROM funder_activity
+        SELECT funder_id, amount, theme_tag_id, csr_sector_id, location_id, state_location_id FROM funder_activity
         WHERE kind = 'spend' AND amount > 0 AND {INDIA_GRANTS} AND {ONE_SOURCE}
           AND {where.format(col='funder_id')}""", params):
         f = funders.get(r["funder_id"])
         if f is None:
             continue
+        if r["location_id"] is not None or r["state_location_id"] is not None:
+            f.spend_places.append((r["amount"], r["location_id"], r["state_location_id"]))
         if r["theme_tag_id"] in tax.by_id and tax.by_id[r["theme_tag_id"]]["kind"] in ("theme", "sub_theme"):
             f.spend_lines.append((r["amount"], tax.themes([r["theme_tag_id"]])))
         elif r["csr_sector_id"] in tax.by_id:

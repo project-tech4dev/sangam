@@ -1,4 +1,4 @@
-"""match-v3 arithmetic: unknown is left out, never zero; no shared place or theme is no score."""
+"""match-v4 arithmetic: unknown is left out, never zero; no shared place or theme is no score."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ SPEC_EXAMPLE = {"theme": 22, "geography": 12, "population": 4, "relationship": 0
 def test_maxima_and_score():
     assert {c: m for c, (_, m) in rubric.CRITERIA.items()} == {
         "theme": 35, "geography": 30, "population": 5, "relationship": 10, "funding_size": 15, "capacity": 5}
-    assert rubric.TOTAL == 100 and rubric.RUBRIC_VERSION == "match-v3"
+    assert rubric.TOTAL == 100 and rubric.RUBRIC_VERSION == "match-v4"
     # An unknown criterion is left out of the total, never scored zero.
     assert rubric.score(SPEC_EXAMPLE) == {"earned": 43, "judged_max": 85, "of_100": 51}
     only_theme = dict.fromkeys(rubric.CRITERIA, None) | {"theme": 35}
@@ -62,3 +62,18 @@ def test_a_judged_criterion_must_cite_except_an_absent_relationship():
     assert Criterion(code="relationship", points=0, note="none recorded").status == "fail"
     with pytest.raises(ValidationError):
         Criterion(code="capacity", points=6, note="too many", cites=["[activity:1]"])
+
+
+@pytest.mark.parametrize("share,points", [(0.4, 30), (0.25, 30), (0.15, 18), (0.10, 18), (0.05, 9), (0.02, 9), (0.01, 0)])
+def test_a_shared_district_earns_by_its_share_of_spend(share, points):
+    assert rubric.district_share_points(share) == points
+
+
+@pytest.mark.parametrize("share,mult", [(0.6, 1.0), (0.5, 1.0), (0.3, 0.6), (0.05, 0.3), (0.03, 0)])
+def test_a_shared_state_scales_the_org_spread_points_by_its_share(share, mult):
+    assert rubric.state_share_points(share, 3) == round(rubric.state_points(3) * mult)
+
+
+@pytest.mark.parametrize("n,points", [(2, 18), (3, 18), (8, 11), (12, 5)])
+def test_stated_places_alone_earn_a_discount_that_grows_with_breadth(n, points):
+    assert rubric.stated_only(30, n) == points

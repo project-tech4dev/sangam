@@ -319,7 +319,7 @@ _TABLES: tuple[Table, ...] = (
             Column("classification_confirmed", "boolean", note="true only after a person vetted the domain and theme; report totals as 'confirmed' or 'including inferred'"),
             Column("csr_sector_id", "bigint", note="the Schedule VII sector AS FILED (tags kind 'csr_sector'); filings misfile often, so prefer domain_tag_id for 'what was this spent on'"),
             Column("state_location_id", "bigint"),
-            Column("location_id", "bigint", note="the most specific place below the state, usually a district"),
+            Column("location_id", "bigint", note="the most specific place below the state, usually a district; India itself (state NULL) on an MCA line filed as PAN India"),
             Column("name_as_printed", "text", note="the place name as the source spelled it"),
             Column("project_name", "text", note="NULL on an aggregate spend line; set on a single project; on a partner line, the grant's title"),
             Column("designation", "text", note="the total covers only places with this designation, e.g. 'aspirational_district'"),

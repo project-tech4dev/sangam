@@ -11,6 +11,7 @@ from typing import Any
 from app.ingest.catalog import undo
 from app.ingest.catalog.writer import FILED_SECTOR_TAGGER
 from app.matching.rules import CATCH_ALL_DOMAIN
+from app.repositories.matching import INDIA_GRANTS
 
 log = logging.getLogger(__name__)
 
@@ -77,6 +78,8 @@ SELECT f.id, f.name, (SELECT string_agg(DISTINCT s, '; ') FROM funder_pool p, js
    AND NOT EXISTS (SELECT 1 FROM funder_locations l WHERE l.funder_id = f.id AND l.role IS DISTINCT FROM 'registered')
    AND NOT EXISTS (SELECT 1 FROM funder_activity a WHERE a.funder_id = f.id AND a.kind = 'footprint'
                     AND coalesce(a.location_id, a.state_location_id) IS NOT NULL)
+   AND NOT EXISTS (SELECT 1 FROM funder_activity a WHERE a.funder_id = f.id AND a.kind = 'spend' AND a.amount > 0
+                    AND coalesce(a.location_id, a.state_location_id) IS NOT NULL AND {INDIA_GRANTS})
    AND (%(f)s::bigint IS NULL OR f.id = %(f)s)
  ORDER BY f.id
 """

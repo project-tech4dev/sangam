@@ -1,10 +1,11 @@
-"""The six match-v3 criteria, judged in code from two profiles. Pure: no pool, no async, no settings.
+"""The six match-v4 criteria, judged in code from two profiles. Pure: no pool, no async, no settings.
 
 repositories/matching.py fills the profiles; rubric.py turns the points into a score.
 """
 
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -116,7 +117,8 @@ class FunderProfile:
     india_csr: bool | None
     grant_size_min: Decimal | None = None
     grant_size_max: Decimal | None = None
-    location_ids: set[int] = field(default_factory=set)
+    location_ids: set[int] = field(default_factory=set)  # stated places, priority among them
+    priority_ids: set[int] = field(default_factory=set)
     registered_ids: set[int] = field(default_factory=set)
     themes: Themes = Themes()  # its own tags and its activity lines' classifications
     population: set[str] = field(default_factory=set)
@@ -131,6 +133,12 @@ class FunderProfile:
     tagged_spend: Decimal = Decimal(0)  # lines with a theme tag or a clause, each once
     sub_theme_count: int = 0  # the funder's own sub-theme tags
     scanned: bool = False  # read from the web by a quick scan: a place not found is unknown, not none
+    # (amount, location_id, state_location_id) per spend line with a place; India's id marks a PAN India line
+    spend_places: list[tuple[Decimal, int | None, int | None]] = field(default_factory=list)
+
+    @property
+    def placed_spend(self) -> Decimal:
+        return sum((amount for amount, _, _ in self.spend_places), Decimal(0))
 
 
 @dataclass
@@ -259,36 +267,91 @@ def theme(org: OrgProfile, funder: FunderProfile) -> Finding:
                   gap=f"No programme recorded in {what}")
 
 
-def geography(org: OrgProfile, funder: FunderProfile, places: Places) -> Finding:
-    cites = [f"[org:{org.id}]", f"[funder:{funder.id}]"]
+def _by_place(org: OrgProfile, ids: set[int], places: Places) -> tuple[int, str, str] | None:
+    """v3's reading of stated places: points, note and line for the finest place shared, else None."""
     pts = rubric.GEOGRAPHY
-    if shared := places.districts(org.location_ids) & places.districts(funder.location_ids):
-        return _found("geography", pts["district"], f"shared district: {_names(places, shared)}", cites,
-                      f"Both work in {_names(places, shared)}")
+    if shared := places.districts(org.location_ids) & places.districts(ids):
+        return pts["district"], f"shared district: {_names(places, shared)}", f"Both work in {_names(places, shared)}"
     org_states = places.states(org.location_ids)
-    if shared := org_states & places.states(funder.location_ids):
-        return _found("geography", rubric.state_points(len(org_states)), f"shared state, no shared district: {_names(places, shared)}",
-                      cites, f"{_names(places, shared)} is one of its states")
-    if places.pan_india(funder.location_ids) and org.location_ids:
-        return _found("geography", pts["india"], "the funder gives across India; no state or district named",
-                      cites, "Gives across India")
-    regions = places.regions(funder.location_ids)
-    for r in regions:
-        if inside := places.members(r) & places.states(org.location_ids):
-            return _found("geography", pts["region"], f"region {places.name(r)} includes {_names(places, inside)}",
-                          cites, f"Gives in {places.name(r)}")
+    if shared := org_states & places.states(ids):
+        return (rubric.state_points(len(org_states)), f"shared state, no shared district: {_names(places, shared)}",
+                f"{_names(places, shared)} is one of its states")
+    if places.pan_india(ids):
+        return pts["india"], "the funder gives across India; no state or district named", "Gives across India"
+    for r in places.regions(ids):
+        if inside := places.members(r) & org_states:
+            return pts["region"], f"region {places.name(r)} includes {_names(places, inside)}", f"Gives in {places.name(r)}"
+    return None
+
+
+def _by_spend(org: OrgProfile, funder: FunderProfile, places: Places) -> list[tuple[int, str, str]]:
+    """Each shared district, shared state and PAN India, scored by its share of the funder's placed spend."""
+    total = funder.placed_spend
+    district: dict[int, Decimal] = defaultdict(Decimal)
+    state: dict[int, Decimal] = defaultdict(Decimal)
+    india = Decimal(0)
+    for amount, loc, state_id in funder.spend_places:
+        if loc is not None and places.pan_india({loc}):
+            india += amount
+            continue
+        if loc is not None and places.kind(loc) == "district":
+            district[loc] += amount
+        for s in places.states({i for i in (loc, state_id) if i is not None}):
+            state[s] += amount
+    found = []
+    if shared := places.districts(org.location_ids) & set(district):
+        share = float(sum(district[d] for d in shared) / total)
+        pts, where = rubric.district_share_points(share), _names(places, shared)
+        line = f"Both work in {where}" if pts else f"Both work in {where}; under 2% of its recorded spend"
+        found.append((pts, f"shared district: {where}; {share:.0%} of its recorded spend", line))
+    org_states = places.states(org.location_ids)
+    if shared := org_states & set(state):
+        share = float(sum(state[s] for s in shared) / total)
+        pts, where = rubric.state_share_points(share, len(org_states)), _names(places, shared)
+        line = f"{where} is one of its states" + ("" if pts else "; under 5% of its recorded spend")
+        found.append((pts, f"shared state: {where}; {share:.0%} of its recorded spend", line))
+    if org.location_ids and india and (share := float(india / total)) >= rubric.PAN_INDIA_SHARE:
+        found.append((rubric.GEOGRAPHY["india"], f"gives across India: {share:.0%} of its recorded spend",
+                      f"Gives across India: {share:.0%} of its recorded spend is not tied to a state"))
+    return found
+
+
+def geography(org: OrgProfile, funder: FunderProfile, places: Places) -> Finding:
+    """Where the funder spent, by share; its stated priorities at full points; other stated places only without spend."""
+    cites = [f"[org:{org.id}]", f"[funder:{funder.id}]"]
     if not org.location_ids:
         return _found("geography", None, _unrecorded("no places recorded for the organisation", org), [])
-    if not funder.location_ids and funder.scanned:
+    found = []
+    if hit := _by_place(org, funder.priority_ids, places):
+        found.append((hit[0], f"stated priority, {hit[1]}", hit[2]))
+    spent_in = {i for _, loc, st in funder.spend_places for i in (loc, st) if i is not None}
+    if funder.placed_spend > 0:
+        found += _by_spend(org, funder, places)
+    # Spend that is all PAN India names no state, so stated places still say where the funder works.
+    if any(not places.pan_india({i}) for i in spent_in):
+        read = funder.priority_ids | spent_in
+    else:
+        read = funder.location_ids | spent_in
+        stated = funder.location_ids - funder.priority_ids
+        if hit := _by_place(org, stated, places):
+            n = len(stated)
+            why = "no spend tied to a state" if spent_in else "no spend figures recorded"
+            why += f"; read from {n} stated place{'s' if n != 1 else ''}"
+            found.append((rubric.stated_only(hit[0], len(places.states(stated))), f"{hit[1]}; {why}",
+                          f"{hit[2]} ({why})"))
+    if found:
+        pts, note, line = max(found, key=lambda f: f[0])
+        return _found("geography", pts, note, cites, line)
+    if not read and funder.scanned:
         return _found("geography", None, "the quick scan found no place the funder names", [])
-    if not funder.location_ids:
+    if not read:
         return _found("geography", 0, "the funder has no recorded place", cites, "Location not recorded")
-    if any(not places.members(r) for r in regions):
+    if regions := [r for r in places.regions(read) if not places.members(r)]:
         # A region whose member states are not recorded can neither match nor rule out.
         return _found("geography", None,
-                      f"the funder gives in {_names(places, regions)}; its member states are not recorded", [])
-    return _found("geography", 0, f"no shared place among {len(funder.location_ids)} recorded funder places",
-                  cites, "No shared place recorded")
+                      f"the funder gives in {_names(places, set(regions))}; its member states are not recorded", [])
+    return _found("geography", 0, f"no shared place among {len(read)} recorded funder places", cites,
+                  "No shared place recorded")
 
 
 def population(org: OrgProfile, funder: FunderProfile) -> Finding:
@@ -442,4 +505,4 @@ def judge(org: OrgProfile, funder: FunderProfile, places: Places, *, today: date
 
 
 def has_places_or_themes(funder: FunderProfile) -> bool:
-    return bool(funder.location_ids or funder.themes)
+    return bool(funder.location_ids or funder.spend_places or funder.themes)
