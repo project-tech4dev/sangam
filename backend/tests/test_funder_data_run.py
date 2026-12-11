@@ -123,8 +123,8 @@ async def test_a_save_s_theming_joins_its_promotion_unless_that_is_undone(model,
     pool = Pool({themes.TAXONOMY: TAXONOMY, themes.LINES: lines(10)})
     model([themes.Line(id=10, code="eye-care")])
     await themes.run(pool, funder=7, apply=True, today="d", join=88)
-    assert joined == [88]
-    assert promotions == ["csr-funder-data themes"] * (1 if open_ else 2)  # the tags' own, and the lines' when undone
+    assert joined == [88, 88]  # the lines' save, then the funder's tags
+    assert promotions == ([] if open_ else ["csr-funder-data themes"] * 2)  # its own only once the save is undone
 
 
 async def test_a_theme_from_another_domain_stays_open_and_each_save_is_a_promotion(model, promotions):

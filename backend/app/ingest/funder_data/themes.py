@@ -168,9 +168,7 @@ async def _save(pool: Any, tax: Taxonomy, chunk: list[dict[str, Any]], answers: 
     if not apply or not themed:
         return
     async with pool.connection() as conn, conn.transaction():
-        # Logged, so it can be undone: under the save's own promotion when `join` names one, which undo reverses first.
-        promotion = None if join and await undo.resume(conn, join) else await undo.start(
-            conn, None, "csr-funder-data themes", None)
+        promotion = await _promotion(conn, join)
         for sql, params in themed:
             await conn.execute(sql, params)
         if promotion:
@@ -195,18 +193,26 @@ def tag_plan(lines: list[dict[str, Any]], tagged: list[dict[str, Any]], pops: co
     return keep, drop, themed
 
 
-async def retag(pool: Any, funders: list[int], pops: collections.Counter) -> dict[str, int]:
+async def _promotion(conn: Any, join: int | None) -> int | None:
+    """Its own logged promotion to finish, or None once `join` (a save's, which undo reverses first) is resumed."""
+    if join and await undo.resume(conn, join):
+        return None
+    return await undo.start(conn, None, "csr-funder-data themes", None)
+
+
+async def retag(pool: Any, funders: list[int], pops: collections.Counter, join: int | None = None) -> dict[str, int]:
     """Rewrite the funders' inferred tags from all their themed lines, so a theme a few lines carry is not one."""
     async with pool.connection() as conn, conn.transaction():
         lines = await (await conn.execute(LINE_THEMES, {"funders": funders})).fetchall()
         tagged = await (await conn.execute(TAGGED, {"funders": funders})).fetchall()
         keep, drop, themed = tag_plan(lines, tagged, pops)
-        promotion = await undo.start(conn, None, "csr-funder-data themes", None)
+        promotion = await _promotion(conn, join)
         for funder, tag in drop:  # a delete is not logged: the next run writes the tag back if it earns it
             await conn.execute(UNTAG, (funder, tag))
         for (funder, tag), n in sorted(keep.items()):
             await conn.execute(TAG, (funder, tag, f"from {n} of {themed[funder]} themed activity lines"))
-        await undo.finish(conn, promotion)
+        if promotion:
+            await undo.finish(conn, promotion)
     return {"tags held": len(keep), "tags dropped": len(drop)}
 
 
@@ -234,5 +240,5 @@ async def run(pool: Any, *, funder: int | None, apply: bool, today: str, join: i
     await asyncio.gather(*(one(i) for i in range(0, len(lines), CHUNK)))
     funders = sorted({line["funder_id"] for line in lines})
     if apply and funders:
-        stats.update(await retag(pool, funders, pops))
+        stats.update(await retag(pool, funders, pops, join))
     return dict(stats)
