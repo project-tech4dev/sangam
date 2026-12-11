@@ -4,15 +4,15 @@ from types import SimpleNamespace
 import pytest
 
 _env = dict(os.environ)
-from graphiti_core.edges import EntityEdge  # noqa: E402
-from graphiti_core.utils.ontology_utils.entity_types_utils import validate_entity_types  # noqa: E402
+from graphiti_core.edges import EntityEdge
+from graphiti_core.utils.ontology_utils.entity_types_utils import validate_entity_types
 
 # graphiti_core calls load_dotenv() on import; without this the repo's .env leaks into every later test.
 os.environ.clear()
 os.environ.update(_env)
 
-from app.integrations import graph_ontology as onto  # noqa: E402
-from app.repositories import graph_catalog, graph_search  # noqa: E402
+from app.integrations import graph_ontology as onto
+from app.repositories import graph_catalog, graph_search
 
 
 def test_entity_types_pass_graphitis_own_check():
@@ -266,3 +266,47 @@ async def test_search_graph_tool_types_each_end_and_cites_catalog_rows(monkeypat
     assert seen["types"] == ["Funder"]
     assert out == ("[graph:abcdef12] Tata Trusts funds Pratham (valid from 01 Apr 2024, still current)"
                    " — Tata Trusts (Funder) [funder:2] -FUNDS-> Pratham (Organization)")
+
+
+def test_each_partner_line_gets_its_own_funds_edge_id():
+    one = {"name": "FUNDS", "source": "funder:1", "target": "org:2", "attributes": {"activity_id": 10}}
+    two = {**one, "attributes": {"activity_id": 11}}
+    assert graph_catalog.edge_uuid("sangam", one) != graph_catalog.edge_uuid("sangam", two)
+    plain = {"name": "WORKS_IN", "source": "org:1", "target": "location:3", "attributes": {}}
+    assert graph_catalog.edge_uuid("sangam", plain) == graph_catalog.edge_uuid("sangam", plain)
+
+
+async def test_a_near_name_never_links_an_org_or_a_funder():
+    queries = []
+
+    class Conn:
+        async def execute(self, sql, params=None):
+            queries.append(sql)
+            return SimpleNamespace(fetchall=_no_rows)
+
+    async def _no_rows():
+        return []
+
+    assert await graph_catalog.find_sangam_id(Conn(), "Organization", "Bharat Foundation") is None
+    assert not any("similarity(" in q for q in queries)
+    await graph_catalog.find_sangam_id(Conn(), "Location", "Kabil")
+    assert any("similarity(" in q for q in queries)
+
+
+async def test_documents_skip_trashed_files(monkeypatch):
+    async def listing(bucket, prefix):
+        return [{"key": "trash/3/old.md"}, {"key": "a.md"}]
+
+    async def no_vocab(pool):
+        return {}
+
+    async def no_events(*args, **kwargs):
+        return
+        yield
+
+    monkeypatch.setattr(graph_search.storage, "list_all", listing)
+    monkeypatch.setattr(graph_search, "vocabulary", no_vocab)
+    monkeypatch.setattr(graph_search, "document_events", no_events)
+    events = [e async for e in graph_search.documents_events(None, None, bucket="source-archive", prefix="",
+                                                             limit=5, group_id="sangam")]
+    assert [e["reading"] for e in events if e["event"] == "listed"] == [["a.md"]]
