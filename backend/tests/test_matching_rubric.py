@@ -47,7 +47,18 @@ def test_focus():
              (None, 5, 1.0), (None, 6, 0.8), (None, 12, 0.8), (None, 13, 0.6), (None, 0, 1.0)]
     assert [rubric.focus(share, n)[0] for share, n, _ in cases] == [m for _, _, m in cases]
     assert rubric.focus(0.34, 0)[1] == "34% of its recorded spend"
+    assert rubric.focus(0.003, 0)[1] == "under 1% of its recorded spend"
     assert rubric.focus(None, 9)[1] == "tagged with 9 sub-themes"
+
+
+@pytest.mark.parametrize(("share", "words"), [(0.0, "0%"), (0.003, "under 1%"), (0.005, "under 1%"), (0.346, "35%")])
+def test_pct(share, words):
+    assert rubric.pct(share) == words
+
+
+@pytest.mark.parametrize(("cut", "words"), [(0.02, "2%"), (0.05, "5%"), (0.025, "2.5%"), (0.004, "0.4%")])
+def test_cut_pct(cut, words):
+    assert rubric.cut_pct(cut) == words
 
 
 def test_fiscal_years_and_capacity_window():
