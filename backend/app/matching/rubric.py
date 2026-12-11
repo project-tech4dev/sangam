@@ -65,11 +65,16 @@ def maximum(code: str) -> int:
     return CRITERIA[code][1]
 
 
+def pct(share: float) -> str:
+    """A share in whole percent; a sliver reads "under 1%", never "0%"."""
+    return "under 1%" if 0 < share < 0.005 else f"{share:.0%}"
+
+
 def focus(share: float | None, sub_themes: int) -> tuple[float, str]:
     """The theme multiplier and its words: the shared share of tagged spend, or the funder's breadth without one."""
     if share is None:
         return next((m for most, m in BREADTH if sub_themes <= most), BREADTH_WIDE), f"tagged with {sub_themes} sub-themes"
-    return next((m for least, m in FOCUS if share >= least), FOCUS_LOW), f"{share:.0%} of its recorded spend"
+    return next((m for least, m in FOCUS if share >= least), FOCUS_LOW), f"{pct(share)} of its recorded spend"
 
 
 def state_points(n_states: int) -> int:

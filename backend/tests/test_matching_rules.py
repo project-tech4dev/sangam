@@ -182,6 +182,15 @@ class TestGeography:
         assert points(f) == (0, "fail")
         assert f.line == "Both work in Udalguri; under 2% of its recorded spend"
 
+    def test_a_sliver_of_spend_never_reads_zero_percent(self):
+        f = geography(org(), spent((3, 3, 2), (997, 9, 8)), V4)
+        assert f.criterion.note.startswith("shared district: Udalguri; under 1% of its recorded spend")
+
+    def test_the_under_line_follows_the_rubric(self, monkeypatch):
+        monkeypatch.setattr(rubric, "GEO_DISTRICT_SHARE", ((0.25, 30), (0.10, 18), (0.03, 9)))
+        f = geography(org(), spent((2, 3, 2), (98, 9, 8)), V4)
+        assert f.line == "Both work in Udalguri; under 3% of its recorded spend"
+
     @pytest.mark.parametrize(("pct", "pts"), [(60, 24), (30, 14), (3, 0)])
     def test_a_shared_state_counts_by_its_share_of_spend(self, pct, pts):
         three_states = org(location_ids={3, 5, 7})
