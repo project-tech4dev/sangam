@@ -100,7 +100,7 @@ async def clear(client, *, group_id: str | None) -> int:
 
 def document_text(key: str, data: bytes) -> str | None:
     """The file's text, or None for a type not read yet (.xlsx, images)."""
-    from app.agent.tools.files import extract_pdf_text
+    from app.core.extract import extract_pdf_text
 
     suffix = Path(key).suffix.lower()
     if suffix == ".pdf":
