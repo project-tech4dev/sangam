@@ -28,8 +28,9 @@ for that `org_id` or `funder_id`, with:
 ## 3. When nothing comes back
 
 Zero stories means nothing in Sangam's pulls, not that nothing happened. Get
-the latest `max(fetched_at)` from `news_links` and say: "Nothing on <name> in
-Sangam's news since <date>." Never say "no news".
+the latest `max(fetched_at)` from `news_links` and say: "Nothing on <name>
+[org:N] in Sangam's news since <date>.", with `[funder:N]` for a funder. Never
+say "no news".
 
 ## 4. Give the primary source's link
 
