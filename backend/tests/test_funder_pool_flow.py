@@ -307,7 +307,9 @@ class TestProcess:
         assert conn.ran("UPDATE funder_pool SET ingest_status")[0][4] == "acme-ltd"  # a save from Review finds the row
 
     async def test_no_researcher_falls_back_to_the_earlier_research(self, conn, unmatched):
-        conn.replies["SELECT slug FROM entity_research"] = [{"slug": "acme-old"}]
+        conn.replies["SELECT slug, entity_name"] = [
+            {"slug": "acme-group", "entity_name": "Acme Group", "canonical_name": None},
+            {"slug": "acme-old", "entity_name": "ACME LIMITED", "canonical_name": None}]
         conn.replies["FROM entity_research r"] = [
             {"slug": "acme-old", "entity_name": "Acme Ltd", "status": "partial", "cin": None}]
 
@@ -316,10 +318,11 @@ class TestProcess:
 
         assert (await job.process(FakePool(conn), _row(), research))[0] == "not_saved"
         assert conn.ran("SET run_id")[0] == (7, ["acme-old"])
+        assert conn.ran("SELECT slug, entity_name")[0] == {"name": "Acme Ltd"}
 
     async def test_earlier_research_still_finishes_a_row_during_an_outage(self, conn, unmatched, monkeypatch):
         monkeypatch.setattr(job, "HEALTH", search_health.Health(failed=search_health.FAILS_TO_PAUSE))
-        conn.replies["SELECT slug FROM entity_research"] = [{"slug": "acme-old"}]
+        conn.replies["SELECT slug, entity_name"] = [{"slug": "acme-old", "entity_name": "Acme Ltd"}]
         conn.replies["FROM entity_research r"] = [
             {"slug": "acme-old", "entity_name": "Acme Ltd", "status": "partial", "cin": None}]
 
@@ -457,10 +460,10 @@ class TestProcess:
     async def test_a_parent_s_cin_is_never_stored_on_the_row(self, conn, unmatched):
         conn.replies["FROM entity_research r"] = [
             {"slug": "acme-group", "entity_name": "Acme Group", "status": "complete", "cin": "L9"},
-            {"slug": "acme-limited", "entity_name": "Acme Limited", "status": "partial", "cin": None}]
+            {"slug": "acme-fdn", "entity_name": "Acme Foundation", "status": "partial", "cin": None}]
 
         async def research(row):
-            return [{"slug": "acme-group", "saved": True}, {"slug": "acme-limited", "saved": True}]
+            return [{"slug": "acme-group", "saved": True}, {"slug": "acme-fdn", "saved": True}]
 
         status, error = await job.process(FakePool(conn), _row(), research)
         assert status == "needs_review" and "none matching" in error
@@ -569,10 +572,10 @@ class TestProcess:
         conn.replies["FROM entity_research r"] = [
             {"slug": "acme-group", "entity_name": "Acme Group", "status": "complete", "cin": "L9",
              "auto_save": {"outcome": "saved"}, "resolved_funder_id": 9},
-            {"slug": "acme-limited", "entity_name": "Acme Limited", "status": "partial", "cin": None}]
+            {"slug": "acme-fdn", "entity_name": "Acme Foundation", "status": "partial", "cin": None}]
 
         async def research(row):
-            return [{"slug": "acme-group", "saved": True}, {"slug": "acme-limited", "saved": True}]
+            return [{"slug": "acme-group", "saved": True}, {"slug": "acme-fdn", "saved": True}]
 
         assert (await job.process(FakePool(conn), _row(), research))[0] == "needs_review"
         finished = conn.ran("UPDATE funder_pool SET ingest_status")[0]

@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.ingest.catalog import matcher
 from app.ingest.funder_data import csr, mca, themes
 
 TAXONOMY = [
@@ -171,7 +172,7 @@ SPENT = {"line_key": "k1", "company": "acme ltd", "fiscal_year": "FY2022-23", "p
 def even_words(monkeypatch):
     async def weights(_conn):
         return lambda _w: 1.0
-    monkeypatch.setattr(mca, "word_weights", weights)
+    monkeypatch.setattr(matcher, "word_weights", weights)
 
 
 async def test_mca_run_opens_a_promotion_only_when_applied(promotions, even_words):

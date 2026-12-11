@@ -11,7 +11,7 @@ from uuid import UUID
 from app.core.security import CallerScope
 from app.ingest.catalog import identity
 from app.ingest.catalog.autosave import autosave
-from app.ingest.catalog.matcher import Match, resolve_funder
+from app.ingest.catalog.matcher import Match, resolve_funder, same_name
 from app.ingest.catalog.writer_funder import cin_holder
 from app.ingest.pool import queue
 from app.ingest.reading.search_health import HEALTH
@@ -34,10 +34,14 @@ SELECT r.slug, r.entity_name, r.canonical_name, r.status, r.auto_save, r.resolve
 """
 
 # When Scout's change check finds nothing new it runs no researcher; the funder's earlier research stands.
+# The same spelling first, then look-alikes; named() keeps the one spelled as this row.
 EARLIER = """
-SELECT slug FROM entity_research
+SELECT slug, entity_name, canonical_name FROM entity_research
  WHERE lower(entity_name) = lower(%(name)s) OR lower(canonical_name) = lower(%(name)s)
- ORDER BY researched_at DESC LIMIT 1
+    OR similarity(entity_name, %(name)s) >= 0.4 OR similarity(canonical_name, %(name)s) >= 0.4
+ ORDER BY (lower(entity_name) = lower(%(name)s) OR lower(canonical_name) = lower(%(name)s)) IS TRUE DESC,
+          researched_at DESC
+ LIMIT 50
 """
 
 
@@ -158,8 +162,8 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
     unsaved = {s["slug"] for s in summaries if s.get("saved") is False} - set(slugs)
     if not slugs and not summaries:
         async with pool.connection() as conn:
-            earlier = await (await conn.execute(EARLIER, {"name": row["name"]})).fetchone()
-        slugs = [earlier["slug"]] if earlier else []
+            earlier = named(await (await conn.execute(EARLIER, {"name": row["name"]})).fetchall(), row["name"])
+        slugs = [earlier[0]["slug"]] if earlier else []
     if HEALTH.down and not slugs:  # researched blind and saved nothing: back to the queue
         error = f"{OUTAGE} {HEALTH.last_error}"[:1000]
         async with pool.connection() as conn:
@@ -234,8 +238,8 @@ def verdict(saved: dict[str, Any]) -> tuple[str, str | None]:
 
 
 def named(saved: list[dict[str, Any]], name: str) -> list[dict[str, Any]]:
-    """The research whose entity or canonical name is this row's, case-folded."""
-    return [r for r in saved if name.casefold() in {(r["entity_name"] or "").casefold(), (r.get("canonical_name") or "").casefold()}]
+    """The research whose entity or canonical name is this row's; "Acme Group" or "Acme Foundation" is not "Acme Ltd"."""
+    return [r for r in saved if same_name(name, r["entity_name"] or "") or same_name(name, r.get("canonical_name") or "")]
 
 
 def pick(saved: list[dict[str, Any]], name: str) -> dict[str, Any]:

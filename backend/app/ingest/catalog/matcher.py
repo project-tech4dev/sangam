@@ -6,7 +6,7 @@ import math
 import re
 import time
 import unicodedata
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from typing import Any, Literal
@@ -93,6 +93,11 @@ def variants(name: str) -> list[str]:
         return []
     inner = m[2].strip()
     return [m[1].strip(), *([inner] if re.search(r"[A-Za-z]{2}", inner) else [])]
+
+
+def name_keys(name: str) -> set[str]:
+    """The name_key of a name and of each of its variants."""
+    return {name_key(n) for n in (name, *variants(name))}
 
 
 # The rare-word scorer: why it is the matcher is in docs/features/2026-12-11-entity-matcher.md.
@@ -185,6 +190,33 @@ def non_latin(name: str) -> bool:
     return any(c.isalpha() and not unicodedata.name(c, "").startswith("LATIN") for c in name or "")
 
 
+# A foreign company form: "Acme Inc" is not "Acme Ltd", though the shared matcher drops both words.
+FOREIGN_FORMS = {"INC": "INC", "PLC": "PLC", "CORP": "CORPORATION", "CORPN": "CORPORATION", "CORPORATION": "CORPORATION",
+                 "LLP": "LLP"}
+
+
+def spelling(name: str) -> tuple[Any, ...] | str:
+    """A name as the shared matcher compares it (Ltd/Limited, case, punctuation aside); a non-Latin one as written."""
+    if non_latin(name) or not name_words(name):
+        return name.casefold().strip()
+    forms = sorted({FOREIGN_FORMS[w] for w in re.findall(r"[A-Z]+", name.upper()) if w in FOREIGN_FORMS})
+    return (tuple(name_words(name)), tuple(forms))
+
+
+def same_name(a: str, b: str) -> bool:
+    """Equal, or one is the other with a trailing bracket; two different brackets ("(Pune)", "(Mumbai)") are two names,
+    and a bracket's inside never counts, since it can name a parent ("Acme Foundation (Acme Ltd)")."""
+    if not a.strip() or not b.strip():
+        return False
+    full_a, full_b = spelling(a), spelling(b)
+    return full_a == full_b or any(spelling(v[0]) == other for v, other in ((variants(a), full_b), (variants(b), full_a)) if v)
+
+
+def never_links(a: str, b: str) -> bool:
+    """A name in another script, or of legal words alone, is only ever proposed: word scores cannot judge it."""
+    return non_latin(a) or non_latin(b) or not name_words(a) or not name_words(b)
+
+
 async def by_name(conn: Any, table: Literal["funders", "orgs"], name: str) -> list[dict[str, Any]]:
     """Every entity a trigram search finds for the name, best score first, scored on its best spelling."""
     weight = await word_weights(conn)
@@ -197,7 +229,7 @@ async def by_name(conn: Any, table: Literal["funders", "orgs"], name: str) -> li
     for r in rows:
         # an org and its trust or society are proposed, never linked; a company and its foundation not even that
         score = round(name_score(name, r["s"], weight, "propose" if table == "orgs" else "zero"), 3)
-        if non_latin(name) or non_latin(r["s"]) or not name_words(name) or not name_words(r["s"]):  # trigrams only
+        if never_links(name, r["s"]):  # trigrams only
             score = round(min(float(r["sim"]), LINK_SCORE - 0.01), 3)
         if r["id"] not in best or score > best[r["id"]]["score"]:
             best[r["id"]] = {"id": r["id"], "name": r["name"], "score": score, "raw_score": round(float(r["sim"]), 3)}
@@ -213,6 +245,32 @@ def pick(ranked: list[dict[str, Any]], blocked: set[int] | frozenset[int] = froz
     if first >= LINK_SCORE and round(first - second, 3) >= LINK_LEAD and held[0]["id"] not in blocked:
         return Match("boilerplate", held[0]["id"], first)
     return Match("trigram", None, first, held[:3])
+
+
+CROWDED = 500  # a word this many entities share cannot pick one out
+
+
+async def link_names(conn: Any, held: dict[int, list[str]], names: list[str]) -> dict[str, Match]:
+    """Each name to the held entity it links to, scored as by_name scores one; names that only propose are left out."""
+    weight = await word_weights(conn)
+    index: dict[str, set[int]] = defaultdict(set)
+    for eid, spellings in held.items():
+        for n in spellings:
+            for w in name_words(n):
+                index[w].add(eid)
+    out = {}
+    for name in names:
+        rare = sorted(set(name_words(name)), key=weight, reverse=True)[:2]
+        cands = set().union(*(index[w] for w in rare if 0 < len(index.get(w, ())) <= CROWDED))
+        ranked = []
+        for eid in cands:
+            score = max(min(name_score(name, n, weight), LINK_SCORE - 0.01) if never_links(name, n)
+                        else name_score(name, n, weight) for n in held[eid])
+            ranked.append({"id": eid, "score": round(score, 3)})
+        m = pick(sorted(ranked, key=lambda c: -c["score"]))
+        if m.resolved:
+            out[name] = m
+    return out
 
 
 def cin_key(cin: str | None) -> tuple[str, str] | None:

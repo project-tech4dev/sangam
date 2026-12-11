@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from collections import Counter
 
-from app.ingest.catalog import promote
+import pytest
+
+from app.ingest.catalog import matcher, promote
 from app.ingest.catalog.matcher import (
     Match,
     WordWeights,
@@ -14,6 +16,7 @@ from app.ingest.catalog.matcher import (
     non_latin,
     other_company,
     pick,
+    same_name,
 )
 from app.ingest.catalog.rows import OrgRecord
 
@@ -116,3 +119,43 @@ async def test_a_fuzzy_name_link_does_not_make_the_spelling_an_alias(monkeypatch
     fuzzy = await promote._reconcile_org_aliases(None, record, Match("boilerplate", 1, 0.9), report)
     exact = await promote._reconcile_org_aliases(None, record, Match("alias", 1), report)
     assert fuzzy.aliases == [] and exact.aliases == ["Acme Seva"]
+
+
+class TestSameName:
+    @pytest.mark.parametrize("a,b", [
+        ("Acme Ltd", "Acme Limited"), ("Acme Ltd", "M/s Acme Pvt. Ltd."), ("Acme Ltd", "Acme Ltd (Mumbai)"),
+        ("Acme Petroleum Corpn. Limited", "Acme Petroleum Corporation Ltd"), ("अक्मे फाउंडेशन", "अक्मे फाउंडेशन"),
+    ])
+    def test_one_name_spelled_two_ways(self, a, b):
+        assert same_name(a, b) and same_name(b, a)
+
+    @pytest.mark.parametrize("a,b", [
+        ("Acme Ltd", "Acme Group"), ("Acme Ltd", "Acme India Ltd"), ("Acme Ltd", "Acme Inc"), ("Acme Ltd", "Acme LLP"),
+        ("Acme Ltd", "Acme Foundation (Acme Ltd)"), ("Acme Ltd (Pune)", "Acme Ltd (Mumbai)"),
+        ("बीटा Foundation", "अक्मे Foundation"), ("Acme Ltd", ""),
+    ])
+    def test_another_entity_is_never_the_same_name(self, a, b):
+        assert not same_name(a, b) and not same_name(b, a)
+
+
+class TestLinkNames:
+    """Many names against many held entities at once, scored as by_name scores one."""
+
+    @pytest.fixture(autouse=True)
+    def even_words(self, monkeypatch):
+        async def weights(_conn):
+            return lambda _w: 1.0
+        monkeypatch.setattr(matcher, "word_weights", weights)
+
+    async def test_a_clear_leader_links_and_a_stranger_does_not(self):
+        held = {1: ["Acme Widgets Ltd"], 2: ["Beta Gears Ltd"]}
+        links = await matcher.link_names(None, held, ["ACME WIDGETS PVT LTD", "GAMMA TOOLS LTD"])
+        assert {n: (m.entity_id, m.score) for n, m in links.items()} == {"ACME WIDGETS PVT LTD": (1, 1.0)}
+
+    async def test_a_word_too_many_entities_share_picks_none(self):
+        held = {i: [f"Widgets {i} Ltd"] for i in range(matcher.CROWDED + 1)}
+        assert await matcher.link_names(None, held, ["WIDGETS"]) == {}
+
+    async def test_a_name_with_non_latin_letters_is_never_linked(self):
+        held = {1: ["Acme अक्मे Ltd"], 2: ["Beta Ltd"]}
+        assert await matcher.link_names(None, held, ["ACME अक्मे LTD"]) == {}

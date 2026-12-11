@@ -36,6 +36,10 @@ LONG_BY_DESIGN = {
 }
 MAX_LINES = 800
 
+# R7: the matcher's word-level pieces; anywhere else calls same_name, name_key, by_name/pick or resolve_*.
+MATCHER = "app/ingest/catalog/matcher.py"
+MATCHER_PIECES = {"name_words", "variants", "non_latin", "core", "core_similarity", "name_score", "word_weights"}
+
 # R2: where an import inside a function is the point, to keep a cold start or a cron job light.
 COLD_START = ("app/api/routes/", "app/core/lifespan.py", "app/db/migrate.py", "app/integrations/", "app/ingest/news/",
               "app/ingest/calls/")
@@ -140,6 +144,24 @@ def _top_level_names(path: Path) -> list[tuple[str, int]]:
         if defines and not node.decorator_list and node.name != "main" and not node.name.startswith("__"):
             names.append((node.name, node.lineno))
     return names
+
+
+def test_r7_names_are_compared_only_in_the_matcher():
+    wrong = sorted(
+        f"{_rel(path)}:{node.lineno} {target}"
+        for path in APP.rglob("*.py") if _rel(path) != MATCHER
+        for node, target in _imports(ast.parse(path.read_text()))
+        if target.rsplit(".", 1) == ["app.ingest.catalog.matcher", target.rsplit(".", 1)[1]]
+        and target.rsplit(".", 1)[1] in MATCHER_PIECES
+    )
+    wrong += sorted(
+        f"{_rel(path)}:{node.lineno} matcher.{node.attr}"
+        for path in APP.rglob("*.py") if _rel(path) != MATCHER
+        for node in ast.walk(ast.parse(path.read_text()))
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+        and node.value.id == "matcher" and node.attr in MATCHER_PIECES
+    )
+    assert not wrong, "compare names through the matcher's entry points (R7):\n" + "\n".join(wrong)
 
 
 def test_r6_every_top_level_name_has_a_caller():
