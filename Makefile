@@ -128,7 +128,7 @@ taxonomy-seed:  ## Load just the taxonomy (make seed already does)
 	$(COMPOSE) run --rm --no-deps backend python -m seed.taxonomy_seed
 
 # Build the Neo4j knowledge graph from Postgres (needs OPENAI_API_KEY in .env).
-graph-seed:  ## Build the Neo4j graph from Postgres (needs OPENAI_API_KEY)
+graph-seed:  ## Write the catalog into Neo4j as typed nodes (needs OPENAI_API_KEY for embeddings)
 	$(COMPOSE) run --rm --no-deps backend python -m seed.graph_seed
 
 match:  ## Save a Funder Match run for every org, or ORG=<slug>
