@@ -6,7 +6,10 @@ from pydantic import BaseModel, Field
 from app.integrations.graph_ontology import DEFAULT_GROUP
 
 GROUP_PATTERN = r"^[a-zA-Z0-9_-]+$"  # graphiti's validate_group_id
-EntityTypeName = Literal["Organization", "Funder", "Location", "Program", "Theme", "Person"]
+EntityTypeName = Literal[
+    "Organization", "Funder", "GovernmentBody", "Program", "Scheme", "Location", "Theme", "PopulationGroup",
+    "Person",
+]
 
 
 class GraphStatusOut(BaseModel):
@@ -53,7 +56,7 @@ class GraphEpisodeOut(BaseModel):
     entities: list[GraphEntityOut]
     facts: list[str]
     dropped_facts: list[str] = Field(description="facts outside the ontology, deleted after extraction")
-    unmapped: list[str] = Field(default=[], description="themes the taxonomy does not name, labelled Unmapped")
+    unmapped: list[str] = Field(default=[], description="themes, schemes or groups the taxonomy does not name, labelled Unmapped")
 
 
 class GraphCatalogIn(BaseModel):

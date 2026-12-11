@@ -10,7 +10,10 @@ from app.core.config import get_settings
 from app.integrations import graphiti
 from app.repositories import graph_search
 
-EntityType = Literal["Organization", "Funder", "Location", "Program", "Theme", "Person"]
+EntityType = Literal[
+    "Organization", "Funder", "GovernmentBody", "Program", "Scheme", "Location", "Theme", "PopulationGroup",
+    "Person",
+]
 CITED = ("org:", "funder:")  # the catalog ids that are also Ask Sangam citation markers
 
 
@@ -25,15 +28,19 @@ def _end(end: dict | None) -> str:
 @tool
 async def search_graph(query: str, types: list[EntityType] | None = None) -> str:
     """Search the knowledge graph for RELATIONSHIPS and connections between
-    organisations, funders, people, places, programmes and themes — e.g. "what
+    organisations, funders, government bodies, people, places, programmes,
+    schemes, themes and population groups — e.g. "what
     links KABIL to Tata Trusts?" or "which intermediaries co-implement with Axis
     Bank Foundation?".
 
-    The graph holds only these entity types: Organization, Funder, Location,
-    Program, Theme (Sangam's taxonomy) and Person; and only these relationships:
-    FUNDS, WORKS_IN, RUNS, FOCUSES_ON, LOCATED_IN, PART_OF, PARTNERS_WITH, LEADS.
+    The graph holds only these entity types: Organization, Funder,
+    GovernmentBody, Program, Scheme, Location, Theme, PopulationGroup and Person
+    (Scheme, Theme and PopulationGroup are Sangam's taxonomy); and only these
+    relationships: FUNDS, PARTNERS_WITH, RUNS, IMPLEMENTS, WORKS_IN (role
+    headquartered or operates), FOCUSES_ON, SERVES, LOCATED_IN, PART_OF, LEADS.
     Pass `types` to keep only facts between those entity types, e.g.
-    ["Funder", "Organization"] for who funds whom.
+    ["Funder", "Organization"] for who funds or partners with whom, or
+    ["Organization", "GovernmentBody"] for government partnerships.
 
     Use this for connection/relationship questions; use db_query for factual
     record lookups. Returns temporal facts with [graph:ID] citation markers,

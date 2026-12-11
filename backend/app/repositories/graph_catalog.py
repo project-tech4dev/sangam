@@ -6,7 +6,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from app.integrations.graph_ontology import entity_type
+from app.integrations.graph_ontology import CLOSED_TYPES, entity_type
 
 NAMESPACE = uuid.UUID("6f1c2a52-8d3e-4b7a-9a1e-5c0d2f7b9e41")
 LINK_SIMILARITY = 0.6  # pg_trgm similarity below this is a different name, not a spelling of the same one
@@ -25,34 +25,53 @@ LOCATION_IDS = """
     SELECT DISTINCT id FROM tree"""
 
 THEME_KINDS = ("domain", "theme", "sub_theme")
-THEME_LABELS = """
+# Each graph type a tag kind becomes; the first list per type is the taxonomy, the second the fallback.
+TAG_TYPES: dict[str, list[list[str]]] = {
+    "Theme": [list(THEME_KINDS), ["sector"]],
+    "Scheme": [["scheme"]],
+    "PopulationGroup": [["population"]],
+}
+TAG_TYPE = {"sector": "Theme", "darpan_sector": "Theme", "scheme": "Scheme", "population": "PopulationGroup",
+            **{kind: "Theme" for kind in THEME_KINDS}}
+CATALOG_KINDS = [*THEME_KINDS, "scheme", "population"]
+VOCABULARY = """
     SELECT label FROM tags WHERE status = 'active' AND kind = ANY(%s) ORDER BY sort_order NULLS LAST, label"""
 
-# The tables a typed entity may name, in the order tried, as (citation prefix, table).
-LINK_TABLES: dict[str, list[tuple[str, str]]] = {
-    "Organization": [("org", "orgs"), ("funder", "funders")],
-    "Funder": [("funder", "funders"), ("org", "orgs")],
-    "Location": [("location", "locations")],
-    "Program": [("program", "programs")],
-    "Theme": [("tag", "tags")],
+
+def _tag_where(graph_type: str) -> str:
+    kinds = ", ".join(f"'{k}'" for k, t in TAG_TYPE.items() if t == graph_type)
+    return f"status = 'active' AND kind IN ({kinds})"
+
+
+# The rows a typed entity may name, in the order tried, as (citation prefix, table, extra filter).
+LINK_TABLES: dict[str, list[tuple[str, str, str]]] = {
+    "Organization": [("org", "orgs", ""), ("funder", "funders", "")],
+    "Funder": [("funder", "funders", ""), ("org", "orgs", "")],
+    "GovernmentBody": [("funder", "funders", ""), ("org", "orgs", "")],
+    "Location": [("location", "locations", "")],
+    "Program": [("program", "programs", "")],
+    **{t: [("tag", "tags", _tag_where(t))] for t in CLOSED_TYPES},
 }
 NAME_COLUMN = {"orgs": "name", "funders": "name", "locations": "name", "programs": "name", "tags": "label"}
-LINK_WHERE = {"tags": "status = 'active' AND kind IN ('domain', 'theme', 'sub_theme', 'sector', 'darpan_sector')"}
 HAS_ALIASES = {"orgs", "funders", "locations"}
+TAG_EDGE = {"Theme": ("FOCUSES_ON", "works on"), "Scheme": ("IMPLEMENTS", "implements"),
+            "PopulationGroup": ("SERVES", "serves")}
 
 
 async def _rows(conn: Any, sql: str, params: Any = None) -> list[dict]:
     return await (await conn.execute(sql, params)).fetchall()
 
 
-async def theme_labels(pool) -> list[str]:
-    """The theme taxonomy if it is seeded, else Darpan's sectors, which every database has."""
+async def vocabulary(pool) -> dict[str, list[str]]:
+    """The labels each closed type may take: the taxonomy if it is seeded, else Darpan's sectors for themes."""
+    found: dict[str, list[str]] = {}
     async with pool.connection() as conn:
-        for kinds in (list(THEME_KINDS), ["sector"]):
-            labels = [r["label"] for r in await _rows(conn, THEME_LABELS, (kinds,))]
-            if labels:
-                return labels
-    return []
+        for graph_type, choices in TAG_TYPES.items():
+            for kinds in choices:
+                found[graph_type] = [r["label"] for r in await _rows(conn, VOCABULARY, (kinds,))]
+                if found[graph_type]:
+                    break
+    return found
 
 
 async def read_catalog(pool) -> dict[str, list[dict]]:
@@ -70,7 +89,7 @@ async def read_catalog(pool) -> dict[str, list[dict]]:
                 WHERE t.id IN (SELECT tag_id FROM org_tags UNION SELECT tag_id FROM funder_tags
                                UNION SELECT tag_id FROM program_tags)
                    OR (t.status = 'active' AND t.kind = ANY(%s))
-                ORDER BY t.id""", (list(THEME_KINDS),)),
+                ORDER BY t.id""", (CATALOG_KINDS,)),
             "org_locations": await _rows(conn, "SELECT org_id, location_id, role FROM org_locations"),
             "funder_locations": await _rows(conn, "SELECT funder_id, location_id, role FROM funder_locations"),
             "org_tags": await _rows(conn, "SELECT org_id, tag_id FROM org_tags"),
@@ -104,7 +123,8 @@ def build_catalog(rows: dict[str, list[dict]]) -> tuple[list[dict], list[dict]]:
     for p in rows["programs"]:
         node(f"program:{p['id']}", p["name"], "Program", status=p["status"])
     for t in rows["tags"]:
-        node(f"tag:{t['id']}", t["label"], "Theme", level=t.get("kind"))
+        if graph_type := TAG_TYPE.get(t.get("kind") or "sector"):
+            node(f"tag:{t['id']}", t["label"], graph_type, level=t.get("kind"))
 
     edges: list[dict] = []
 
@@ -130,15 +150,18 @@ def build_catalog(rows: dict[str, list[dict]]) -> tuple[list[dict], list[dict]]:
     for r in rows["funder_locations"]:
         f, loc = f"funder:{r['funder_id']}", f"location:{r['location_id']}"
         edge("WORKS_IN", f, loc, f"{named(f)} funds work in {named(loc)}", role=r["role"])
+    def tagged(source: str, tag_id: int) -> None:
+        target = f"tag:{tag_id}"
+        if target in nodes:
+            name, verb = TAG_EDGE[nodes[target]["label"]]
+            edge(name, source, target, f"{named(source)} {verb} {named(target)}")
+
     for r in rows["org_tags"]:
-        o, t = f"org:{r['org_id']}", f"tag:{r['tag_id']}"
-        edge("FOCUSES_ON", o, t, f"{named(o)} works on {named(t)}")
+        tagged(f"org:{r['org_id']}", r["tag_id"])
     for r in rows["funder_tags"]:
-        f, t = f"funder:{r['funder_id']}", f"tag:{r['tag_id']}"
-        edge("FOCUSES_ON", f, t, f"{named(f)} funds {named(t)}")
+        tagged(f"funder:{r['funder_id']}", r["tag_id"])
     for r in rows["program_tags"]:
-        p, t = f"program:{r['program_id']}", f"tag:{r['tag_id']}"
-        edge("FOCUSES_ON", p, t, f"{named(p)} works on {named(t)}")
+        tagged(f"program:{r['program_id']}", r["tag_id"])
     for p in rows["programs"]:
         owner = f"org:{p['org_id']}" if p["org_id"] else f"funder:{p['funder_id']}"
         edge("RUNS", owner, f"program:{p['id']}", f"{named(owner)} runs {p['name']}")
@@ -223,9 +246,9 @@ async def sync_catalog(client, pool, *, group_id: str) -> dict:
 
 async def find_sangam_id(conn: Any, label: str, name: str) -> str | None:
     """The catalog row a typed entity names: an exact name or alias first, then the closest trigram match."""
-    for prefix, table in LINK_TABLES.get(label, []):
+    for prefix, table, extra in LINK_TABLES.get(label, []):
         column = NAME_COLUMN[table]
-        where = f"({LINK_WHERE[table]}) AND " if table in LINK_WHERE else ""
+        where = f"({extra}) AND " if extra else ""
         alias = " OR lower(%(name)s) = ANY(SELECT lower(a) FROM unnest(aliases) a)" if table in HAS_ALIASES else ""
         hit = await _rows(conn, f"SELECT id FROM {table} WHERE {where}(lower({column}) = lower(%(name)s){alias}) LIMIT 1",
                           {"name": name})
@@ -258,11 +281,11 @@ async def link_nodes(client, pool, nodes: list) -> dict[str, str]:
     return linked
 
 
-def plan_themes(group_id: str, nodes: list, linked: dict[str, str], catalog: set[str]) -> tuple[dict, list]:
-    """Which extracted themes fold into their taxonomy node (dup uuid → catalog uuid), and which match none."""
+def plan_closed(group_id: str, nodes: list, linked: dict[str, str], catalog: set[str]) -> tuple[dict, list]:
+    """Which taxonomy-typed entities fold into their catalog node (dup uuid → catalog uuid), and which match none."""
     merges, unmapped = {}, []
     for node in nodes:
-        if entity_type(node.labels) != "Theme":
+        if entity_type(node.labels) not in CLOSED_TYPES:
             continue
         sangam_id = linked.get(node.uuid)
         if not sangam_id:
@@ -292,16 +315,16 @@ MERGE_NODE = """
     DETACH DELETE dup"""
 
 
-async def reconcile_themes(client, *, group_id: str, nodes: list, linked: dict[str, str]) -> list[str]:
-    """Fold extracted themes into the taxonomy's own nodes; label the rest Unmapped. Returns the unmapped names."""
+async def reconcile_closed(client, *, group_id: str, nodes: list, linked: dict[str, str]) -> list[str]:
+    """Fold themes, schemes and population groups into the taxonomy's own nodes; label the rest Unmapped."""
     targets = [node_uuid(group_id, s) for s in set(linked.values()) if s.startswith("tag:")]
     records, _, _ = await client.driver.execute_query(
         "MATCH (n:Entity {group_id: $group_id}) WHERE n.uuid IN $uuids AND n.from_catalog RETURN n.uuid AS uuid",
         group_id=group_id, uuids=targets)
-    merges, unmapped = plan_themes(group_id, nodes, linked, {r["uuid"] for r in records})
+    merges, unmapped = plan_closed(group_id, nodes, linked, {r["uuid"] for r in records})
     for dup, keep in merges.items():
         await client.driver.execute_query(MERGE_NODE, dup=dup, keep=keep)
     if unmapped:
         await client.driver.execute_query("MATCH (n:Entity) WHERE n.uuid IN $uuids SET n:Unmapped",
                                           uuids=[n.uuid for n in unmapped])
-    return [n.name for n in unmapped]
+    return [f"{n.name} ({entity_type(n.labels)})" for n in unmapped]
