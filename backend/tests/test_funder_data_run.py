@@ -112,6 +112,21 @@ async def test_themes_saves_a_fit_notes_a_misfit_and_leaves_an_unanswered_line(m
     assert [p[:2] for p in pool.sent(themes.TAG)] == [(7, 2), (7, 4)]
 
 
+@pytest.mark.parametrize("open_", [True, False])
+async def test_a_save_s_theming_joins_its_promotion_unless_that_is_undone(model, promotions, monkeypatch, open_):
+    joined = []
+
+    async def resume(_conn, promotion_id):
+        joined.append(promotion_id)
+        return open_
+    monkeypatch.setattr(themes.undo, "resume", resume)
+    pool = Pool({themes.TAXONOMY: TAXONOMY, themes.LINES: lines(10)})
+    model([themes.Line(id=10, code="eye-care")])
+    await themes.run(pool, funder=7, apply=True, today="d", join=88)
+    assert joined == [88]
+    assert promotions == ["csr-funder-data themes"] * (1 if open_ else 2)  # the tags' own, and the lines' when undone
+
+
 async def test_a_theme_from_another_domain_stays_open_and_each_save_is_a_promotion(model, promotions):
     pool = Pool({themes.TAXONOMY: TAXONOMY + [
         {"id": 5, "kind": "domain", "code": "education", "label": "Education", "parent": None, "domain": "education"},

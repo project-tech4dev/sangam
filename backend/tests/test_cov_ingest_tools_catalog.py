@@ -324,10 +324,12 @@ class TestSavedState:
         await catalog_save._record_save(pool.conn, row, {"entity": {"kind": "funder", "id": UNWRITTEN}})
         assert not pool.conn.sql("UPDATE funder_pool")
 
-    @pytest.mark.parametrize(("link", "synced"),
-                             [(RuntimeError("bad sheet"), False), (None, False), ({"figure rows": 2}, True)])
+    @pytest.mark.parametrize(("link", "synced", "linked"),
+                             [(RuntimeError("bad sheet"), False, False), (None, False, False),
+                              ({"figure rows": 2, "spend lines": 0}, True, False),
+                              ({"figure rows": 2, "spend lines": 3}, True, True)])
     async def test_a_funder_save_links_its_mca_filings_and_a_failed_link_never_fails_it(
-            self, monkeypatch, pool, link, synced):
+            self, monkeypatch, pool, link, synced, linked):
         monkeypatch.setattr(catalog_tools.coverage, "saved_record", lambda prior, report, after: None)
         monkeypatch.setattr(catalog_save, "_rows_now", _no_rows)
         synced_ids = []
@@ -344,7 +346,7 @@ class TestSavedState:
         report = {"entity": {"kind": "funder", "id": 9}}
         await catalog_save._record_save(pool.conn, {"id": 31, "slug": "acme"}, report)
         assert synced_ids == ([9] if synced else [])
-        assert report["mca_linked"] is synced
+        assert report["mca_linked"] is linked
 
 
 async def _no_rows(conn, kind, entity_id):
@@ -493,8 +495,8 @@ class TestSaveToCatalog:
         async def publish_states(p, slug, states):
             state.published.append((slug, states))
 
-        async def theme_filed(p, funder_id):
-            state.themed.append((funder_id, len(state.published)))
+        async def theme_filed(p, funder_id, promotion_id):
+            state.themed.append((funder_id, promotion_id, len(state.published)))
         monkeypatch.setattr(catalog_save.undo, "start", start)
         monkeypatch.setattr(catalog_save.undo, "finish", finish)
         patch_catalog(monkeypatch, "promote", promote)
@@ -528,26 +530,41 @@ class TestSaveToCatalog:
         rows(monkeypatch, {"slug": "acme", "entity_kind": "funder", "id": 31})
         saving.linked = linked
         await catalog_save.save_to_catalog("acme", STAFF)
-        assert saving.themed == ([(9, 1)] if linked else [])
+        await asyncio.gather(*catalog_save._PENDING)
+        assert saving.themed == ([(9, 88, 1)] if linked else [])
+
+    async def test_the_save_returns_before_the_theming_ends(self, monkeypatch, pool, saving):
+        rows(monkeypatch, {"slug": "acme", "entity_kind": "funder", "id": 31})
+        saving.linked, release = True, asyncio.Event()
+
+        async def slow(p, funder_id, promotion_id):
+            await release.wait()
+            saving.themed.append(funder_id)
+        monkeypatch.setattr(catalog_save, "_theme_filed", slow)
+        await catalog_save.save_to_catalog("acme", STAFF)
+        assert saving.themed == [] and len(catalog_save._PENDING) == 1
+        release.set()
+        await asyncio.gather(*catalog_save._PENDING)
+        assert saving.themed == [9]
 
     async def test_theming_the_filed_lines_runs_for_that_funder(self, monkeypatch, pool):
         seen = []
 
-        async def run(p, *, funder, apply, today):
-            seen.append((funder, apply))
+        async def run(p, *, funder, apply, today, join):
+            seen.append((funder, apply, join))
         monkeypatch.setattr(catalog_save.themes, "run", run)
-        await catalog_save._theme_filed(pool, 9)
-        assert seen == [(9, True)]
+        await catalog_save._theme_filed(pool, 9, 88)
+        assert seen == [(9, True, 88)]
 
     @pytest.mark.parametrize("hang", [False, True])
     async def test_a_failed_or_slow_theming_never_fails_the_save(self, monkeypatch, pool, hang):
-        async def run(p, *, funder, apply, today):
+        async def run(p, *, funder, apply, today, join):
             if hang:
                 await asyncio.sleep(10)
             raise RuntimeError("model down")
         monkeypatch.setattr(catalog_save.themes, "run", run)
         monkeypatch.setattr(catalog_save, "THEME_SECONDS", 0.01)
-        await catalog_save._theme_filed(pool, 9)
+        await catalog_save._theme_filed(pool, 9, 88)
 
     async def test_a_race_is_retried_once(self, monkeypatch, pool, saving):
         rows(monkeypatch, {"slug": "acme", "entity_kind": "funder"})

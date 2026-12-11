@@ -147,7 +147,7 @@ async def _ask(model: Any, tax: Taxonomy, chunk: list[dict[str, Any]], gate: asy
 
 
 async def _save(pool: Any, tax: Taxonomy, chunk: list[dict[str, Any]], answers: dict[int, Line], note: str,
-                stats: collections.Counter, pops: collections.Counter, apply: bool) -> None:
+                stats: collections.Counter, pops: collections.Counter, apply: bool, join: int | None = None) -> None:
     themed, found = [], collections.Counter()
     for line in chunk:
         if line["id"] not in answers:
@@ -168,10 +168,13 @@ async def _save(pool: Any, tax: Taxonomy, chunk: list[dict[str, Any]], answers: 
     if not apply or not themed:
         return
     async with pool.connection() as conn, conn.transaction():
-        promotion = await undo.start(conn, None, "csr-funder-data themes", None)  # logged, so it can be undone
+        # Logged, so it can be undone: under the save's own promotion when `join` names one, which undo reverses first.
+        promotion = None if join and await undo.resume(conn, join) else await undo.start(
+            conn, None, "csr-funder-data themes", None)
         for sql, params in themed:
             await conn.execute(sql, params)
-        await undo.finish(conn, promotion)
+        if promotion:
+            await undo.finish(conn, promotion)
     pops.update(found)  # counted once its lines are saved
 
 
@@ -207,7 +210,7 @@ async def retag(pool: Any, funders: list[int], pops: collections.Counter) -> dic
     return {"tags held": len(keep), "tags dropped": len(drop)}
 
 
-async def run(pool: Any, *, funder: int | None, apply: bool, today: str) -> dict[str, Any]:
+async def run(pool: Any, *, funder: int | None, apply: bool, today: str, join: int | None = None) -> dict[str, Any]:
     async with pool.connection() as conn:
         tax = Taxonomy(await (await conn.execute(TAXONOMY)).fetchall())
         lines = await (await conn.execute(LINES, {"funder": funder, "no_fit": f"%{NO_FIT}%"})).fetchall()
@@ -221,7 +224,7 @@ async def run(pool: Any, *, funder: int | None, apply: bool, today: str) -> dict
     async def one(i: int) -> None:
         chunk = lines[i:i + CHUNK]
         try:
-            await _save(pool, tax, chunk, await _ask(model, tax, chunk, gate), note, stats, pops, apply)
+            await _save(pool, tax, chunk, await _ask(model, tax, chunk, gate), note, stats, pops, apply, join)
         except Exception as exc:  # noqa: BLE001 - its lines stay unthemed and are asked again next run
             stats["chunk failed"] += 1
             log.warning("saving lines %d-%d failed: %s", i, i + len(chunk), type(exc).__name__)

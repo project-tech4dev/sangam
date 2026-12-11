@@ -11,6 +11,7 @@ from app.ingest.catalog import undo
 from app.ingest.tools import catalog_tools
 from app.repositories import ingest as repo
 from tests.cov_ingest_fakes import patch_catalog
+from tests.test_cov_promote import funder, tag
 from tests.test_import_roles import running_as
 from tests.test_storage import _PoolOf
 
@@ -177,3 +178,28 @@ async def test_a_save_from_the_screen_is_logged_and_undone(db, monkeypatch):
     assert row["promoted_by"] == staff.user_id and await _funders(db) == 1
     await undo.undo(db, promotion, staff.user_id)
     assert await _funders(db) == 0
+
+
+async def _line(db, funder_id: int, source: str) -> dict:
+    return await (await db.execute(
+        "INSERT INTO funder_activity (funder_id, kind, fiscal_year, project_name, source_key) "
+        "VALUES (%s, 'spend', 'FY2023-24', 'Zz undo project', %s) RETURNING id, source_key", (funder_id, source))).fetchone()
+
+
+async def test_a_line_a_save_replaced_comes_back_with_its_id_and_a_later_theme_is_undone_first(db):
+    staff = await _staff(db)
+    funder_id = await funder(db, f"Zz Replaced Ltd {tag()}")
+    old = await _line(db, funder_id, "research")
+    promotion = await undo.start(db, None, "zz-replaced", staff.user_id)
+    await db.execute("DELETE FROM funder_activity WHERE id = %s", (old["id"],))
+    new = await _line(db, funder_id, "mca_csr")
+    assert await undo.finish(db, promotion)
+    # The theme arrives after the save committed, under the same promotion.
+    assert await undo.resume(db, promotion)
+    await db.execute("UPDATE funder_activity SET classification_note = 'themed' WHERE id = %s", (new["id"],))
+    done = await undo.undo(db, promotion, staff.user_id)
+    assert done["removed"] == 1 and done["restored"] == 2
+    rows = await (await db.execute(
+        "SELECT id, source_key FROM funder_activity WHERE funder_id = %s", (funder_id,))).fetchall()
+    assert rows == [{"id": old["id"], "source_key": "research"}]
+    assert not await undo.resume(db, promotion)  # an undone save takes no more writes

@@ -230,7 +230,7 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   `partner_csr1` before the name; `link_partner_lines` matches either when an org is promoted. CSR-1s compare as
   letters and digits only (`csr1_key`). A line and an org that carry differing CSR-1s never link by name: they are
   two organisations of one name (#556).
-- **Undo replays `catalog_writes` newest-first**, and refuses when a row has changed since.
+- **Undo replays `catalog_writes` newest-first**, and refuses when a row has changed since. A `funder_activity` delete is logged too (0080), so the line an MCA filing replaces comes back; a save's theming runs after it commits, under the same promotion, so it is undone first.
 - **Tools run on the owner pool**, so each checks `chat_scope` itself; private findings are stripped for non-staff.
 - **Scout is for staff and stewards only.** `require_scout` refuses everyone else (403) on the `/ingest` agent route
   and every `/api/ingest` route, before a thread is claimed; the sidebar link and `/import` are hidden from them too.

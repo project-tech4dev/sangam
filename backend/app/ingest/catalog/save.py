@@ -176,7 +176,7 @@ async def _record_save(conn: Any, row: dict[str, Any], report: dict[str, Any]) -
                 filed = await mca.link(conn, entity["id"])
         except Exception:
             logger.exception("funder %s: MCA filings not linked", entity["id"])
-        report["mca_linked"] = bool(filed)
+        report["mca_linked"] = bool(filed and filed.get("spend lines"))
         if linked or filed:
             await sectors.sync(conn, entity["id"])
     after = await _rows_now(conn, entity["kind"], entity["id"]) if entity else None
@@ -342,16 +342,24 @@ async def save_to_catalog(
                     await snapshots.moved(moves)
         reports.append(report)
         await _publish_states(pool, row["slug"], report.get("facts") or {})
-        if report.get("mca_linked"):
-            await _theme_filed(pool, report["entity"]["id"])
+        if report.get("mca_linked"):  # the save is already committed: the person does not wait for the model
+            task = asyncio.create_task(_theme_filed(pool, report["entity"]["id"], report["promotion_id"]))
+            _PENDING.add(task)
+            task.add_done_callback(_PENDING.discard)
     return reports
 
 
-async def _theme_filed(pool: Any, funder_id: int) -> None:
-    """Theme the funder's new MCA lines once the save is committed; a failure leaves them to csr-funder-data."""
+# Held until done, since the loop keeps only a weak reference to a task.
+_PENDING: set[asyncio.Task] = set()
+
+
+async def _theme_filed(pool: Any, funder_id: int, promotion_id: int | None = None) -> None:
+    """Theme the funder's unthemed lines after the save commits, logged under its promotion so undo still works;
+    a failure leaves them to csr-funder-data."""
     today = datetime.datetime.now(datetime.UTC).date().isoformat()
     try:
-        await asyncio.wait_for(themes.run(pool, funder=funder_id, apply=True, today=today), THEME_SECONDS)
+        await asyncio.wait_for(
+            themes.run(pool, funder=funder_id, apply=True, today=today, join=promotion_id), THEME_SECONDS)
     except Exception:
         logger.exception("funder %s: MCA lines not themed", funder_id)
 
