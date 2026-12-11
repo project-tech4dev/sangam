@@ -388,7 +388,7 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
 - **A saved run is written by the people responsible for the org** — staff, or the org's admins and stewards — and no
   role may update or delete one.
 - **Anyone signed in may run `compare_fit` in chat.** Staff and the org's admins and stewards read as the owner; anyone
-  else reads as the caller under RLS, so their score can leave out a hidden funder or an internal partnership line, and the org's credential and audit checks and its relationship are left unjudged (its private papers and lines are invisible to them).
+  else reads as the caller under RLS, so their score can leave out a hidden funder or an internal partnership line, and the org's relationship is left unjudged (internal partner lines are staff-only). Someone outside the org also gets its credential and audit checks left unjudged, since its private papers are invisible to them.
 
 ### RFP Watch
 

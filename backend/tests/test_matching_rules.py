@@ -361,8 +361,9 @@ class TestChecks:
 
 
 class TestFunderSide:
-    def test_relationship_is_not_asked_of_a_restricted_org(self):
-        f = relationship(org(restricted=True), funder())
+    @pytest.mark.parametrize("flag", ["restricted", "lines_hidden"])
+    def test_relationship_is_not_asked_when_partner_lines_may_be_hidden(self, flag):
+        f = relationship(org(**{flag: True}), funder())
         assert f.criterion.points is None and "private" in f.criterion.note
 
     def test_relationship_is_per_funder(self):

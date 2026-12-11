@@ -216,8 +216,8 @@ async def test_only_a_caller_outside_the_org_reads_it_as_restricted(db):
     for who, caller in (("outsider", outsider), ("member", member)):
         async with db.transaction(force_rollback=True):
             found, _, _ = await matching.load(_PoolOf(db), oid, [], caller=caller)
-        flags[who] = found.restricted
-    assert flags == {"outsider": True, "member": False}
+        flags[who] = (found.restricted, found.lines_hidden)
+    assert flags == {"outsider": (True, True), "member": (False, True)}
 
 
 async def test_a_described_org_refuses_ids_that_do_not_exist_or_are_the_wrong_kind(db):
