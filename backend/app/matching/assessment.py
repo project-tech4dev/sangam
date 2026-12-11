@@ -1,4 +1,4 @@
-"""One organisation against one funder under match-v3. rules.py judges each criterion; rubric.py counts."""
+"""One organisation against one funder under match-v4. rules.py judges each criterion; rubric.py counts."""
 
 from __future__ import annotations
 

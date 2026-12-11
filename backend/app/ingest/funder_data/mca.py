@@ -20,7 +20,9 @@ FIELDS = (("average_net_profit", "average_net_profit"), ("prescribed_csr", "pres
           ("spent_on_projects", "csr_spent"), ("local_area_spent", "local_area_spent"))
 UNIT = (10, 100, 1e5)
 ARM = re.compile(r"\b(FOUNDATION|FOUNDATIONS|TRUST|SOCIETY|CHARITABLE)\b")
-NO_STATE = {"pan india", "pan india (other centralized funds)", "nec/ not mentioned"}
+PAN_INDIA = {"pan india", "pan india (other centralized funds)"}
+NO_STATE = PAN_INDIA | {"nec/ not mentioned"}
+INDIA = "SELECT id FROM locations WHERE kind = 'country' AND name = 'India'"
 NO_DISTRICT = {"nec/ not mentioned", "district not classified elsewhere"}
 
 FIGURES = """
@@ -267,11 +269,16 @@ def mode(s: str | None) -> str | None:
 
 
 async def place(conn: Any, state: str | None, district: str | None, cache: dict) -> tuple[int | None, int | None]:
-    """The state, and the district when it resolves cleanly; never creates a district."""
+    """The state, and the district when it resolves cleanly; a line filed as PAN India gets India as its place."""
     key = ((state or "").strip().lower(), (district or "").strip().lower())
     if key not in cache:
         state_id = district_id = None
-        if key[0] and key[0] not in NO_STATE:
+        if key[0] in PAN_INDIA:
+            if "india" not in cache:
+                row = await (await conn.execute(INDIA)).fetchone()
+                cache["india"] = row["id"] if row else None
+            district_id = cache["india"]
+        elif key[0] and key[0] not in NO_STATE:
             state_id, _ = await resolve_location(conn, state)
             if state_id and key[1] and key[1] not in NO_DISTRICT:
                 found, note = await resolve_location(conn, state, district)

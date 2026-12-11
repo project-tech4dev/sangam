@@ -7,7 +7,7 @@ description: Use when a compare_fit reply for one organisation needs writing up 
 
 The reader wants to know who to approach first and why. Every score, tier,
 point and status in compare_fit's reply is Sangam's arithmetic under the
-match-v3 rubric over the cited rows, with no source of its own: say so once,
+match-v4 rubric over the cited rows, with no source of its own: say so once,
 at the top.
 
 ## Order
@@ -19,7 +19,7 @@ at the top.
    strong and medium fits come as one-line entries: write those as one line too.
 3. **Weak fits** (tier weak): one line each, the score and its first `!` card
    line, as the reply's one-line entries give them.
-4. **Not scored:** "nothing in common recorded" as a count, naming them when
+4. **Not scored:** "nothing in common earns points" as a count, naming them when
    short; then the funders with nothing recorded, said as unknown, never as a
    poor fit.
 5. **Not judged:** the criteria on the `unknown across` line that were unknown
@@ -45,8 +45,9 @@ Keep an entry to five lines.
   Never compute, adjust or round one, and never move a funder between tiers.
 - An `unknown` criterion is "not recorded" and was left out of the score.
   Never "ineligible", "not met" or "poor fit".
-- A `fail` on theme or geography reads "no shared theme recorded" or "no shared
-  place recorded". A relationship `fail` means none is recorded, never that
+- A `fail` on theme reads "no shared theme recorded". A `fail` on geography reads
+  "no shared place recorded", or, when the note names a shared place, that it holds
+  too little of the funder's recorded spend to earn points. A relationship `fail` means none is recorded, never that
   the funder refused.
 - A claimed credential counts and says who claims it, as in the note.
 - A funder's own bar listed under `not_judged` is a criterion a person has to

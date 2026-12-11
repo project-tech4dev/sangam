@@ -1,4 +1,4 @@
-"""One pair under match-v3: the criteria from rules.py, then the card, summary and actions from templates."""
+"""One pair under match-v4: the criteria from rules.py, then the card, summary and actions from templates."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ TIER_WORDS = {"strong": "A strong fit", "medium": "A medium fit", "weak": "A wea
 
 def _card(findings: list[Finding], scored: bool) -> list[Reason]:
     if not scored:
-        return [Reason(kind="gap", criterion="overlap", text="No shared place or theme recorded")]
+        return [Reason(kind="gap", criterion="overlap", text="No shared place or theme earns points")]
     judged = [f for f in findings if f.criterion.points is not None]
     # Any shared place or theme is a reason to look, even when it earns only part of its points.
     fit = [f for f in judged if f.criterion.status == "met" or (f.criterion.code in rubric.OVERLAP and f.criterion.points)]
@@ -28,7 +28,7 @@ def _card(findings: list[Finding], scored: bool) -> list[Reason]:
 
 def _summary(m: Match, org: OrgProfile) -> str:
     if m.score is None:
-        return (f"Not scored. No place or theme in common is recorded between {org.name} and {m.funder_name}, "
+        return (f"Not scored. No place or theme {org.name} shares with {m.funder_name} earns points, "
                 "so there was nothing to judge.")
     s = m.score
     out = [f"{TIER_WORDS[m.tier]} at {s['of_100']}/100 ({s['earned']} of {s['judged_max']} judged points)."]
