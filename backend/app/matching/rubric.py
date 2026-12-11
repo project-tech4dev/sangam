@@ -66,8 +66,14 @@ def maximum(code: str) -> int:
 
 
 def pct(share: float) -> str:
-    """A share in whole percent; a sliver reads "under 1%", never "0%"."""
-    return "under 1%" if 0 < share < 0.005 else f"{share:.0%}"
+    """A share in whole percent; one above 0 that rounds to "0%" reads "under 1%"."""
+    words = f"{share:.0%}"
+    return "under 1%" if share > 0 and words == "0%" else words
+
+
+def cut_pct(cut: float) -> str:
+    """A cut-off at its own precision: 0.025 reads "2.5%"."""
+    return f"{cut * 100:g}%"
 
 
 def focus(share: float | None, sub_themes: int) -> tuple[float, str]:

@@ -51,6 +51,16 @@ def test_focus():
     assert rubric.focus(None, 9)[1] == "tagged with 9 sub-themes"
 
 
+@pytest.mark.parametrize(("share", "words"), [(0.0, "0%"), (0.003, "under 1%"), (0.005, "under 1%"), (0.346, "35%")])
+def test_pct(share, words):
+    assert rubric.pct(share) == words
+
+
+@pytest.mark.parametrize(("cut", "words"), [(0.02, "2%"), (0.05, "5%"), (0.025, "2.5%"), (0.004, "0.4%")])
+def test_cut_pct(cut, words):
+    assert rubric.cut_pct(cut) == words
+
+
 def test_fiscal_years_and_capacity_window():
     assert rubric.fy_start("FY2023-24") == 2023 and rubric.fy_start(None) is None
     assert list(rubric.capacity_window(date(2026, 10, 10))) == [2023, 2024, 2025]

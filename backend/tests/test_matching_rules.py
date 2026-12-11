@@ -175,21 +175,33 @@ class TestGeography:
     def test_a_shared_district_counts_by_its_share_of_spend(self, pct, pts):
         f = geography(org(), spent((pct, 3, 2), (100 - pct, 9, 8)), V4)
         assert f.criterion.points == pts
-        assert f.criterion.note.startswith(f"shared district: Udalguri; {pct}% of its recorded spend")
+        shown = f"{pct}%" if pts else "under 2%"
+        assert f.criterion.note.startswith(f"shared district: Udalguri; {shown} of its recorded spend")
 
     def test_a_token_district_stays_visible_at_zero(self):
         f = geography(org(), spent((1, 3, 2), (99, 9, 8)), V4)
         assert points(f) == (0, "fail")
         assert f.line == "Both work in Udalguri; under 2% of its recorded spend"
 
-    def test_a_sliver_of_spend_never_reads_zero_percent(self):
-        f = geography(org(), spent((3, 3, 2), (997, 9, 8)), V4)
-        assert f.criterion.note.startswith("shared district: Udalguri; under 1% of its recorded spend")
+    @pytest.mark.parametrize("share", [3, 5, 18])  # per mille: 0.3%, exactly 0.5%, 1.8% that rounds to 2%
+    def test_a_share_under_the_cut_off_never_reads_at_or_over_it(self, share):
+        f = geography(org(), spent((share, 3, 2), (1000 - share, 9, 8)), V4)
+        assert f.criterion.note.startswith("shared district: Udalguri; under 2% of its recorded spend")
 
-    def test_the_under_line_follows_the_rubric(self, monkeypatch):
-        monkeypatch.setattr(rubric, "GEO_DISTRICT_SHARE", ((0.25, 30), (0.10, 18), (0.03, 9)))
+    def test_a_state_just_under_its_cut_off_reads_under_it(self):
+        f = geography(org(location_ids={3, 5, 7}), spent((47, 4, 2), (953, 9, 8)), V4)
+        assert f.criterion.note.startswith("shared state: Assam; under 5% of its recorded spend")
+
+    def test_a_state_over_its_cut_off_shows_its_share_even_at_zero_points(self, monkeypatch):
+        monkeypatch.setattr(rubric, "GEO_STATE_SHARE", ((0.50, 1.0), (0.20, 0.6), (0.05, 0.01)))
+        f = geography(org(location_ids={3, 5, 7}), spent((6, 4, 2), (94, 9, 8)), V4)
+        assert f.criterion.note.startswith("shared state: Assam; 6% of its recorded spend")
+
+    @pytest.mark.parametrize(("cut", "words"), [(0.03, "under 3%"), (0.025, "under 2.5%")])
+    def test_the_under_line_follows_the_rubric(self, monkeypatch, cut, words):
+        monkeypatch.setattr(rubric, "GEO_DISTRICT_SHARE", ((0.25, 30), (0.10, 18), (cut, 9)))
         f = geography(org(), spent((2, 3, 2), (98, 9, 8)), V4)
-        assert f.line == "Both work in Udalguri; under 3% of its recorded spend"
+        assert f.line == f"Both work in Udalguri; {words} of its recorded spend"
 
     @pytest.mark.parametrize(("pct", "pts"), [(60, 24), (30, 14), (3, 0)])
     def test_a_shared_state_counts_by_its_share_of_spend(self, pct, pts):

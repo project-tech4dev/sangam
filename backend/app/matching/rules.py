@@ -302,16 +302,18 @@ def _by_spend(org: OrgProfile, funder: FunderProfile, places: Places) -> list[tu
     if shared := places.districts(org.location_ids) & set(district):
         share = float(sum(district[d] for d in shared) / total)
         pts, where = rubric.district_share_points(share), _names(places, shared)
-        floor = rubric.pct(rubric.GEO_DISTRICT_SHARE[-1][0])
-        line = f"Both work in {where}" if pts else f"Both work in {where}; under {floor} of its recorded spend"
-        found.append((pts, f"shared district: {where}; {rubric.pct(share)} of its recorded spend", line))
+        cut = rubric.GEO_DISTRICT_SHARE[-1][0]
+        shown = rubric.pct(share) if share >= cut else f"under {rubric.cut_pct(cut)}"
+        line = f"Both work in {where}" if share >= cut else f"Both work in {where}; {shown} of its recorded spend"
+        found.append((pts, f"shared district: {where}; {shown} of its recorded spend", line))
     org_states = places.states(org.location_ids)
     if shared := org_states & set(state):
         share = float(sum(state[s] for s in shared) / total)
         pts, where = rubric.state_share_points(share, len(org_states)), _names(places, shared)
-        floor = rubric.pct(rubric.GEO_STATE_SHARE[-1][0])
-        line = f"{where} is one of its states" + ("" if pts else f"; under {floor} of its recorded spend")
-        found.append((pts, f"shared state: {where}; {rubric.pct(share)} of its recorded spend", line))
+        cut = rubric.GEO_STATE_SHARE[-1][0]
+        shown = rubric.pct(share) if share >= cut else f"under {rubric.cut_pct(cut)}"
+        line = f"{where} is one of its states" + ("" if share >= cut else f"; {shown} of its recorded spend")
+        found.append((pts, f"shared state: {where}; {shown} of its recorded spend", line))
     if org.location_ids and india and (share := float(india / total)) >= rubric.PAN_INDIA_SHARE:
         found.append((rubric.GEOGRAPHY["india"], f"gives across India: {rubric.pct(share)} of its recorded spend",
                       f"Gives across India: {rubric.pct(share)} of its recorded spend is not tied to a state"))
