@@ -65,3 +65,14 @@ def test_a_lead_of_exactly_the_margin_links():
 def test_an_org_and_its_society_are_proposed_but_a_company_and_its_foundation_are_not():
     assert 0.4 <= name_score("Zenith Acme", "Zenith Acme Society", W, "propose") < 0.85
     assert name_score("Zenith Acme", "Zenith Acme Society", W) == 0.0
+
+
+def test_a_foundation_spelt_fdn_is_still_a_foundation():
+    assert name_score("Acme Fdn", "Acme Limited", W) == 0.0
+    assert name_score("Acme Fdn", "Acme Foundation", W) == 1.0
+
+
+def test_dotted_initials_join_and_a_lone_m_or_s_is_kept():
+    assert name_words("K. K. Birla") == name_words("K.K. Birla") == name_words("KK Birla") == ["KK", "BIRLA"]
+    assert name_words("S. M. Zenith Foundation") == ["SM", "ZENITH", "FOUNDATION"]
+    assert name_score("S. M. Zenith Foundation", "Zenith Foundation", W) < 0.85

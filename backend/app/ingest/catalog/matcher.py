@@ -110,15 +110,14 @@ ABBREVIATIONS = {
 # Words that say what kind of company it is, not which one.
 LEGAL_WORDS = frozenset({
     "LTD", "PVT", "LIMITED", "PRIVATE", "CO", "COMPANY", "CORPORATION", "INC", "LLP", "PLC", "THE", "AND", "OF",
-    "M", "S",
 })
 
 
 def name_words(name: str) -> list[str]:
-    """A name as comparable words: ASCII, upper case, no M/S, '&' as AND, initials joined, abbreviations spelled out."""
+    """A name as comparable words: ASCII, upper case, no leading M/S, '&' as AND, initials joined, abbreviations out."""
     s = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().upper()
     s = re.sub(r"^\s*M\s*/\s*S\.?\s*", "", s).replace("&", " AND ").replace("'", "")
-    s = re.sub(r"[^A-Z0-9 ]", " ", s)
+    s = re.sub(r"\s+", " ", re.sub(r"[^A-Z0-9 ]", " ", s))
     s = re.sub(r"\b([A-Z])\s(?=[A-Z]\b)", r"\1", s)
     return [w for w in (ABBREVIATIONS.get(t, t) for t in s.split()) if w not in LEGAL_WORDS]
 
@@ -161,9 +160,9 @@ def name_score(a: str, b: str, weight: WordWeights, kinds_apart: str = "zero") -
     """0 to 1: the weighted share of each name's words the other carries, the lower of the two. Different numbers
     score 0; a foundation or trust against a name without one scores 0, or with kinds_apart="propose" stays under a link."""
     wa, wb = name_words(a), name_words(b)
-    mixed = _is_foundation(a) != _is_foundation(b)
+    kind = {w.upper() for w in _FOUNDATION_WORDS}
+    mixed = bool(kind & set(wa)) != bool(kind & set(wb))
     if mixed and kinds_apart == "propose":
-        kind = {w.upper() for w in _FOUNDATION_WORDS}
         wa, wb = [w for w in wa if w not in kind], [w for w in wb if w not in kind]
     if not wa or not wb or re.findall(r"\d+", a) != re.findall(r"\d+", b) or (mixed and kinds_apart == "zero"):
         return 0.0
