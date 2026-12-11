@@ -1,4 +1,4 @@
-export type CitationKind = "org" | "funder" | "activity" | "grant" | "score" | "news" | "graph";
+export type CitationKind = "org" | "funder" | "activity" | "grant" | "score" | "news" | "mca" | "graph";
 
 /** Where an entity's row was read from. Optional throughout: most tables record it,
  *  some rows do not, and the rail says "no source recorded" rather than hiding the gap. */
@@ -11,7 +11,7 @@ export type RegistryIndex = {
   activities: Map<number, { href: string; title: string; short?: string } & Provenance>;
 };
 
-const CITE_RE = /\[(org|funder|activity|grant|score|news|graph):([a-zA-Z0-9]+)\]/g;
+const CITE_RE = /\[(org|funder|activity|grant|score|news|mca|graph):([a-zA-Z0-9]+)\]/g;
 
 /** Rewrite [kind:id] markers into private-scheme links, skipping code spans. */
 export function linkifyCitations(md: string): string {
@@ -57,6 +57,8 @@ export function chipText(kind: CitationKind, id: string, index: RegistryIndex | 
       return "Past grant";
     case "news":
       return "News";
+    case "mca":
+      return "MCA filing";
     case "graph":
       return "Sangam's links";
   }
@@ -108,6 +110,9 @@ export function citationTarget(
     case "news":
       // No story page yet; the answer names the headline beside the marker.
       return { href: null, label: `news story #${id}` };
+    case "mca":
+      // The answer names the company and year beside the marker.
+      return { href: null, label: `MCA CSR filing line #${id}` };
     case "graph":
       return { href: null, label: `graph evidence ${id.slice(0, 8)}` };
   }

@@ -4,7 +4,7 @@ from decimal import Decimal
 from app.ingest.funder_data import mca
 from app.ingest.funder_data.themes import Line, Taxonomy, tag_plan
 
-CR = mca.CR
+CR = 10_000_000  # rupees in a crore
 
 
 def test_norm_folds_suffixes_and_punctuation():
@@ -12,25 +12,75 @@ def test_norm_folds_suffixes_and_punctuation():
     assert mca.norm("A&B Pvt. Ltd") == "A AND B PVT LTD"
 
 
-def row(fy, company, anp=100, pres=2, spent=2, local=1):
-    return (fy, company, *[None] * 6, anp, pres, spent, local)
+def fig(company, fy="FY2022-23", anp=100 * CR, pres=2 * CR, spent=2 * CR, local=CR):
+    return {"company": company, "spelling": company.lower(), "fiscal_year": fy, "average_net_profit": anp, "prescribed_csr": pres,
+            "csr_spent": spent, "local_area_spent": local}
 
 
-def test_read_workbook_drops_a_company_year_with_two_figure_sets():
-    csra = mca.read_workbook([row("2021-22", "Acme Ltd"), row("2021-22", "Acme Ltd", anp=50),
-                              row("2022-23", "Acme Ltd"), row("2022-23", "Acme Ltd", local=3)])
-    assert ("ACME LTD", "FY2021-22") not in csra
-    assert csra[("ACME LTD", "FY2022-23")][3] == 3  # the same company under two RoCs keeps the larger local spend
+def test_read_figures_drops_a_company_year_with_two_figure_sets():
+    f = mca.read_figures([fig("Acme Ltd", "FY2021-22"), fig("Acme Ltd", "FY2021-22", anp=50 * CR),
+                          fig("Acme Ltd"), fig("ACME LIMITED", local=3 * CR)])
+    assert ("ACME LTD", "FY2021-22") not in f.csra
+    assert f.csra[("ACME LTD", "FY2022-23")][3] == 3 * CR  # the same company under two RoCs keeps the larger local spend
+    assert f.spellings["ACME LTD"] == {"acme ltd", "acme limited"}
+    assert f.years == {"ACME LTD": ["FY2022-23"]}
 
 
-def test_match_funders_skips_shared_and_parent_only_matches():
-    years = {"ACME LTD": ["FY2022-23"], "ACME FOUNDATION": ["FY2022-23"], "BETA LTD": ["FY2022-23"]}
-    match, skipped = mca.match_funders(
-        {1: ["Acme Ltd"], 2: ["Acme CSR Foundation", "Acme Ltd"], 3: ["Beta Ltd"], 4: ["Gamma", "Beta Ltd"]}, years)
+def test_match_funders_skips_a_foundation_matched_only_to_its_parent():
+    years = {"ACME LTD": ["FY2022-23"], "BETA LTD": ["FY2022-23"]}
+    match, skipped = mca.match_funders({1: ["Acme Ltd"], 2: ["Acme CSR Foundation", "Acme Ltd"], 3: ["Beta"]}, years)
     assert match == {1: ["ACME LTD"]}
-    reasons = {fid: why for why, fid, _ in skipped}
-    assert reasons[2] == "foundation matched only to its parent company"
-    assert reasons[3] == reasons[4] == "company matched by several funders"
+    assert skipped == [("foundation matched only to its parent company", 2, ["ACME LTD"])]
+
+
+def test_settle_refuses_shared_companies_and_two_filings_in_one_year():
+    years = {"ACME LTD": ["FY2022-23"], "BETA LTD": ["FY2022-23"], "BETA INDIA LTD": ["FY2022-23"],
+             "GAMMA LTD": ["FY2021-22"]}
+    skipped = []
+    match = mca.settle({1: ["ACME LTD"], 2: ["BETA LTD", "BETA INDIA LTD"], 3: ["GAMMA LTD"]},
+                       {"ACME LTD": (4, 0.9)}, years, skipped)
+    assert match == {3: ["GAMMA LTD"]}
+    assert {(why, fid) for why, fid, _ in skipped} == {("matched several companies in the same year", 2),
+                                                        ("company matched by several funders", 1),
+                                                        ("company matched by several funders", 4)}
+
+
+def test_a_near_spelling_does_not_add_to_a_funder_matched_exactly():
+    match = mca.settle({1: ["ACME LTD"]}, {"ACME INDIA LTD": (1, 0.9)},
+                       {"ACME LTD": ["FY2021-22"], "ACME INDIA LTD": ["FY2022-23"]}, [])
+    assert match == {1: ["ACME LTD"]}
+
+
+def test_fuzzy_links_a_clear_leader_and_skips_a_crowded_word():
+    def weight(_w):
+        return 1.0
+
+    funders = {1: ["Acme Widgets Ltd"], 2: ["Beta Gears Ltd"]}
+    assert mca.fuzzy(funders, ["ACME WIDGETS PVT LTD", "GAMMA TOOLS LTD"], weight) == {"ACME WIDGETS PVT LTD": (1, 1.0)}
+    crowded = {i: [f"Widgets {i} Ltd"] for i in range(mca.CROWDED + 1)}
+    assert mca.fuzzy(crowded, ["WIDGETS"], weight) == {}
+
+
+def test_mode_reads_the_filed_mode_of_implementation():
+    assert mca.mode("Directly by company") == "direct"
+    assert mca.mode("Other Implementing Agency/ Trust") == "implementing_agency"
+    assert mca.mode("Implementing agency set up by company itself") == "own_trust_or_section8"
+    assert mca.mode("Something else") == "not_stated"
+    assert mca.mode("  ") is None
+
+
+def test_merge_sums_lines_on_one_key_and_keeps_the_larger_lines_mode():
+    def ln(ref, amount, mode, outlay=1, project="School"):
+        return {"funder_id": 1, "fiscal_year": "FY2022-23", "sector_id": 5, "state_id": 9, "district_id": None,
+                "project_name": project, "mode": mode, "outlay": outlay, "amount": amount, "external_ref": ref}
+
+    out = mca.merge([ln("mca:b", 3, "direct"), ln("mca:a", 7, "implementing_agency", outlay=None),
+                     ln("mca:c", 2, "direct", project="Clinic")])
+    school = next(x for x in out if x["project_name"] == "School")
+    assert (school["amount"], school["mode"], school["outlay"], school["external_ref"]) == (
+        10, "implementing_agency", None, "mca:a")
+    assert school["notes"] == "2 filed lines with the same project and place, summed."
+    assert next(x for x in out if x["project_name"] == "Clinic")["notes"] is None
 
 
 def test_decide_fills_replaces_and_holds():
@@ -44,7 +94,7 @@ def test_decide_fills_replaces_and_holds():
 
 
 def test_plan_holds_projects_above_the_researched_total():
-    csra = {("ACME LTD", "FY2022-23"): (100, 2, 3, None)}
+    csra = {("ACME LTD", "FY2022-23"): (100 * CR, 2 * CR, 3 * CR, None)}
     have = {(1, "FY2022-23"): {"average_net_profit": None, "prescribed_csr": Decimal(2 * CR),
                                "spent_on_projects": None, "local_area_spent": None,
                                "total_spent": Decimal(2 * CR), "source_name": "research"}}
@@ -75,10 +125,6 @@ def test_verdict_keeps_known_codes_inside_the_lines_domain():
     assert TAX.verdict(line, Line(id=9, code="invented")) is None
 
 
-def test_read_workbook_skips_a_year_the_table_would_refuse():
-    assert mca.read_workbook([row("2021-2022", "Acme Ltd"), row(None, "Acme Ltd")]) == {}
-
-
 def test_a_theme_under_a_deprecated_domain_is_never_offered():
     tax = Taxonomy([{"id": 2, "kind": "theme", "code": "eye-care", "label": "Eye care", "parent": "health",
                      "domain": "health"}])
@@ -86,7 +132,7 @@ def test_a_theme_under_a_deprecated_domain_is_never_offered():
 
 
 def test_a_note_names_every_figure_mca_filled_and_replaced():
-    csra = {("ACME LTD", "FY2022-23"): (100, 3, None, None)}
+    csra = {("ACME LTD", "FY2022-23"): (100 * CR, 3 * CR, None, None)}
     have = {(1, "FY2022-23"): {"average_net_profit": None, "prescribed_csr": Decimal(2 * CR),
                                "spent_on_projects": None, "local_area_spent": None,
                                "total_spent": None, "source_name": "research"}}

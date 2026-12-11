@@ -20,7 +20,7 @@ from app.core.security import DEV_USER, CurrentUser, _db_identity, chat_user_id
 from app.db.pool import agent_caller, caveats_given
 from tests.evals.sql_compare import answer_contains_value, gold_satisfied
 
-CITATION = re.compile(r"\[(org|funder|activity|grant|score|news|graph):([a-zA-Z0-9]+)\]")
+CITATION = re.compile(r"\[(org|funder|activity|grant|score|news|graph|mca):([a-zA-Z0-9]+)\]")
 
 # Bounds a runaway case so one bad item cannot burn the whole budget.
 RECURSION_LIMIT = 60

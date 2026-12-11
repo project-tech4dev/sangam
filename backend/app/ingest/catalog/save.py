@@ -5,6 +5,8 @@ The Import screen's routes and the `promote_research` tool both call `save_to_ca
 
 from __future__ import annotations
 
+import asyncio
+import datetime
 import json
 import logging
 from typing import Any
@@ -20,7 +22,7 @@ from app.ingest.catalog import review, undo
 from app.ingest.catalog.promote import org_match, promote
 from app.ingest.catalog.promote_records import MERGEABLE
 from app.ingest.catalog.writer import UNWRITTEN, Gate, slugify
-from app.ingest.funder_data import sectors
+from app.ingest.funder_data import mca, sectors, themes
 from app.ingest.reading import snapshots
 from app.ingest.reading import vault as vault_store
 from app.ingest.research import coverage
@@ -30,6 +32,8 @@ logger = logging.getLogger(__name__)
 
 # kind -> (entity table, foreign key)
 ENTITY_KEYS: dict[str, tuple[str, str]] = {"funder": ("funders", "funder_id"), "org": ("orgs", "org_id")}
+# How long a save waits on theming its new MCA lines; what is left waits for `make csr-funder-data`.
+THEME_SECONDS = 120
 
 
 async def held_per_concept(
@@ -166,7 +170,14 @@ async def _record_save(conn: Any, row: dict[str, Any], report: dict[str, Any]) -
         linked = await (await conn.execute(
             "UPDATE funder_pool SET ingest_status = 'done', funder_id = %s, last_error = NULL, updated_at = now() "
             "WHERE research_slug = %s AND ingest_status = 'not_saved' RETURNING id", (entity["id"], row["slug"]))).fetchall()
-        if linked:
+        filed = None
+        try:
+            async with conn.transaction():  # a savepoint: the MCA lines are a bonus, never a failed save
+                filed = await mca.link(conn, entity["id"])
+        except Exception:
+            logger.exception("funder %s: MCA filings not linked", entity["id"])
+        report["mca_linked"] = bool(filed)
+        if linked or filed:
             await sectors.sync(conn, entity["id"])
     after = await _rows_now(conn, entity["kind"], entity["id"]) if entity else None
     saved = coverage.saved_record(row.get("saved"), report, after)
@@ -331,7 +342,18 @@ async def save_to_catalog(
                     await snapshots.moved(moves)
         reports.append(report)
         await _publish_states(pool, row["slug"], report.get("facts") or {})
+        if report.get("mca_linked"):
+            await _theme_filed(pool, report["entity"]["id"])
     return reports
+
+
+async def _theme_filed(pool: Any, funder_id: int) -> None:
+    """Theme the funder's new MCA lines once the save is committed; a failure leaves them to csr-funder-data."""
+    today = datetime.datetime.now(datetime.UTC).date().isoformat()
+    try:
+        await asyncio.wait_for(themes.run(pool, funder=funder_id, apply=True, today=today), THEME_SECONDS)
+    except Exception:
+        logger.exception("funder %s: MCA lines not themed", funder_id)
 
 
 async def _publish_states(pool: Any, slug: str, states: dict[str, dict[str, Any]]) -> None:

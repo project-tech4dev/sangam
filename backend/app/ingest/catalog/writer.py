@@ -102,8 +102,8 @@ CLOSE_MATCH = {
 
 
 # A line a bulk file wrote holds the filing's own figure: research never rewrites it, and a close name never offers it.
-OFFICIAL_SOURCES = ("irs990pf", "iati_d_portal")
-CLOSE_MATCH_SKIP = {"funder_activity": "coalesce(source_key, '') NOT IN ('irs990pf', 'iati_d_portal')"}
+OFFICIAL_SOURCES = ("irs990pf", "iati_d_portal", "mca_csr")
+CLOSE_MATCH_SKIP = {"funder_activity": "coalesce(source_key, '') NOT IN ('irs990pf', 'iati_d_portal', 'mca_csr')"}
 
 
 CHOICES = {3: ("update", "keep"), 4: ("update", "new", "skip")}

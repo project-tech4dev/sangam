@@ -264,8 +264,26 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 
 ### Funder data refresh (`make csr-funder-data`)
 
-- **Four steps, in order, each runnable alone** (`app/ingest/funder_data/csr.py`, `STEPS=`): MCA figures, activity
-  themes, filed-sector themes, then Funder Match, since match reads all three. Run by hand for now; a schedule belongs to #513.
+- **Four steps by default, in order, each runnable alone** (`app/ingest/funder_data/csr.py`, `STEPS=`): MCA figures and
+  lines, activity themes, filed-sector themes, then Funder Match, since match reads all of them. `STEPS=load` reads a
+  new workbook first; the data then lives in the table, so it is not a default step. Run by hand for now; a schedule
+  belongs to #513. A dry run writes inside a transaction it rolls back, so its counts are the apply's.
+- **The workbook is loaded whole, then matched** (`funder_data/mca_load.py`): every company's filed project lines go into
+  `mca_csr_lines` (0079), public and catalogued for Ask, a year at a time across every sheet it runs on; a year whose rows hash the same
+  is skipped, a changed one is replaced whole. Each line cites as `[mca:N]`. A new year's file is loaded with `STEPS=load YEAR= FILE=`, then the other steps run.
+- **A company is matched exactly first, then by name score** (`mca.matched`): the exact spellings run as before, and only
+  the funders and companies that left untouched go through the shared matcher (`catalog/matcher.py`, link at 0.85 with a
+  0.08 lead). A near spelling never adds to a funder matched exactly, and a foundation held back from its
+  parent's filings is not matched to them by score either. `OUT=` writes `mca_fuzzy.csv` for a person to read.
+- **A matched funder's project lines become its spend lines** (`source_key = 'mca_csr'`), with their Schedule VII clause
+  and state, so the themes step skips them. Match counts one source a year: IATI, then MCA, then research (`ONE_SOURCE`).
+  The filing replaces a line another source holds for the same project, place and year (the unique key spans sources);
+  lines a later load dropped are deleted. A negative outlay is not stored.
+- **A funder save links its filings too** (`mca.link`, in `catalog/save.py`): the companies whose names are near the
+  funder's (pg_trgm) go through the same match, then every spelling those companies filed under is read, and
+  only that funder is written. It runs in a savepoint, so a failure
+  never fails the save, and the filed sectors are synced after it. Once the save commits, its new lines are themed
+  (`themes.run` for that funder, `research_model`, up to `THEME_SECONDS`); a failure or timeout leaves them to the next run.
 - **MCA figures win unless they conflict badly** (`mca.decide`): a gap is filled, a figure within 2x or off by a unit
   is replaced, anything else is held back for a person (`OUT=` writes them). A company two funders claim, or a
   foundation matched only to its parent, is skipped. An existing row keeps its own source columns; `notes` say what MCA filled or replaced.

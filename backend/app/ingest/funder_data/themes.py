@@ -36,6 +36,7 @@ SELECT a.id, a.funder_id, a.kind, CASE WHEN d.status <> 'deprecated' THEN d.code
    AND coalesce(a.project_name, a.partner_name) IS NOT NULL
    AND coalesce(a.classification_note, '') NOT LIKE %(no_fit)s
    AND (a.recipient_country IS NULL OR a.recipient_country = 'IN')
+   AND (a.source_key IS DISTINCT FROM 'mca_csr' OR a.csr_sector_id IS NULL)  -- a filed clause already themes it
    AND (%(funder)s::bigint IS NULL OR a.funder_id = %(funder)s)
  ORDER BY a.id
 """

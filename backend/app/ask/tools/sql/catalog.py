@@ -269,6 +269,39 @@ _TABLES: tuple[Table, ...] = (
         ),
     ),
     Table(
+        name="mca_csr_lines",
+        description="The MCA CSR filings as published (CSRAnalytics): one row per company, fiscal year and CSR project, for every company that filed, not only the funders Sangam holds. Read a held funder's lines in funder_activity instead; use this for a company Sangam does not hold.",
+        primary_key=('id',),
+        foreign_keys=(),
+        columns=(
+            Column("id", "bigint", cites="mca"),
+            Column("fiscal_year", "text", note="period label, always 'FYyyyy-yy'"),
+            Column("company", "text", note="the company's name as filed; match on lower(company) or with similarity(), never on equality alone"),
+            Column("company_class", "text"),
+            Column("registered_state", "text", note="where the company is registered, not where it spent"),
+            Column("company_type", "text"),
+            Column("listing_status", "text"),
+            Column("average_net_profit", "numeric", note="INR, the company's figure for the year, repeated on each of its project rows"),
+            Column("prescribed_csr", "numeric", note="INR, the 2% obligation, repeated on each project row"),
+            Column("csr_spent", "numeric", note="INR, the company's total CSR spend for the year, repeated on each project row"),
+            Column("local_area_spent", "numeric", note="INR, repeated on each project row"),
+            Column("project", "text"),
+            Column("development_sector", "text", note="the Schedule VII sector as filed"),
+            Column("state", "text", note="where the project ran; 'PAN India' and blanks are common"),
+            Column("district", "text"),
+            Column("outlay", "numeric", note="INR approved for the project"),
+            Column("amount_spent", "numeric", note="INR spent on this project in the year"),
+            Column("mode", "text", note="Mode_of_Implementation as printed"),
+            Column("source_name", "text"),
+            Column("source_url", "text"),
+            Column("fetched_at", "timestamp with time zone"),
+        ),
+        defects=(
+            "The company figures (average_net_profit, prescribed_csr, csr_spent, local_area_spent) repeat on every project row: take them once per company and year, never sum them across rows.",
+            "Cite a row as [mca:N] and name the company and fiscal year beside it.",
+        ),
+    ),
+    Table(
         name="funder_activity",
         description="One line of a funder's CSR filing, annual report or partner list per fiscal year: a spend line, a place the work ran, a named partner, or the funder's own programme figure. `kind` says which. A grant to an organisation is a 'partner' line with partner_org_id set; there is no grants table.",
         primary_key=('id',),
@@ -337,7 +370,7 @@ _TABLES: tuple[Table, ...] = (
             "A partner line whose notes say 'fiscal_year is the year the source was read' (or 'the year the row was recorded') had no stated date: it is NOT dated to that fiscal year, so never count it as that year's grant.",
             "Row security filters this table to the caller: lines with is_public = false are internal and are returned to staff only, so a non-staff total silently excludes them. When an internal line appears in an answer, say it is internal and must not be shown publicly; do not filter it out.",
             "Money given in India is a line with (recipient_country IS NULL OR recipient_country = 'IN'), duplicate_of IS NULL, (flow_type IS NULL OR flow_type = 'grant') and (amount_basis IS NULL OR amount_basis IN ('india_only', 'india_share')); write these as IS NULL OR, not coalesce(), which Postgres misestimates into an 8 s plan. Lines with source_key 'irs990pf' include a US foundation's grants in every other country: filter on recipient_country before any India total.",
-            "Never add sources together for a year: a US foundation's 990-PF grants ('irs990pf') and its IATI projects ('iati_d_portal') report the same money, and research lines that repeat a filed grant carry duplicate_of. Report each source separately.",
+            "Never add sources together for a year: a US foundation's 990-PF grants ('irs990pf') and its IATI projects ('iati_d_portal') report the same money, an Indian company's MCA filing lines ('mca_csr') can repeat what research saved from its annual report, and research lines that repeat a filed grant carry duplicate_of. Report each source separately.",
             "Lines with source_key 'iati_d_portal' are whole IATI projects, one line each: the amount is the project's lifetime total disbursed (or spent), times India's share when the record gives one, filed under the fiscal year the project started (its end year when it started before FY2015-16). Never read it as that year's spend or sum it into a yearly series; say it is a project total. Notes say 'Finance: grant', 'Finance: loan' (money lent, mostly to the Government of India) or 'Finance type not given'; only 'Finance: grant' is a grant. Never count a loan, or a line whose type is not given (every World Bank line), as a grant an NGO could get.",
         ),
     ),
@@ -1077,6 +1110,8 @@ KNOWN_EXCLUDED: frozenset[str] = frozenset(
         "catalog_writes",
         # Every deleted document row, private uploads included, kept for a staff restore.
         "deleted_documents",
+        # Loader bookkeeping for mca_csr_lines: each year's sheet hash.
+        "mca_csr_loads",
         # What people told Ask about themselves: read only by its own middleware, as the caller, never by db_query.
         "ask_memory",
         # Serialized conversation history — every user's full chat, in this same
@@ -1147,7 +1182,7 @@ def _self_check() -> None:
             if target_col not in COLUMNS[target_table]:
                 raise ValueError(f"catalog: {name}.{fk.column} references missing {fk.references}")
         for column in table.columns:
-            if column.cites and column.cites not in {"org", "funder", "activity", "score", "news"}:
+            if column.cites and column.cites not in {"org", "funder", "activity", "score", "news", "mca"}:
                 raise ValueError(f"catalog: {name}.{column.name} cites unknown kind {column.cites!r}")
 
 

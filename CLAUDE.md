@@ -342,7 +342,7 @@ question, and a `compat:` model runs without them. With no web tools rule 23 bec
 **The SQL tools let the model write its own SELECT, behind four layers.** Full design in
 `docs/SQL_AGENT.md`; the parts you need before touching them:
 
-- `app/ask/tools/sql/catalog.py` is the **allowlist, as data** — 37 tables, and a column not
+- `app/ask/tools/sql/catalog.py` is the **allowlist, as data** — 40 tables, and a column not
   listed there does not exist as far as the tool is concerned. It also carries `defects`:
   evidence-backed caveats about the *data* that get injected into every result touching the
   table, so the model cannot report "0 rows" as "none exist". Delete a defect line when a
