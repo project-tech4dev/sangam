@@ -161,7 +161,8 @@ def name_score(a: str, b: str, weight: WordWeights, kinds_apart: str = "zero") -
     score 0; a foundation or trust against a name without one scores 0, or with kinds_apart="propose" stays under a link."""
     wa, wb = name_words(a), name_words(b)
     kind = {w.upper() for w in _FOUNDATION_WORDS}
-    mixed = bool(kind & set(wa)) != bool(kind & set(wb))
+    ta, tb = _types(wa), _types(wb)
+    mixed = bool(kind & set(wa)) != bool(kind & set(wb)) or bool(ta and tb and not ta & tb)
     if mixed and kinds_apart == "propose":
         wa, wb = [w for w in wa if w not in kind], [w for w in wb if w not in kind]
     if not wa or not wb or re.findall(r"\d+", a) != re.findall(r"\d+", b) or (mixed and kinds_apart == "zero"):
@@ -172,6 +173,16 @@ def name_score(a: str, b: str, weight: WordWeights, kinds_apart: str = "zero") -
 
     score = min(covered(wa, wb), covered(wb, wa))
     return min(score, LINK_SCORE - 0.01) if mixed else score
+
+
+def _types(words: list[str]) -> set[str]:
+    """The kind of body a name says it is: a trust and a foundation of one name are two bodies."""
+    return {w.rstrip("S") for w in words if w.rstrip("S") in _TYPE_WORDS}
+
+
+def non_latin(name: str) -> bool:
+    """A letter outside the Latin script: the ASCII words left after dropping it say too little to link on."""
+    return any(c.isalpha() and not unicodedata.name(c, "").startswith("LATIN") for c in name or "")
 
 
 async def by_name(conn: Any, table: Literal["funders", "orgs"], name: str) -> list[dict[str, Any]]:
@@ -186,7 +197,7 @@ async def by_name(conn: Any, table: Literal["funders", "orgs"], name: str) -> li
     for r in rows:
         # an org and its trust or society are proposed, never linked; a company and its foundation not even that
         score = round(name_score(name, r["s"], weight, "propose" if table == "orgs" else "zero"), 3)
-        if not name_words(name) or not name_words(r["s"]):  # a name in another script: trigrams only, never a link
+        if non_latin(name) or non_latin(r["s"]) or not name_words(name) or not name_words(r["s"]):  # trigrams only
             score = round(min(float(r["sim"]), LINK_SCORE - 0.01), 3)
         if r["id"] not in best or score > best[r["id"]]["score"]:
             best[r["id"]] = {"id": r["id"], "name": r["name"], "score": score, "raw_score": round(float(r["sim"]), 3)}
@@ -208,6 +219,14 @@ def cin_key(cin: str | None) -> tuple[str, str] | None:
     """Industry code and year of incorporation: kept when a company moves state, lists, or turns public."""
     c = normalise_cin(cin) if cin else ""
     return (c[1:6], c[8:12]) if len(c) == 21 else None
+
+
+def other_company(held: str | None, cin: str | None) -> bool:
+    """Another company: a different industry or year, or a different serial in the same state. A move keeps both."""
+    a, b = normalise_cin(held) if held else "", normalise_cin(cin) if cin else ""
+    if len(a) != 21 or len(b) != 21:
+        return False
+    return cin_key(a) != cin_key(b) or (a[6:8] == b[6:8] and a[15:21] != b[15:21])
 
 
 def domain(url: str | None) -> str | None:
@@ -262,6 +281,7 @@ _FOUNDATION_WORDS = frozenset({
     "foundation", "foundations", "trust", "trusts", "charitable", "charities", "society",
     "sansthan", "samiti",
 })
+_TYPE_WORDS = frozenset({"FOUNDATION", "TRUST", "SOCIETY", "SANSTHAN", "SAMITI"})
 
 
 def _is_foundation(name: str) -> bool:
@@ -359,11 +379,11 @@ async def resolve_funder(
     # A funder filed under a different company's CIN, or another number in a one-number registry, is only proposed.
     ranked = await by_name(conn, "funders", name)
     blocked = {c["id"] for c in ranked if await apart(c["id"])}
-    if (key := cin_key(cin)) and not _is_foundation(name):  # a foundation's research often carries its parent's CIN
+    if cin_key(cin) and not _is_foundation(name):  # a foundation's research often carries its parent's CIN
         rows = await (await conn.execute(
             "SELECT id, cin FROM funders WHERE id = ANY(%s) AND cin IS NOT NULL", ([c["id"] for c in ranked],))
         ).fetchall()
-        blocked |= {r["id"] for r in rows if cin_key(r["cin"]) not in (None, key)}
+        blocked |= {r["id"] for r in rows if other_company(r["cin"], cin)}
     return pick(ranked, blocked)
 
 
@@ -417,7 +437,8 @@ async def resolve_org(
         )
     ).fetchall()
     key = name_key(name)
-    same = {r["id"] for r in rows if key in {name_key(n) for n in (r["name"], *(r.get("aliases") or []))}}
-    if len(same) == 1:
+    hits = [(r["id"], n) for r in rows for n in (r["name"], *(r.get("aliases") or [])) if name_key(n) == key]
+    same = {i for i, _ in hits}
+    if len(same) == 1 and not any(non_latin(n) for n in (name, *(n for _, n in hits))):
         return Match("alias", same.pop())
     return pick(await by_name(conn, "orgs", name), blocked=same)

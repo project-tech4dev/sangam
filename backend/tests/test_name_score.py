@@ -4,13 +4,18 @@ from __future__ import annotations
 
 from collections import Counter
 
+from app.ingest.catalog import promote
 from app.ingest.catalog.matcher import (
+    Match,
     WordWeights,
     cin_key,
     name_score,
     name_words,
+    non_latin,
+    other_company,
     pick,
 )
+from app.ingest.catalog.rows import OrgRecord
 
 # "ACME" and "ZENITH" are rare; "INTERNATIONAL" and "FOUNDATION" are on many names.
 W = WordWeights(Counter({"ACME": 2, "ZENITH": 1, "INTERNATIONAL": 400, "FOUNDATION": 900, "ENGINEERING": 60}), 4000)
@@ -76,3 +81,38 @@ def test_dotted_initials_join_and_a_lone_m_or_s_is_kept():
     assert name_words("K. K. Birla") == name_words("K.K. Birla") == name_words("KK Birla") == ["KK", "BIRLA"]
     assert name_words("S. M. Zenith Foundation") == ["SM", "ZENITH", "FOUNDATION"]
     assert name_score("S. M. Zenith Foundation", "Zenith Foundation", W) < 0.85
+
+
+def test_a_trust_and_a_foundation_of_one_name_are_kept_apart():
+    assert name_score("Acme Trusts", "Acme Foundation", W) == 0.0
+    assert name_score("Acme Trusts", "Acme Foundation", W, "propose") < 0.85
+    assert name_score("Acme Charitable Trust", "Acme Trust", W) > 0.0
+
+
+def test_a_name_with_letters_outside_the_latin_script_is_flagged():
+    assert non_latin("Acme \u0938\u0947\u0935\u093e Trust")
+    assert not non_latin("Fondation Soci\u00e9t\u00e9 Acm\u00e9")
+    assert not non_latin("Acme Trust")
+    assert not non_latin("Ørsted Æther Straße Łódź")
+
+
+def test_a_sibling_cin_in_the_same_state_is_another_company_but_a_moved_or_listed_one_is_not():
+    assert other_company("L34102MH1985PLC099999", "L34102MH1985PLC012345")
+    assert other_company("L34102MH1985PLC099999", "L24110MH1985PLC099999")
+    assert not other_company("L34102MH1985PLC099999", "L34102GJ1985PLC000001")
+    assert not other_company("U34102MH1985PTC099999", "L34102MH1985PLC099999")
+    assert not other_company(None, "L34102MH1985PLC099999")
+
+
+async def test_a_fuzzy_name_link_does_not_make_the_spelling_an_alias(monkeypatch):
+
+    async def no_holders(conn, wanted, entity_id):
+        return {}
+
+    monkeypatch.setattr(promote, "org_alias_holders", no_holders)
+    record = OrgRecord(name="Acme Seva", source_type="org_document", evidence_tier="claimed",
+                       source_url="https://example.org/a", source_name="example", fetched_at="2026-12-11T00:00:00Z")
+    report = {"held": []}
+    fuzzy = await promote._reconcile_org_aliases(None, record, Match("boilerplate", 1, 0.9), report)
+    exact = await promote._reconcile_org_aliases(None, record, Match("alias", 1), report)
+    assert fuzzy.aliases == [] and exact.aliases == ["Acme Seva"]

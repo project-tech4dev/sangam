@@ -7,7 +7,7 @@ build on it next, so they do not each grow their own normaliser.
 
 ## Why a rare-word score
 
-A name is cleaned into words: accents dropped, `M/s` removed, `&` becomes "and", spaced initials joined ("A B C" → "ABC"),
+A name is cleaned into words: accents dropped, a leading `M/s` removed (a lone M or S elsewhere is kept), `&` becomes "and", spaced initials joined ("A B C" → "ABC"),
 common abbreviations expanded (ENGG, CORPN, INTL…), and legal words (Ltd, Pvt, Company…) removed. Each word weighs by how
 rare it is across every funder and org name and alias (IDF, cached for 10 minutes). The score is the lower of the two
 names' weighted coverage, so a shared common word ("International", "Foundation") barely counts and a shared rare word
@@ -18,8 +18,11 @@ alike (`rapidfuzz.fuzz.ratio`). The first-letter rule came from the org spike: w
 two different NGOs.
 
 The score is 0 when the names carry different numbers. For funders it is also 0 when one is a foundation or trust and
-the other is not: Sangam never merges a company with its foundation. For orgs such a pair ("X" and "X Society") is scored
-without the foundation words but capped just under a link, so it is proposed to a person and never linked.
+the other is not, or when both name a kind of body and share none ("X Trust" and "X Foundation"): Sangam never merges a
+company with its foundation, or one foundation with another. For orgs such a pair ("X" and "X Society") is scored
+without the foundation words but capped just under a link, so it is proposed to a person and never linked. A name with
+letters outside the Latin script is scored on trigrams alone and only proposed: the words left after dropping them say
+too little.
 
 ## The decision
 
@@ -30,7 +33,9 @@ without the foundation words but capped just under a link, so it is proposed to 
 | below | — | none |
 
 - **A different company is blocked.** When the query carries a CIN, a held funder whose CIN has a different industry code or
-  year (`cin_key`) can only be proposed. A company that moved state or listed keeps both, so it may still link.
+  year (`cin_key`), or a different serial in the same state, can only be proposed (`other_company`). A company that moved
+  state or listed keeps its industry code and year, so it may still link.
+- **A fuzzy link adds no alias.** Only an exact or alias match makes the research's spelling an alias of the org.
 - **A shared acronym ties.** Two entities answering to the same alias tie, the lead is 0, and the name is only proposed.
 - **The method names stay.** `ingest_run_items.match_method` has a CHECK constraint (migration 0015), so a link keeps the
   name `boilerplate` and a proposal `trigram`. No migration was needed.

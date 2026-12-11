@@ -270,3 +270,12 @@ async def test_a_new_ngo_naming_a_grant_its_funder_holds_unlinked_writes_no_twin
     lines = await rows(db, "SELECT id, partner_org_id FROM funder_activity WHERE funder_id = %s AND kind = 'partner'",
                        fid)
     assert [(r["id"], r["partner_org_id"]) for r in lines] == [(early["id"], report["entity"]["id"])]
+
+
+async def test_a_fuzzy_funder_link_adds_no_alias(db):
+    t = tag()
+    held = await funder(db, f"Zz Acmeq Engineering Corporation Limited {t}")
+    name = f"M/s Zz Acmeq Engg Corpn Ltd {t}"
+    report = await promote(db, await research(db, name, [finding("identity", "https://x.example.org", name=name)]))
+    assert report["entity"]["id"] == held
+    assert name not in ((await one(db, "SELECT aliases FROM funders WHERE id = %s", held))["aliases"] or [])

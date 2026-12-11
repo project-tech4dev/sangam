@@ -130,11 +130,11 @@ async def _link_research(
 
 
 async def _reconcile_org_aliases(
-    conn: Any, record: OrgRecord, match: Match, report: dict[str, Any]
+    conn: Any, record: OrgRecord, match: Match, report: dict[str, Any], rerun: bool = False
 ) -> OrgRecord:
     """Aliases to add: the research's own spelling (on a matched org) and its aliases, less any another
     organisation already answers to. Those are held: a shared spelling resolves neither org."""
-    by_name = match.method in NAME_MATCHES
+    by_name = match.method in NAME_MATCHES and not rerun  # a re-run's link may have been fuzzy: the first save decided
     wanted = [*([record.name] if by_name else []), *record.aliases]
     holders = await org_alias_holders(conn, wanted, match.entity_id)
     for spelling in wanted:
@@ -289,14 +289,13 @@ async def _promote_funder(
         report["reasons"].append("no identity finding to build a funder from")
         return
 
-    match = await _resolved(conn, row) or await resolve_funder(
-        conn, record.name, record.cin, record.website, record.external_ids
-    )
+    prior = await _resolved(conn, row)
+    match = prior or await resolve_funder(conn, record.name, record.cin, record.website, record.external_ids)
     if match.method == "trigram":
         match = _answered(asking, "funders", record.name, match, report)
         if match is None:
             return
-    if match.resolved:  # the same funder: every spelling the research used becomes an alias
+    if match.resolved and match.method != "boilerplate" and not prior:  # a fuzzy link's spelling is no alias
         record = record.model_copy(update={"aliases": [*record.aliases, record.name]})
     record = await _reconcile_with_stored(conn, record, match, report)
     parent_id = await _parent(conn, record, report)
@@ -346,13 +345,13 @@ async def _promote_org(
         )
         return
 
-    match = await _resolved(conn, row) or await resolve_org(
-        conn, record.name, record.identifiers, record.website)
+    prior = await _resolved(conn, row)
+    match = prior or await resolve_org(conn, record.name, record.identifiers, record.website)
     if match.method == "trigram":
         match = _answered(asking, "orgs", record.name, match, report)
         if match is None:
             return
-    record = await _reconcile_org_aliases(conn, record, match, report)
+    record = await _reconcile_org_aliases(conn, record, match, report, rerun=prior is not None)
     parent_id = await _org_parent(conn, record, match, report)
     status, org_id, _, conflicts = await write_org(conn, record, match, parent_id=parent_id)
     report["entity"] = {"kind": "org", "status": status, "id": org_id, "name": record.name}

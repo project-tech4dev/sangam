@@ -234,3 +234,15 @@ async def test_a_programmes_tags_roll_up_to_its_org_as_secondary(db):
     assert [(r["slug"], r["role"]) for r in held] == [
         ("population-women", "secondary"), ("sub_theme-livelihood-diversification", "secondary"),
         ("theme-skilling", "primary")]
+
+
+async def test_a_fuzzy_link_adds_no_alias_on_the_first_save_or_a_later_one(db):
+    t = tag()
+    held = await org(db, f"Zz Kalpvriksh Engineering Corporation {t}")
+    name, slug = f"Zz Kalpvriksh Engg Corpn {t}", f"zz-fuzzy-{t}"
+    for _ in range(2):
+        report = await promote(db, await research(db, name, [
+            finding("org_identity", "https://x.example.org", name=name, **DOC)], kind="org", slug=slug))
+        assert report["entity"]["id"] == held
+        await db.execute("UPDATE entity_research SET researched_on = researched_on - 1 WHERE slug = %s", (slug,))
+    assert name not in ((await one(db, "SELECT aliases FROM orgs WHERE id = %s", held))["aliases"] or [])
