@@ -109,8 +109,6 @@ class OrgProfile:
     described: bool = False
     # Read under RLS as a non-member: its private papers and internal partner lines are missing, not absent.
     restricted: bool = False
-    # Internal partner lines are staff-only even for its members, so a missing line proves nothing.
-    lines_hidden: bool = False
 
 
 @dataclass
@@ -447,8 +445,7 @@ def checks(org: OrgProfile, funder: FunderProfile, *, today: date) -> tuple[list
 def relationship(org: OrgProfile, funder: FunderProfile) -> Finding:
     if org.described:
         return _found("relationship", None, "not asked: the organisation was described, not looked up", [])
-    if org.restricted or org.lines_hidden:
-        return _found("relationship", None, "not asked: partner lines may be private to the organisation's members", [])
+    # Judged alike for every caller: nearly all partner lines are public, and a non-staff score must match staff's.
     lines = [p for p in org.partner_lines if p.funder_id == funder.id]
     confirmed = [p for p in lines if p.relationship_status != "unconfirmed"]
     if confirmed:

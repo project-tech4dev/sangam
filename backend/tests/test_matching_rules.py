@@ -361,10 +361,12 @@ class TestChecks:
 
 
 class TestFunderSide:
-    @pytest.mark.parametrize("flag", ["restricted", "lines_hidden"])
-    def test_relationship_is_not_asked_when_partner_lines_may_be_hidden(self, flag):
-        f = relationship(org(**{flag: True}), funder())
-        assert f.criterion.points is None and "private" in f.criterion.note
+    def test_relationship_is_judged_alike_for_a_restricted_caller(self):
+        confirmed = org(restricted=True, partner_lines=[PartnerLine(41, 7, "active")])
+        unconfirmed = org(restricted=True, partner_lines=[PartnerLine(43, 7, "unconfirmed")])
+        assert points(relationship(confirmed, funder())) == (10, "met")
+        assert points(relationship(unconfirmed, funder())) == (5, "partial")
+        assert points(relationship(org(restricted=True), funder())) == (0, "fail")
 
     def test_relationship_is_per_funder(self):
         o = org(partner_lines=[PartnerLine(41, 7, "concluded"), PartnerLine(42, 8, "active")])
