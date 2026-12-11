@@ -51,16 +51,6 @@ def test_a_near_spelling_does_not_add_to_a_funder_matched_exactly():
     assert match == {1: ["ACME LTD"]}
 
 
-def test_fuzzy_links_a_clear_leader_and_skips_a_crowded_word():
-    def weight(_w):
-        return 1.0
-
-    funders = {1: ["Acme Widgets Ltd"], 2: ["Beta Gears Ltd"]}
-    assert mca.fuzzy(funders, ["ACME WIDGETS PVT LTD", "GAMMA TOOLS LTD"], weight) == {"ACME WIDGETS PVT LTD": (1, 1.0)}
-    crowded = {i: [f"Widgets {i} Ltd"] for i in range(mca.CROWDED + 1)}
-    assert mca.fuzzy(crowded, ["WIDGETS"], weight) == {}
-
-
 def test_mode_reads_the_filed_mode_of_implementation():
     assert mca.mode("Directly by company") == "direct"
     assert mca.mode("Other Implementing Agency/ Trust") == "implementing_agency"

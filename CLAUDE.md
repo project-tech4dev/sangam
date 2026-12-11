@@ -407,6 +407,9 @@ in `tests/test_architecture.py`.
 - **No file over 800 lines (R4).** Split at a line the file already draws (funder/org, records/facts), never into
   layers; aim for 300–500. `LONG_BY_DESIGN` exempts the two files that are one entry per table or concept. A
   name a sibling module imports is public: no leading underscore.
+- **Names are compared only in `ingest/catalog/matcher.py` (R7).** Elsewhere a name is matched through its entry
+  points (`same_name`, `name_key`, `by_name`/`pick`, `link_names`, `resolve_funder`/`resolve_org`), never its word-level pieces;
+  a new rule about names goes into the matcher, so every caller gets it.
 - **A move is its own PR (R5).** `git mv` and import edits only, no behaviour change and no re-export shim, then
   `make wiki-update`.
 

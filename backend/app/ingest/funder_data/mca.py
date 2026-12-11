@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.ingest.catalog import undo
-from app.ingest.catalog.matcher import name_score, name_words, pick, word_weights
+from app.ingest.catalog.matcher import link_names
 from app.ingest.funder_data.mca_load import SOURCE, SOURCE_URL
 from app.ingest.funder_data.sectors import CLAUSE_OF
 from app.ingest.geography import resolve_location
@@ -20,7 +20,6 @@ FIELDS = (("average_net_profit", "average_net_profit"), ("prescribed_csr", "pres
           ("spent_on_projects", "csr_spent"), ("local_area_spent", "local_area_spent"))
 UNIT = (10, 100, 1e5)
 ARM = re.compile(r"\b(FOUNDATION|FOUNDATIONS|TRUST|SOCIETY|CHARITABLE)\b")
-CROWDED = 500  # a word this many funders share cannot pick one out
 NO_STATE = {"pan india", "pan india (other centralized funds)", "nec/ not mentioned"}
 NO_DISTRICT = {"nec/ not mentioned", "district not classified elsewhere"}
 
@@ -167,25 +166,6 @@ def match_funders(funders: dict[int, list[str]], company_years: dict[str, list[s
         else:
             picked[fid] = hits
     return picked, skipped
-
-
-def fuzzy(funders: dict[int, list[str]], companies: list[str], weight: Any) -> dict[str, tuple[int, float]]:
-    """company -> (funder_id, score) by the shared matcher, for companies no exact spelling joined."""
-    index: dict[str, set[int]] = collections.defaultdict(set)
-    for fid, names in funders.items():
-        for n in names:
-            for w in name_words(n):
-                index[w].add(fid)
-    out = {}
-    for comp in companies:
-        rare = sorted(set(name_words(comp)), key=weight, reverse=True)[:2]
-        cands = set().union(*(index[w] for w in rare if 0 < len(index.get(w, ())) <= CROWDED))
-        ranked = sorted(({"id": fid, "score": max(name_score(comp, n, weight) for n in funders[fid])}
-                         for fid in cands), key=lambda c: -c["score"])
-        m = pick(ranked)
-        if m.resolved:
-            out[comp] = (m.entity_id, m.score)
-    return out
 
 
 def settle(exact: dict[int, list[str]], near: dict[str, tuple[int, float]], company_years: dict[str, list[str]],
@@ -355,7 +335,8 @@ async def matched(conn: Any, names: list[str] | None = None) -> tuple[dict[int, 
     taken = {c for cs in exact.values() for c in cs}
     held = {fid for _, fid, _ in skipped}  # a foundation held back from its parent may not reach it by score either
     rest = {fid: ns for fid, ns in funders.items() if fid not in exact and fid not in held}
-    near = fuzzy(rest, [c for c in f.years if c not in taken], await word_weights(conn))
+    links = await link_names(conn, rest, [c for c in f.years if c not in taken])
+    near = {c: (m.entity_id, m.score) for c, m in links.items()}
     return settle(exact, near, f.years, skipped), skipped, near, f
 
 

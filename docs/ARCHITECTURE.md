@@ -272,8 +272,9 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   `mca_csr_lines` (0079), public and catalogued for Ask, a year at a time across every sheet it runs on; a year whose rows hash the same
   is skipped, a changed one is replaced whole. Each line cites as `[mca:N]`. A new year's file is loaded with `STEPS=load YEAR= FILE=`, then the other steps run.
 - **A company is matched exactly first, then by name score** (`mca.matched`): the exact spellings run as before, and only
-  the funders and companies that left untouched go through the shared matcher (`catalog/matcher.py`, link at 0.85 with a
-  0.08 lead). A near spelling never adds to a funder matched exactly, and a foundation held back from its
+  the funders and companies that left untouched go through the shared matcher's bulk entry point (`matcher.link_names`,
+  link at 0.85 with a 0.08 lead), which scores each name as `by_name` does: a name in another script, or of legal words
+  alone, is only ever proposed (`never_links`), never linked. A near spelling never adds to a funder matched exactly, and a foundation held back from its
   parent's filings is not matched to them by score either. `OUT=` writes `mca_fuzzy.csv` for a person to read.
 - **A matched funder's project lines become its spend lines** (`source_key = 'mca_csr'`), with their Schedule VII clause
   and state, so the themes step skips them. Match counts one source a year: IATI, then MCA, then research (`ONE_SOURCE`).
@@ -317,7 +318,9 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   (`signals.research_existing`): then the row is researched, and its own research, once it found the funder, is saved
   onto that placeholder by the job (`autosave(..., stub=)`), since Scout's own save holds it as already in Sangam. A
   CIN already on another funder, or research that did not find the funder, is `needs_review`. Only a researcher that saved counts, and research for other entities with none named for the row
-  never gives it a CIN or a funder.
+  never gives it a CIN or a funder. "Named" is the shared matcher's spelling (`name_words`): Ltd and Limited,
+  case and punctuation aside, and a trailing bracket against none; "Acme Group", "Acme Foundation", "Acme Inc", two
+  different brackets, a bracket naming a parent, or a non-Latin name spelled otherwise never is.
 - **A close name is asked of the model before research** when the pool row has a CIN or website to compare, on its
   name, CIN, website and parent against each candidate (`job.same_or_not`, `identity.against_all`): SAME is `skipped` with that funder, DIFFERENT from every candidate is researched,
   anything else is `needs_review`. With neither to compare, a pooled MCA filer with recent spend is researched when every

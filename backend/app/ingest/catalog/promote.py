@@ -23,9 +23,9 @@ from app.ingest.catalog.matcher import (
     _is_foundation,
     csr1_key_sql,
     name_key,
+    name_keys,
     resolve_funder,
     resolve_org,
-    variants,
 )
 from app.ingest.catalog.promote_documents import (
     staff_dataset_rows,
@@ -251,8 +251,7 @@ async def link_partner_lines(conn: Any, org_id: int) -> int:
     ids = [r["id"] for r in rows
            if (r["csr1"] and r["csr1"] in csr1s)
            or (not (r["csr1"] and csr1s)
-               and keys & {name_key(n) for raw in (r["partner_name"], r["partner_canonical"]) if raw
-                           for n in (raw, *variants(raw))})]
+               and keys & {k for raw in (r["partner_name"], r["partner_canonical"]) if raw for k in name_keys(raw)})]
     if ids:
         await conn.execute("UPDATE funder_activity SET partner_org_id = %s WHERE id = ANY(%s)", (org_id, ids))
     return len(ids)

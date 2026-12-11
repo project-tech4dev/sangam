@@ -161,9 +161,41 @@ class TestPick:
         assert job.pick(saved, "Acme Ltd")["slug"] == "l"
 
     def test_several_researched_and_none_named_picks_no_cin(self):
-        saved = [self._r("g", "Acme Group", cin="L9"), self._r("l", "Acme Limited")]
+        saved = [self._r("g", "Acme Group", cin="L9"), self._r("f", "Acme Foundation")]
         picked = job.pick(saved, "Acme Ltd")
         assert picked["cin"] is None and job.verdict(picked)[0] == "needs_review"
+
+    @pytest.mark.parametrize("spelling", [
+        "Acme Limited", "ACME LTD.", "M/s Acme Pvt. Ltd.", "The Acme Co. Ltd", "Acme Ltd (Mumbai)"])
+    def test_the_row_s_own_research_is_named_under_another_spelling(self, spelling):
+        saved = [self._r("g", "Acme Group", cin="L9"), self._r("own", spelling, cin="L1")]
+        assert job.pick(saved, "Acme Ltd")["slug"] == "own"
+
+    @pytest.mark.parametrize("other", ["Acme Group", "Acme Foundation", "Acme Holdings Ltd", "Acme India Ltd"])
+    def test_a_parent_or_sibling_is_never_named(self, other):
+        assert job.named([self._r("p", other, cin="L9")], "Acme Ltd") == []
+
+    def test_a_bracketed_name_is_named_by_its_outer_name(self):
+        assert job.named([self._r("k", "Knowledge Trust")], "Knowledge Trust (KT)")
+
+    @pytest.mark.parametrize(("research", "row"), [
+        ("Acme Foundation (Acme Ltd)", "Acme Ltd"), ("Acme Ltd", "Acme Foundation (Acme Ltd)")])
+    def test_a_parent_named_in_brackets_is_never_the_row_s(self, research, row):
+        assert job.named([self._r("p", research)], row) == []
+
+    @pytest.mark.parametrize("other", ["Acme Inc", "Acme Corporation", "Acme PLC", "Acme Ltd (Pune)"])
+    def test_a_foreign_form_or_another_bracket_is_another_company(self, other):
+        assert job.named([self._r("p", other)], "Acme Ltd (Mumbai)" if "(" in other else "Acme Ltd") == []
+
+    def test_an_indian_corporation_matches_its_own_abbreviation(self):
+        assert job.named([self._r("h", "Acme Petroleum Corpn. Limited")], "Acme Petroleum Corporation Ltd")
+
+    def test_a_non_latin_name_with_a_generic_english_word_matches_only_itself(self):
+        assert job.named([self._r("b", "बीटा Foundation")], "अक्मे Foundation") == []
+        assert job.named([self._r("a", "अक्मे Foundation")], "अक्मे foundation")
+
+    def test_a_name_with_no_latin_words_still_matches_itself(self):
+        assert job.named([self._r("h", "अक्मे")], "अक्मे") and not job.named([self._r("h", "अक्मे")], "बीटा")
 
     def test_one_research_under_another_spelling_is_still_the_row_s(self):
         assert job.pick([self._r("l", "Acme Limited", cin="L1")], "Acme Ltd")["cin"] == "L1"
