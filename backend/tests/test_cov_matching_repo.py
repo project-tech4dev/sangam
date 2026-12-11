@@ -193,6 +193,19 @@ async def test_a_described_org_never_sees_a_hidden_funder_unless_staff(db):
     assert seen == {"member": {shown}, "staff": {shown, hidden}}
 
 
+async def test_a_caller_without_a_role_never_sees_a_hidden_funder_in_a_match(db):
+    oid = await org(db, f"Zz Seen Org {tag()}")
+    shown = await funder(db, f"Zz Shown {tag()}")
+    hidden = await funder(db, f"Zz Hidden {tag()}", registry_status="hidden")
+    seen = {}
+    for who, caller in (("owner", None), ("member", await _caller(db, staff=False))):
+        async with db.transaction(force_rollback=True):
+            found, funders, _ = await matching.load(_PoolOf(db), oid, [shown, hidden], caller=caller)
+        seen[who] = {f.id for f in funders}
+        assert found.id == oid
+    assert seen == {"owner": {shown, hidden}, "member": {shown}}
+
+
 async def test_a_described_org_refuses_ids_that_do_not_exist_or_are_the_wrong_kind(db):
     assam = await _state(db, "Assam")
     women = await _tag(db, "population-women")
