@@ -93,7 +93,7 @@ def test_a_name_with_letters_outside_the_latin_script_is_flagged():
     assert non_latin("Acme \u0938\u0947\u0935\u093e Trust")
     assert not non_latin("Fondation Soci\u00e9t\u00e9 Acm\u00e9")
     assert not non_latin("Acme Trust")
-    assert not non_latin("Ørsted Æther Straße Łódź")
+    assert not non_latin("Zz Østerq Æblek Straße Łąka")
 
 
 def test_a_sibling_cin_in_the_same_state_is_another_company_but_a_moved_or_listed_one_is_not():
