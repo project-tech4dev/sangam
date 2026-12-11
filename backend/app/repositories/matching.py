@@ -85,16 +85,17 @@ async def load(
     caller: tuple[str, str] | None = None,
 ) -> tuple[OrgProfile | None, list[FunderProfile], Places]:
     """The organisation, the funders (all when funder_ids is None) and the locations table; with caller, read
-    under RLS as that caller, so hidden funders and internal lines stay out
-    and the org's checks and relationship are not judged."""
+    under RLS as that caller, so hidden funders and internal lines stay out;
+    a caller outside the org also leaves its checks and relationship unjudged (restricted)."""
     async with pool.connection() as conn, conn.transaction():
         await _read_only(conn, timeout_ms)
         if caller is not None:
             await set_caller(conn, *caller)
         tax = await _taxonomy(conn)
         org = await _org(conn, org_id, tax)
-        if org is not None:
-            org.restricted = caller is not None
+        if org is not None and caller is not None:
+            org.restricted = not (await _rows(conn, "SELECT app.is_staff() OR %s IN (SELECT app.my_org_ids()) AS sees",
+                                              (org_id,)))[0]["sees"]
         funders = await _funders(conn, funder_ids, tax)
         places = Places([Location(**r) for r in await _rows(conn, "SELECT id, kind, name, parent_id FROM locations")])
     return org, funders, places
