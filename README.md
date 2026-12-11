@@ -69,7 +69,7 @@ flowchart LR
   API --> PG[("Postgres + pgvector<br/><small>system of record</small>")]
   AG -- "read-only SQL, as the caller" --> PG
   AG -.-> LLM["Claude<br/><small>Opus · Sonnet · Haiku</small>"]
-  PG -- "typed catalog nodes" --> NEO[("Neo4j graph<br/><small>optional</small>")]
+  PG -- "derive" --> NEO[("Neo4j graph<br/><small>optional</small>")]
   style PG stroke:#0d6b60,stroke-width:2px
 ```
 
