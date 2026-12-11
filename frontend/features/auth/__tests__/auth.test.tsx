@@ -104,6 +104,9 @@ describe("SignInButton", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: "Settings" }));
     expect(navigation.router.push).toHaveBeenCalledWith("/settings");
     await userEvent.click(screen.getByRole("button", { name: /Asha Kumari/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Knowledge graph" }));
+    expect(navigation.router.push).toHaveBeenLastCalledWith("/settings/graph");
+    await userEvent.click(screen.getByRole("button", { name: /Asha Kumari/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Log out" }));
     expect(supabase.signOut).toHaveBeenCalled();
     expect(navigation.router.refresh).toHaveBeenCalled();
