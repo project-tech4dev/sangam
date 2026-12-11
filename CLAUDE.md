@@ -285,7 +285,8 @@ and `make match` both call `app/matching/service.py::run_and_save`: it reads as 
 runner judges the same inputs, and writes every funder's row in one transaction as the writer. The route
 writes as the caller, and `0042_funder_matches`' RLS lets only staff and the org's stewards and admins
 insert (`app.my_match_org_ids()`), with `run_by` their own id; members read. No role may update or delete
-a run. `compare_fit` refuses in chat for anyone else, by the same rule. Design:
+a run. In chat, `compare_fit` runs for anyone signed in: staff and those stewards and admins read as the owner,
+anyone else as the caller under RLS, so a hidden funder or an internal line never reaches them. Design:
 `docs/features/2026-10-10-funder-match-saved-runs.md`.
 
 **An organisation Sangam lacks can be described instead.** `compare_fit(places=, themes=, populations=)`, with ids
@@ -363,7 +364,7 @@ question, and a `compat:` model runs without them. With no web tools rule 23 bec
   after `SET TRANSACTION READ ONLY`, as `CallerPool` does for REST — so RLS applies, and the server
   itself refuses the checkpoint tables and `pg_read_file`. With no caller it runs as `anon`, never
   the owner. Every catalog column must be SELECT-able by `authenticated` (`test_agent_rls.py`), or
-  `SELECT *` breaks. `compare_fit` and Sangam Import still read as the owner, by design; `compare_fit` for an
+  `SELECT *` breaks. `compare_fit` for staff and the org's stewards and admins, and Sangam Import, still read as the owner, by design; `compare_fit` for an
   organisation described in chat (places and themes, no `org_id`) reads as the caller, since it has no org to check.
 
 `SQL_AUDIT_MODEL` turns on a post-answer audit (`app/ask/audit.py`): a cheap second model
