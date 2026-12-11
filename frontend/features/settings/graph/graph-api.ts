@@ -3,7 +3,17 @@ import { authHeaders } from "@/lib/api/auth-headers";
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8010";
 
 export const BUCKETS = ["org-vault", "source-archive", "staff-sources"] as const;
-export const ENTITY_TYPES = ["Organization", "Funder", "Location", "Program", "Theme", "Person"] as const;
+export const ENTITY_TYPES = [
+  "Organization",
+  "Funder",
+  "GovernmentBody",
+  "Program",
+  "Scheme",
+  "Location",
+  "Theme",
+  "PopulationGroup",
+  "Person",
+] as const;
 export const DEFAULT_GROUP = "sangam";
 
 export type GraphStatus = { enabled: boolean; reason: string };

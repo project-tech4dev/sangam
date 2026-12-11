@@ -91,7 +91,7 @@ export function UnmappedThemes({ names }: { names: string[] }) {
   if (names.length === 0) return null;
   return (
     <details className="text-sm text-neutral-600">
-      <summary className="cursor-pointer">{names.length} themes not in the taxonomy, labelled Unmapped</summary>
+      <summary className="cursor-pointer">{names.length} not in the taxonomy, labelled Unmapped</summary>
       <Pills items={names} />
     </details>
   );

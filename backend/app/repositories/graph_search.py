@@ -9,7 +9,7 @@ from pathlib import Path
 
 from app.integrations import storage
 from app.integrations.graph_ontology import edge_allowed, entity_type, extraction_kwargs
-from app.repositories.graph_catalog import link_nodes, reconcile_themes, theme_labels
+from app.repositories.graph_catalog import link_nodes, reconcile_closed, vocabulary
 
 TEXT_TYPES = (".md", ".txt", ".csv", ".json", ".html", ".htm")
 CHUNK_CHARS = 8_000  # Graphiti extracts per episode; a whole report in one prompt loses facts
@@ -36,7 +36,7 @@ async def search(client, *, query: str, group_id: str | None, limit: int, types:
 
 
 async def extract(client, pool, *, name: str, text: str, source_description: str, group_id: str,
-                  themes: list[str]) -> dict:
+                  vocab: dict[str, list[str]]) -> dict:
     """add_episode under the ontology, then drop facts it does not allow and fold entities into the catalog."""
     from graphiti_core.edges import EntityEdge
     from graphiti_core.nodes import EpisodeType
@@ -48,7 +48,7 @@ async def extract(client, pool, *, name: str, text: str, source_description: str
         source_description=source_description,
         reference_time=datetime.now(UTC),
         group_id=group_id,
-        **extraction_kwargs(themes),
+        **extraction_kwargs(vocab),
     )
     nodes = list({n.uuid: n for n in result.nodes}.values())  # Graphiti repeats a node or edge once per mention
     edges = list({e.uuid: e for e in result.edges}.values())
@@ -65,7 +65,7 @@ async def extract(client, pool, *, name: str, text: str, source_description: str
     if dropped:
         await EntityEdge.delete_by_uuids(client.driver, [e.uuid for e in dropped])
     linked = await link_nodes(client, pool, nodes)
-    unmapped = await reconcile_themes(client, group_id=group_id, nodes=nodes, linked=linked)
+    unmapped = await reconcile_closed(client, group_id=group_id, nodes=nodes, linked=linked)
     return {
         "entities": [{"name": n.name, "type": entity_type(n.labels) or "Entity", "sangam_id": linked.get(n.uuid)}
                      for n in nodes],
@@ -77,7 +77,7 @@ async def extract(client, pool, *, name: str, text: str, source_description: str
 
 async def add_episode(client, pool, *, text: str, name: str, source_description: str, group_id: str) -> dict:
     return await extract(client, pool, name=name, text=text, source_description=source_description,
-                         group_id=group_id, themes=await theme_labels(pool))
+                         group_id=group_id, vocab=await vocabulary(pool))
 
 
 async def groups(client) -> list[dict]:
@@ -127,7 +127,7 @@ async def _episode_exists(client, name: str, group_id: str) -> bool:
 
 
 async def document_events(client, pool, *, bucket: str, key: str, size: int | None, group_id: str,
-                          themes: list[str]):
+                          vocab: dict[str, list[str]]):
     """One Storage file into the graph, a chunk per episode, yielding a progress event at each step."""
     result = {"key": key, "status": "added", "chunks": 0, "entities": 0, "facts": 0, "dropped_facts": 0,
               "reason": None, "parts": []}
@@ -159,7 +159,7 @@ async def document_events(client, pool, *, bucket: str, key: str, size: int | No
                "episode": name, "group_id": group_id, "preview": part[:200]}
         # Stopping cancels this generator; a chunk Graphiti has started still lands whole, never half-written.
         task = asyncio.ensure_future(extract(
-            client, pool, name=name, text=part, group_id=group_id, themes=themes,
+            client, pool, name=name, text=part, group_id=group_id, vocab=vocab,
             source_description=f"supabase storage {bucket}/{key} (part {index} of {len(parts)})",
         ))
         _in_flight.add(task)
@@ -181,14 +181,14 @@ async def documents_events(client, pool, *, bucket: str, prefix: str, limit: int
     yield {"event": "listing", "bucket": bucket, "prefix": prefix}
     files = await storage.list_all(bucket, prefix)
     picked = files[:limit]
-    themes = await theme_labels(pool)
+    vocab = await vocabulary(pool)
     yield {"event": "listed", "bucket": bucket, "prefix": prefix, "group_id": group_id, "found": len(files),
            "reading": [f["key"] for f in picked]}
     for number, f in enumerate(picked, start=1):
         yield {"event": "file_start", "key": f["key"], "number": number, "total": len(picked)}
         try:
             async for event in document_events(client, pool, bucket=bucket, key=f["key"], size=f.get("size"),
-                                               group_id=group_id, themes=themes):
+                                               group_id=group_id, vocab=vocab):
                 yield event
         except Exception as exc:  # noqa: BLE001 - one bad file must not lose the rest of the batch
             yield {"event": "file_done", "file": {"key": f["key"], "status": "failed", "chunks": 0, "entities": 0,

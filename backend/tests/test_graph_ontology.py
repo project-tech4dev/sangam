@@ -4,15 +4,15 @@ from types import SimpleNamespace
 import pytest
 
 _env = dict(os.environ)
-from graphiti_core.edges import EntityEdge
-from graphiti_core.utils.ontology_utils.entity_types_utils import validate_entity_types
+from graphiti_core.edges import EntityEdge  # noqa: E402
+from graphiti_core.utils.ontology_utils.entity_types_utils import validate_entity_types  # noqa: E402
 
 # graphiti_core calls load_dotenv() on import; without this the repo's .env leaks into every later test.
 os.environ.clear()
 os.environ.update(_env)
 
-from app.integrations import graph_ontology as onto
-from app.repositories import graph_catalog, graph_search
+from app.integrations import graph_ontology as onto  # noqa: E402
+from app.repositories import graph_catalog, graph_search  # noqa: E402
 
 
 def test_entity_types_pass_graphitis_own_check():
@@ -31,7 +31,7 @@ def test_edge_type_map_names_only_known_types():
 
 
 def test_every_extraction_excludes_the_untyped_default():
-    kwargs = onto.extraction_kwargs(["Education", "Health"])
+    kwargs = onto.extraction_kwargs({"Theme": ["Education", "Health"]})
     assert kwargs["excluded_entity_types"] == ["Entity"]
     assert "Education, Health" in kwargs["custom_extraction_instructions"]
 
@@ -45,6 +45,15 @@ def test_every_extraction_excludes_the_untyped_default():
         ("MENTIONED_IN", ["Organization"], ["Location"], False),
         ("LOCATED_IN", ["Location"], ["Location"], True),
         ("FUNDS", ["Entity"], ["Organization"], False),
+        ("FUNDS", ["GovernmentBody"], ["Organization"], True),
+        ("PARTNERS_WITH", ["Organization"], ["Funder"], True),
+        ("PARTNERS_WITH", ["Funder"], ["Funder"], True),
+        ("PARTNERS_WITH", ["Organization"], ["GovernmentBody"], True),
+        ("FUNDS", ["Organization"], ["Organization"], True),
+        ("IMPLEMENTS", ["Program"], ["Scheme"], True),
+        ("RUNS", ["GovernmentBody"], ["Scheme"], True),
+        ("SERVES", ["Organization"], ["PopulationGroup"], True),
+        ("SERVES", ["Organization"], ["Theme"], False),
     ],
 )
 def test_edge_allowed(name, source, target, allowed):
@@ -145,22 +154,22 @@ async def test_extract_deletes_off_ontology_facts_and_reports_types(monkeypatch)
     async def link_nodes(client, pool, found):
         return {"o": "org:1"}
 
-    async def reconcile_themes(client, *, group_id, nodes, linked):
-        return ["Skill stuff"]
+    async def reconcile_closed(client, *, group_id, nodes, linked):
+        return ["Skill stuff (Theme)"]
 
     monkeypatch.setattr(EntityEdge, "delete_by_uuids", staticmethod(delete_by_uuids))
     monkeypatch.setattr(graph_search, "link_nodes", link_nodes)
-    monkeypatch.setattr(graph_search, "reconcile_themes", reconcile_themes)
+    monkeypatch.setattr(graph_search, "reconcile_closed", reconcile_closed)
     client = SimpleNamespace(add_episode=add_episode, driver=FakeDriver())
 
     result = await graph_search.extract(client, None, name="n", text="t", source_description="d",
-                                        group_id="sangam", themes=["Education"])
+                                        group_id="sangam", vocab={"Theme": ["Education"]})
 
     assert calls["kwargs"]["excluded_entity_types"] == ["Entity"]
     assert deleted == ["e2"]
     assert result["facts"] == ["FUNDS fact", "WORKS_IN fact"]
     assert result["dropped_facts"] == ["MENTIONS: MENTIONS fact"]
-    assert result["unmapped"] == ["Skill stuff"]
+    assert result["unmapped"] == ["Skill stuff (Theme)"]
     assert result["entities"] == [
         {"name": "Tata Trusts", "type": "Funder", "sangam_id": None},
         {"name": "Pratham", "type": "Organization", "sangam_id": "org:1"},
@@ -177,7 +186,7 @@ def test_themes_fold_into_their_taxonomy_node_and_the_rest_are_unmapped():
         _node("o", "Pratham", "Organization"),
     ]
     linked = {keep: "tag:7", "dup": "tag:7", "away": "tag:99", "o": "org:1"}
-    merges, unmapped = graph_catalog.plan_themes("sangam", nodes, linked, {keep})
+    merges, unmapped = graph_catalog.plan_closed("sangam", nodes, linked, {keep})
     assert merges == {"dup": keep}
     assert [n.name for n in unmapped] == ["Skill stuff"]
 
@@ -192,22 +201,55 @@ async def test_reconcile_merges_then_labels_unmapped():
 
     client = SimpleNamespace(driver=Driver())
     nodes = [_node("dup", "education", "Theme"), _node("odd", "Skill stuff", "Theme")]
-    unmapped = await graph_catalog.reconcile_themes(client, group_id="sangam", nodes=nodes, linked={"dup": "tag:7"})
-    assert unmapped == ["Skill stuff"]
+    unmapped = await graph_catalog.reconcile_closed(client, group_id="sangam", nodes=nodes, linked={"dup": "tag:7"})
+    assert unmapped == ["Skill stuff (Theme)"]
     merge, label = client.driver.queries[1:]
     assert "DETACH DELETE dup" in merge[0] and merge[1] == {"dup": "dup", "keep": keep}
     assert "SET n:Unmapped" in label[0] and label[1] == {"uuids": ["odd"]}
 
 
-def test_extraction_lists_the_taxonomy_as_the_only_themes():
-    text = onto.extraction_kwargs(["Education", "Foundational literacy"])["custom_extraction_instructions"]
-    assert "Education, Foundational literacy" in text and "PART_OF" in text
+def test_extraction_lists_each_taxonomy_as_the_only_choices():
+    text = onto.instructions({"Theme": ["Education", "Foundational literacy"], "Scheme": ["DAY-NRLM", "PMKVY"],
+                              "PopulationGroup": ["Women", "Tribal communities"]})
+    assert "Education, Foundational literacy" in text
+    assert "DAY-NRLM, PMKVY" in text and "Women, Tribal communities" in text
+    assert "{" not in text
+
+
+def test_an_unseeded_taxonomy_falls_back_to_an_open_list():
+    text = onto.instructions({})
+    assert onto.OPEN_LIST["Scheme"] in text and onto.OPEN_LIST["PopulationGroup"] in text
+
+
+def test_closed_types_fold_schemes_and_groups_too():
+    keep = graph_catalog.node_uuid("sangam", "tag:30")
+    nodes = [_node("dup", "NRLM", "Scheme"), _node("odd", "farmers", "PopulationGroup"),
+             _node("g", "Assam State Rural Livelihood Mission", "GovernmentBody")]
+    merges, unmapped = graph_catalog.plan_closed("sangam", nodes, {"dup": "tag:30"}, {keep})
+    assert merges == {"dup": keep}
+    assert [n.name for n in unmapped] == ["farmers"]
+
+
+def test_catalog_types_tags_by_kind_and_names_the_edge_after_it():
+    rows = {**ROWS,
+            "tags": [{"id": 7, "label": "Education", "kind": "domain", "parent_id": None},
+                     {"id": 30, "label": "DAY-NRLM", "kind": "scheme", "parent_id": None},
+                     {"id": 40, "label": "Women", "kind": "population", "parent_id": None},
+                     {"id": 50, "label": "SDG 4", "kind": "sdg", "parent_id": None}],
+            "org_tags": [{"org_id": 1, "tag_id": t} for t in (7, 30, 40, 50)]}
+    nodes, edges = graph_catalog.build_catalog(rows)
+    labels = {n["sangam_id"]: n["label"] for n in nodes}
+    assert labels["tag:30"] == "Scheme" and labels["tag:40"] == "PopulationGroup" and "tag:50" not in labels
+    assert {(e["name"], e["target"]) for e in edges if e["source"] == "org:1" and e["target"].startswith("tag:")} == {
+        ("FOCUSES_ON", "tag:7"), ("IMPLEMENTS", "tag:30"), ("SERVES", "tag:40")}
+    for e in edges:
+        assert onto.edge_allowed(e["name"], [labels[e["source"]]], [labels[e["target"]]]), e
 
 
 async def test_search_graph_tool_types_each_end_and_cites_catalog_rows(monkeypatch):
     from datetime import UTC, datetime
 
-    from app.agent.tools import graph_tools
+    from app.ask.tools import graph_tools
 
     seen = {}
 
