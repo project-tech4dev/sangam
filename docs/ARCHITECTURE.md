@@ -220,6 +220,11 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   later never strands what was saved before it (#200).
 - **A subagent inherits no filesystem limits.** Each one carries its own `filesystem(...)` middleware, or it gets all
   eight tools, including writes to real disk. A test walks the compiled subagent graphs.
+- **One name matcher for every entity.** `catalog/matcher.py`'s `name_score`/`by_name`/`pick` decide whether a name is one
+  Sangam holds, after the exact, identifier and website steps: words weighted by rarity, linked at 0.85 with a 0.08 lead,
+  proposed from 0.4. A foundation or trust never matches a name without one, nor one number another, and a funder filed
+  under a different company's CIN is only proposed. A new matcher calls these rather than its own normaliser; why not
+  Splink is in [the design note](features/2026-12-11-entity-matcher.md).
 - **Geography is a closed list.** The matcher never creates a place; a weak near-match is held, not guessed.
 - **A partner line links to an org by its CSR-1 first, then its name.** At write time `_partner_org` tries the line's
   `partner_csr1` before the name; `link_partner_lines` matches either when an org is promoted. CSR-1s compare as

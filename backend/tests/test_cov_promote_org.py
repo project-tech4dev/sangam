@@ -140,7 +140,7 @@ async def test_a_stronger_source_takes_the_row_and_a_weaker_one_is_a_conflict(db
 async def test_an_alias_another_ngo_answers_to_is_held_not_added(db):
     t = tag()
     other = await org(db, f"Zz Shared Name {t}")
-    name = f"Zz Alias Owner {t}"
+    name = f"Zz Alias Owner {tag()}"
     report = await promote(db, await research(db, name, [
         finding("org_identity", "https://x.example.org", name=name, aliases=[f"Zz Shared Name {t}"], **DOC)],
         kind="org"))

@@ -113,8 +113,11 @@ async def test_org_normalised_name_boilerplate_shared_and_trigram(db):
     assert (await resolve_org(db, f"Zz Seva Kendra {t}")).entity_id == dotted
 
     plain = await org(db, f"Zz Gramin Vikas {t}")
-    found = await resolve_org(db, f"Zz Gramin Vikas {t} Society")
-    assert (found.method, found.entity_id) == ("boilerplate", plain)
+    # an org and its society are proposed, never linked by name
+    society = await resolve_org(db, f"Zz Gramin Vikas {t} Society")
+    assert society.entity_id is None and society.candidates[0]["id"] == plain
+    spelt = await resolve_org(db, f"Zz Grameen Vikaas {t}")
+    assert spelt.entity_id is None or spelt.entity_id == plain
 
     await org(db, f"Zz Pair A {t}", aliases=[f"Zz Same Spelling {t}"])
     await org(db, f"Zz Pair B {t}", aliases=[f"Zz Same Spelling {t}"])
@@ -124,3 +127,51 @@ async def test_org_normalised_name_boilerplate_shared_and_trigram(db):
     found = await resolve_org(db, f"Zqvortex Harmonia Sanstha {t}")
     assert found.method == "trigram" and found.candidates[0]["id"] == near
     assert (await resolve_org(db, f"Qqxyzzy Plover Wombat {tag()}")).method == "none"
+
+
+async def test_an_abbreviated_spelling_links_but_a_group_sibling_is_only_proposed(db):
+    t = tag()
+    held = await funder(db, f"Zz Acmeq Engineering Corporation Limited {t}")
+    found = await resolve_funder(db, f"M/s Zz Acmeq Engg Corpn Ltd {t}")
+    assert (found.method, found.entity_id) == ("boilerplate", held)
+    await funder(db, f"Zzbrandq Steel Works {t}")
+    assert (await resolve_funder(db, f"Zzbrandq Power Grid {t}")).entity_id is None
+
+
+async def test_a_different_company_cin_blocks_a_name_link_and_a_moved_one_does_not(db):
+    t = tag()
+    held = await funder(db, f"Zz Cinq Motors Limited {t}", cin="L34102MH1985PLC099999")
+    other = await resolve_funder(db, f"Zz Cinq Motors Ltd {t}", cin="U74999DL2010PTC201234")
+    assert other.entity_id is None and other.candidates[0]["id"] == held
+    moved = await resolve_funder(db, f"Zz Cinq Motors Ltd {t}", cin="L34102GJ1985PLC099999")
+    assert (moved.method, moved.entity_id) == ("boilerplate", held)
+
+
+async def test_an_org_name_two_orgs_share_resolves_neither(db):
+    t = tag()
+    await org(db, f"Zz Twin Sanstha {t}")
+    await org(db, f"Zz Twin Sanstha {t}")
+    assert (await resolve_org(db, f"Zz Twin Sanstha {t}")).entity_id is None
+
+
+async def test_a_name_two_orgs_hold_is_proposed_even_when_a_third_has_it_as_an_alias(db):
+    t = tag()
+    await org(db, f"Zz Seva Twin {t}")
+    await org(db, f"Zz Seva Twin {t}")
+    await org(db, f"Zz Other Body {tag()}", aliases=[f"Zz Seva Twin {t}"])
+    found = await resolve_org(db, f"Zz Seva Twin {t}")
+    assert found.entity_id is None and found.method == "trigram"
+
+
+async def test_a_foundation_carrying_its_parents_cin_still_links_by_name(db):
+    t = tag()
+    held = await funder(db, f"Zz Vellorath Foundation {t}", cin="U85300MH2012NPL000001")
+    found = await resolve_funder(db, f"Zz Velloraath Foundation {t}", cin="L99999MH1999PLC000002")
+    assert found.entity_id == held
+
+
+async def test_a_name_in_another_script_is_proposed_never_linked(db):
+    held = await org(db, f"ज़ेडज़ेड कुमुदवन समिति {tag()}")
+    found = await resolve_org(db, "ज़ेडज़ेड कुमुदवन समिति ट्रस्ट")
+    assert found.entity_id is None
+    assert held in [c["id"] for c in found.candidates] or found.method == "none"

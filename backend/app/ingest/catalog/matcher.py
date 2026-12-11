@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import math
 import re
+import time
+import unicodedata
+from collections import Counter
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from typing import Any, Literal
+
+from rapidfuzz import fuzz
 
 from app.ingest.catalog.rows import normalise_cin
 
@@ -87,6 +93,122 @@ def variants(name: str) -> list[str]:
         return []
     inner = m[2].strip()
     return [m[1].strip(), *([inner] if re.search(r"[A-Za-z]{2}", inner) else [])]
+
+
+# The rare-word scorer: why it is the matcher is in docs/features/2026-12-11-entity-matcher.md.
+LINK_SCORE = 0.85   # links when it also leads the next entity by LINK_LEAD
+LINK_LEAD = 0.08
+HOLD_SCORE = 0.4    # below this a name is not worth a person's time
+WEIGHTS_TTL = 600
+
+ABBREVIATIONS = {
+    "ENGG": "ENGINEERING", "ENGRS": "ENGINEERS", "CORPN": "CORPORATION", "CORP": "CORPORATION",
+    "INTL": "INTERNATIONAL", "MFG": "MANUFACTURING", "INDS": "INDUSTRIES", "SVCS": "SERVICES",
+    "FDN": "FOUNDATION", "MGMT": "MANAGEMENT", "CHEM": "CHEMICALS", "PHARMA": "PHARMACEUTICALS",
+    "BROS": "BROTHERS", "NATL": "NATIONAL",
+}  # no DEV, IND, TECH, FIN or INV: each is also a name or a word of its own
+# Words that say what kind of company it is, not which one.
+LEGAL_WORDS = frozenset({
+    "LTD", "PVT", "LIMITED", "PRIVATE", "CO", "COMPANY", "CORPORATION", "INC", "LLP", "PLC", "THE", "AND", "OF",
+    "M", "S",
+})
+
+
+def name_words(name: str) -> list[str]:
+    """A name as comparable words: ASCII, upper case, no M/S, '&' as AND, initials joined, abbreviations spelled out."""
+    s = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().upper()
+    s = re.sub(r"^\s*M\s*/\s*S\.?\s*", "", s).replace("&", " AND ").replace("'", "")
+    s = re.sub(r"[^A-Z0-9 ]", " ", s)
+    s = re.sub(r"\b([A-Z])\s(?=[A-Z]\b)", r"\1", s)
+    return [w for w in (ABBREVIATIONS.get(t, t) for t in s.split()) if w not in LEGAL_WORDS]
+
+
+@dataclass(frozen=True, slots=True)
+class WordWeights:
+    """Inverse document frequency over every funder and org spelling: a word few names carry weighs more."""
+
+    counts: Counter
+    total: int
+
+    def __call__(self, word: str) -> float:
+        return math.log((self.total + 1) / (self.counts.get(word, 0) + 1)) + 1
+
+
+_weights: tuple[float, WordWeights] | None = None
+
+
+async def word_weights(conn: Any) -> WordWeights:
+    global _weights
+    if _weights and time.monotonic() - _weights[0] < WEIGHTS_TTL:
+        return _weights[1]
+    rows = await (await conn.execute(
+        "SELECT s FROM (SELECT name AS s FROM funders UNION ALL SELECT unnest(aliases) FROM funders "
+        "UNION ALL SELECT name FROM orgs UNION ALL SELECT unnest(aliases) FROM orgs) x WHERE s IS NOT NULL"
+    )).fetchall()
+    counts: Counter = Counter()
+    for row in rows:
+        counts.update(set(name_words(row["s"])))
+    _weights = (time.monotonic(), WordWeights(counts, len(rows)))
+    return _weights[1]
+
+
+def _same_word(a: str, b: str) -> bool:
+    """Equal, or a misspelling of a long word: same first letter ('Arpan' is not 'Darpan')."""
+    return a == b or (a[0] == b[0] and min(len(a), len(b)) >= 5 and fuzz.ratio(a, b) >= 88)
+
+
+def name_score(a: str, b: str, weight: WordWeights, kinds_apart: str = "zero") -> float:
+    """0 to 1: the weighted share of each name's words the other carries, the lower of the two. Different numbers
+    score 0; a foundation or trust against a name without one scores 0, or with kinds_apart="propose" stays under a link."""
+    wa, wb = name_words(a), name_words(b)
+    mixed = _is_foundation(a) != _is_foundation(b)
+    if mixed and kinds_apart == "propose":
+        kind = {w.upper() for w in _FOUNDATION_WORDS}
+        wa, wb = [w for w in wa if w not in kind], [w for w in wb if w not in kind]
+    if not wa or not wb or re.findall(r"\d+", a) != re.findall(r"\d+", b) or (mixed and kinds_apart == "zero"):
+        return 0.0
+
+    def covered(x: list[str], y: list[str]) -> float:
+        return sum(weight(w) for w in x if any(_same_word(w, v) for v in y)) / sum(weight(w) for w in x)
+
+    score = min(covered(wa, wb), covered(wb, wa))
+    return min(score, LINK_SCORE - 0.01) if mixed else score
+
+
+async def by_name(conn: Any, table: Literal["funders", "orgs"], name: str) -> list[dict[str, Any]]:
+    """Every entity a trigram search finds for the name, best score first, scored on its best spelling."""
+    weight = await word_weights(conn)
+    rows = await (await conn.execute(
+        f"SELECT id, name, s, similarity(s, %s) AS sim FROM (SELECT id, name, name AS s FROM {table} "
+        f"UNION ALL SELECT id, name, unnest(aliases) FROM {table}) x "
+        "WHERE similarity(s, %s) >= 0.2 ORDER BY sim DESC LIMIT 25", (name, name),
+    )).fetchall()
+    best: dict[int, dict[str, Any]] = {}
+    for r in rows:
+        # an org and its trust or society are proposed, never linked; a company and its foundation not even that
+        score = round(name_score(name, r["s"], weight, "propose" if table == "orgs" else "zero"), 3)
+        if not name_words(name) or not name_words(r["s"]):  # a name in another script: trigrams only, never a link
+            score = round(min(float(r["sim"]), LINK_SCORE - 0.01), 3)
+        if r["id"] not in best or score > best[r["id"]]["score"]:
+            best[r["id"]] = {"id": r["id"], "name": r["name"], "score": score, "raw_score": round(float(r["sim"]), 3)}
+    return sorted(best.values(), key=lambda c: -c["score"])
+
+
+def pick(ranked: list[dict[str, Any]], blocked: set[int] | frozenset[int] = frozenset()) -> Match:
+    """Link the leader when it scores LINK_SCORE and leads by LINK_LEAD; a blocked id is only proposed."""
+    held = [c for c in ranked if c["score"] >= HOLD_SCORE]
+    if not held:
+        return Match("none")
+    first, second = held[0]["score"], (held[1]["score"] if len(held) > 1 else 0.0)
+    if first >= LINK_SCORE and round(first - second, 3) >= LINK_LEAD and held[0]["id"] not in blocked:
+        return Match("boilerplate", held[0]["id"], first)
+    return Match("trigram", None, first, held[:3])
+
+
+def cin_key(cin: str | None) -> tuple[str, str] | None:
+    """Industry code and year of incorporation: kept when a company moves state, lists, or turns public."""
+    c = normalise_cin(cin) if cin else ""
+    return (c[1:6], c[8:12]) if len(c) == 21 else None
 
 
 def domain(url: str | None) -> str | None:
@@ -180,7 +302,7 @@ async def resolve_funder(
     conn: Any, name: str, cin: str | None = None, website: str | None = None,
     external_ids: dict[str, str] | None = None,
 ) -> Match:
-    """In order: foreign registry ids, CIN, exact name, alias, the name's variants, website domain, boilerplate, trigram.
+    """In order: foreign registry ids, CIN, exact name, alias, the name's variants, website domain, then the name score.
 
     A CIN hit must also look like the same organisation: filings attach to the parent (D7), so a
     foundation's research often carries its parent's CIN. Such a hit falls through to the name steps.
@@ -235,49 +357,22 @@ async def resolve_funder(
             and not await apart(hits[0]["id"]):
         return Match("website", hits[0]["id"])
 
-    # Same name plus "Limited" or "Trust" is the same funder, so it resolves
-    # rather than waiting for a person. Only names that genuinely differ queue.
-    rows = await (
-        await conn.execute(
-            "SELECT id, name FROM funders WHERE similarity(name, %s) >= %s",
-            (name, TRIGRAM_FLOOR),
-        )
-    ).fetchall()
-    same = [row["id"] for row in rows
-            if same_but_for_boilerplate(name, row["name"]) and _is_foundation(name) == _is_foundation(row["name"])]
-    same = [i for i in same if not await apart(i)]
-    if len(same) == 1:
-        return Match("boilerplate", same[0], 1.0)
-
-    rows = await (
-        await conn.execute(
-            "SELECT id, name, similarity(name, %s) AS score FROM funders "
-            "WHERE similarity(name, %s) >= %s ORDER BY score DESC LIMIT 10",
-            (name, name, TRIGRAM_FLOOR),
-        )
-    ).fetchall()
-    candidates = [
-        {
-            "id": r["id"],
-            "name": r["name"],
-            "score": round(core_similarity(name, r["name"]), 3),
-            "raw_score": round(float(r["score"]), 3),
-        }
-        for r in rows
-    ]
-    survivors = sorted(
-        (c for c in candidates if c["score"] >= CORE_FLOOR), key=lambda c: -c["score"]
-    )[:3]
-    if survivors:
-        return Match("trigram", None, survivors[0]["score"], survivors)
-    return Match("none")
+    # A funder filed under a different company's CIN, or another number in a one-number registry, is only proposed.
+    ranked = await by_name(conn, "funders", name)
+    blocked = {c["id"] for c in ranked if await apart(c["id"])}
+    if (key := cin_key(cin)) and not _is_foundation(name):  # a foundation's research often carries its parent's CIN
+        rows = await (await conn.execute(
+            "SELECT id, cin FROM funders WHERE id = ANY(%s) AND cin IS NOT NULL", ([c["id"] for c in ranked],))
+        ).fetchall()
+        blocked |= {r["id"] for r in rows if cin_key(r["cin"]) not in (None, key)}
+    return pick(ranked, blocked)
 
 
 async def resolve_org(
     conn: Any, name: str, identifiers: dict[str, str] | None = None, website: str | None = None
 ) -> Match:
-    """Identifier, exact name, alias, the name's variants, website domain, normalised name or alias, boilerplate,
-    then trigram.
+    """Identifier, exact name, alias, the name's variants, website domain, normalised name or alias, then the name
+    score.
     A spelling two organisations share resolves neither and falls through to trigram, which only proposes."""
     for id_type, id_value in (identifiers or {}).items():
         if id_type in UNMATCHABLE_ID_TYPES:
@@ -291,11 +386,13 @@ async def resolve_org(
         if row:
             return Match("identifier", row["org_id"])
 
-    row = await (
-        await conn.execute("SELECT id FROM orgs WHERE lower(name) = lower(%s)", (name,))
-    ).fetchone()
-    if row:
-        return Match("exact", row["id"])
+    rows = await (
+        await conn.execute("SELECT id FROM orgs WHERE lower(name) = lower(%s) ORDER BY id LIMIT 2", (name,))
+    ).fetchall()
+    if len(rows) == 1:
+        return Match("exact", rows[0]["id"])
+    if rows:  # two orgs hold the name: they tie, so it is only proposed
+        return pick(await by_name(conn, "orgs", name))
 
     rows = await (
         await conn.execute(
@@ -324,30 +421,4 @@ async def resolve_org(
     same = {r["id"] for r in rows if key in {name_key(n) for n in (r["name"], *(r.get("aliases") or []))}}
     if len(same) == 1:
         return Match("alias", same.pop())
-    if not same:
-        for row in rows:
-            if same_but_for_boilerplate(name, row["name"]):
-                return Match("boilerplate", row["id"], 1.0)
-
-    rows = await (
-        await conn.execute(
-            "SELECT id, name, similarity(name, %s) AS score FROM orgs "
-            "WHERE similarity(name, %s) >= %s ORDER BY score DESC LIMIT 10",
-            (name, name, TRIGRAM_FLOOR),
-        )
-    ).fetchall()
-    candidates = [
-        {
-            "id": r["id"],
-            "name": r["name"],
-            "score": round(core_similarity(name, r["name"]), 3),
-            "raw_score": round(float(r["score"]), 3),
-        }
-        for r in rows
-    ]
-    survivors = sorted(
-        (c for c in candidates if c["score"] >= CORE_FLOOR), key=lambda c: -c["score"]
-    )[:3]
-    if survivors:
-        return Match("trigram", None, survivors[0]["score"], survivors)
-    return Match("none")
+    return pick(await by_name(conn, "orgs", name), blocked=same)

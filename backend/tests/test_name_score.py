@@ -1,0 +1,67 @@
+"""The rare-word name score and the link-or-propose decision, on made-up names."""
+
+from __future__ import annotations
+
+from collections import Counter
+
+from app.ingest.catalog.matcher import (
+    WordWeights,
+    cin_key,
+    name_score,
+    name_words,
+    pick,
+)
+
+# "ACME" and "ZENITH" are rare; "INTERNATIONAL" and "FOUNDATION" are on many names.
+W = WordWeights(Counter({"ACME": 2, "ZENITH": 1, "INTERNATIONAL": 400, "FOUNDATION": 900, "ENGINEERING": 60}), 4000)
+
+
+def test_name_words_spell_out_abbreviations_and_drop_legal_words():
+    assert name_words("M/s. Acme Engg Corpn Pvt. Ltd.") == ["ACME", "ENGINEERING"]
+    assert name_words("A B C Industries") == ["ABC", "INDUSTRIES"]
+
+
+def test_the_same_company_written_differently_scores_one():
+    assert name_score("Acme Engg Corpn Ltd", "Acme Engineering Corporation Limited", W) == 1.0
+
+
+def test_a_shared_common_word_is_not_a_match():
+    assert name_score("Acme International", "Zenith International", W) < 0.4
+
+
+def test_a_foundation_never_matches_its_company_nor_one_number_another():
+    assert name_score("Acme Foundation", "Acme Limited", W) == 0.0
+    assert name_score("Acme 2 Million", "Acme 1 Million", W) == 0.0
+
+
+def test_a_misspelt_long_word_matches_but_not_a_different_first_letter():
+    assert name_score("Zenith Gramothan", "Zenith Gramotthan", W) == 1.0
+    assert name_score("Arpan", "Darpan", W) == 0.0
+
+
+def test_pick_links_a_clear_leader_and_proposes_a_tie_or_a_blocked_one():
+    one = [{"id": 1, "name": "a", "score": 1.0}, {"id": 2, "name": "b", "score": 0.5}]
+    assert (pick(one).method, pick(one).entity_id) == ("boilerplate", 1)
+    tie = [{"id": 1, "name": "a", "score": 1.0}, {"id": 2, "name": "b", "score": 0.95}]
+    assert pick(tie).entity_id is None and [c["id"] for c in pick(tie).candidates] == [1, 2]
+    assert pick(one, blocked={1}).method == "trigram"
+    assert pick([{"id": 3, "name": "c", "score": 0.3}]).method == "none"
+
+
+def test_cin_key_survives_a_move_of_state_and_listing_but_not_another_company():
+    assert cin_key("U65920MH1994PTC000100") == cin_key("L65920DL1994PLC000200")
+    assert cin_key("L65920MH1994PLC000100") != cin_key("L24110MH1994PLC000100")
+    assert cin_key("not a cin") is None
+
+
+def test_a_short_word_that_is_also_a_name_is_not_spelt_out():
+    assert name_score("Dev Foundation", "Development Foundation", W) < 0.85
+
+
+def test_a_lead_of_exactly_the_margin_links():
+    assert pick([{"id": 1, "score": 1.0}, {"id": 2, "score": 0.92}]).entity_id == 1
+
+
+def test_an_org_and_its_society_are_proposed_but_a_company_and_its_foundation_are_not():
+    assert 0.4 <= name_score("Zenith Acme", "Zenith Acme Society", W, "propose") < 0.85
+    assert name_score("Zenith Acme", "Zenith Acme Society", W) == 0.0
