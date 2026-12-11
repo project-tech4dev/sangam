@@ -2,6 +2,7 @@
 name = "sangam-backend"
 version = "0.4.0"
 description = "SANGAM grant-intelligence agent: FastAPI + LangGraph deep agent over Postgres, exposed via AG-UI for CopilotKit"
+license = "AGPL-3.0-only"
 requires-python = ">=3.11"
 dependencies = [
     "copilotkit>=0.1.96",

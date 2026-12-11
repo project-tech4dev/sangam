@@ -12,7 +12,7 @@
 [![CI](https://github.com/project-tech4dev/sangam/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/project-tech4dev/sangam/actions/workflows/ci.yml)
 [![Backend coverage](https://img.shields.io/codecov/c/github/project-tech4dev/sangam/master?flag=backend&label=backend%20coverage&logo=codecov)](https://app.codecov.io/gh/project-tech4dev/sangam/flags?branch=master)
 [![Frontend coverage](https://img.shields.io/codecov/c/github/project-tech4dev/sangam/master?flag=frontend&label=frontend%20coverage&logo=codecov)](https://app.codecov.io/gh/project-tech4dev/sangam/flags?branch=master)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
 </div>
 
@@ -159,4 +159,5 @@ agrees to the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 
-[MIT](LICENSE) © 2026 Project Tech4Dev.
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only) © 2026 Project Tech4Dev.
+If you run a modified Sangam as a service, offer its users the source of your version.
