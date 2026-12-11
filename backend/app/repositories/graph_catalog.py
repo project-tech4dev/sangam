@@ -12,13 +12,18 @@ NAMESPACE = uuid.UUID("6f1c2a52-8d3e-4b7a-9a1e-5c0d2f7b9e41")
 EXACT_ONLY = ("org", "funder")  # a near name is a different body, and these ids are cited as the answer's source
 LINK_SIMILARITY = 0.6  # pg_trgm similarity below this is a different name, not a spelling of the same one
 
-LOCATION_IDS = """
+# Hidden rows are staff-only in the registry; the graph is read by every member, so they never go into it.
+ORGS_SHOWN = "SELECT id FROM orgs WHERE registry_status <> 'hidden'"
+FUNDERS_SHOWN = "SELECT id FROM funders WHERE registry_status <> 'hidden'"
+PROGRAMS_SHOWN = f"(SELECT id FROM programs WHERE org_id IN ({ORGS_SHOWN}) OR funder_id IN ({FUNDERS_SHOWN}))"
+
+LOCATION_IDS = f"""
     WITH RECURSIVE used AS (
-      SELECT location_id AS id FROM org_locations
-      UNION SELECT location_id FROM funder_locations
-      UNION SELECT registered_location_id FROM orgs WHERE registered_location_id IS NOT NULL
-      UNION SELECT location_id FROM funder_activity WHERE location_id IS NOT NULL
-      UNION SELECT state_location_id FROM funder_activity WHERE state_location_id IS NOT NULL
+      SELECT location_id AS id FROM org_locations WHERE org_id IN ({ORGS_SHOWN})
+      UNION SELECT location_id FROM funder_locations WHERE funder_id IN ({FUNDERS_SHOWN})
+      UNION SELECT registered_location_id FROM orgs WHERE registered_location_id IS NOT NULL AND id IN ({ORGS_SHOWN})
+      UNION SELECT location_id FROM funder_activity WHERE location_id IS NOT NULL AND is_public
+      UNION SELECT state_location_id FROM funder_activity WHERE state_location_id IS NOT NULL AND is_public
     ), tree AS (
       SELECT l.id, l.parent_id FROM locations l JOIN used u ON u.id = l.id
       UNION SELECT p.id, p.parent_id FROM locations p JOIN tree t ON p.id = t.parent_id
@@ -45,10 +50,11 @@ def _tag_where(graph_type: str) -> str:
 
 
 # The rows a typed entity may name, in the order tried, as (citation prefix, table, extra filter).
+VISIBLE = "registry_status <> 'hidden'"
 LINK_TABLES: dict[str, list[tuple[str, str, str]]] = {
-    "Organization": [("org", "orgs", ""), ("funder", "funders", "")],
-    "Funder": [("funder", "funders", ""), ("org", "orgs", "")],
-    "GovernmentBody": [("funder", "funders", ""), ("org", "orgs", "")],
+    "Organization": [("org", "orgs", VISIBLE), ("funder", "funders", VISIBLE)],
+    "Funder": [("funder", "funders", VISIBLE), ("org", "orgs", VISIBLE)],
+    "GovernmentBody": [("funder", "funders", VISIBLE), ("org", "orgs", VISIBLE)],
     "Location": [("location", "locations", "")],
     "Program": [("program", "programs", "")],
     **{t: [("tag", "tags", _tag_where(t))] for t in CLOSED_TYPES},
@@ -79,26 +85,36 @@ async def read_catalog(pool) -> dict[str, list[dict]]:
     async with pool.connection() as conn:
         location_ids = [r["id"] for r in await _rows(conn, LOCATION_IDS)]
         return {
-            "orgs": await _rows(conn, "SELECT id, name, legal_form FROM orgs ORDER BY id"),
-            "funders": await _rows(conn, "SELECT id, name, funder_type FROM funders ORDER BY id"),
+            "orgs": await _rows(conn, f"SELECT id, name, legal_form FROM orgs WHERE id IN ({ORGS_SHOWN}) ORDER BY id"),
+            "funders": await _rows(
+                conn, f"SELECT id, name, funder_type FROM funders WHERE id IN ({FUNDERS_SHOWN}) ORDER BY id"),
             "locations": await _rows(
                 conn, "SELECT id, name, kind, parent_id FROM locations WHERE id = ANY(%s) ORDER BY id",
                 (location_ids,)),
-            "programs": await _rows(conn, "SELECT id, name, status, org_id, funder_id FROM programs ORDER BY id"),
-            "tags": await _rows(conn, """
+            "programs": await _rows(conn, f"""
+                SELECT id, name, status, org_id, funder_id FROM programs
+                WHERE id IN {PROGRAMS_SHOWN} ORDER BY id"""),
+            "tags": await _rows(conn, f"""
                 SELECT t.id, t.label, t.kind, t.parent_id FROM tags t
-                WHERE t.id IN (SELECT tag_id FROM org_tags UNION SELECT tag_id FROM funder_tags
-                               UNION SELECT tag_id FROM program_tags)
+                WHERE t.id IN (SELECT tag_id FROM org_tags WHERE org_id IN ({ORGS_SHOWN})
+                               UNION SELECT tag_id FROM funder_tags WHERE funder_id IN ({FUNDERS_SHOWN})
+                               UNION SELECT tag_id FROM program_tags WHERE program_id IN {PROGRAMS_SHOWN})
                    OR (t.status = 'active' AND t.kind = ANY(%s))
                 ORDER BY t.id""", (CATALOG_KINDS,)),
-            "org_locations": await _rows(conn, "SELECT org_id, location_id, role FROM org_locations"),
-            "funder_locations": await _rows(conn, "SELECT funder_id, location_id, role FROM funder_locations"),
-            "org_tags": await _rows(conn, "SELECT org_id, tag_id FROM org_tags"),
-            "funder_tags": await _rows(conn, "SELECT funder_id, tag_id FROM funder_tags"),
-            "program_tags": await _rows(conn, "SELECT program_id, tag_id FROM program_tags"),
-            "partner_lines": await _rows(conn, """
+            "org_locations": await _rows(
+                conn, f"SELECT org_id, location_id, role FROM org_locations WHERE org_id IN ({ORGS_SHOWN})"),
+            "funder_locations": await _rows(
+                conn, f"SELECT funder_id, location_id, role FROM funder_locations WHERE funder_id IN ({FUNDERS_SHOWN})"),
+            "org_tags": await _rows(
+                conn, f"SELECT org_id, tag_id FROM org_tags WHERE org_id IN ({ORGS_SHOWN})"),
+            "funder_tags": await _rows(
+                conn, f"SELECT funder_id, tag_id FROM funder_tags WHERE funder_id IN ({FUNDERS_SHOWN})"),
+            "program_tags": await _rows(
+                conn, f"SELECT program_id, tag_id FROM program_tags WHERE program_id IN {PROGRAMS_SHOWN}"),
+            "partner_lines": await _rows(conn, f"""
                 SELECT id, funder_id, partner_org_id, amount, fiscal_year, project_name FROM funder_activity
-                WHERE kind = 'partner' AND partner_org_id IS NOT NULL AND is_public ORDER BY id"""),
+                WHERE kind = 'partner' AND partner_org_id IS NOT NULL AND is_public
+                  AND funder_id IN ({FUNDERS_SHOWN}) AND partner_org_id IN ({ORGS_SHOWN}) ORDER BY id"""),
         }
 
 
