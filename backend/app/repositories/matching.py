@@ -220,12 +220,14 @@ async def _org(conn: Any, org_id: int, tax: Taxonomy) -> OrgProfile | None:
 INDIA_GRANTS = """(flow_type IS NULL OR flow_type = 'grant')
           AND (amount_basis IS NULL OR amount_basis IN ('india_only', 'india_share'))
           AND (recipient_country IS NULL OR recipient_country = 'IN') AND duplicate_of IS NULL"""
-# One source per funder and year: IATI's projects when it counts any, else what research found, never both. The
-# subquery's bare columns are the IATI line's own, so a year of IATI loans leaves research standing.
-ONE_SOURCE = f"""(source_key = 'iati_d_portal' OR NOT EXISTS (
+# One source per funder and year, the best present: IATI's projects, else the MCA filing, else what research found.
+# The subquery's bare columns are the other line's own, so a year of IATI loans leaves the next source standing.
+RANK = "CASE {}source_key WHEN 'iati_d_portal' THEN 0 WHEN 'mca_csr' THEN 1 ELSE 2 END"
+ONE_SOURCE = f"""NOT EXISTS (
           SELECT 1 FROM funder_activity i WHERE i.funder_id = funder_activity.funder_id
              AND i.fiscal_year = funder_activity.fiscal_year AND i.kind = 'spend'
-             AND i.source_key = 'iati_d_portal' AND i.amount IS NOT NULL AND {INDIA_GRANTS}))"""
+             AND i.amount IS NOT NULL AND {INDIA_GRANTS}
+             AND {RANK.format('i.')} < {RANK.format('funder_activity.')})"""
 
 
 async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> list[FunderProfile]:

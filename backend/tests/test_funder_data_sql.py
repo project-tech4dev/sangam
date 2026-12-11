@@ -33,4 +33,30 @@ def test_theme_updates_bind(conn):
 
 def test_mca_reads_bind(conn):
     conn.execute(mca.FUNDER_NAMES)
-    conn.execute(mca.HAVE)
+    conn.execute(mca.FUNDER_NAMES + " WHERE f.id = %s", (-1,))
+    conn.execute(mca.HAVE, ([-1],))
+    conn.execute(mca.FIGURES, {"names": None})
+    conn.execute(mca.FIGURES, {"names": ["acme ltd"]})
+    conn.execute(mca.NEAR, ("Acme Ltd",))
+    conn.execute(mca.LINES, (["acme ltd"],))
+    conn.execute(mca.CLAUSES)
+    none = [None]
+    conn.execute(mca.REKEY, {"funder_id": [-1], "fiscal_year": ["FY2022-23"], "sector_id": none, "state_id": none,
+                             "district_id": none, "project_name": ["x"], "external_ref": ["mca:x"]})
+    conn.execute(mca.REKEY, {c: [] for c in (*mca.KEY, "external_ref")})
+    conn.execute(mca.DISPLACED, {"funder_id": [-1], "fiscal_year": ["FY2022-23"], "sector_id": none, "state_id": none,
+                                 "district_id": none, "project_name": ["x"], "external_ref": ["mca:x"]})
+    conn.execute(mca.STALE, {"scope": [-1], "refs": []})
+    conn.execute(mca.STALE, {"scope": None, "refs": ["mca:none"]})  # rolled back by the fixture
+
+
+def test_an_unchanged_filed_line_is_not_rewritten(conn):
+    fid = conn.execute("SELECT min(id) FROM funders").fetchone()[0]
+    if fid is None:
+        pytest.skip("no funders seeded")
+    line = {"funder_id": fid, "fiscal_year": "FY2022-23", "sector_id": None, "state_id": None, "district_id": None,
+            "project_name": "Test school kits", "mode": None, "outlay": None, "amount": 100, "notes": None,
+            "external_ref": "mca:test-unchanged"}
+    assert conn.execute(mca.SPEND_UPSERT, line).rowcount == 1
+    assert conn.execute(mca.SPEND_UPSERT, line).rowcount == 0
+    assert conn.execute(mca.SPEND_UPSERT, {**line, "amount": 200}).rowcount == 1

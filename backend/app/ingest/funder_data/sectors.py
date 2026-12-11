@@ -22,7 +22,7 @@ CLAUSE_OF: dict[str, str | None] = {
                      "hunger_poverty_health"), "csr-hunger-poverty-health"),
     **dict.fromkeys(("education", "livelihood enhancement projects", "vocational skills", "special education",
                      "education_livelihood"), "csr-education-and-livelihoods"),
-    **dict.fromkeys(("gender equality", "women empowerment", "senior citizens welfare", "socio-economic equalities",
+    **dict.fromkeys(("gender equality", "women empowerment", "senior citizens welfare", "socio-economic equalities", "socio-economic inequalities",
                      "setting up orphanage", "setting up homes and hostels for women", "gender_equality"),
                     "csr-gender-equality-and-inequality"),
     **dict.fromkeys(("environmental sustainability", "animal welfare", "conservation of natural resources",
@@ -34,7 +34,7 @@ CLAUSE_OF: dict[str, str | None] = {
     **dict.fromkeys(("rural development projects", "rural_development"), "csr-rural-development"),
     **dict.fromkeys(("slum area development", "slum_development"), "csr-slum-area-development"),
     "disaster_management": "csr-disaster-management",
-    **dict.fromkeys(("nec/not mentioned", "other", "prime minister's national relief fund",
+    **dict.fromkeys(("nec/not mentioned", "nec/ not mentioned", "other", "prime minister's national relief fund",
                      "other central government funds", "swachh bharat kosh", "clean ganga fund"), None),
 }
 

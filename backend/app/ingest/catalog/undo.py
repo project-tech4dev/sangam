@@ -41,11 +41,21 @@ async def finish(conn: Any, promotion_id: int) -> bool:
     return bool(wrote["wrote"])
 
 
-async def _columns(conn: Any, table: str) -> list[str]:
+async def resume(conn: Any, promotion_id: int) -> bool:
+    """Log this transaction's writes under a committed promotion, so undo reverses them first. False once it is undone."""
+    row = await (await conn.execute(
+        "SELECT undone_at FROM promotions WHERE id = %s FOR SHARE", (promotion_id,))).fetchone()
+    if row is None or row["undone_at"] is not None:
+        return False
+    await conn.execute("SELECT set_config('sangam.promotion_id', %s, true)", (str(promotion_id),))
+    return True
+
+
+async def _columns(conn: Any, table: str, *, identity: bool = False) -> list[str]:
     rows = await (await conn.execute(
         "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = %s "
-        "AND is_generated = 'NEVER' AND is_identity = 'NO' ORDER BY ordinal_position",
-        (table,),
+        "AND is_generated = 'NEVER' AND (%s OR is_identity = 'NO') ORDER BY ordinal_position",
+        (table, identity),
     )).fetchall()
     return [r["column_name"] for r in rows]
 
@@ -82,7 +92,15 @@ async def undo(conn: Any, promotion_id: int, user_id: Any) -> dict[str, Any]:
             if table not in LOGGED:
                 raise UndoRefused(f"{table} is not a catalog table")
             where, params = _same(table, w["new_row"], w["id"])
-            if w["action"] == "insert":
+            if w["action"] == "delete":  # the row is gone, so put it back with its id
+                cols = sql.SQL(", ").join(sql.Identifier(c) for c in await _columns(conn, table, identity=True)
+                                          if c in w["old_row"])
+                query = sql.SQL("INSERT INTO {t} ({cols}) OVERRIDING SYSTEM VALUE SELECT {cols} FROM "
+                                "jsonb_populate_record(NULL::{t}, (SELECT old_row FROM catalog_writes WHERE id = %s))"
+                                ).format(t=sql.Identifier(table), cols=cols)
+                params = [w["id"]]
+                key = "restored"
+            elif w["action"] == "insert":
                 if table == "funders":  # a pool row this save finished waits for a save again
                     await conn.execute(
                         "UPDATE funder_pool SET ingest_status = 'not_saved', funder_id = NULL, "

@@ -65,7 +65,7 @@ class TestDerivedIndexes:
 
     def test_primary_keys_carry_their_citation_kind(self):
         for table, kind in [("orgs", "org"), ("funders", "funder"), ("funder_activity", "activity"),
-                            ("fit_scores", "score"), ("news_stories", "news")]:
+                            ("fit_scores", "score"), ("news_stories", "news"), ("mca_csr_lines", "mca")]:
             assert cat.CITE_COLUMNS[(table, "id")] == kind
 
     def test_foreign_keys_inherit_the_kind_they_point_at(self):
@@ -77,7 +77,7 @@ class TestDerivedIndexes:
 
     def test_citation_kinds_stay_within_the_frontend_union(self):
         """frontend/features/ask/lib/citations.ts must link every kind here, plus graph."""
-        assert set(cat.CITE_COLUMNS.values()) <= {"org", "funder", "activity", "score", "news"}
+        assert set(cat.CITE_COLUMNS.values()) <= {"org", "funder", "activity", "score", "news", "mca"}
 
 
 class TestDefects:

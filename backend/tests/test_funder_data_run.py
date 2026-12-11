@@ -1,8 +1,6 @@
-import io
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
-import openpyxl
 import pytest
 
 from app.ingest.funder_data import csr, mca, themes
@@ -22,14 +20,20 @@ class Conn:
         if sql in self.pool.fail:
             raise RuntimeError("refused")
         self.pool.writes.append((sql, params))
-        rows = self.pool.reads.get(sql, [])
-        return SimpleNamespace(fetchall=lambda: _value(rows))
+        rows = self.last = self.pool.reads.get(sql, [])
+        return SimpleNamespace(fetchall=lambda: _value(rows), fetchone=lambda: _value(rows[0] if rows else None))
+
+    async def fetchall(self):
+        return self.last
 
     async def executemany(self, sql, rows):
         self.pool.writes += [(sql, r) for r in rows]
 
+    rowcount = 0
+    last: list = []
+
     @asynccontextmanager
-    async def transaction(self):
+    async def transaction(self, force_rollback=False):
         yield
 
     @asynccontextmanager
@@ -108,6 +112,21 @@ async def test_themes_saves_a_fit_notes_a_misfit_and_leaves_an_unanswered_line(m
     assert [p[:2] for p in pool.sent(themes.TAG)] == [(7, 2), (7, 4)]
 
 
+@pytest.mark.parametrize("open_", [True, False])
+async def test_a_save_s_theming_joins_its_promotion_unless_that_is_undone(model, promotions, monkeypatch, open_):
+    joined = []
+
+    async def resume(_conn, promotion_id):
+        joined.append(promotion_id)
+        return open_
+    monkeypatch.setattr(themes.undo, "resume", resume)
+    pool = Pool({themes.TAXONOMY: TAXONOMY, themes.LINES: lines(10)})
+    model([themes.Line(id=10, code="eye-care")])
+    await themes.run(pool, funder=7, apply=True, today="d", join=88)
+    assert joined == [88, 88]  # the lines' save, then the funder's tags
+    assert promotions == ([] if open_ else ["csr-funder-data themes"] * 2)  # its own only once the save is undone
+
+
 async def test_a_theme_from_another_domain_stays_open_and_each_save_is_a_promotion(model, promotions):
     pool = Pool({themes.TAXONOMY: TAXONOMY + [
         {"id": 5, "kind": "domain", "code": "education", "label": "Education", "parent": None, "domain": "education"},
@@ -141,41 +160,92 @@ async def test_a_failed_model_call_or_save_leaves_its_lines_for_the_next_run(mod
     assert (await themes.run(pool, funder=None, apply=True, today="d"))["chunk failed"] == 1
 
 
-def workbook(*rows):
-    book = openpyxl.Workbook()
-    for r in [("FY", "Company"), *rows]:
-        book.active.append(r)
-    buf = io.BytesIO()
-    book.save(buf)
-    return buf.getvalue()
+FILED = {"company": "Acme Ltd", "spelling": "acme ltd", "fiscal_year": "FY2022-23", "average_net_profit": 100e7, "prescribed_csr": 2e7,
+         "csr_spent": 2e7, "local_area_spent": 1e7}
+SPENT = {"line_key": "k1", "company": "acme ltd", "fiscal_year": "FY2022-23", "project": "School",
+         "development_sector": None, "state": None, "district": None, "mode": "Directly by company",
+         "outlay": None, "amount_spent": 2e7}
 
 
-async def test_mca_run_writes_a_matched_funders_years_only_when_applied(monkeypatch, promotions):
-    async def read(_bucket, _key):
-        return workbook(("2022-23", "Acme Ltd", *[None] * 6, 100, 2, 2, 1))
-    monkeypatch.setattr(mca.storage, "read", read)
-    reads = {mca.FUNDER_NAMES: [{"id": 1, "names": ["Acme Ltd"]}], mca.HAVE: []}
+@pytest.fixture
+def even_words(monkeypatch):
+    async def weights(_conn):
+        return lambda _w: 1.0
+    monkeypatch.setattr(mca, "word_weights", weights)
 
-    dry = Pool(reads)
-    result = await mca.run(dry, apply=False, today="2026-12-02")
-    assert (result["funders matched"], result["rows"]) == (1, 1)
-    assert dry.sent(mca.UPSERT) == []
+
+async def test_mca_run_opens_a_promotion_only_when_applied(promotions, even_words):
+    reads = {mca.FIGURES: [FILED], mca.FUNDER_NAMES: [{"id": 1, "names": ["Acme Ltd"]}], mca.LINES: [SPENT]}
+
+    result = await mca.run(Pool(reads), apply=False, today="2026-12-02")
+    assert (result["funders matched"], result["figure rows"], result["spend lines"]) == (1, 1, 1)
+    assert promotions == []
 
     wet = Pool(reads)
     await mca.run(wet, apply=True, today="2026-12-02")
     assert [r[:2] for r in wet.sent(mca.UPSERT)] == [(1, "FY2022-23")]
+    assert [(r["funder_id"], r["mode"], r["external_ref"]) for r in wet.sent(mca.SPEND_UPSERT)] == [
+        (1, "direct", "mca:k1")]
+    assert wet.sent(mca.STALE) == [{"scope": None, "refs": ["mca:k1"]}]
     assert promotions == ["csr-funder-data mca"]
 
     other = Pool(reads)
-    assert (await mca.run(other, funder=2, apply=False, today="2026-12-02"))["rows"] == 0
+    assert (await mca.run(other, funder=2, apply=False, today="2026-12-02"))["figure rows"] == 0
 
 
-async def test_mca_run_stops_when_the_workbook_is_missing(monkeypatch):
-    async def read(_bucket, _key):
-        return None
-    monkeypatch.setattr(mca.storage, "read", read)
-    with pytest.raises(SystemExit):
-        await mca.run(Pool({}), apply=True, today="d")
+async def test_mca_counts_another_sources_line_the_filing_replaced(even_words):
+    reads = {mca.FIGURES: [FILED], mca.FUNDER_NAMES: [{"id": 1, "names": ["Acme Ltd"]}], mca.LINES: [SPENT],
+             mca.DISPLACED: [{"source_key": "research"}, {"source_key": mca.SOURCE_KEY}]}
+    pool = Pool(reads)
+    result = await mca.run(pool, apply=True, today="d")
+    assert (result["spend lines"], result["other sources' lines the filing replaced"]) == (1, 1)
+    assert pool.sent(mca.DISPLACED)[0]["external_ref"] == ["mca:k1"]
+
+
+async def test_a_negative_outlay_is_not_stored(even_words):
+    reads = {mca.FIGURES: [FILED], mca.FUNDER_NAMES: [{"id": 1, "names": ["Acme Ltd"]}],
+             mca.LINES: [{**SPENT, "outlay": -5e5}]}
+    pool = Pool(reads)
+    await mca.run(pool, apply=True, today="d")
+    assert pool.sent(mca.SPEND_UPSERT)[0]["outlay"] is None
+
+
+async def test_link_writes_only_the_saved_funder_scoped_to_it(even_words):
+    reads = {mca.FUNDER_NAMES + " WHERE f.id = %s": [{"id": 1, "names": ["Acme Ltd"]}], mca.NEAR: [{"c": "acme ltd"}],
+             mca.FIGURES: [FILED], mca.FUNDER_NAMES: [{"id": 1, "names": ["Acme Ltd"]}], mca.LINES: [SPENT]}
+    pool = Pool(reads)
+    async with pool.connection() as conn:
+        assert (await mca.link(conn, 1))["spend lines"] == 1
+        assert await mca.link(conn, 2) is None  # the filing matched funder 1, not the one saved
+    assert pool.sent(mca.STALE)[0] == {"scope": [1], "refs": ["mca:k1"]}
+
+
+async def test_a_foundation_held_from_its_parent_does_not_reach_it_by_score(even_words):
+    pool = Pool({mca.FIGURES: [FILED], mca.FUNDER_NAMES: [{"id": 1, "names": ["Acme Foundation", "Acme Ltd"]}]})
+    async with pool.connection() as conn:
+        match, skipped, near, _ = await mca.matched(conn)
+    assert (match, near) == ({}, {})
+    assert skipped == [("foundation matched only to its parent company", 1, ["ACME LTD"])]
+
+
+async def test_link_reads_every_spelling_the_matched_company_filed_under(even_words):
+    names = [{"id": 1, "names": ["Acme Limited"]}]
+    reads = {mca.FUNDER_NAMES + " WHERE f.id = %s": names, mca.NEAR: [{"c": "Acme Ltd"}],
+             mca.FIGURES: [FILED, {**FILED, "company": "ACME LTD.", "spelling": "acme ltd."}], mca.FUNDER_NAMES: names, mca.LINES: [SPENT]}
+    pool = Pool(reads)
+    async with pool.connection() as conn:
+        assert (await mca.link(conn, 1))["spend lines"] == 1
+    assert sorted(pool.sent(mca.NEAR)) == [("Acme Limited",), ("acme ltd",), ("acme ltd.",)]
+
+
+def test_the_default_steps_leave_out_the_workbook_load():
+    assert csr.DEFAULT == ("mca", "themes", "sectors", "match")
+
+
+async def test_link_returns_none_when_no_company_filed_near_the_name(even_words):
+    pool = Pool({mca.FUNDER_NAMES + " WHERE f.id = %s": [{"id": 1, "names": ["Acme Ltd"]}]})
+    async with pool.connection() as conn:
+        assert await mca.link(conn, 1) is None
 
 
 @pytest.fixture
@@ -192,7 +262,11 @@ def steps(monkeypatch):
     async def mca_run(_pool, **kw):
         calls.append(("mca", kw["apply"]))
         return {"rows": 1, "held": [(1, "FY2022-23", "prescribed_csr", 5, 20, "differs more than 2x")],
-                "skipped": [("company matched by several funders", 2, ["ACME LTD"])]}
+                "skipped": [("company matched by several funders", 2, ["ACME LTD"])], "fuzzy": [(3, "ACME INDIA LTD", 0.9)]}
+
+    async def load(_pool, **kw):
+        calls.append(("load", kw["apply"]))
+        return {"FY2022-23": "unchanged"}
 
     async def themes_run(_pool, **kw):
         calls.append(("themes", kw["funder"]))
@@ -208,6 +282,7 @@ def steps(monkeypatch):
     monkeypatch.setattr(csr, "make_pool", lambda *_a, **_k: FakePool())
     monkeypatch.setattr(csr, "get_settings", lambda: SimpleNamespace(database_url="x"))
     monkeypatch.setattr(csr.mca, "run", mca_run)
+    monkeypatch.setattr(csr.mca_load, "load", load)
     monkeypatch.setattr(csr.themes, "run", themes_run)
     monkeypatch.setattr(csr.sectors, "run", sectors_run)
     monkeypatch.setattr(csr.match, "main", match_main)
@@ -216,10 +291,11 @@ def steps(monkeypatch):
 
 async def test_a_dry_run_skips_match_and_writes_held_figures_for_a_person(steps, tmp_path, capsys):
     await csr.main(list(csr.STEPS), funder=7, org=None, apply=False, out=str(tmp_path))
-    assert steps == [("mca", False), ("themes", 7), ("sectors", False), "closed"]
+    assert steps == [("load", False), ("mca", False), ("themes", 7), ("sectors", False), "closed"]
     assert "Dry run" in capsys.readouterr().out
     assert "differs more than 2x" in (tmp_path / "mca_held.csv").read_text()
     assert "several funders" in (tmp_path / "mca_skipped.csv").read_text()
+    assert "ACME INDIA LTD" in (tmp_path / "mca_fuzzy.csv").read_text()
 
 
 async def test_an_applied_run_does_only_the_steps_asked_and_matches_last(steps):

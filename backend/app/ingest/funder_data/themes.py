@@ -36,6 +36,7 @@ SELECT a.id, a.funder_id, a.kind, CASE WHEN d.status <> 'deprecated' THEN d.code
    AND coalesce(a.project_name, a.partner_name) IS NOT NULL
    AND coalesce(a.classification_note, '') NOT LIKE %(no_fit)s
    AND (a.recipient_country IS NULL OR a.recipient_country = 'IN')
+   AND (a.source_key IS DISTINCT FROM 'mca_csr' OR a.csr_sector_id IS NULL)  -- a filed clause already themes it
    AND (%(funder)s::bigint IS NULL OR a.funder_id = %(funder)s)
  ORDER BY a.id
 """
@@ -146,7 +147,7 @@ async def _ask(model: Any, tax: Taxonomy, chunk: list[dict[str, Any]], gate: asy
 
 
 async def _save(pool: Any, tax: Taxonomy, chunk: list[dict[str, Any]], answers: dict[int, Line], note: str,
-                stats: collections.Counter, pops: collections.Counter, apply: bool) -> None:
+                stats: collections.Counter, pops: collections.Counter, apply: bool, join: int | None = None) -> None:
     themed, found = [], collections.Counter()
     for line in chunk:
         if line["id"] not in answers:
@@ -167,10 +168,11 @@ async def _save(pool: Any, tax: Taxonomy, chunk: list[dict[str, Any]], answers: 
     if not apply or not themed:
         return
     async with pool.connection() as conn, conn.transaction():
-        promotion = await undo.start(conn, None, "csr-funder-data themes", None)  # logged, so it can be undone
+        promotion = await _promotion(conn, join)
         for sql, params in themed:
             await conn.execute(sql, params)
-        await undo.finish(conn, promotion)
+        if promotion:
+            await undo.finish(conn, promotion)
     pops.update(found)  # counted once its lines are saved
 
 
@@ -191,22 +193,30 @@ def tag_plan(lines: list[dict[str, Any]], tagged: list[dict[str, Any]], pops: co
     return keep, drop, themed
 
 
-async def retag(pool: Any, funders: list[int], pops: collections.Counter) -> dict[str, int]:
+async def _promotion(conn: Any, join: int | None) -> int | None:
+    """Its own logged promotion to finish, or None once `join` (a save's, which undo reverses first) is resumed."""
+    if join and await undo.resume(conn, join):
+        return None
+    return await undo.start(conn, None, "csr-funder-data themes", None)
+
+
+async def retag(pool: Any, funders: list[int], pops: collections.Counter, join: int | None = None) -> dict[str, int]:
     """Rewrite the funders' inferred tags from all their themed lines, so a theme a few lines carry is not one."""
     async with pool.connection() as conn, conn.transaction():
         lines = await (await conn.execute(LINE_THEMES, {"funders": funders})).fetchall()
         tagged = await (await conn.execute(TAGGED, {"funders": funders})).fetchall()
         keep, drop, themed = tag_plan(lines, tagged, pops)
-        promotion = await undo.start(conn, None, "csr-funder-data themes", None)
+        promotion = await _promotion(conn, join)
         for funder, tag in drop:  # a delete is not logged: the next run writes the tag back if it earns it
             await conn.execute(UNTAG, (funder, tag))
         for (funder, tag), n in sorted(keep.items()):
             await conn.execute(TAG, (funder, tag, f"from {n} of {themed[funder]} themed activity lines"))
-        await undo.finish(conn, promotion)
+        if promotion:
+            await undo.finish(conn, promotion)
     return {"tags held": len(keep), "tags dropped": len(drop)}
 
 
-async def run(pool: Any, *, funder: int | None, apply: bool, today: str) -> dict[str, Any]:
+async def run(pool: Any, *, funder: int | None, apply: bool, today: str, join: int | None = None) -> dict[str, Any]:
     async with pool.connection() as conn:
         tax = Taxonomy(await (await conn.execute(TAXONOMY)).fetchall())
         lines = await (await conn.execute(LINES, {"funder": funder, "no_fit": f"%{NO_FIT}%"})).fetchall()
@@ -220,7 +230,7 @@ async def run(pool: Any, *, funder: int | None, apply: bool, today: str) -> dict
     async def one(i: int) -> None:
         chunk = lines[i:i + CHUNK]
         try:
-            await _save(pool, tax, chunk, await _ask(model, tax, chunk, gate), note, stats, pops, apply)
+            await _save(pool, tax, chunk, await _ask(model, tax, chunk, gate), note, stats, pops, apply, join)
         except Exception as exc:  # noqa: BLE001 - its lines stay unthemed and are asked again next run
             stats["chunk failed"] += 1
             log.warning("saving lines %d-%d failed: %s", i, i + len(chunk), type(exc).__name__)
@@ -230,5 +240,5 @@ async def run(pool: Any, *, funder: int | None, apply: bool, today: str) -> dict
     await asyncio.gather(*(one(i) for i in range(0, len(lines), CHUNK)))
     funders = sorted({line["funder_id"] for line in lines})
     if apply and funders:
-        stats.update(await retag(pool, funders, pops))
+        stats.update(await retag(pool, funders, pops, join))
     return dict(stats)

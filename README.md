@@ -98,6 +98,25 @@ make smoke               # check the stack end to end
 Open http://localhost:3000. The [contributing guide](CONTRIBUTING.md) covers configuration, tests,
 troubleshooting and how to open a pull request.
 
+## Loading new MCA CSR data
+
+Companies' CSR filings come from MCA's CSRAnalytics export. When a new year is published, download
+the workbook and run these, adding `ENV=staging` to reach the shared database:
+
+```bash
+make migrate                                                        # once, for mca_csr_lines
+make csr-funder-data STEPS=load YEAR=FY2024-25 FILE=<path to xlsx>  # dry run: lines per year
+make csr-funder-data STEPS=load YEAR=FY2024-25 FILE=<path to xlsx> APPLY=1
+make csr-funder-data OUT=<dir>                                      # dry run: what would link
+make csr-funder-data APPLY=1                                        # link, theme and re-match
+```
+
+Every command is a dry run until `APPLY=1`. Leave out `YEAR=` to load every year in the workbook; a
+year whose rows have not changed is skipped. The last two link the filings to the funders Sangam
+holds (exact names first, then the shared name matcher), theme new spend lines with a model call,
+and refresh Funder Match. Check `mca_fuzzy.csv`, `mca_held.csv` and `mca_skipped.csv` in `OUT=`
+before applying. A funder saved later through Scout picks up its filings, and themes them, as it is saved.
+
 ## Built with
 
 Next.js 16 · React 19 · FastAPI · Python 3.12 · LangGraph and deepagents · Claude · Postgres 17 with
