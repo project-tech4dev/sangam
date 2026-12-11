@@ -235,8 +235,9 @@ async def compare_fit(
 
     With org_id, any signed-in user may run it. Sangam staff and the organisation's stewards and admins get
     every record; anyone else gets a match from the records they may see, so a hidden funder or an internal
-    partnership line is left out. Signed out, it returns "compare_fit refused": report that plainly, and
-    never assemble a match from db_query.
+    partnership line is left out, and its credential and audit checks and relationship are not judged.
+    Signed out, it returns "compare_fit refused": report that plainly, and never assemble a match from
+    db_query.
     """
     try:
         if problem := _profile_problem(org_id, places, themes, populations):

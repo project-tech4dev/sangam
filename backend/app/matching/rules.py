@@ -107,6 +107,8 @@ class OrgProfile:
     partner_lines: list[PartnerLine] = field(default_factory=list)
     # Described in chat rather than recorded: what Sangam does not hold about it was never asked, not missing.
     described: bool = False
+    # Read under RLS as a non-member: its private papers and internal partner lines are missing, not absent.
+    restricted: bool = False
 
 
 @dataclass
@@ -418,6 +420,10 @@ def checks(org: OrgProfile, funder: FunderProfile, *, today: date) -> tuple[list
                   for doc_id, text in funder.bars]
     if org.described:
         return [], not_judged
+    if org.restricted:
+        note = ("Credentials and audits: some of this organisation's papers are private to its members, "
+                "so they were not checked for this reader.")
+        return [], [*not_judged, note]
     states = {"12a": _credential("12a", org, today), "80g": _credential("80g", org, today), "audits": _audits(org)}
     # CSR-1 follows the money, not the type: a foreign company's foundation is typed csr_foundation too.
     if funder.india_csr:
@@ -439,6 +445,8 @@ def checks(org: OrgProfile, funder: FunderProfile, *, today: date) -> tuple[list
 def relationship(org: OrgProfile, funder: FunderProfile) -> Finding:
     if org.described:
         return _found("relationship", None, "not asked: the organisation was described, not looked up", [])
+    if org.restricted:
+        return _found("relationship", None, "not asked: partner lines may be private to the organisation's members", [])
     lines = [p for p in org.partner_lines if p.funder_id == funder.id]
     confirmed = [p for p in lines if p.relationship_status != "unconfirmed"]
     if confirmed:

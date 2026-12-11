@@ -320,6 +320,11 @@ class TestChecks:
         assert states(o, money_origin="mixed")[0]["fcra"] == "held"
         assert "fcra" not in states(o, money_origin="domestic")[0]
 
+    def test_a_restricted_org_gets_no_checks_and_a_note_instead_of_not_on_record(self):
+        st, _, not_judged = states(org(restricted=True), money_origin="foreign")
+        assert st == {}
+        assert any("private to its members" in n for n in not_judged)
+
     def test_unknown_money_origin_says_fcra_is_not_judged(self):
         line = "FCRA: whether this funder's money is foreign isn't recorded."
         assert line in states(org(), money_origin="unknown")[2]
@@ -356,6 +361,10 @@ class TestChecks:
 
 
 class TestFunderSide:
+    def test_relationship_is_not_asked_of_a_restricted_org(self):
+        f = relationship(org(restricted=True), funder())
+        assert f.criterion.points is None and "private" in f.criterion.note
+
     def test_relationship_is_per_funder(self):
         o = org(partner_lines=[PartnerLine(41, 7, "concluded"), PartnerLine(42, 8, "active")])
         assert points(relationship(o, funder())) == (10, "met")

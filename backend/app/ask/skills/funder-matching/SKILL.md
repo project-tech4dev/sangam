@@ -51,8 +51,9 @@ comes back as medium.
 If it returns "compare_fit failed", say so with the error and stop. Never
 judge the funders yourself instead.
 
-If it returns "compare_fit refused", the user is not signed in. Tell them
-running a match needs them to sign in, and stop. Never build a shortlist from
+If it returns "compare_fit refused: running a match", the user is not signed in. Tell them
+running a match needs them to sign in, and stop. Any other "compare_fit refused" is a call limit:
+answer from the results already returned. Never build a shortlist from
 db_query instead.
 
 ## 3. Write it up

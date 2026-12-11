@@ -202,7 +202,7 @@ async def test_a_caller_without_a_role_never_sees_a_hidden_funder_in_a_match(db)
         async with db.transaction(force_rollback=True):
             found, funders, _ = await matching.load(_PoolOf(db), oid, [shown, hidden], caller=caller)
         seen[who] = {f.id for f in funders}
-        assert found.id == oid
+        assert found.id == oid and found.restricted is (caller is not None)
     assert seen == {"owner": {shown, hidden}, "member": {shown}}
 
 
