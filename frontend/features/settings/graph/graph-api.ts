@@ -2,7 +2,7 @@ import { authHeaders } from "@/lib/api/auth-headers";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8010";
 
-export const BUCKETS = ["org-vault", "source-archive", "staff-sources"] as const;
+export const BUCKETS = ["source-archive"] as const;
 export const ENTITY_TYPES = [
   "Organization",
   "Funder",

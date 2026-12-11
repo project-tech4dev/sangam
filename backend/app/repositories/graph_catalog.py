@@ -9,6 +9,7 @@ from typing import Any
 from app.integrations.graph_ontology import CLOSED_TYPES, entity_type
 
 NAMESPACE = uuid.UUID("6f1c2a52-8d3e-4b7a-9a1e-5c0d2f7b9e41")
+EXACT_ONLY = ("org", "funder")  # a near name is a different body, and these ids are cited as the answer's source
 LINK_SIMILARITY = 0.6  # pg_trgm similarity below this is a different name, not a spelling of the same one
 
 LOCATION_IDS = """
@@ -97,12 +98,18 @@ async def read_catalog(pool) -> dict[str, list[dict]]:
             "program_tags": await _rows(conn, "SELECT program_id, tag_id FROM program_tags"),
             "partner_lines": await _rows(conn, """
                 SELECT id, funder_id, partner_org_id, amount, fiscal_year, project_name FROM funder_activity
-                WHERE kind = 'partner' AND partner_org_id IS NOT NULL ORDER BY id"""),
+                WHERE kind = 'partner' AND partner_org_id IS NOT NULL AND is_public ORDER BY id"""),
         }
 
 
 def node_uuid(group_id: str, sangam_id: str) -> str:
     return str(uuid.uuid5(NAMESPACE, f"{group_id}/{sangam_id}"))
+
+
+def edge_uuid(group_id: str, e: dict) -> str:
+    row = e["attributes"].get("activity_id")
+    suffix = f"/{row}" if row is not None else ""
+    return str(uuid.uuid5(NAMESPACE, f"{group_id}/{e['name']}/{e['source']}/{e['target']}{suffix}"))
 
 
 def build_catalog(rows: dict[str, list[dict]]) -> tuple[list[dict], list[dict]]:
@@ -200,7 +207,7 @@ async def sync_catalog(client, pool, *, group_id: str) -> dict:
         await entity.save(client.driver)
 
     now = datetime.now(UTC)
-    edge_uuids = {str(uuid.uuid5(NAMESPACE, f"{group_id}/{e['name']}/{e['source']}/{e['target']}")): e for e in edges}
+    edge_uuids = {edge_uuid(group_id, e): e for e in edges}
     existing_edges = {e.uuid: e for e in await EntityEdge.get_by_uuids(client.driver, list(edge_uuids))}
     edge_objs: list = []
     for edge_id, e in edge_uuids.items():
@@ -235,9 +242,9 @@ async def sync_catalog(client, pool, *, group_id: str) -> dict:
     return {
         "group_id": group_id,
         "nodes": len(nodes),
-        "edges": len(edges),
+        "edges": len(edge_uuids),
         "added_nodes": len(nodes) - len(existing_nodes),
-        "added_edges": len(edges) - len(existing_edges),
+        "added_edges": len(edge_uuids) - len(existing_edges),
         "removed_nodes": removed[0]["nodes"],
         "removed_edges": removed[0]["edges"],
         "by_type": by_type,
@@ -245,14 +252,14 @@ async def sync_catalog(client, pool, *, group_id: str) -> dict:
 
 
 async def find_sangam_id(conn: Any, label: str, name: str) -> str | None:
-    """The catalog row a typed entity names: an exact name or alias first, then the closest trigram match."""
+    """The catalog row a typed entity names: an exact name or alias, then (not orgs or funders) the closest trigram match."""
     for prefix, table, extra in LINK_TABLES.get(label, []):
         column = NAME_COLUMN[table]
         where = f"({extra}) AND " if extra else ""
         alias = " OR lower(%(name)s) = ANY(SELECT lower(a) FROM unnest(aliases) a)" if table in HAS_ALIASES else ""
         hit = await _rows(conn, f"SELECT id FROM {table} WHERE {where}(lower({column}) = lower(%(name)s){alias}) LIMIT 1",
                           {"name": name})
-        if not hit:
+        if not hit and prefix not in EXACT_ONLY:
             hit = await _rows(conn, f"""
                 SELECT id FROM {table} WHERE {where}similarity({column}, %(name)s) >= %(min)s
                 ORDER BY similarity({column}, %(name)s) DESC LIMIT 1""", {"name": name, "min": LINK_SIMILARITY})

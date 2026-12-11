@@ -7,6 +7,7 @@ import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
+from app.core.extract import extract_pdf_text
 from app.integrations import storage
 from app.integrations.graph_ontology import edge_allowed, entity_type, extraction_kwargs
 from app.repositories.graph_catalog import link_nodes, reconcile_closed, vocabulary
@@ -100,14 +101,12 @@ async def clear(client, *, group_id: str | None) -> int:
 
 def document_text(key: str, data: bytes) -> str | None:
     """The file's text, or None for a type not read yet (.xlsx, images)."""
-    from app.core.extract import extract_pdf_text
-
     suffix = Path(key).suffix.lower()
     if suffix == ".pdf":
         with tempfile.NamedTemporaryFile(suffix=".pdf") as handle:
             handle.write(data)
             handle.flush()
-            text, _ = extract_pdf_text(Path(handle.name))
+            text, _ = extract_pdf_text(Path(handle.name), max_chars=None)
         return text
     if suffix in TEXT_TYPES:
         return data.decode("utf-8", errors="replace")
@@ -179,7 +178,7 @@ async def document_events(client, pool, *, bucket: str, key: str, size: int | No
 
 async def documents_events(client, pool, *, bucket: str, prefix: str, limit: int, group_id: str):
     yield {"event": "listing", "bucket": bucket, "prefix": prefix}
-    files = await storage.list_all(bucket, prefix)
+    files = [f for f in await storage.list_all(bucket, prefix) if not f["key"].startswith(storage.TRASH)]
     picked = files[:limit]
     vocab = await vocabulary(pool)
     yield {"event": "listed", "bucket": bucket, "prefix": prefix, "group_id": group_id, "found": len(files),

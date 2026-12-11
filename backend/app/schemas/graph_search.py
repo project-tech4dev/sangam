@@ -86,7 +86,7 @@ class GraphClearOut(BaseModel):
 
 
 class GraphDocumentsIn(BaseModel):
-    bucket: Literal["org-vault", "source-archive", "staff-sources"] = "org-vault"
+    bucket: Literal["source-archive"] = "source-archive"  # the shared group is readable by every user
     prefix: str = ""
     limit: int = Field(default=5, ge=1, le=50)
     group_id: str = Field(default=DEFAULT_GROUP, pattern=GROUP_PATTERN)

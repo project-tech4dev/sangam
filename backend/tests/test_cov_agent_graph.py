@@ -2,27 +2,32 @@
 
 from __future__ import annotations
 
-import sys
 from datetime import UTC, datetime
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 
 import pytest
 
 from app.ask.tools import graph_tools
 from app.core.config import Settings
 from app.integrations import graphiti
+from app.repositories import graph_search
 
 
 @pytest.fixture(autouse=True)
 def no_client(monkeypatch):
     monkeypatch.setattr(graphiti, "client", None)
 
+    async def no_ends(client, uuids):
+        return {}
+
+    monkeypatch.setattr(graph_search, "endpoints", no_ends)
+
 
 class FakeGraph:
     def __init__(self, results=None, error=None):
         self.results, self.error, self.closed, self.indexed = results or [], error, False, False
 
-    async def search(self, query, num_results):
+    async def search(self, query, num_results, **kwargs):
         if self.error:
             raise self.error
         return self.results
@@ -49,20 +54,27 @@ async def test_open_graph_off_without_config():
 
 
 async def test_open_graph_builds_indices_and_sets_the_client(monkeypatch):
+    import graphiti_core
+    from graphiti_core.driver import neo4j_driver
+
     built = {}
 
-    def make(uri, user, password):
-        built["args"] = (uri, user, password)
+    def make(graph_driver):
+        built["driver"] = graph_driver
         built["g"] = FakeGraph()
         return built["g"]
 
-    fake = ModuleType("graphiti_core")
-    fake.Graphiti = make
-    monkeypatch.setitem(sys.modules, "graphiti_core", fake)
+    async def home(settings):
+        return "home-db"
+
+    monkeypatch.setattr(graphiti_core, "Graphiti", make)
+    monkeypatch.setattr(neo4j_driver, "Neo4jDriver",
+                        lambda uri, user, password, database: ("driver", uri, user, password, database))
+    monkeypatch.setattr(graphiti, "_home_database", home)
     settings = Settings(neo4j_uri="bolt://n", neo4j_user="u", neo4j_password="p", openai_api_key="k")
     g = await graphiti.open_graph(settings)
     assert g is built["g"] and g.indexed and graphiti.client is g
-    assert built["args"] == ("bolt://n", "u", "p")
+    assert built["driver"] == ("driver", "bolt://n", "u", "p", "home-db")
 
     await graphiti.close_graph()
     assert g.closed and graphiti.client is None
@@ -88,18 +100,20 @@ async def test_search_with_no_results(monkeypatch):
 
 
 async def test_search_cites_each_edge_with_its_validity(monkeypatch):
+    ends = {"source_node_uuid": "s", "target_node_uuid": "t", "name": "REL"}
     edges = [
-        SimpleNamespace(uuid="abcdef0123", fact="A funds B", valid_at=datetime(2024, 1, 2, tzinfo=UTC), invalid_at=None),
+        SimpleNamespace(uuid="abcdef0123", fact="A funds B", valid_at=datetime(2024, 1, 2, tzinfo=UTC),
+                        invalid_at=None, **ends),
         SimpleNamespace(uuid="12345678zz", fact="C ran D", valid_at=datetime(2023, 5, 1, tzinfo=UTC),
-                        invalid_at=datetime(2024, 6, 30, tzinfo=UTC)),
-        SimpleNamespace(uuid="99999999", fact="E knows F"),
+                        invalid_at=datetime(2024, 6, 30, tzinfo=UTC), **ends),
+        SimpleNamespace(uuid="99999999", fact="E knows F", valid_at=None, invalid_at=None, **ends),
     ]
     monkeypatch.setattr(graphiti, "client", FakeGraph(edges))
     out = (await graph_tools.search_graph.ainvoke({"query": "q"})).splitlines()
     assert out == [
-        "[graph:abcdef01] A funds B (valid from 02 Jan 2024, still current)",
-        "[graph:12345678] C ran D (valid from 01 May 2023 to 30 Jun 2024)",
-        "[graph:99999999] E knows F",
+        "[graph:abcdef01] A funds B (valid from 02 Jan 2024, still current) — ? -REL-> ?",
+        "[graph:12345678] C ran D (valid from 01 May 2023 to 30 Jun 2024) — ? -REL-> ?",
+        "[graph:99999999] E knows F — ? -REL-> ?",
     ]
 
 
