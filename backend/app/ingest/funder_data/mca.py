@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.ingest.catalog import undo
-from app.ingest.catalog.matcher import link_names
+from app.ingest.catalog.matcher import link_names, search_names
 from app.ingest.funder_data.mca_load import SOURCE, SOURCE_URL
 from app.ingest.funder_data.sectors import CLAUSE_OF
 from app.ingest.geography import resolve_location
@@ -30,8 +30,13 @@ SELECT DISTINCT company, lower(company) AS spelling, fiscal_year, average_net_pr
        local_area_spent
   FROM mca_csr_lines WHERE %(names)s::text[] IS NULL OR lower(company) = ANY(%(names)s)
 """
-# Companies whose name is near one of a funder's: all a save-time link needs to read.
-NEAR = "SELECT DISTINCT lower(company) AS c FROM mca_csr_lines WHERE company %% %s"
+# Companies whose name holds one of a funder's, legal words out: all a save-time link needs to read.
+# Whole-name similarity matched most filings on "Private Limited" alone, and a link took minutes.
+# A core of three letters or fewer must match a whole word, or "GE" reaches every company starting "Ge".
+NEAR = """
+SELECT DISTINCT lower(company) AS c FROM mca_csr_lines
+ WHERE %(n)s <%% company AND (length(replace(%(n)s, ' ', '')) > 3 OR %(n)s <<%% company)
+"""
 FUNDER_NAMES = """
 SELECT f.id, array[f.name] || coalesce(f.aliases, '{}') || coalesce(p.names, '{}') AS names
   FROM funders f
@@ -391,8 +396,8 @@ async def run(pool: Any, *, funder: int | None = None, apply: bool, today: str) 
 
 async def nearby(conn: Any, names: list[str]) -> set[str]:
     out: set[str] = set()
-    for n in names:
-        out.update(r["c"] for r in await (await conn.execute(NEAR, (n,))).fetchall())
+    for n in sorted(set().union(*(search_names(n) for n in names if n))):
+        out.update(r["c"] for r in await (await conn.execute(NEAR, {"n": n})).fetchall())
     return out
 
 

@@ -37,7 +37,7 @@ def test_mca_reads_bind(conn):
     conn.execute(mca.HAVE, ([-1],))
     conn.execute(mca.FIGURES, {"names": None})
     conn.execute(mca.FIGURES, {"names": ["acme ltd"]})
-    conn.execute(mca.NEAR, ("Acme Ltd",))
+    conn.execute(mca.NEAR, {"n": "ACME"})
     conn.execute(mca.LINES, (["acme ltd"],))
     conn.execute(mca.CLAUSES)
     none = [None]
@@ -60,3 +60,19 @@ def test_an_unchanged_filed_line_is_not_rewritten(conn):
     assert conn.execute(mca.SPEND_UPSERT, line).rowcount == 1
     assert conn.execute(mca.SPEND_UPSERT, line).rowcount == 0
     assert conn.execute(mca.SPEND_UPSERT, {**line, "amount": 200}).rowcount == 1
+
+
+def test_near_finds_a_company_by_its_name_core_and_a_short_core_only_as_a_whole_word(conn):
+    conn.execute("CREATE TEMP TABLE mca_csr_lines (company text)")  # shadows the real table for this transaction
+    conn.execute("CREATE INDEX ON mca_csr_lines USING gin (company gin_trgm_ops)")
+    conn.execute("INSERT INTO mca_csr_lines VALUES ('NORTHWIND PHARMA LIMITED'), ('NORTHWIND STEEL LIMITED'),"
+                 " ('GE SHIPPING LIMITED'), ('GENUS POWER LIMITED'), ('CONTOSO PRIVATE LIMITED'),"
+                 " ('M R F LIMITED'), ('D.B. CORP LIMITED')")
+
+    def near(n):
+        return {r[0] for r in conn.execute(mca.NEAR, {"n": n})}
+    assert near("NORTHWIND PHARMA") == {"northwind pharma limited"}
+    assert near("GE") == {"ge shipping limited"}
+    assert near("ACME") == set()
+    assert near("M R F") == {"m r f limited"}
+    assert near("D B") == {"d.b. corp limited"}
