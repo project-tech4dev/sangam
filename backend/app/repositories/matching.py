@@ -319,12 +319,12 @@ async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> li
             continue
         if r["location_id"] is not None or r["state_location_id"] is not None:
             f.spend_places.append((r["amount"], r["location_id"], r["state_location_id"]))
-        if r["theme_tag_id"] in tax.by_id and tax.by_id[r["theme_tag_id"]]["kind"] in ("theme", "sub_theme"):
-            f.spend_lines.append((r["amount"], tax.themes([r["theme_tag_id"]])))
-        elif r["csr_sector_id"] in tax.by_id:
-            f.spend_lines.append((r["amount"], Themes(clauses=frozenset({tax.by_id[r["csr_sector_id"]]["slug"]}))))
-        else:
+        theme_id = r["theme_tag_id"] if tax.by_id.get(r["theme_tag_id"], {}).get("kind") in ("theme", "sub_theme") else None
+        clause_id = r["csr_sector_id"] if r["csr_sector_id"] in tax.by_id else None
+        if theme_id is None and clause_id is None:
             continue
+        # A themed line still counts at the clause it was filed under.
+        f.spend_lines.append((r["amount"], tax.themes([t for t in (theme_id, clause_id) if t is not None])))
         f.tagged_spend += r["amount"]
 
     for r in await _rows(conn, f"""

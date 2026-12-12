@@ -6,6 +6,7 @@ The Import screen's routes and the `promote_research` tool both call `save_to_ca
 from __future__ import annotations
 
 import asyncio
+import collections
 import datetime
 import json
 import logging
@@ -377,8 +378,16 @@ async def _theme_filed(pool: Any, funder_id: int, promotion_id: int | None = Non
     try:
         await asyncio.wait_for(
             themes.run(pool, funder=funder_id, apply=True, today=today, join=promotion_id), THEME_SECONDS)
+        return
+    except TimeoutError:  # the retag runs last in run(), so a slow one would leave the funder untagged
+        logger.warning("funder %s: theming cut off at %ss; tagging from the lines done", funder_id, THEME_SECONDS)
     except Exception:
         logger.exception("funder %s: MCA lines not themed", funder_id)
+        return
+    try:
+        await themes.retag(pool, [funder_id], collections.Counter(), promotion_id)
+    except Exception:
+        logger.exception("funder %s: not retagged", funder_id)
 
 
 async def _publish_states(pool: Any, slug: str, states: dict[str, dict[str, Any]]) -> None:

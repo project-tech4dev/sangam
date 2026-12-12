@@ -569,9 +569,27 @@ class TestSaveToCatalog:
             if hang:
                 await asyncio.sleep(10)
             raise RuntimeError("model down")
+
+        async def retag(*a, **k):
+            raise RuntimeError("db down")
         monkeypatch.setattr(catalog_save.themes, "run", run)
+        monkeypatch.setattr(catalog_save.themes, "retag", retag)
         monkeypatch.setattr(catalog_save, "THEME_SECONDS", 0.01)
         await catalog_save._theme_filed(pool, 9, 88)
+
+    async def test_a_slow_theming_still_retags_from_the_lines_done(self, monkeypatch, pool):
+        seen = []
+
+        async def run(p, *, funder, apply, today, join):
+            await asyncio.sleep(10)
+
+        async def retag(p, funders, pops, join=None, apply=True):
+            seen.append((funders, join))
+        monkeypatch.setattr(catalog_save.themes, "run", run)
+        monkeypatch.setattr(catalog_save.themes, "retag", retag)
+        monkeypatch.setattr(catalog_save, "THEME_SECONDS", 0.01)
+        await catalog_save._theme_filed(pool, 9, 88)
+        assert seen == [([9], 88)]
 
     async def test_a_race_is_retried_once(self, monkeypatch, pool, saving):
         rows(monkeypatch, {"slug": "acme", "entity_kind": "funder"})
