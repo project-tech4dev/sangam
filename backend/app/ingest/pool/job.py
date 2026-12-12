@@ -16,6 +16,7 @@ from app.ingest.catalog.writer_funder import cin_holder
 from app.ingest.pool import queue
 from app.ingest.reading.search_health import HEALTH
 from app.ingest.runner import record_item
+from app.repositories.ingest import REQUEUE_POOL_ROWS
 
 SOURCE = "funder_pool"
 OUTAGE = "search outage:"
@@ -123,6 +124,7 @@ async def decided_by_model(conn: Any, row: dict[str, Any], status: str, funder_i
         "notes = excluded.notes",
         (row["name"], json.dumps({"pool_funder_id": row["pool_funder_id"], "category": row["category"]}),
          status, funder_id, notes, SOURCE))
+    await conn.execute(REQUEUE_POOL_ROWS, (row["name"],))  # rows of this name parked behind the item go back to the worker
 
 
 async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[str, str | None]:
@@ -170,7 +172,7 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
             await conn.execute(
                 "INSERT INTO resolution_queue (raw_name, entity_kind, context, candidates, notes, source) "
                 "VALUES (%s, 'funder', %s::jsonb, %s::jsonb, %s, %s) ON CONFLICT (entity_kind, raw_name, source) "
-                "DO UPDATE SET notes = excluded.notes "  # only a model's answer replaces earlier notes
+                "DO UPDATE SET notes = excluded.notes, candidates = excluded.candidates "  # only a model's answer replaces both
                 "WHERE resolution_queue.status = 'pending' AND excluded.notes LIKE 'identity check: (name only)%%'",
                 (row["name"], json.dumps({"pool_funder_id": row["pool_funder_id"], "category": row["category"]}),
                  json.dumps(match.candidates), notes, SOURCE))

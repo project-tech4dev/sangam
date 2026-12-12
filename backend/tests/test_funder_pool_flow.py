@@ -504,7 +504,7 @@ class TestProcess:
     async def test_a_close_name_the_model_calls_the_same_is_skipped_with_that_funder(self, conn, close):
         close.update({3: "DIFFERENT", 4: "SAME"})
         assert await job.process(FakePool(conn), _row(cin="L1"), self._no_research) == ("skipped", None)
-        assert conn.ran("UPDATE funder_pool SET ingest_status")[0][1] == 4
+        assert conn.ran("UPDATE funder_pool SET ingest_status = %s")[0][1] == 4
         assert conn.ran("INSERT INTO resolution_queue")[0][2:4] == ("accepted", 4)
 
     async def test_a_close_name_different_from_every_candidate_is_researched(self, conn, close):
@@ -545,6 +545,16 @@ class TestProcess:
         assert (await job.process(FakePool(conn), _row(), research))[0] == "not_saved"
         decided = conn.ran("resolved_funder_id, notes")[0]
         assert decided[2:4] == ("rejected", None) and decided[4].startswith("identity check: (name only) different")
+
+    async def test_a_re_judged_pending_name_refreshes_its_candidates_with_its_note(self, conn, close):
+        sql = "DO UPDATE SET notes = excluded.notes, candidates = excluded.candidates"
+        await job.process(FakePool(conn), _row(), self._no_research)
+        assert any(sql in s for s, _ in conn.executed)
+
+    async def test_a_model_decision_sends_the_other_rows_of_that_name_back_to_the_worker(self, conn, names):
+        names.answer = identity.NameVerdict(verdict="different", confidence=0.95, reason="unrelated.")
+        await job.decided_by_model(conn, _row(), "rejected", None, "identity check: x")
+        assert conn.ran("UPDATE funder_pool SET ingest_status = 'pending'") == [("Acme Ltd",)]
 
     @pytest.mark.parametrize(("answer", "named"), [
         (identity.NameVerdict(verdict="different", confidence=0.85, reason="probably unrelated."), None),
