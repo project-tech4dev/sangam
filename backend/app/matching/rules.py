@@ -332,8 +332,9 @@ def geography(org: OrgProfile, funder: FunderProfile, places: Places) -> Finding
     spent_in = {i for _, loc, st in funder.spend_places for i in (loc, st) if i is not None}
     if funder.placed_spend > 0:
         found += _by_spend(org, funder, places)
-    if not funder.filed:
+    if not funder.filed and not funder.scanned:
         # Research lines are not a funder's whole spend: a place it names or spent in counts as presence.
+        # A scanned funder's filing is unknown, not absent, so it keeps v4's discount.
         seen = {i for i in funder.location_ids | spent_in if not places.pan_india({i})}
         if hit := _by_place(org, seen, places):
             pts = round(hit[0] * rubric.breadth(len(places.states(seen - funder.priority_ids))))

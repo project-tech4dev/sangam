@@ -307,6 +307,9 @@ class TestPresence:
         lines = [(Decimal(1), 3, 2), (Decimal(99), 9, 8)]
         assert geography(org(), funder(location_ids=set(), spend_places=lines, filed=True), V4).criterion.points == 0
 
+    def test_a_scanned_funder_scores_as_v4_since_its_filing_is_unknown(self):
+        assert geography(org(), funder(location_ids={3, 6}, scanned=True), V4).criterion.points == 18
+
     def test_presence_never_scores_below_v4(self):
         # 60% of spend in Assam earns v4's 24; presence across eleven states alone would earn 7.
         wide = Places([Location(1, "country", "India", None), Location(2, "state", "Assam", 1),

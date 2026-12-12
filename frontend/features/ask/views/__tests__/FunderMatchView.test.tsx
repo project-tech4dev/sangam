@@ -160,6 +160,25 @@ describe("FunderMatchView", () => {
     expect(screen.getByText("Run the match again to see funders whose place isn't recorded.")).toBeInTheDocument();
   });
 
+  it("a filter that hides every Place unknown funder says so, not that none exist", async () => {
+    const flagged = { ...row(3, "Weakly", 30, "weak"), card: { ...row(3, "Weakly", 30, "weak").card, look: "place_unknown" as const } };
+    route(list({ run: { ...list().run!, rubric_version: "match-v5" }, matches: [row(1, "Northwind", 82, "strong"), row(2, "Acme", 60, "medium", "private_foundation"), flagged] }));
+    render(<FunderMatchView orgs={ORGS} nav={nav} />);
+    await screen.findByRole("button", { name: /Northwind/ });
+    await userEvent.click(bucketBtn(/Place unknown/));
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Funder type" }), "Private or family foundation");
+    expect(screen.getByText("No funders match these filters for KABIL.")).toBeInTheDocument();
+  });
+
+  it("a Place unknown whose flagged funders are all hidden does not claim none exist", async () => {
+    const flagged = { ...row(3, "Weakly", 30, "weak"), hidden: true, card: { ...row(3, "Weakly", 30, "weak").card, look: "place_unknown" as const } };
+    route(list({ run: { ...list().run!, rubric_version: "match-v5" }, matches: [row(1, "Northwind", 82, "strong"), flagged] }));
+    render(<FunderMatchView orgs={ORGS} nav={nav} />);
+    await screen.findByRole("button", { name: /Northwind/ });
+    await userEvent.click(bucketBtn(/Place unknown/));
+    expect(screen.queryByText("Every funder whose theme fits has a place recorded.")).toBeNull();
+  });
+
   it("caps the shortlist at 15 and pages a long bucket", async () => {
     const many = Array.from({ length: 20 }, (_, i) => row(i + 1, `Funder${String(i + 1).padStart(2, "0")}`, 90 - i, "strong"));
     route(list({ matches: many }));

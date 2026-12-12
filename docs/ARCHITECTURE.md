@@ -372,9 +372,12 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
 - **A funder without a filing is judged on presence.** With no `mca_csr` or `iati_d_portal` spend, its research lines
   are not its whole spend, so a share means little: every place it names or spent in counts as presence, scores v3's
   points through `_by_place`, and is discounted only for breadth. The better of that and v4's result wins, so none
-  scores lower. A theme-fit unfiled funder with no place keeps 0 on geography (theme alone never ranks) and carries
-  `look: place_unknown` in `card`, a pointer that changes no score; Funder Match lists those under Place unknown, and
-  drops the Low card: a typed search spans every visible tier instead.
+  scores lower. A quick-scanned funder keeps v4's rule: its filing is unknown, not absent. A theme-fit unfiled funder
+  with no place keeps 0 on geography (theme alone never ranks) and carries `look: place_unknown` in `card`, a pointer
+  that changes no score; Funder Match lists those under Place unknown, and drops the Low card: a typed search spans
+  every visible tier instead.
+  A US foundation's 990-PF grants (`irs990pf`) count as presence too: their place is the grantee's address, not where
+  the work ran, so a share of them would read as spend in Delhi, Mumbai and Bengaluru.
   Design: [match-v5](../features-plans/funder-match/2026-12-12-match-v5-non-filed-funders.md).
 - **Theme compares the taxonomy tree**, not Darpan's sector tags; the grain shared and the funder's focus set the points.
 - **A described organisation gets statuses, never a score.** `compare_fit` with places and themes instead of an

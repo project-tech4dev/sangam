@@ -264,7 +264,7 @@ export function FunderMatchView({
           <SearchBox value={query} onChange={closing(setQuery)} placeholder="Search funders and reasons…" />
           {shown.length === 0 ? (
             <div className="muted">
-              {bucket === "unknown" && !q
+              {bucket === "unknown" && !q && !all.some((m) => m.card.look === "place_unknown")
                 ? beforeV5
                   ? "Run the match again to see funders whose place isn't recorded."
                   : "Every funder whose theme fits has a place recorded."
