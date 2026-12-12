@@ -45,9 +45,11 @@ from app.ingest.catalog.promote_records import (
     guarded,
     hold_foreign_years,
     legacy_grants,
+    linked_identities,
     org_from,
     settle,
     settle_identity,
+    subject_identity,
     unsettled,
     write_record_tags,
 )
@@ -63,6 +65,7 @@ from app.ingest.reading import staff_sources, vault
 from app.ingest.research import source_guards
 from app.ingest.research.expectations import PROMOTABLE
 from app.ingest.research.finding_types import TYPED_SINCE
+from app.ingest.research.source_class import classed, own_domains
 
 logger = logging.getLogger(__name__)
 
@@ -433,7 +436,21 @@ async def _promote(conn: Any, row: dict[str, Any], asking: Gate | None = None) -
     findings = guarded(report, findings, await staff_sources.hold_mismatched(findings, datasets))
     # A vault finding was checked against its org's files at save; here only the funder's general facts pass.
     findings = guarded(report, findings, vault.hold_at_promote(findings, row.get("entity_kind")))
+    # Classes gate funders only, so only a funder looks up the catalog's own sites.
+    name = row.get("canonical_name") or row.get("entity_name") or ""
+    sites = await own_domains(conn, "funder", name) if row.get("entity_kind") == "funder" else []
+    findings = classed(findings, sites)
+    stated = findings
     findings = guarded(report, findings, source_guards.hold_at_promote(findings, row.get("entity_kind")))
+    # With the funder's own identity held, a parent's identity would stand in for it and take its years.
+    names = (row.get("canonical_name"), row.get("entity_name"))
+    held_own = subject_identity(stated, names) if row.get("entity_kind") != "org" else []
+    if held_own and not subject_identity(findings, names):
+        # Walked over the pre-hold identities, so a held link in the chain still reaches the ones above it.
+        linked = [f for f in linked_identities(stated, held_own) if any(f is k for k in findings)]
+        if linked:
+            report["reasons"].append("identity: the funder's own identity is held, so none is built from one linked to it")
+        findings = [f for f in findings if all(f is not x for x in linked)]
 
     # An NGO is not a funder, and the two kinds reach different tables through
     # different resolvers. Nothing below this line is shared but the report.

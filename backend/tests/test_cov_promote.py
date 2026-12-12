@@ -29,7 +29,7 @@ def money(crore: float) -> dict[str, Any]:
 
 def finding(concept: str, source: str, /, **fields: Any) -> dict[str, Any]:
     return {"concept": concept, "evidence": EVIDENCE, "source_url": source, "source_name": "Annual report",
-            "confidence": "high", **fields}
+            "confidence": "high", "source_class": 2, **fields}
 
 
 @pytest.fixture(autouse=True)
@@ -340,6 +340,58 @@ async def test_an_aggregator_value_on_a_funder_is_held_by_the_source_guard(db):
     ]))
     assert any("stays research" in h for h in report["held"])
     assert not await one(db, "SELECT 1 FROM metrics WHERE funder_id = %s", report["entity"]["id"])
+
+
+async def test_a_held_subject_identity_does_not_let_the_parents_stand_in_for_it(db):
+    t = tag()
+    name, parent = f"Zz Held Foundation {t}", f"Zz Held Parent Ltd {t}"
+    report = await promote(db, await research(db, name, [
+        finding("identity", "https://en.wikipedia.org/wiki/Zz", name=name, parent_name=parent, source_class=3),
+        finding("identity", f"https://zzheld{t}.example.org/about", name=parent,
+                website=f"https://zzheld{t}.example.org"),
+        finding("csr_year", f"https://zzheld{t}.example.org/ar.pdf", fiscal_year="FY2023-24",
+                prescribed_csr=money(12.5), total_spent=money(13)),
+    ]))
+    assert report["entity"] is None
+    assert any("own identity is held" in r for r in report["reasons"])
+    assert not await one(db, "SELECT 1 FROM funders WHERE name = %s", parent)
+
+
+async def test_a_held_link_in_the_parent_chain_does_not_let_the_grandparent_stand_in(db):
+    t = tag()
+    name, parent, grand = f"Zz Chain Foundation {t}", f"Zz Chain Ltd {t}", f"Zz Chain Holdings {t}"
+    report = await promote(db, await research(db, name, [
+        finding("identity", "https://en.wikipedia.org/wiki/Zz1", name=name, parent_name=parent, source_class=3),
+        finding("identity", "https://en.wikipedia.org/wiki/Zz2", name=parent, parent_name=grand, source_class=3),
+        finding("identity", f"https://zzchain{t}.example.org/about", name=grand,
+                website=f"https://zzchain{t}.example.org"),
+    ]))
+    assert report["entity"] is None
+    assert not await one(db, "SELECT 1 FROM funders WHERE name = %s", grand)
+
+
+async def test_a_held_subject_leaves_a_sibling_under_the_same_parent_to_build_the_funder(db):
+    t = tag()
+    name, parent, sib = f"Zz Sib Foundation {t}", f"Zz Sib Ltd {t}", f"Zz Sib CSR Foundation {t}"
+    report = await promote(db, await research(db, name, [
+        finding("identity", "https://en.wikipedia.org/wiki/Zz3", name=name, parent_name=parent, source_class=3),
+        finding("identity", "https://en.wikipedia.org/wiki/Zz4", name=parent, source_class=3),
+        finding("identity", f"https://zzsib{t}.example.org/about", name=sib, parent_name=parent,
+                website=f"https://zzsib{t}.example.org"),
+    ]))
+    assert report["entity"]["name"] == sib
+
+
+async def test_a_held_subject_identity_leaves_an_unlinked_one_to_build_the_funder(db):
+    t = tag()
+    name, other = f"Zz Held Name {t}", f"Zz Held Name Trust {t}"
+    report = await promote(db, await research(db, name, [
+        finding("identity", "https://en.wikipedia.org/wiki/Zz", name=name, source_class=3),
+        finding("identity", f"https://zzunlinked{t}.example.org/about", name=other,
+                website=f"https://zzunlinked{t}.example.org"),
+    ]))
+    assert report["entity"]["name"] == other
+    assert not any("is held, so none is built" in r for r in report["reasons"])
 
 
 # --- the gate: plan, and changes asked about ---------------------------------------------------

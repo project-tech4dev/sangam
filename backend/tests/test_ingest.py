@@ -591,7 +591,7 @@ class TestFindingsAreShapedLikeTheRowsTheyBecome:
     # The tier pair is the finding's own source, filled into source_type/evidence, never a target.
     # source_year is filled from a calendar-year fiscal_year, never by the researcher.
     EVIDENCE = frozenset({"concept", "evidence", "source_url", "source_name", "confidence", "basis",
-                          "source_type", "evidence_tier", "page", "source_year"})
+                          "source_type", "evidence_tier", "page", "source_year", "source_class"})
 
     def fields_of(self, concept: str) -> set[str]:
         return set(FINDING_MODELS[concept].model_fields) - self.EVIDENCE
@@ -1041,7 +1041,7 @@ class TestNothingResearchedIsSilentlyDropped:
 
     # source_year reaches as_of where a foreign amount can land, and is the evidence's own year elsewhere.
     EVIDENCE = frozenset({"concept", "evidence", "source_url", "source_name", "confidence", "basis", "page",
-                          "source_year"})
+                          "source_year", "source_class"})
 
     @pytest.mark.parametrize("concept", sorted(CONCEPT_TABLES))
     def test_every_finding_field_reaches_a_record(self, concept):
@@ -1509,14 +1509,38 @@ class TestTheReviewCardSpeaksPlainly:
         ({"evidence_tier": "evidenced"}, "confirmed"),
         ({"evidence_tier": "claimed", "source_url": "https://x.gov.in/a.pdf"}, "self_reported"),
         ({"source_url": "https://www.mca.gov.in/csr"}, "confirmed"),
-        ({"source_url": "https://staff-sources.sangam.invalid/doc/1"}, "confirmed"),
-        ({"source_url": "https://bank.example/annual-report.pdf"}, "confirmed"),
-        ({"source_url": "https://en.wikipedia.org/wiki/X"}, "self_reported"),
+        ({"source_url": "https://staff-sources.sangam.invalid/doc/1", "source_class": 2}, "self_reported"),
+        ({"source_url": "https://www.coalindia.in/csr", "source_class": 2}, "confirmed"),
+        ({"source_url": "https://indiacsr.in/coal-india-report.pdf", "source_class": 3}, "claimed"),
+        ({"source_url": "https://en.wikipedia.org/wiki/X"}, "claimed"),
+        ({"source_url": "https://bank.example/annual-report.pdf"}, "claimed"),
     ])
-    def test_the_tag_follows_the_source(self, finding, expected):
+    def test_a_funders_tag_follows_the_source_class(self, finding, expected):
         from app.ingest.catalog import review
 
-        assert review.tag(finding) == expected
+        assert review.tag(finding, entity_kind="funder") == expected
+
+    @pytest.mark.parametrize(("finding", "expected"), [
+        ({"evidence_tier": "evidenced", "source_url": "https://indiacsr.in/x", "source_class": 3}, "confirmed"),
+        ({"evidence_tier": "claimed", "source_url": "https://x.gov.in/a.pdf", "source_class": 1}, "self_reported"),
+        ({"source_url": "https://indiacsr.in/ngo-report.pdf", "source_class": 3}, "confirmed"),
+        ({"source_url": "https://en.wikipedia.org/wiki/X", "source_class": 3}, "self_reported"),
+        ({"source_url": "https://staff-sources.sangam.invalid/doc/1"}, "confirmed"),
+    ])
+    def test_an_ngos_tag_is_unchanged(self, finding, expected):
+        from app.ingest.catalog import review
+
+        assert review.tag(finding, entity_kind="org") == expected
+
+    def test_an_old_row_takes_its_own_site_from_its_identity(self):
+        from app.ingest.catalog import review
+
+        row = {"entity_kind": "funder",
+               "findings": [{"concept": "identity", "website": "https://www.coalindia.in", "source_url": self.URL},
+                            {"concept": "csr_spend", "source_url": "https://coalindia.in/csr/report.pdf"},
+                            {"concept": "partner", "source_url": "https://en.wikipedia.org/wiki/Coal_India"}]}
+        tags = {a["concept"]: a["tag"] for a in review.answers(row)}
+        assert tags["csr_spend"] == "confirmed" and tags["partner"] == "claimed"
 
     def test_identity_first_then_one_per_topic(self):
         from app.ingest.catalog import review
@@ -1556,6 +1580,23 @@ class TestTheReviewCardSpeaksPlainly:
         assert q["topic"] == review.topic("partner")
         assert q["about"] == "KABIL"
         assert q["fields"][0]["old"] == 43700000.0
+
+    async def test_a_funder_review_with_a_third_party_finding_is_served(self, client_for, monkeypatch):
+        from app.api.routes import ingest as ingest_api
+        from app.ingest.catalog import review
+
+        row = {"entity_kind": "funder", "findings": [
+            {"concept": "partner", "source_url": "https://en.wikipedia.org/wiki/X", "source_class": 3}]}
+
+        async def view(slug, caller):
+            return {"slug": "acme", "name": "Acme", "kind": "funder", "existing": False,
+                    "answers": review.answers(row), "missing": [], "questions": [], "saves": []}
+
+        monkeypatch.setattr("app.ingest.catalog.save.review_view", view)
+        async with client_for(ingest_api.router) as client:
+            resp = await client.get("/api/ingest/research/acme/review")
+        assert resp.status_code == 200
+        assert resp.json()["answers"][0]["tag"] == "claimed"
 
     async def test_no_research_is_404(self, client_for, monkeypatch):
         from app.api.routes import ingest as ingest_api

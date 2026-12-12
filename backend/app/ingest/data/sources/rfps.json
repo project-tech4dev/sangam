@@ -13,7 +13,8 @@
         "rfp"
       ],
       "basis": "A class of pages on each funder's own site, so that host's robots.txt governs. This is the weekly sweep that finds open calls.",
-      "robots_checked_at": null
+      "robots_checked_at": null,
+      "source_class": null
     },
     {
       "key": "ngobox",
@@ -27,7 +28,8 @@
         "rfp"
       ],
       "basis": "The site answered 403 to automated requests, including for robots.txt, so it actively blocks bots. Ask Renalysis Consultants for permission or a feed.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 3
     },
     {
       "key": "gem",
@@ -41,7 +43,8 @@
         "rfp"
       ],
       "basis": "robots.txt timed out when checked from outside India, so whether automated access is permitted is unknown. Check again from an Indian network.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 1
     },
     {
       "key": "psu_csr_templates",
@@ -55,7 +58,8 @@
         "rfp"
       ],
       "basis": "Public documents downloaded by hand from each PSU's CSR pages. Used to learn proposal formats and themes rather than as a data feed.",
-      "robots_checked_at": null
+      "robots_checked_at": null,
+      "source_class": null
     },
     {
       "key": "tata_due_diligence",
@@ -69,7 +73,8 @@
         "rfp"
       ],
       "basis": "robots.txt allows this path, blocking only restricted folders. Read to learn what due-diligence areas a funder checks, not for entity data.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 2
     },
     {
       "key": "tata_csr_assessment",
@@ -83,7 +88,8 @@
         "rfp"
       ],
       "basis": "Same host rule as the due-diligence guidelines: robots.txt allows this path. Read to learn how a funder rates a partner.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 2
     },
     {
       "key": "undp_procurement_notices",
@@ -97,7 +103,8 @@
         "rfp"
       ],
       "basis": "robots.txt disallows / for every user agent, the RSS feed included. Its India items on 2026-10-15 were procurement LTAs, not grant calls. Ask UNDP India for a grants feed or permission before reading it.",
-      "robots_checked_at": "2026-10-15"
+      "robots_checked_at": "2026-10-15",
+      "source_class": 2
     }
   ]
 }

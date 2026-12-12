@@ -106,7 +106,7 @@ Three sources are readable on named paths only, over https, and nothing from the
 | 3 | Implementing NGO's annual report or project page · government partner site | MEDIUM |
 | 4 | Press release · reputable news · other secondary source | LOW |
 
-Use weak sources to **discover leads**, then verify against a stronger one. Low-confidence information may be kept as a lead; it never replaces a higher-confidence fact.
+Use weak sources to **discover leads**, then verify against a stronger one. Low-confidence information may be kept as a lead; it never replaces a higher-confidence fact. Sangam sets each finding's source class from its URL, never you: a funder's value only a third party states answers nothing, and Wikipedia never backs a money field.
 
 ---
 

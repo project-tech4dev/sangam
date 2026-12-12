@@ -103,7 +103,7 @@ class ReviewAnswerOut(ReadModel):
     topic: str
     year: str | None
     facts: list[ReviewFactOut]
-    tag: Literal["confirmed", "self_reported"]
+    tag: Literal["confirmed", "self_reported", "claimed"]
     quote: str
     source_url: str
     source_name: str

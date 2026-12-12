@@ -53,7 +53,8 @@ def _place(f: dict[str, Any]) -> str | None:
     return ", ".join(bits) or None
 
 
-_EVIDENCE = frozenset({"concept", "evidence", "source_url", "source_name", "confidence", "basis", "page"})
+_EVIDENCE = frozenset({"concept", "evidence", "source_url", "source_name", "confidence", "basis", "page",
+                       "source_class"})
 
 
 def _join(*bits: Any) -> str:
@@ -256,8 +257,10 @@ _TIER = {"evidenced": 2, "claimed": 1}
 _CONFIDENCE = {"high": 3, "medium": 2, "low": 1}
 
 
-def _strength(group: list[dict[str, Any]]) -> tuple[int, int]:
-    return max((_TIER.get(f.get("evidence_tier"), 1), _CONFIDENCE.get(f.get("confidence"), 0)) for f in group)
+def _strength(group: list[dict[str, Any]]) -> tuple[bool, int, int]:
+    # A filing or the funder's own word beats a third party's, whatever either claims for itself.
+    return max((f.get("source_class") != 3, _TIER.get(f.get("evidence_tier"), 1), _CONFIDENCE.get(f.get("confidence"), 0))
+               for f in group)
 
 
 def merge_findings(rows: list[dict[str, Any]], prior: list[dict[str, Any]] = ()) -> list[dict[str, Any]]:

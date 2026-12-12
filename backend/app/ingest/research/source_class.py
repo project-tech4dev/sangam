@@ -1,0 +1,90 @@
+"""How far a finding's source can be trusted, decided from its URL and never by the model (#512, #492)."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from enum import IntEnum
+from typing import Any
+from urllib.parse import urlsplit
+
+from app.core.untrusted import news, untrusted
+from app.ingest.reading.registry import normal_host, sources_on_host, url_host
+from app.ingest.research.source_guards import is_private_source
+
+OFFICIAL_SUFFIXES = (".gov.in", ".nic.in")
+
+
+class SourceClass(IntEnum):
+    OFFICIAL = 1
+    OWN = 2
+    THIRD_PARTY = 3
+
+
+def domain(site: str | None) -> str:
+    """'https://www.IOCL.com/csr' or 'iocl.com' -> 'iocl.com'."""
+    if not site:
+        return ""
+    try:
+        return normal_host(urlsplit(site if "//" in site else f"https://{site}").hostname)
+    except ValueError:
+        return ""
+
+
+def classify(url: str, own_domains: Iterable[str] = (),
+             unknown: SourceClass = SourceClass.THIRD_PARTY) -> SourceClass:
+    """Trust is earned: an unknown host is class 3, since news and blogs cannot be listed in advance."""
+    if is_private_source(url):
+        return SourceClass.OWN
+    if untrusted(url) or news(url):
+        return SourceClass.THIRD_PARTY
+    host = url_host(url)
+    if not host:
+        return SourceClass.THIRD_PARTY
+    listed = [s.source_class for s in sources_on_host(host) if s.source_class]
+    if listed:
+        # The weakest wins, so a trusted entry never vouches for an aggregator sharing its host.
+        return SourceClass(max(listed))
+    if host.endswith(OFFICIAL_SUFFIXES):
+        return SourceClass.OFFICIAL
+    if any(d and (host == d or host.endswith("." + d)) for d in map(domain, own_domains)):
+        return SourceClass.OWN
+    return unknown
+
+
+def _class_of(f: dict[str, Any], own: list[str]) -> int:
+    # A partner's unknown host is the recipient's own report; so is a legacy grant's, which promotion folds into one.
+    unknown = SourceClass.OWN if f.get("concept") in ("partner", "grant") else SourceClass.THIRD_PARTY
+    return int(classify(str(f.get("source_url") or ""), own, unknown))
+
+
+def stamp(findings: list[dict[str, Any]], own_domains: Iterable[str]) -> None:
+    """Sets every finding's class, over whatever the model sent."""
+    own = list(own_domains)
+    for f in findings:
+        f["source_class"] = _class_of(f, own)
+
+
+def classed(findings: list[dict[str, Any]], sites: Iterable[str] = ()) -> list[dict[str, Any]]:
+    """A finding saved before classes existed gets one, as a copy, against its identity's website and the catalog's."""
+    own = [f["website"] for f in findings if f.get("concept") in ("identity", "org_identity") and f.get("website")]
+    own += list(sites)
+    return [f if f.get("source_class") else {**f, "source_class": _class_of(f, own)} for f in findings]
+
+
+_TABLES = {"funder": "funders", "org": "orgs"}
+OWN_SQL = """
+    SELECT t.website, p.website AS parent FROM {table} t LEFT JOIN {table} p ON p.id = t.parent_id
+     WHERE t.name ILIKE %s OR similarity(t.name, %s) >= 0.4
+     ORDER BY similarity(t.name, %s) DESC LIMIT 1
+"""
+
+
+async def own_domains(conn: Any, entity_kind: str | None, name: str) -> list[str]:
+    """The catalog's site for this organisation and its parent's, matched by name as research_goals matches it."""
+    table = _TABLES.get(entity_kind or "")
+    if not table:
+        return []
+    row = await (await conn.execute(OWN_SQL.format(table=table), (f"%{name}%", name, name))).fetchone()
+    if not row:
+        return []
+    return list(dict.fromkeys(d for d in (domain(row["website"]), domain(row["parent"])) if d))
