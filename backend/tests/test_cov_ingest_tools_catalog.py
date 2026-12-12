@@ -335,6 +335,7 @@ class TestSavedState:
         synced_ids = []
 
         async def fake_link(conn, funder_id):
+            assert pool.conn.sql("UPDATE funder_pool"), "the pool row points at the funder before the link"
             if isinstance(link, Exception):
                 raise link
             return link
@@ -344,13 +345,15 @@ class TestSavedState:
         monkeypatch.setattr(catalog_save.mca, "link", fake_link)
         monkeypatch.setattr(catalog_save.sectors, "sync", fake_sync)
         report = {"entity": {"kind": "funder", "id": 9}}
-        assert await catalog_save._link_filings(pool.conn, report) is linked
+        assert await catalog_save._link_filings(pool.conn, report, "acme") is linked
+        assert pool.conn.sql("UPDATE funder_pool")[0][1] == (9, "acme")
         assert synced_ids == ([9] if synced else [])
         assert report["mca_linked"] is linked
 
     async def test_only_a_written_funder_links_filings(self, pool):
         for entity in (None, {"kind": "org", "id": 9}, {"kind": "funder", "id": UNWRITTEN}):
-            assert await catalog_save._link_filings(pool.conn, {"entity": entity}) is False
+            assert await catalog_save._link_filings(pool.conn, {"entity": entity}, "acme") is False
+        assert not pool.conn.sql("UPDATE funder_pool")
 
 
 async def _no_rows(conn, kind, entity_id):

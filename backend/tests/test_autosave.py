@@ -95,7 +95,7 @@ class TestFloor:
         async def promote(conn, row, *, gate):
             return {"slug": row["slug"], "entity": {"kind": "funder", "id": 9, "name": "Northwind"}}
 
-        async def link_filings(conn, report):
+        async def link_filings(conn, report, slug):
             seen.append("link")
             return spend
 
@@ -125,7 +125,7 @@ class TestFloor:
             assert seen == ["link", "floor"]
 
 
-async def _no_filings(conn, report):
+async def _no_filings(conn, report, slug):
     return False
 
 

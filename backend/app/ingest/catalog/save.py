@@ -162,11 +162,15 @@ def saved_since_research(row: dict[str, Any]) -> bool:
     return not (saved_at and researched_at and researched_at > saved_at)
 
 
-async def _link_filings(conn: Any, report: dict[str, Any]) -> bool:
+async def _link_filings(conn: Any, report: dict[str, Any], slug: str) -> bool:
     """Link a saved funder's MCA filings before the floor counts its profile; True when spend lines came with them."""
     entity = report.get("entity")
     if not (entity and entity["kind"] == "funder" and entity["id"] not in (None, UNWRITTEN)):
         return False
+    # The pool row's own filer name only joins the match once it points at this funder.
+    await conn.execute(
+        "UPDATE funder_pool SET funder_id = %s WHERE research_slug = %s AND ingest_status = 'not_saved'",
+        (entity["id"], slug))
     filed = None
     try:
         async with conn.transaction():  # a savepoint: the MCA lines are a bonus, never a failed save
@@ -338,7 +342,7 @@ async def save_to_catalog(
                         promotion = await undo.start(conn, row.get("id"), row["slug"], caller.user_id)
                         report = await promote(conn, row, gate=Gate(decisions or {}))
                         # A funder's filed CSR spend proves it, so the floor applies only without one.
-                        filed = await _link_filings(conn, report)
+                        filed = await _link_filings(conn, report, row["slug"])
                         # Raised inside the transaction, so a profile under the floor rolls back whole.
                         if floor is not None and not filed and (thin := await _under_floor(conn, report, floor)):
                             raise SaveRefused(thin)
