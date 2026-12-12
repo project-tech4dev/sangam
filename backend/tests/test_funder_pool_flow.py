@@ -170,7 +170,7 @@ class TestProcess:
         async def research(row):
             return [{"slug": "acme"}]
 
-        async def autosave(slug, caller, *, stub=None):
+        async def autosave(slug, caller, *, stub=None, filed_lifts_floor=False):
             return None
 
         monkeypatch.setattr(job, "resolve_funder", resolve)
@@ -191,7 +191,8 @@ class TestProcess:
         async def resolve(c, name, cin=None, website=None, external_ids=None):
             return Match("exact", entity_id=5)
 
-        async def autosave(slug, caller, *, stub=None):
+        async def autosave(slug, caller, *, stub=None, filed_lifts_floor=False):
+            assert filed_lifts_floor  # the pool's filer names are the filer's own
             filled.append((slug, caller, stub))
 
         monkeypatch.setattr(job, "resolve_funder", resolve)
@@ -213,7 +214,7 @@ class TestProcess:
         stub.conn.replies["SELECT r.slug"][0].update(auto_save={"outcome": "held", "reason": "already in Sangam."},
                                                      resolved_funder_id=None, cin=None)
 
-        async def autosave(slug, caller, *, stub=None):
+        async def autosave(slug, caller, *, stub=None, filed_lifts_floor=False):
             raise RuntimeError("database went away")
 
         async def research(row):
@@ -262,7 +263,7 @@ class TestProcess:
         async def no_holder(c, cin):
             return None
 
-        async def autosave(slug, caller, *, stub=None):
+        async def autosave(slug, caller, *, stub=None, filed_lifts_floor=False):
             raise AssertionError("only a placeholder row saves from the job")
 
         async def research(row):

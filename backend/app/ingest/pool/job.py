@@ -245,7 +245,7 @@ async def fill(pool: Any, stub: int, slugs: list[str], name: str, unsaved: set[s
     if verdict(own)[0] != "done":
         return
     try:
-        await autosave(own["slug"], WORKER, stub=stub)
+        await autosave(own["slug"], WORKER, stub=stub, filed_lifts_floor=True)
     except Exception:  # the row then ends not_saved, held for Review, as before
         log.exception("filling placeholder failed funder_id=%s slug=%s", stub, own["slug"])
 
