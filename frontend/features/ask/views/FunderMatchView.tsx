@@ -11,19 +11,19 @@ import { funderTypeGroup, funderTypeLabel } from "./funder-match/funderType";
 import { shortDate } from "@/lib/format";
 import { setUrlParams } from "@/lib/url";
 import { MatchCard } from "./funder-match/MatchCard";
-import { MatchRow as Row } from "./funder-match/MatchRow";
+import { MatchRow as Row, PLACE_UNKNOWN } from "./funder-match/MatchRow";
 import { useProposals } from "./proposals/api";
 import { COMING_SOON } from "../lib/comingSoon";
 
 export type ProposalNav = { open: (id: number) => void; list: (funderId: number) => void };
 
-type Bucket = "shortlist" | "strong" | "medium" | "weak" | "hidden";
+type Bucket = "shortlist" | "strong" | "medium" | "unknown" | "hidden";
 
 const SHORTLIST = 15;
 
 // What search reads: the funder's name and type, and every reason on its card.
 const haystack = (m: MatchRow) =>
-  [m.funder.name, funderTypeLabel(m.funder.funder_type), ...m.card.reasons.map((r) => r.text)].join(" ").toLowerCase();
+  [m.funder.name, funderTypeLabel(m.funder.funder_type), ...m.card.reasons.map((r) => r.text), m.card.look === "place_unknown" ? PLACE_UNKNOWN : ""].join(" ").toLowerCase();
 
 /* Every funder ranked for one organisation from its latest saved run; staff, stewards and admins can rerun it. */
 export function FunderMatchView({
@@ -125,14 +125,18 @@ export function FunderMatchView({
     shortlist: narrowed.slice(0, SHORTLIST),
     strong: narrowed.filter((m) => m.tier === "strong"),
     medium: narrowed.filter((m) => m.tier === "medium"),
-    weak: narrowed.filter((m) => m.tier === "weak" || m.tier === "not_scored"),
+    unknown: narrowed.filter((m) => m.card.look === "place_unknown"),
     hidden: all.filter((m) => m.hidden && passes(m)),
   };
-  const shown = inBucket[bucket];
+  // Typed text looks across every visible tier, so a funder under 55 is still found by name.
+  const shown = q && bucket !== "hidden" ? narrowed : inBucket[bucket];
+  const under = visible.filter((m) => m.tier === "weak" || m.tier === "not_scored").length;
   const [limit, showMore] = useShowMore(`${active}|${bucket}|${type}|${proposal}|${checks}|${q}`, SHORTLIST);
   const types = [...new Set(all.map((m) => funderTypeGroup(m.funder.funder_type)))].sort();
   const stewarded = me?.memberships.filter((m) => m.role === "steward").length ?? 0;
   const run = list?.run ?? null;
+  // A run saved before match-v5 never computed the Place unknown flag.
+  const beforeV5 = Number(run?.rubric_version?.replace("match-v", "") ?? 5) < 5;
 
   return (
     <div className="view">
@@ -212,12 +216,15 @@ export function FunderMatchView({
               { key: "shortlist", label: "Shortlist", count: inBucket.shortlist.length, sub: "Best first" },
               { key: "strong", label: "Strong", count: inBucket.strong.length, sub: "75 and above, on 65+ judged points" },
               { key: "medium", label: "Medium", count: inBucket.medium.length, sub: "55 to 74, or thin evidence" },
-              { key: "weak", label: "Low", count: inBucket.weak.length, sub: "Under 55" },
+              { key: "unknown", label: "Place unknown", count: inBucket.unknown.length, sub: "Theme fits; where they fund isn't recorded" },
               { key: "hidden", label: "Hidden", count: inBucket.hidden.length, sub: "Set aside by your team" },
             ]}
             active={bucket}
             onPick={closing(setBucket)}
           />
+          {under > 0 && (
+            <p className="muted">{under} more funders score under 55. Search by name to see why one doesn&apos;t fit.</p>
+          )}
           <FilterRow
             filters={[
               {
@@ -256,7 +263,13 @@ export function FunderMatchView({
           />
           <SearchBox value={query} onChange={closing(setQuery)} placeholder="Search funders and reasons…" />
           {shown.length === 0 ? (
-            <div className="muted">No funders match these filters for {list.org.name}.</div>
+            <div className="muted">
+              {bucket === "unknown" && !q && !all.some((m) => m.card.look === "place_unknown")
+                ? beforeV5
+                  ? "Run the match again to see funders whose place isn't recorded."
+                  : "Every funder whose theme fits has a place recorded."
+                : `No funders match these filters for ${list.org.name}.`}
+            </div>
           ) : (
             <div className="match-list">
               {shown.slice(0, limit).map((m) => (

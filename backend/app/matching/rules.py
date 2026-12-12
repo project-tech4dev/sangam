@@ -1,4 +1,4 @@
-"""The six match-v4 criteria, judged in code from two profiles. Pure: no pool, no async, no settings.
+"""The six match-v5 criteria, judged in code from two profiles. Pure: no pool, no async, no settings.
 
 repositories/matching.py fills the profiles; rubric.py turns the points into a score.
 """
@@ -133,6 +133,7 @@ class FunderProfile:
     tagged_spend: Decimal = Decimal(0)  # lines with a theme tag or a clause, each once
     sub_theme_count: int = 0  # the funder's own sub-theme tags
     scanned: bool = False  # read from the web by a quick scan: a place not found is unknown, not none
+    filed: bool = False  # has MCA or IATI spend: its spend lines are complete enough to share out
     # (amount, location_id, state_location_id) per spend line with a place; India's id marks a PAN India line
     spend_places: list[tuple[Decimal, int | None, int | None]] = field(default_factory=list)
 
@@ -331,6 +332,13 @@ def geography(org: OrgProfile, funder: FunderProfile, places: Places) -> Finding
     spent_in = {i for _, loc, st in funder.spend_places for i in (loc, st) if i is not None}
     if funder.placed_spend > 0:
         found += _by_spend(org, funder, places)
+    if not funder.filed and not funder.scanned:
+        # Research lines are not a funder's whole spend: a place it names or spent in counts as presence.
+        # A scanned funder's filing is unknown, not absent, so it keeps v4's discount.
+        seen = {i for i in funder.location_ids | spent_in if not places.pan_india({i})}
+        if hit := _by_place(org, seen, places):
+            pts = round(hit[0] * rubric.breadth(len(places.states(seen - funder.priority_ids))))
+            found.append((pts, f"seen in {hit[1]}", hit[2]))
     # Spend that is all PAN India names no state, so stated places still say where the funder works.
     if any(not places.pan_india({i}) for i in spent_in):
         read = funder.priority_ids | spent_in

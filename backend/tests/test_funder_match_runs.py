@@ -52,6 +52,12 @@ class TestRows:
         assert row["card"]["judged"] is None
         assert row["detail"]["criteria"] == [] and row["detail"]["improve"] == []
 
+    def test_the_place_unknown_flag_is_saved_on_the_card(self):
+        flagged = match(ORG, SHARED, PLACES)
+        flagged.look = "place_unknown"
+        assert service.rows([flagged])[0]["card"]["look"] == "place_unknown"
+        assert service.rows([match(ORG, SHARED, PLACES)])[0]["card"]["look"] is None
+
     def test_the_rows_are_json(self):
         json.dumps(service.rows([match(ORG, SHARED, PLACES), match(ORG, NOTHING, PLACES)]))
 
@@ -165,6 +171,11 @@ class TestListRoute:
     async def test_a_v2_row_has_no_floor_and_no_checks(self, monkeypatch):
         [m] = (await _get(monkeypatch, KABIL, RUN, [_row(1, 86)])).json()["matches"]
         assert (m["card"]["judged"], m["card"]["checks"], m["tier"], m["held_back"]) == (None, [], "strong", False)
+
+    async def test_a_card_saved_before_v5_reads_back_with_no_look(self, monkeypatch):
+        flagged = {**_row(2, 40), "card": {"reasons": [], "look": "place_unknown"}}
+        old, new = (await _get(monkeypatch, KABIL, RUN, [_row(1, 86), flagged])).json()["matches"]
+        assert old["card"]["look"] is None and new["card"]["look"] == "place_unknown"
 
     async def test_an_org_the_caller_cannot_read_is_not_found(self, monkeypatch):
         assert (await _get(monkeypatch, None)).status_code == 404

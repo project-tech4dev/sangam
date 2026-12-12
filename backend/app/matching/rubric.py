@@ -1,4 +1,4 @@
-"""match-v4: the criteria, their points and the arithmetic. rules.py judges; this only counts.
+"""match-v5: the criteria, their points and the arithmetic. rules.py judges; this only counts.
 
 Pure: no pool, no async, no settings, no pydantic.
 """
@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Literal
 
-RUBRIC_VERSION = "match-v4"
+RUBRIC_VERSION = "match-v5"
 
 Status = Literal["met", "partial", "fail", "unknown"]
 Tier = Literal["strong", "medium", "weak", "not_scored"]
@@ -96,9 +96,12 @@ def state_share_points(share: float, n_org_states: int) -> int:
     return round(state_points(n_org_states) * mult)
 
 
+def breadth(n_states: int) -> float:
+    return next((m for most, m in STATED_BREADTH if n_states <= most), STATED_BREADTH_WIDE)
+
+
 def stated_only(points: int, n_states: int) -> int:
-    breadth = next((m for most, m in STATED_BREADTH if n_states <= most), STATED_BREADTH_WIDE)
-    return round(points * STATED_ONLY * breadth)
+    return round(points * STATED_ONLY * breadth(n_states))
 
 
 def status_for(points: int | None, max_points: int) -> Status:

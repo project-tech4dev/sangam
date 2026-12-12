@@ -133,6 +133,7 @@ export type MatchRow = {
     reasons: { kind: "fit" | "gap"; criterion: string; text: string }[];
     judged: number | null; // judged points out of 100; null on a v2 row
     checks: { key: "12a" | "80g" | "audits" | "csr1" | "fcra"; state: "held" | "short" | "not_recorded" | "unreadable" }[];
+    look?: "place_unknown" | null; // theme fits, no place recorded; null before match-v5
   };
 };
 
