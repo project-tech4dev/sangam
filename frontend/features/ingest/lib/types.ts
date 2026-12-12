@@ -43,6 +43,7 @@ export type QueueItem = {
   source: string | null;
   candidates: { id: number; name: string; score: number }[];
   source_url: string | null;
+  notes: string | null;
   created_at: string;
 };
 

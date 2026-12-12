@@ -54,7 +54,7 @@ async def list_queue(pool: AsyncConnectionPool, *, limit: int = 50) -> list[dict
     async with pool.connection() as conn:
         rows = await (
             await conn.execute(
-                "SELECT id, raw_name, entity_kind, source, candidates, source_url, created_at "
+                "SELECT id, raw_name, entity_kind, source, candidates, source_url, notes, created_at "
                 "FROM resolution_queue WHERE status = 'pending' ORDER BY created_at DESC LIMIT %s",
                 (limit,),
             )

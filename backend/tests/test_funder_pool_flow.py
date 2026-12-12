@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import json
 import os
 import time
 from contextlib import asynccontextmanager
@@ -470,12 +471,24 @@ class TestProcess:
         assert conn.ran("UPDATE funder_pool SET ingest_status")[0][2] is None
 
     @pytest.fixture
-    def close(self, monkeypatch):
+    def names(self, monkeypatch):
+        """The name-only check's answer, None (off or failed) unless a test sets one."""
+        seen = SimpleNamespace(answer=None, asked=0)
+
+        async def name_only(name, ids, pool=None):
+            seen.asked += 1
+            return seen.answer
+
+        monkeypatch.setattr(job.identity, "name_only", name_only)
+        return seen
+
+    @pytest.fixture
+    def close(self, monkeypatch, names):
         """A close name to funders 3 and 4; returns the verdicts the model gives, by funder id."""
         answers: dict[int, str] = {}
 
         async def resolve(c, name, cin=None, website=None, external_ids=None):
-            return Match("trigram", score=0.8, candidates=[{"id": 3}, {"id": 4}])
+            return Match("trigram", score=0.8, candidates=[{"id": 3, "name": "Funder 3"}, {"id": 4, "name": "Funder 4"}])
 
         async def stored(c, table, entity_id):
             return {"name": f"Funder {entity_id}"}
@@ -491,7 +504,7 @@ class TestProcess:
     async def test_a_close_name_the_model_calls_the_same_is_skipped_with_that_funder(self, conn, close):
         close.update({3: "DIFFERENT", 4: "SAME"})
         assert await job.process(FakePool(conn), _row(cin="L1"), self._no_research) == ("skipped", None)
-        assert conn.ran("UPDATE funder_pool SET ingest_status")[0][1] == 4
+        assert conn.ran("UPDATE funder_pool SET ingest_status = %s")[0][1] == 4
         assert conn.ran("INSERT INTO resolution_queue")[0][2:4] == ("accepted", 4)
 
     async def test_a_close_name_different_from_every_candidate_is_researched(self, conn, close):
@@ -514,6 +527,52 @@ class TestProcess:
         close.update({3: "DIFFERENT", 4: "DIFFERENT"})
         status, _ = await job.process(FakePool(conn), _row(), self._no_research)
         assert status == "needs_review" and not conn.ran("resolved_funder_id, notes")
+        assert conn.ran("candidates, notes")[0][3] == "identity check: no CIN or website to compare."
+
+    async def test_a_close_name_with_a_cin_never_asks_on_names_alone(self, conn, close, names):
+        close.update({3: "DIFFERENT", 4: "UNSURE"})
+        await job.process(FakePool(conn), _row(cin="L1"), self._no_research)
+        assert names.asked == 0
+
+    async def test_names_confidently_different_reject_and_research(self, conn, close, names):
+        names.answer = identity.NameVerdict(verdict="different", confidence=0.95, reason="only 'India' shared.")
+        conn.replies["FROM entity_research r"] = [
+            {"slug": "acme-ltd", "entity_name": "Acme Ltd", "status": "complete", "cin": None}]
+
+        async def research(row):
+            return [{"slug": "acme-ltd", "saved": True}]
+
+        assert (await job.process(FakePool(conn), _row(), research))[0] == "not_saved"
+        decided = conn.ran("resolved_funder_id, notes")[0]
+        assert decided[2:4] == ("rejected", None) and decided[4].startswith("identity check: (name only) different")
+
+    async def test_a_re_judged_pending_name_refreshes_its_candidates_with_its_note(self, conn, close):
+        sql = "DO UPDATE SET notes = excluded.notes, candidates = excluded.candidates"
+        await job.process(FakePool(conn), _row(), self._no_research)
+        assert any(sql in s for s, _ in conn.executed)
+
+    async def test_a_model_decision_sends_the_other_rows_of_that_name_back_to_the_worker(self, conn, names):
+        names.answer = identity.NameVerdict(verdict="different", confidence=0.95, reason="unrelated.")
+        await job.decided_by_model(conn, _row(), "rejected", None, "identity check: x")
+        assert conn.ran("UPDATE funder_pool SET ingest_status = 'pending'") == [("Acme Ltd",)]
+
+    @pytest.mark.parametrize(("answer", "named"), [
+        (identity.NameVerdict(verdict="different", confidence=0.85, reason="probably unrelated."), None),
+        (identity.NameVerdict(verdict="same", candidate_id=4, confidence=0.99, reason="Ltd vs Limited."), "Funder 4"),
+        (identity.NameVerdict(verdict="related", candidate_id=3, confidence=0.8, reason="its foundation."), "Funder 3"),
+        (identity.NameVerdict(verdict="unsure", confidence=0.4, reason="cannot tell."), None),
+        (identity.NameVerdict(verdict="different", confidence=85, reason="read as a percentage."), None),
+        (identity.NameVerdict(verdict="same", candidate_id=99, confidence=0.9, reason="not a candidate."), None),
+    ])
+    async def test_names_alone_never_link_and_the_reason_reaches_the_reviewer(self, conn, close, names, answer, named):
+        names.answer = answer
+        status, _ = await job.process(FakePool(conn), _row(), self._no_research)
+        assert status == "needs_review" and not conn.ran("resolved_funder_id, notes")
+        notes = conn.ran("candidates, notes")[0][3]
+        assert notes.startswith(f"identity check: (name only) {answer.verdict}") and answer.reason in notes
+        assert (f"{answer.verdict} to {named}" in notes) if named else " to " not in notes
+        first = json.loads(conn.ran("candidates, notes")[0][2])[0]["name"]
+        assert first == (named or "Funder 3")  # the card asks about the named candidate
 
     async def test_a_re_run_of_a_funder_saved_earlier_still_links_it(self, conn, unmatched):
         conn.replies["FROM entity_research r"] = [

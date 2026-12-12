@@ -326,7 +326,10 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   anything else is `needs_review`. With neither to compare, a pooled MCA filer with recent spend is researched when every
   candidate filed an MCA return for the latest year or was researched by the pool from one (`separate_filers`): two filers
   in the same year are two companies, while a candidate with no latest-year return may be the same one renamed and stays
-  with a person. The answer is written to `resolution_queue` as accepted or rejected with the reason,
+  with a person. Otherwise the names alone are asked (`identity.name_only`, one call over every candidate:
+  same, related, different or unsure): only "different" at confidence 0.9 or more is researched; a name is never
+  linked on its spelling, and any other answer waits with its reason, naming the candidate, in the queue item's `notes`.
+  The answer is written to `resolution_queue` as accepted or rejected with the reason,
   as a reviewer's would be; a reviewer's own answer is never asked again. Answering a parked close name puts every pool
   row of that name still parked back to `pending` (`answer_queue`), since the worker claims nothing else, and gives
   back the attempt that claim spent.

@@ -46,6 +46,7 @@ export function WaitingForYou({ items, sources }: { items: QueueItem[]; sources:
             {sourceName(q.source)} named it. The names are close but not the same, and joining two different
             organisations can&apos;t be undone — so Sangam asks.
           </span>
+          {q.notes && <span className="import-wait-text">{q.notes.replace(/^identity check: /, "Sangam's check: ")}</span>}
           <div className="import-wait-choices">
             <button type="button" className="pill" onClick={() => answer(q, "same")}>
               Yes, the same
