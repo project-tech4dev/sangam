@@ -132,6 +132,17 @@ async def test_spend_is_read_by_theme_and_clause_with_the_money_origin(db):
     assert f.money_origin == "foreign" and f.sub_theme_count == 1
 
 
+async def test_a_themed_line_still_counts_at_the_clause_it_was_filed_under(db):
+    _, fid, _, _, ids = await _profiles(db)
+    clause = await _tag(db, "csr-rural-development")
+    await db.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, amount, theme_tag_id, "
+                     "csr_sector_id, classified_by) VALUES (%s, 'spend', 'FY2020-21', 60, %s, %s, 'report')",
+                     (fid, ids["sub"], clause))
+    f = (await matching._funders(db, [fid], await matching._taxonomy(db)))[0]
+    (amount, themes), = f.spend_lines
+    assert amount == 60 and "csr-rural-development" in themes.clauses and "theme-skilling" in themes.themes
+
+
 async def test_a_spend_line_on_a_plain_theme_counts_once(db):
     _, fid, _, _, _ = await _profiles(db)
     theme = await _tag(db, "theme-skilling")

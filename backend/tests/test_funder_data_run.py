@@ -198,6 +198,18 @@ async def test_a_failed_model_call_or_save_leaves_its_lines_for_the_next_run(mod
     assert (await themes.run(pool, funder=None, apply=True, today="d"))["chunk failed"] == 1
 
 
+async def test_a_malformed_model_reply_loses_only_its_chunk_and_the_retag_still_runs(monkeypatch):
+    pool = Pool({themes.TAXONOMY: TAXONOMY, themes.LINES: lines(10)})
+    m = Model([])
+
+    async def ainvoke(_messages):
+        return None
+    m.ainvoke = ainvoke
+    monkeypatch.setattr(themes, "resolve_model", lambda _name: m)
+    monkeypatch.setattr(themes, "get_settings", lambda: SimpleNamespace(research_model="m"))
+    assert (await themes.run(pool, funder=None, apply=True, today="d"))["chunk failed"] == 1
+
+
 FILED = {"company": "Acme Ltd", "spelling": "acme ltd", "fiscal_year": "FY2022-23", "average_net_profit": 100e7, "prescribed_csr": 2e7,
          "csr_spent": 2e7, "local_area_spent": 1e7}
 SPENT = {"line_key": "k1", "company": "acme ltd", "fiscal_year": "FY2022-23", "project": "School",

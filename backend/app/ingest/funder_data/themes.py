@@ -430,15 +430,15 @@ async def run(pool: Any, *, funder: int | None, apply: bool, today: str, join: i
 
     async def one(i: int) -> None:
         chunk = asked[i:i + CHUNK]
-        answers = await _ask(model, tax, chunk, gate)
-        every = [line for first in chunk for line in group[first["id"]]]
-        answered = {line["id"]: answers[first["id"]] for first in chunk if first["id"] in answers
-                    for line in group[first["id"]]}
         try:
+            answers = await _ask(model, tax, chunk, gate)
+            every = [line for first in chunk for line in group[first["id"]]]
+            answered = {line["id"]: answers[first["id"]] for first in chunk if first["id"] in answers
+                        for line in group[first["id"]]}
             await _save(pool, tax, every, answered, note, stats, pops, apply, join)
         except Exception as exc:  # noqa: BLE001 - its lines stay unthemed and are asked again next run
             stats["chunk failed"] += 1
-            log.warning("saving %d lines (questions %d-%d) failed: %s", len(every), i, i + len(chunk), type(exc).__name__)
+            log.warning("questions %d-%d failed: %s", i, i + len(chunk), type(exc).__name__)
             return
         log.info("%d of %d asked", min(i + CHUNK, len(asked)), len(asked))
 

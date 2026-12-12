@@ -77,7 +77,9 @@ function ThemeCard({ theme, open, onToggle }: { theme: Theme; open: boolean; onT
 /** One sub-theme: its name, the SDGs it reports against, then its CSR and scheme crosswalks. */
 function SubThemeRow({ subTheme }: { subTheme: SubTheme }) {
   const facts: [string, string][] = [
-    ["Schedule VII", subTheme.csr.map((c) => `(${c.clause}) ${c.sector}`).join(" · ")],
+    ...(subTheme.csr.length
+      ? [["Schedule VII", subTheme.csr.map((c) => `(${c.clause}) ${c.sector}`).join(" · ")] as [string, string]]
+      : []),
     ...(subTheme.schemes.length ? [["Schemes", subTheme.schemes.join(" · ")] as [string, string]] : []),
   ];
   return (
