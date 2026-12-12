@@ -23,7 +23,7 @@ def rows(matches: list[Match]) -> list[dict]:
             "funder_id": m.funder_id,
             "score": m.score["of_100"] if scored else None,
             "card": {"reasons": [r.model_dump() for r in m.card], "judged": m.score["judged_max"] if scored else None,
-                     "checks": [{"key": c.key, "state": c.state} for c in m.checks]},
+                     "checks": [{"key": c.key, "state": c.state} for c in m.checks], "look": m.look},
             "detail": {
                 "summary": m.summary,
                 "criteria": [c.model_dump() for c in m.criteria] if scored else [],

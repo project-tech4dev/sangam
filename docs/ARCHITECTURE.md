@@ -361,7 +361,7 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
 - **Unknown is not zero.** An unknown criterion leaves both earned and possible points; a funder sharing no place and no
   theme gets no score. A score shows "judged on N of 100". One exception, set in the v3 design: a funder with no
   recorded place scores 0 on geography, and the card says so.
-- **match-v4 has six criteria, out of 100**: theme 35, geography 30, population 5, relationship 10, funding size 15,
+- **match-v5 has six criteria, out of 100**: theme 35, geography 30, population 5, relationship 10, funding size 15,
   capacity 5. Eligibility is a check that earns nothing and is never a verdict. Strong needs 75 and 65 judged points.
   Design and numbers: [2026-11-30-funder-match-v3](features/2026-11-30-funder-match-v3.md).
 - **Geography follows the money.** A funder with spend tied to a state is judged on that spend: a shared district or
@@ -369,6 +369,13 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
   PAN India earns 5 only at 20% of it. Its stated `priority` places score at full points; its other stated places are
   not read, since they restate the spend without amounts. Without such spend, stated places score at 0.6 × breadth.
   Design: [match-v4](../features-plans/funder-match/2026-12-11-match-v4-spend-places.md).
+- **A funder without a filing is judged on presence.** With no `mca_csr` or `iati_d_portal` spend, its research lines
+  are not its whole spend, so a share means little: every place it names or spent in counts as presence, scores v3's
+  points through `_by_place`, and is discounted only for breadth. The better of that and v4's result wins, so none
+  scores lower. A theme-fit unfiled funder with no place keeps 0 on geography (theme alone never ranks) and carries
+  `look: place_unknown` in `card`, a pointer that changes no score; Funder Match lists those under Place unknown, and
+  drops the Low card: a typed search spans every visible tier instead.
+  Design: [match-v5](../features-plans/funder-match/2026-12-12-match-v5-non-filed-funders.md).
 - **Theme compares the taxonomy tree**, not Darpan's sector tags; the grain shared and the funder's focus set the points.
 - **A described organisation gets statuses, never a score.** `compare_fit` with places and themes instead of an
   `org_id` judges what was typed: a place and three themes would read 100/100 strong, so the reply shows no number or

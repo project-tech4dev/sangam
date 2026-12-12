@@ -1,4 +1,4 @@
-"""compare_fit: an organisation against funders, judged and scored in code under match-v4."""
+"""compare_fit: an organisation against funders, judged and scored in code under match-v5."""
 
 from __future__ import annotations
 
@@ -203,7 +203,7 @@ async def compare_fit(
     themes: list[int] | None = None,
     populations: list[int] | None = None,
 ) -> str:
-    """Score one organisation against funders under the match-v4 rubric, from the database, in one call.
+    """Score one organisation against funders under the match-v5 rubric, from the database, in one call.
 
     Args:
         org_id: the organisation's id (resolve the name with db_query first).
@@ -304,7 +304,7 @@ async def quick_scan_funder(
     Call it only after db_query found no funder by that name, when the user asks how the organisation fits
     that funder. Call it once per question. It reads the web for the funder's type, CSR status, themes, who
     it serves, grant band, yearly giving, the places it works in and how to apply, then scores the fit with the same
-    match-v4 rules as compare_fit. A funder Sangam holds is refused with its id: use compare_fit for it.
+    match-v5 rules as compare_fit. A funder Sangam holds is refused with its id: use compare_fit for it.
 
     Args:
         funder_name: the funder's name as the user gave it, e.g. "Azim Premji Foundation". A name only:

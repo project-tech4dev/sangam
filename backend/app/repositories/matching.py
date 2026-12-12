@@ -308,6 +308,13 @@ async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> li
         f.tagged_spend += r["amount"]
 
     for r in await _rows(conn, f"""
+        SELECT DISTINCT funder_id FROM funder_activity
+        WHERE kind = 'spend' AND amount > 0 AND source_key IN ('mca_csr', 'iati_d_portal') AND {INDIA_GRANTS}
+          AND {where.format(col='funder_id')}""", params):
+        if r["funder_id"] in funders:
+            funders[r["funder_id"]].filed = True
+
+    for r in await _rows(conn, f"""
         SELECT id, funder_id, fiscal_year FROM funder_activity
         WHERE kind IN ('spend', 'programme') AND amount IS NOT NULL AND fiscal_year IS NOT NULL
           AND {INDIA_GRANTS} AND {where.format(col='funder_id')} ORDER BY id""", params):

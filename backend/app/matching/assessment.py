@@ -1,4 +1,4 @@
-"""One organisation against one funder under match-v4. rules.py judges each criterion; rubric.py counts."""
+"""One organisation against one funder under match-v5. rules.py judges each criterion; rubric.py counts."""
 
 from __future__ import annotations
 
@@ -85,6 +85,7 @@ class Match(BaseModel):
     not_judged: list[str]
     improve: list[str]
     checks: list[Check] = []
+    look: Literal["place_unknown"] | None = None  # a pointer for the person; never changes score or tier
 
     @model_validator(mode="after")
     def _every_criterion_once_in_order(self) -> Match:

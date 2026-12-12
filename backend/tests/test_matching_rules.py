@@ -1,7 +1,8 @@
-"""Each match-v4 criterion from fixed profiles, and the pair's card and score."""
+"""Each match-v5 criterion from fixed profiles, and the pair's card and score."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -167,7 +168,7 @@ V4 = Places([
 
 def spent(*lines) -> FunderProfile:
     """A funder judged on spend alone: (amount, location_id, state_location_id) lines."""
-    return funder(location_ids=set(), spend_places=[(Decimal(a), loc, st) for a, loc, st in lines])
+    return funder(location_ids=set(), filed=True, spend_places=[(Decimal(a), loc, st) for a, loc, st in lines])
 
 
 class TestGeography:
@@ -217,12 +218,12 @@ class TestGeography:
         assert f.line == "Assam is one of its states"
 
     def test_a_stated_priority_keeps_full_points_whatever_the_spend(self):
-        f = geography(org(), funder(location_ids={3}, priority_ids={3}, spend_places=[(Decimal(100), 9, 8)]), V4)
+        f = geography(org(), funder(filed=True, location_ids={3}, priority_ids={3}, spend_places=[(Decimal(100), 9, 8)]), V4)
         assert points(f) == (30, "met")
         assert f.criterion.note == "stated priority, shared district: Udalguri"
 
     def test_stated_places_are_not_read_once_there_is_spend(self):
-        f = geography(org(), funder(location_ids={3}, spend_places=[(Decimal(100), 9, 8)]), V4)
+        f = geography(org(), funder(filed=True, location_ids={3}, spend_places=[(Decimal(100), 9, 8)]), V4)
         assert points(f) == (0, "fail")
         assert f.line == "No shared place recorded"
 
@@ -245,29 +246,29 @@ class TestGeography:
         assert f.criterion.points == 14
 
     def test_without_spend_stated_places_are_discounted_by_breadth(self):
-        f = geography(org(), funder(location_ids={3, 6}), V4)
+        f = geography(org(), funder(location_ids={3, 6}, filed=True), V4)
         assert points(f) == (18, "partial")
         assert f.line == "Both work in Udalguri (no spend figures recorded; read from 2 stated places)"
         wide = Places([Location(1, "country", "India", None), Location(2, "state", "Assam", 1),
                        Location(3, "district", "Udalguri", 2)]
                       + [Location(10 + i, "state", f"S{i}", 1) for i in range(11)])
-        assert geography(org(), funder(location_ids={3} | {10 + i for i in range(11)}), wide).criterion.points == 5
+        assert geography(org(), funder(location_ids={3} | {10 + i for i in range(11)}, filed=True), wide).criterion.points == 5
 
     def test_spend_all_across_india_leaves_stated_places_read_at_the_discount(self):
-        f = geography(org(), funder(location_ids={3}, spend_places=[(Decimal(100), 1, None)]), V4)
+        f = geography(org(), funder(filed=True, location_ids={3}, spend_places=[(Decimal(100), 1, None)]), V4)
         assert points(f) == (18, "partial")
         assert f.line == "Both work in Udalguri (no spend tied to a state; read from 1 stated place)"
 
     def test_breadth_counts_stated_places_not_priorities(self):
-        f = geography(org(), funder(location_ids={3, 6, 9}, priority_ids={6, 9}), V4)
+        f = geography(org(), funder(location_ids={3, 6, 9}, priority_ids={6, 9}, filed=True), V4)
         assert f.line == "Both work in Udalguri (no spend figures recorded; read from 1 stated place)"
 
     def test_without_spend_a_stated_state_india_and_region(self):
-        assert geography(org(), funder(location_ids={4}), V4).criterion.points == 14  # 24 × 0.6
-        assert geography(org(), funder(location_ids={1}), V4).criterion.points == 3  # 5 × 0.6
+        assert geography(org(), funder(location_ids={4}, filed=True), V4).criterion.points == 14  # 24 × 0.6
+        assert geography(org(), funder(location_ids={1}, filed=True), V4).criterion.points == 3  # 5 × 0.6
         regional = Places([Location(1, "country", "India", None), Location(2, "state", "Assam", 6),
                            Location(3, "district", "Udalguri", 2), Location(6, "region", "North East", 1)])
-        assert geography(org(), funder(location_ids={6}), regional).criterion.points == 3
+        assert geography(org(), funder(location_ids={6}, filed=True), regional).criterion.points == 3
 
     def test_the_orgs_spread_still_lowers_state_credit(self):
         many = Places([Location(1, "country", "India", None)]
@@ -280,6 +281,52 @@ class TestGeography:
 
     def test_an_org_with_no_place_is_unknown(self):
         assert points(geography(org(location_ids=set()), funder(), PLACES)) == (None, "unknown")
+
+
+class TestPresence:
+    """A funder without filed spend is judged on where it is seen, discounted only for breadth."""
+
+    def test_a_non_filed_funder_naming_a_shared_district_scores_full(self):
+        f = geography(org(), funder(location_ids={3, 6}), V4)
+        assert points(f) == (30, "met")
+        assert f.criterion.note == "seen in shared district: Udalguri"
+
+    def test_a_non_filed_funder_naming_five_states_is_discounted_for_breadth_only(self):
+        five = Places([Location(1, "country", "India", None), Location(2, "state", "Assam", 1),
+                       Location(3, "district", "Udalguri", 2)]
+                      + [Location(10 + i, "state", f"S{i}", 1) for i in range(4)])
+        f = geography(org(), funder(location_ids={2, 10, 11, 12, 13}), five)
+        assert f.criterion.points == round(rubric.state_points(1) * 0.6) == 14
+
+    def test_a_non_filed_funders_spend_line_counts_as_presence_not_share(self):
+        f = geography(org(), funder(location_ids=set(), spend_places=[(Decimal(1), 3, 2), (Decimal(99), 9, 8)]), V4)
+        assert points(f) == (30, "met")
+
+    def test_a_filed_funder_with_the_same_places_scores_as_v4(self):
+        assert geography(org(), funder(location_ids={3, 6}, filed=True), V4).criterion.points == 18
+        lines = [(Decimal(1), 3, 2), (Decimal(99), 9, 8)]
+        assert geography(org(), funder(location_ids=set(), spend_places=lines, filed=True), V4).criterion.points == 0
+
+    def test_presence_never_scores_below_v4(self):
+        # 60% of spend in Assam earns v4's 24; presence across eleven states alone would earn 7.
+        wide = Places([Location(1, "country", "India", None), Location(2, "state", "Assam", 1),
+                       Location(3, "district", "Udalguri", 2)]
+                      + [Location(10 + i, "state", f"S{i}", 1) for i in range(10)])
+        lines = [(Decimal(60), None, 2)] + [(Decimal(4), None, 10 + i) for i in range(10)]
+        kw = {"location_ids": set(), "spend_places": lines}
+        assert geography(org(), funder(**kw), wide).criterion.points == 24
+        assert geography(org(), funder(filed=True, **kw), wide).criterion.points == 24
+
+    def test_priority_only_is_full_points_once(self):
+        f = geography(org(), funder(location_ids={3}, priority_ids={3}), V4)
+        assert points(f) == (30, "met")
+        assert f.criterion.note == "stated priority, shared district: Udalguri"
+
+    def test_pan_india_only_scores_as_v4(self):
+        for kw in ({"location_ids": {1}}, {"location_ids": set(), "spend_places": [(Decimal(30), 1, None),
+                                                                                  (Decimal(70), 9, 8)]}):
+            got = geography(org(), funder(**kw), V4).criterion.points
+            assert got == geography(org(), funder(filed=True, **kw), V4).criterion.points
 
 
 def states(o, f=None, **kw):
@@ -430,12 +477,40 @@ class TestMatch:
         assert m.improve == []
 
     def test_a_token_shared_district_alone_is_not_scored_and_says_so(self):
-        token = funder(location_ids=set(), themes=themes({"theme-mch-nutrition"}),
+        token = funder(location_ids=set(), filed=True, themes=themes({"theme-mch-nutrition"}),
                        spend_places=[(Decimal(1), 3, 2), (Decimal(99), 9, 8)])
         m = match(org(), token, V4, today=TODAY)
         assert m.tier == "not_scored"
         assert [r.text for r in m.card] == ["No shared place or theme earns points"]
         assert "earns points" in m.summary
+
+
+class TestLook:
+    """A theme-fit funder without a filing or a place is pointed to, not scored up."""
+
+    def test_flag_set_for_non_filed_no_place_theme_met(self):
+        f = funder(location_ids=set())
+        m = match(org(), f, V4, today=TODAY)
+        assert m.look == "place_unknown"
+        assert m.score == match(org(), replace(f, filed=True), V4, today=TODAY).score
+
+    def test_no_flag_when_filed(self):
+        assert match(org(), funder(location_ids=set(), filed=True), V4, today=TODAY).look is None
+
+    def test_no_flag_when_a_place_exists(self):
+        assert match(org(), funder(location_ids={6}), V4, today=TODAY).look is None
+        spent_only = funder(location_ids=set(), spend_places=[(Decimal(1), 9, 8)])
+        assert match(org(), spent_only, V4, today=TODAY).look is None
+
+    def test_no_flag_when_theme_partial(self):
+        partial = funder(location_ids=set(), themes=themes((), (), {"domain-livelihoods"}))
+        m = match(org(), partial, V4, today=TODAY)
+        assert m.criteria[0].status == "partial" and m.look is None
+
+    def test_no_flag_when_scanned(self):
+        m = match(org(), funder(location_ids=set(), scanned=True), V4, today=TODAY)
+        assert m.look is None
+        assert next(c for c in m.criteria if c.code == "geography").status == "unknown"
 
 
 class TestTaxonomyExpansion:

@@ -37,6 +37,14 @@ describe("MatchRow", () => {
     expect(screen.getByText("Judged on 30 of 100")).toBeInTheDocument();
   });
 
+  it("says a flagged funder's place is not recorded, and only a flagged one", () => {
+    const { unmount } = render(<MatchRow match={match({ tier: "weak", score: 40 }, { look: "place_unknown" })} rank={1} open={false} onToggle={vi.fn()} proposals={[]} />);
+    expect(screen.getByText("Place not recorded — check their site")).toBeInTheDocument();
+    unmount();
+    render(<MatchRow match={match({ tier: "weak", score: 40 })} rank={1} open={false} onToggle={vi.fn()} proposals={[]} />);
+    expect(screen.queryByText("Place not recorded — check their site")).toBeNull();
+  });
+
   it("renders a v2 row with no chips", () => {
     render(<MatchRow match={match({}, { judged: null, checks: [] })} rank={1} open={false} onToggle={vi.fn()} proposals={[]} />);
     expect(screen.queryByText("12A")).toBeNull();

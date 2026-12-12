@@ -1,4 +1,4 @@
-"""One pair under match-v4: the criteria from rules.py, then the card, summary and actions from templates."""
+"""One pair under match-v5: the criteria from rules.py, then the card, summary and actions from templates."""
 
 from __future__ import annotations
 
@@ -52,6 +52,13 @@ def _unjudged(criteria) -> list[str]:
             for c in criteria if c.points is None]
 
 
+def _look(org, funder, criteria) -> str | None:
+    """Theme fits, but nothing records where an unfiled funder works: worth a person checking its site."""
+    if funder.filed or funder.scanned or funder.location_ids or funder.spend_places:
+        return None
+    return "place_unknown" if criteria[0].status == "met" and criteria[0].code == "theme" else None
+
+
 def match(org: OrgProfile, funder: FunderProfile, places: Places, *, today: date | None = None) -> Match:
     today = today or datetime.now(UTC).date()
     findings = judge(org, funder, places, today=today)
@@ -64,7 +71,7 @@ def match(org: OrgProfile, funder: FunderProfile, places: Places, *, today: date
         org_id=org.id, funder_id=funder.id, funder_name=funder.name, funder_type=funder.funder_type,
         criteria=criteria, card=_card(findings, scored), summary="", not_judged=not_judged,
         improve=[*(i for f in findings for i in f.improve), *_unjudged(criteria)] if scored else [],
-        checks=found,
+        checks=found, look=_look(org, funder, criteria),
     )
     m.summary = _summary(m, org)
     return m

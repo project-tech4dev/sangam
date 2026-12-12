@@ -167,6 +167,26 @@ async def test_spend_places_take_every_placed_india_grant_tagged_or_not(db):
     assert f.priority_ids == {odisha} and odisha in f.location_ids
 
 
+async def test_filed_is_set_only_by_mca_or_iati_spend(db):
+    fids = [await funder(db, f"Zz Filed Funder {tag()}") for _ in range(3)]
+    for fid, source in zip(fids, ("mca_csr", "iati_d_portal", "research")):
+        await db.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, amount, classified_by, "
+                         "source_key, external_ref) VALUES (%s, 'spend', 'FY2022-23', 10, 'report', %s, %s)",
+                         (fid, source, f"zz-{tag()}"))
+    got = {f.id: f.filed for f in await matching._funders(db, fids, await matching._taxonomy(db))}
+    assert [got[fid] for fid in fids] == [True, True, False]
+
+
+async def test_a_filing_outside_india_grants_does_not_make_a_funder_filed(db):
+    fids = [await funder(db, f"Zz Unfiled Funder {tag()}") for _ in range(3)]
+    for fid, amount, flow, country in zip(fids, (10, 10, 0), ("loan", "grant", "grant"), ("IN", "KE", "IN")):
+        await db.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, amount, classified_by, source_key, "
+                         "external_ref, flow_type, recipient_country) VALUES (%s, 'spend', 'FY2022-23', %s, 'report', "
+                         "'iati_d_portal', %s, %s, %s)", (fid, amount, f"zz-{tag()}", flow, country))
+    got = {f.id: f.filed for f in await matching._funders(db, fids, await matching._taxonomy(db))}
+    assert [got[fid] for fid in fids] == [False, False, False]
+
+
 async def _caller(db, *, staff: bool) -> tuple[str, str]:
     auth = uuid.uuid4()
     await db.execute("INSERT INTO users (email, auth_user_id, is_staff) VALUES (%s, %s, %s)",

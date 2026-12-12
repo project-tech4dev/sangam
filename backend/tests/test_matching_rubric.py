@@ -1,4 +1,4 @@
-"""match-v4 arithmetic: unknown is left out, never zero; no shared place or theme is no score."""
+"""match-v5 arithmetic: unknown is left out, never zero; no shared place or theme is no score."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ SPEC_EXAMPLE = {"theme": 22, "geography": 12, "population": 4, "relationship": 0
 def test_maxima_and_score():
     assert {c: m for c, (_, m) in rubric.CRITERIA.items()} == {
         "theme": 35, "geography": 30, "population": 5, "relationship": 10, "funding_size": 15, "capacity": 5}
-    assert rubric.TOTAL == 100 and rubric.RUBRIC_VERSION == "match-v4"
+    assert rubric.TOTAL == 100 and rubric.RUBRIC_VERSION == "match-v5"
     # An unknown criterion is left out of the total, never scored zero.
     assert rubric.score(SPEC_EXAMPLE) == {"earned": 43, "judged_max": 85, "of_100": 51}
     only_theme = dict.fromkeys(rubric.CRITERIA, None) | {"theme": 35}
