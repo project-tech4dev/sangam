@@ -233,19 +233,25 @@ async def compare_fit(
     score and no tier, only each criterion's status, in the order fit gives; relationship and the credential
     checks are not asked. Repeat it as a description of alignment, never as a score.
 
-    With org_id, only Sangam staff and the organisation's stewards and admins may run it. For anyone else it
-    returns "compare_fit refused": report that plainly, and never assemble a match from db_query.
+    With org_id, any signed-in user may run it. Sangam staff and the organisation's stewards and admins get
+    every record; anyone else gets a match from the records they may see, so a hidden funder or an internal
+    partnership line is left out. Relationship is judged the same way for every caller. Outside the org, credential
+    and audit checks are not judged.
+    Signed out, it returns "compare_fit refused": report that plainly, and never assemble a match from
+    db_query.
     """
     try:
         if problem := _profile_problem(org_id, places, themes, populations):
             return f"compare_fit failed: {problem}"
         if org_id is None:
             return await _described(funder_ids, places, themes, populations)
+        caller = None
         if not await matching.may_run(get_pool(), chat_user_id.get(), org_id):
-            return (f"compare_fit refused: running a match for organisation {org_id} is for its stewards, "
-                    "admins and Sangam staff.")
+            caller = agent_caller.get()
+            if caller is None or caller[0] == "anon":
+                return f"compare_fit refused: running a match for organisation {org_id} needs a signed-in user."
         org, funders, places = await matching.load(
-            get_pool(), org_id, funder_ids, timeout_ms=get_settings().sql_timeout_ms
+            get_pool(), org_id, funder_ids, timeout_ms=get_settings().sql_timeout_ms, caller=caller
         )
         if org is None:
             return f"compare_fit failed: no organisation with id {org_id}"

@@ -11,6 +11,7 @@ from psycopg.errors import ForeignKeyViolation
 from app.api.routes import funder_matches
 from app.ask.tools import matching_tools
 from app.core.security import ANONYMOUS, CurrentUser, chat_user_id, get_principal
+from app.db.pool import agent_caller
 from app.matching import service
 from app.matching.match import match
 from app.matching.rules import FunderProfile, Location, OrgProfile, Places, Program, Themes
@@ -93,24 +94,43 @@ class TestRunRoute:
 
 
 class TestCompareFitGate:
-    async def test_a_member_is_refused_before_anything_is_read(self, monkeypatch):
-        async def may_run(pool, user_id, org_id):
-            return False
+    @staticmethod
+    async def _run(monkeypatch, *, may_run, caller):
+        seen = {}
 
-        async def load(*a, **kw):
-            raise AssertionError("loaded data for a caller who may not run a match")
+        async def allowed(pool, user_id, org_id):
+            return may_run
+
+        async def load(pool, org_id, funder_ids, *, timeout_ms, caller=None):
+            seen["caller"] = caller
+            return None, [], None
 
         monkeypatch.setattr(matching_tools, "get_pool", lambda: None)
-        monkeypatch.setattr(matching, "may_run", may_run)
+        monkeypatch.setattr(matching, "may_run", allowed)
         monkeypatch.setattr(matching, "load", load)
-        token = chat_user_id.set(MEMBER.id)
+        user, who = chat_user_id.set(MEMBER.id), agent_caller.set(caller)
         try:
             out = await matching_tools.compare_fit.ainvoke({"org_id": 9})
         finally:
-            chat_user_id.reset(token)
-        assert out.startswith("compare_fit refused")
+            chat_user_id.reset(user)
+            agent_caller.reset(who)
+        return out, seen
 
-    async def test_no_chat_user_is_refused(self):
+    async def test_a_steward_reads_as_the_owner(self, monkeypatch):
+        _, seen = await self._run(monkeypatch, may_run=True, caller=("authenticated", "{}"))
+        assert seen == {"caller": None}
+
+    async def test_a_member_without_a_role_runs_it_as_themselves(self, monkeypatch):
+        member = ("authenticated", '{"sub": "m"}')
+        _, seen = await self._run(monkeypatch, may_run=False, caller=member)
+        assert seen == {"caller": member}
+
+    async def test_signed_out_is_refused_before_anything_is_read(self, monkeypatch):
+        for caller in (None, ("anon", "{}")):
+            out, seen = await self._run(monkeypatch, may_run=False, caller=caller)
+            assert out.startswith("compare_fit refused") and "signed-in" in out and seen == {}
+
+    async def test_no_chat_user_is_never_a_steward(self):
         assert not await matching.may_run(None, None, 9)
 
 

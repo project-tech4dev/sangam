@@ -387,6 +387,8 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
   ([FCRA](FCRA.md)).
 - **A saved run is written by the people responsible for the org** — staff, or the org's admins and stewards — and no
   role may update or delete one.
+- **Anyone signed in may run `compare_fit` in chat.** Staff and the org's admins and stewards read as the owner; anyone
+  else reads as the caller under RLS, so their score can leave out a hidden funder or an internal partnership line, and relationship is judged exactly as for staff (nearly every partner line is public, so the scores match; a funder whose only line to the org is internal reads as no relationship). Someone outside the org also gets its credential and audit checks left unjudged, since its private papers are invisible to them.
 
 ### RFP Watch
 
@@ -476,7 +478,7 @@ Generated detail: [auth-roles-rls](../openwiki/architecture/auth-roles-rls.md).
 
 - **Two pools.** REST runs as the caller (`CallerPool` sets the role and JWT claims per transaction, so RLS applies).
   Agent tools, Import, the matching reader and seeds run on the **owner** pool, a superuser, and check access themselves.
-  The exception is `compare_fit` for a described organisation, which reads funders as the caller (§5).
+  The exception is `compare_fit` for a described organisation, or for an `org_id` run by a signed-in user without a role, which reads as the caller (§5).
 - **RLS is on for every table** (`0027`); a new table needs its policies in the same migration.
 - **A `documents.storage_path` is trusted only inside the row's own folder.** The service key can sign any object,
   so an `org-vault/` key's first segment must be the row's `org_id` and a `staff-sources/` file must sit on a private,

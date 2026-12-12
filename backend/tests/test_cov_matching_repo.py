@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 
 import pytest
@@ -191,6 +192,32 @@ async def test_a_described_org_never_sees_a_hidden_funder_unless_staff(db):
         seen[who] = {f.id for f in d.funders}
         assert d.unknown == [] and d.org.described and "Assam (state" in d.read_as
     assert seen == {"member": {shown}, "staff": {shown, hidden}}
+
+
+async def test_a_caller_without_a_role_never_sees_a_hidden_funder_in_a_match(db):
+    oid = await org(db, f"Zz Seen Org {tag()}")
+    shown = await funder(db, f"Zz Shown {tag()}")
+    hidden = await funder(db, f"Zz Hidden {tag()}", registry_status="hidden")
+    seen = {}
+    for who, caller in (("owner", None), ("member", await _caller(db, staff=False))):
+        async with db.transaction(force_rollback=True):
+            found, funders, _ = await matching.load(_PoolOf(db), oid, [shown, hidden], caller=caller)
+        seen[who] = {f.id for f in funders}
+        assert found.id == oid and found.restricted is (caller is not None)
+    assert seen == {"owner": {shown, hidden}, "member": {shown}}
+
+
+async def test_only_a_caller_outside_the_org_reads_it_as_restricted(db):
+    oid = await org(db, f"Zz Member Org {tag()}")
+    outsider, member = await _caller(db, staff=False), await _caller(db, staff=False)
+    await db.execute("INSERT INTO org_members (org_id, user_id, role) SELECT %s, id, 'member' FROM users "
+                     "WHERE auth_user_id::text = %s", (oid, json.loads(member[1])["sub"]))
+    flags = {}
+    for who, caller in (("outsider", outsider), ("member", member)):
+        async with db.transaction(force_rollback=True):
+            found, _, _ = await matching.load(_PoolOf(db), oid, [], caller=caller)
+        flags[who] = found.restricted
+    assert flags == {"outsider": True, "member": False}
 
 
 async def test_a_described_org_refuses_ids_that_do_not_exist_or_are_the_wrong_kind(db):

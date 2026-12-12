@@ -81,13 +81,22 @@ def _split(rows: list[dict], tax: Taxonomy) -> tuple[Themes, set[str], dict[str,
 
 
 async def load(
-    pool: AsyncConnectionPool, org_id: int, funder_ids: list[int] | None, *, timeout_ms: int = 5_000
+    pool: AsyncConnectionPool, org_id: int, funder_ids: list[int] | None, *, timeout_ms: int = 5_000,
+    caller: tuple[str, str] | None = None,
 ) -> tuple[OrgProfile | None, list[FunderProfile], Places]:
-    """The organisation, the funders (all when funder_ids is None) and the locations table."""
+    """The organisation, the funders (all when funder_ids is None) and the locations table; with caller, read
+    under RLS as that caller, so hidden funders and internal lines stay out;
+    a caller outside the org also leaves its checks unjudged (restricted)."""
     async with pool.connection() as conn, conn.transaction():
         await _read_only(conn, timeout_ms)
+        if caller is not None:
+            await set_caller(conn, *caller)
         tax = await _taxonomy(conn)
         org = await _org(conn, org_id, tax)
+        if org is not None and caller is not None:
+            who = (await _rows(conn, "SELECT app.is_staff() AS staff, %s IN (SELECT app.my_org_ids()) AS member",
+                               (org_id,)))[0]
+            org.restricted = not (who["staff"] or who["member"])
         funders = await _funders(conn, funder_ids, tax)
         places = Places([Location(**r) for r in await _rows(conn, "SELECT id, kind, name, parent_id FROM locations")])
     return org, funders, places
