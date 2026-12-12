@@ -171,6 +171,13 @@ def test_one_unpriced_themed_line_puts_the_funder_back_on_line_counts():
                     (1, 90): "from 1 of 7 themed activity lines"}
 
 
+def test_a_themed_line_keeps_the_clause_it_was_filed_under_without_counting_twice():
+    lines = [ln(1, 10, lines=10), ln(1, 90, via="filed", filed=True, lines=10), ln(1, 91, via="clause", filed=True)]
+    keep, _ = tag_plan(lines, [], collections.Counter({(1, 20): 10}))
+    assert keep == {(1, 10): "from 10 of 10 themed activity lines", (1, 90): "from 10 of 11 themed activity lines",
+                    (1, 91): "from 1 of 11 themed activity lines", (1, 20): "from 10 of 10 themed activity lines"}
+
+
 def test_a_partner_orgs_themes_split_its_unthemed_line():
     keep, _ = tag_plan([ln(1, 10), ln(1, 13, via="partner", lines=2), ln(1, 14, via="partner", lines=0.5)], [],
                        collections.Counter())

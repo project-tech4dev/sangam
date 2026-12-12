@@ -32,6 +32,8 @@ def _sql_list(values: tuple[str, ...]) -> str:
 
 # Written on a line the model could not place, so the next run does not pay to ask again.
 NO_FIT = "activity classifier: no fit"
+# A line first asked without its filed sector is asked once more with it.
+NO_FIT_SECTOR = "activity classifier: no fit, given its sector"
 CHUNK = 50
 PARALLEL = 8
 
@@ -40,17 +42,27 @@ SELECT t.id, t.kind, t.code, t.label, p.code AS parent, t.domain FROM tags t LEF
  WHERE t.kind IN ('domain', 'theme', 'sub_theme', 'population') AND t.status <> 'deprecated'
  ORDER BY t.sort_order NULLS LAST, t.id
 """
+# The sector a line was filed under: its Schedule VII clause, or the DAC sector an IATI activity names.
 LINES = """
-SELECT a.id, a.funder_id, a.kind, CASE WHEN d.status <> 'deprecated' THEN d.code END AS domain, left(a.project_name, 300) AS project, a.partner_name AS partner
-  FROM funder_activity a LEFT JOIN tags d ON d.id = a.domain_tag_id
- WHERE a.theme_tag_id IS NULL AND NOT coalesce(a.classification_confirmed, false)
-   AND coalesce(a.project_name, a.partner_name) IS NOT NULL
-   AND coalesce(a.classification_note, '') NOT LIKE %(no_fit)s
-   AND (a.recipient_country IS NULL OR a.recipient_country = 'IN')
-   AND (a.source_key IS DISTINCT FROM 'mca_csr' OR a.csr_sector_id IS NULL)  -- a filed clause already themes it
-   AND (%(funder)s::bigint IS NULL OR a.funder_id = %(funder)s)
- ORDER BY a.id
+SELECT * FROM (
+  SELECT a.id, a.funder_id, a.kind, CASE WHEN d.status <> 'deprecated' THEN d.code END AS domain,
+         left(a.project_name, 300) AS project, a.partner_name AS partner,
+         nullif(btrim(coalesce(s.label, substring(a.notes from 'Sector: (.*?) \\(DAC'))), '') AS sector,
+         a.classification_note AS note
+    FROM funder_activity a LEFT JOIN tags d ON d.id = a.domain_tag_id
+    LEFT JOIN tags s ON s.id = a.csr_sector_id AND s.status <> 'deprecated'
+   WHERE a.theme_tag_id IS NULL AND NOT coalesce(a.classification_confirmed, false)
+     AND coalesce(a.project_name, a.partner_name) IS NOT NULL
+     AND (a.recipient_country IS NULL OR a.recipient_country = 'IN')
+     AND (%(funder)s::bigint IS NULL OR a.funder_id = %(funder)s)
+) x WHERE coalesce(note, '') NOT LIKE %(no_fit)s OR (sector IS NOT NULL AND note NOT LIKE %(no_fit_sector)s)
+ ORDER BY id
 """
+
+
+def line_params(funder: int | None) -> dict[str, Any]:
+    return {"funder": funder, "no_fit": f"%{NO_FIT}%", "no_fit_sector": f"%{NO_FIT_SECTOR}%"}
+
 SET_THEME = """
 UPDATE funder_activity SET theme_tag_id = %(theme)s, domain_tag_id = coalesce(domain_tag_id, %(domain)s),
        classified_by = coalesce(classified_by, CASE WHEN project_name IS NULL THEN 'partner' ELSE 'project_name' END),
@@ -71,6 +83,9 @@ WITH a AS MATERIALIZED (
     FROM a LEFT JOIN LATERAL (
       SELECT t.id AS tag, CASE WHEN t.id = a.theme_tag_id THEN 'theme' ELSE 'clause' END AS via, 1.0 AS w
         FROM tags t WHERE t.id = coalesce(a.theme_tag_id, a.csr_sector_id) AND t.status <> 'deprecated'
+      UNION ALL  -- a themed line still backs the clause it was filed under
+      SELECT t.id, 'filed', 1.0 FROM tags t
+       WHERE a.theme_tag_id IS NOT NULL AND t.id = a.csr_sector_id AND t.id <> a.theme_tag_id AND t.status <> 'deprecated'
       UNION ALL
       SELECT o.tag_id, 'partner', 1.0 / count(*) OVER ()
         FROM org_tags o JOIN tags t ON t.id = o.tag_id AND t.kind IN ('theme', 'sub_theme') AND t.status <> 'deprecated'
@@ -164,6 +179,9 @@ Taxonomy (domain > theme > sub-theme):
 Populations:
 {POPS}
 
+A line may carry the sector it was filed under (a Schedule VII clause, or a donor's sector). It settles what the
+project text leaves open; on its own it supports a theme, never a sub-theme.
+
 For each line, return:
 - code: the most specific sub-theme that clearly fits; a theme if no sub-theme fits; or "unclear".
 - populations: only populations the line itself names or plainly implies (e.g. "orphans" -> children-in-need-of-care).
@@ -178,7 +196,7 @@ Never invent a code. Return one result for every line, by its id."""
 
 
 async def _ask(model: Any, tax: Taxonomy, chunk: list[dict[str, Any]], gate: asyncio.Semaphore) -> dict[int, Line]:
-    payload = [{k: v for k, v in line.items() if k != "funder_id" and v} for line in chunk]
+    payload = [{k: v for k, v in line.items() if k not in ("funder_id", "note") and v} for line in chunk]
     async with gate:
         try:
             reply = await model.ainvoke([("system", tax.prompt), ("user", json.dumps(payload, ensure_ascii=False))])
@@ -201,7 +219,7 @@ async def _save(pool: Any, tax: Taxonomy, chunk: list[dict[str, Any]], answers: 
         v = tax.verdict(line, answers[line["id"]])
         if v is None:
             stats["no fit"] += 1
-            themed.append((SET_NO_FIT, {"id": line["id"], "note": NO_FIT}))
+            themed.append((SET_NO_FIT, {"id": line["id"], "note": NO_FIT_SECTOR if line.get("sector") else NO_FIT}))
             continue
         theme, domain, who = v
         stats["themed"] += 1
@@ -251,17 +269,17 @@ def tag_plan(lines: list[dict[str, Any]], tagged: list[dict[str, Any]], pops: co
     for fid, rows in by_funder.items():
         tagged_rows = [r for r in rows if r["tag"] is not None]
         m = _measure(tagged_rows)
-        theme_base = sum(r[m] or 0 for r in tagged_rows if r["via"] != "clause")
+        theme_base = sum(r[m] or 0 for r in tagged_rows if r["via"] not in ("clause", "filed"))
         clause_base = theme_base + sum(r[m] or 0 for r in tagged_rows if r["via"] == "clause")
         support: collections.Counter = collections.Counter()
-        for r in tagged_rows:
-            support[(r["tag"], r["via"] == "clause")] += r[m] or 0
+        for r in tagged_rows:  # a 'filed' row repeats a themed line, so it counts toward its clause and no base
+            support[(r["tag"], r["via"] in ("clause", "filed"))] += r[m] or 0
         for (tag, clause), n in support.items():
             base = clause_base if clause else theme_base
             if base and n >= MIN_SHARE * base and (m == "amount" or n >= 1):
                 keep[(fid, tag)] = _note(n, base, m)
     for (fid, tag), n in pop.items():
-        base = sum(r["lines"] for r in by_funder.get(fid, []) if r["tag"] is not None and r["via"] != "clause")
+        base = sum(r["lines"] for r in by_funder.get(fid, []) if r["tag"] is not None and r["via"] not in ("clause", "filed"))
         if base and n >= max(1, MIN_SHARE * base):
             keep[(fid, tag)] = _note(n, base, "lines")
     drop = [(r["funder_id"], r["tag"]) for r in tagged if (r["funder_id"], r["tag"]) not in keep]
@@ -292,6 +310,7 @@ def _backs(tax: matching.Taxonomy, line_tag: int, tag: int) -> bool:
 def _pool(rows: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]], float] | None:
     """The lines that judge a funder's research tags: a complete filing alone, a partial one with research lines.
     None when there is no filing or it is thin: under 3 themed lines, or under half its weight themed."""
+    rows = [r for r in rows if r["via"] != "filed"]  # its line is already counted under its theme
     pool = [r for r in rows if r["complete"]] or (rows if any(r["filed"] for r in rows) else [])
     m = _measure(pool)
     themed = [r for r in pool if r["tag"] is not None]
@@ -391,29 +410,39 @@ async def retag_all(pool: Any, *, funder: int | None, apply: bool) -> dict[str, 
 async def run(pool: Any, *, funder: int | None, apply: bool, today: str, join: int | None = None) -> dict[str, Any]:
     async with pool.connection() as conn:
         tax = Taxonomy(await (await conn.execute(TAXONOMY)).fetchall())
-        lines = await (await conn.execute(LINES, {"funder": funder, "no_fit": f"%{NO_FIT}%"})).fetchall()
+        lines = await (await conn.execute(LINES, line_params(funder))).fetchall()
+    same: dict[tuple, list[dict[str, Any]]] = collections.defaultdict(list)  # one question per distinct line
+    for line in lines:
+        same[(line["kind"], line["domain"], (line["project"] or "").lower(), (line["partner"] or "").lower(),
+              line.get("sector"))].append(line)
+    asked = [group[0] for group in same.values()]
     if not apply and funder is None:  # a whole-catalog dry run would pay for answers it throws away
-        return {"lines": len(lines), "model": "not asked; a dry run asks only with --funder"}
+        return {"lines": len(lines), "asked": len(asked), "model": "not asked; a dry run asks only with --funder"}
     # One funder's tags are rewritten even with no line to ask about: its filed clauses alone may tag it.
     funders = sorted({line["funder_id"] for line in lines} | ({funder} if funder else set()))
     if not lines:
         return {"lines": 0, **(await retag(pool, funders, collections.Counter(), join, apply=apply) if funders else {})}
     model = resolve_model(get_settings().research_model).with_structured_output(Lines, method="json_schema")
-    gate, stats = asyncio.Semaphore(PARALLEL), collections.Counter({"lines": len(lines)})
+    gate, stats = asyncio.Semaphore(PARALLEL), collections.Counter({"lines": len(lines), "asked": len(asked)})
+    group = {g[0]["id"]: g for g in same.values()}
     pops: collections.Counter = collections.Counter()
     note = f"activity classifier {today}"
 
     async def one(i: int) -> None:
-        chunk = lines[i:i + CHUNK]
+        chunk = asked[i:i + CHUNK]
+        answers = await _ask(model, tax, chunk, gate)
+        every = [line for first in chunk for line in group[first["id"]]]
+        answered = {line["id"]: answers[first["id"]] for first in chunk if first["id"] in answers
+                    for line in group[first["id"]]}
         try:
-            await _save(pool, tax, chunk, await _ask(model, tax, chunk, gate), note, stats, pops, apply, join)
+            await _save(pool, tax, every, answered, note, stats, pops, apply, join)
         except Exception as exc:  # noqa: BLE001 - its lines stay unthemed and are asked again next run
             stats["chunk failed"] += 1
-            log.warning("saving lines %d-%d failed: %s", i, i + len(chunk), type(exc).__name__)
+            log.warning("saving %d lines (questions %d-%d) failed: %s", len(every), i, i + len(chunk), type(exc).__name__)
             return
-        log.info("%d of %d lines done", min(i + CHUNK, len(lines)), len(lines))
+        log.info("%d of %d asked", min(i + CHUNK, len(asked)), len(asked))
 
-    await asyncio.gather(*(one(i) for i in range(0, len(lines), CHUNK)))
-    if apply and funders:
-        stats.update(await retag(pool, funders, pops, join))
+    await asyncio.gather(*(one(i) for i in range(0, len(asked), CHUNK)))
+    for i in range(0, len(funders) if apply else 0, RETAG_BATCH):  # a transaction a batch, as in retag_all
+        stats.update(await retag(pool, funders[i:i + RETAG_BATCH], pops, join))
     return dict(stats)

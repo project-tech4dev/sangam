@@ -28,7 +28,7 @@ def test_theme_updates_bind(conn):
     # An untyped note inside concat_ws failed every save on the first production run.
     conn.execute(themes.SET_THEME, {"id": -1, "theme": 1, "domain": 1, "note": "x"})
     conn.execute(themes.SET_NO_FIT, {"id": -1, "note": "x"})
-    conn.execute(themes.LINES, {"funder": None, "no_fit": f"%{themes.NO_FIT}%"})
+    conn.execute(themes.LINES, themes.line_params(None))
     conn.execute(themes.RETAGGABLE)
     conn.execute(themes.HELD_ELSEWHERE, {"funders": [-1]})
     conn.execute(themes.RESEARCH_TAGS, {"funders": [-1]})
@@ -93,6 +93,18 @@ def test_a_line_themed_only_by_its_filed_clause_counts_toward_the_funders_tags(c
     assert rows == [(fid, clause[0], "clause", True, True, 1.0, None, 1.0)]
 
 
+def test_a_themed_filed_line_counts_its_theme_and_its_clause(conn):
+    fid = conn.execute("INSERT INTO funders (slug, name) VALUES ('northwind-both', 'Northwind') RETURNING id").fetchone()[0]
+    clause = conn.execute("SELECT id FROM tags WHERE kind = 'csr_sector' AND status <> 'deprecated' LIMIT 1").fetchone()
+    theme = conn.execute("SELECT id FROM tags WHERE kind = 'sub_theme' AND status <> 'deprecated' LIMIT 1").fetchone()
+    if clause is None or theme is None:
+        pytest.skip("no taxonomy seeded")
+    conn.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, project_name, source_key, csr_sector_id, "
+                 "theme_tag_id) VALUES (%s, 'spend', 'FY2023-24', 'x', 'mca_csr', %s, %s)", (fid, clause[0], theme[0]))
+    rows = conn.execute(themes.LINE_THEMES, {"funders": [fid]}).fetchall()
+    assert sorted((r[1], r[2]) for r in rows) == sorted([(theme[0], "theme"), (clause[0], "filed")])
+
+
 def test_a_research_line_counts_only_in_a_year_with_no_mca_filing(conn):
     fid = conn.execute("INSERT INTO funders (slug, name) VALUES ('northwind-years', 'Northwind') RETURNING id").fetchone()[0]
     clause = conn.execute("SELECT id FROM tags WHERE kind = 'csr_sector' AND status <> 'deprecated' LIMIT 1").fetchone()
@@ -105,3 +117,20 @@ def test_a_research_line_counts_only_in_a_year_with_no_mca_filing(conn):
     conn.execute(line, (fid, "FY2022-23", "research, open year", "sangam-import", clause[0]))
     rows = conn.execute(themes.LINE_THEMES, {"funders": [fid]}).fetchall()
     assert sorted((r[3], r[5]) for r in rows) == [(False, 1.0), (True, 1.0)]
+
+
+def test_a_filed_clause_or_donor_sector_line_is_asked_with_its_sector_once(conn):
+    fid = conn.execute("INSERT INTO funders (slug, name) VALUES ('northwind-sector', 'Northwind') RETURNING id").fetchone()[0]
+    clause = conn.execute("SELECT id, label FROM tags WHERE kind = 'csr_sector' AND status <> 'deprecated' LIMIT 1").fetchone()
+    if clause is None:
+        pytest.skip("no csr_sector tags seeded")
+    line = ("INSERT INTO funder_activity (funder_id, kind, fiscal_year, project_name, source_key, csr_sector_id, notes, "
+            "classification_note) VALUES (%s, 'spend', 'FY2023-24', %s, %s, %s, %s, %s)")
+    iati = "IATI activity x. Sector: Basic health care (DAC 12220). Finance type not given."
+    conn.execute(line, (fid, "filed", "mca_csr", clause[0], None, None))
+    conn.execute(line, (fid, "donor, asked without its sector", "iati_d_portal", None, iati, themes.NO_FIT))
+    conn.execute(line, (fid, "donor, asked with it", "iati_d_portal", None, iati, f"{themes.NO_FIT}; {themes.NO_FIT_SECTOR}"))
+    conn.execute(line, (fid, "research, no fit", "sangam-import", None, None, themes.NO_FIT))
+    rows = conn.execute(themes.LINES, themes.line_params(fid)).fetchall()
+    assert sorted((r[4], r[6]) for r in rows) == [("donor, asked without its sector", "Basic health care"),
+                                                  ("filed", clause[1])]

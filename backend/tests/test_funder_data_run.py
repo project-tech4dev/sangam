@@ -1,3 +1,4 @@
+import json
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
@@ -115,7 +116,7 @@ async def test_themes_saves_a_fit_notes_a_misfit_and_leaves_an_unanswered_line(m
                                        "lines": 1, "amount": None, "unpriced": 1}]})
     model([themes.Line(id=10, code="eye-care", populations=["elderly", "nobody"]), themes.Line(id=11, code="unclear")])
     stats = await themes.run(pool, funder=None, apply=True, today="2026-12-02")
-    assert stats == {"lines": 3, "themed": 1, "no fit": 1, "not answered": 1, "tags held": 2, "tags dropped": 0,
+    assert stats == {"lines": 3, "asked": 3, "themed": 1, "no fit": 1, "not answered": 1, "tags held": 2, "tags dropped": 0,
                      "made stated": 0, "restored": 0}
     assert pool.sent(themes.SET_THEME) == [{"id": 10, "theme": 2, "domain": 1, "note": "activity classifier 2026-12-02"}]
     assert pool.sent(themes.SET_NO_FIT) == [{"id": 11, "note": themes.NO_FIT}]
@@ -144,10 +145,36 @@ async def test_a_theme_from_another_domain_stays_open_and_each_save_is_a_promoti
     ], themes.LINES: lines(10, 11)})
     model([themes.Line(id=10, code="school"), themes.Line(id=11, code="eye-care")])
     stats = await themes.run(pool, funder=None, apply=True, today="2026-12-02")
-    assert stats == {"lines": 2, "themed": 1, "domain mismatch": 1, "tags held": 0, "tags dropped": 0,
+    assert stats == {"lines": 2, "asked": 2, "themed": 1, "domain mismatch": 1, "tags held": 0, "tags dropped": 0,
                      "made stated": 0, "restored": 0}
     assert [p["id"] for p in pool.sent(themes.SET_NO_FIT)] == []
     assert promotions == ["csr-funder-data themes"] * 2  # the lines' save, then the funder's tags
+
+
+async def test_lines_sharing_a_project_and_sector_are_asked_once_and_all_saved(monkeypatch):
+    sent = []
+    pool = Pool({themes.TAXONOMY: TAXONOMY, themes.LINES: [
+        {**line, "project": "Eye Camps", "sector": "Health care"} for line in lines(10)] + [
+        {**line, "project": "eye camps", "sector": "Health care"} for line in lines(11)] + lines(12)})
+    m = Model([themes.Line(id=10, code="eye-care"), themes.Line(id=12, code="eye-care")])
+
+    async def ainvoke(messages):
+        sent.extend(json.loads(messages[1][1]))
+        return themes.Lines(results=m.answer)
+    m.ainvoke = ainvoke
+    monkeypatch.setattr(themes, "resolve_model", lambda _name: m)
+    monkeypatch.setattr(themes, "get_settings", lambda: SimpleNamespace(research_model="m"))
+    stats = await themes.run(pool, funder=None, apply=True, today="d")
+    assert [x["id"] for x in sent] == [10, 12] and sent[0]["sector"] == "Health care"
+    assert sorted(p["id"] for p in pool.sent(themes.SET_THEME)) == [10, 11, 12]
+    assert (stats["lines"], stats["asked"], stats["themed"]) == (3, 2, 3)
+
+
+async def test_a_line_with_a_sector_that_fits_nothing_is_not_asked_again(model):
+    pool = Pool({themes.TAXONOMY: TAXONOMY, themes.LINES: [{**lines(10)[0], "sector": "Roads"}] + lines(11)})
+    model([themes.Line(id=10, code="unclear"), themes.Line(id=11, code="unclear")])
+    await themes.run(pool, funder=None, apply=True, today="d")
+    assert pool.sent(themes.SET_NO_FIT) == [{"id": 10, "note": themes.NO_FIT_SECTOR}, {"id": 11, "note": themes.NO_FIT}]
 
 
 async def test_themes_dry_run_asks_no_model_for_the_whole_catalog():

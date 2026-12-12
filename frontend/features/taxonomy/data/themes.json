@@ -1287,6 +1287,31 @@
           ]
         },
         {
+          "code": "civil-society",
+          "label": "Civil society & nonprofit capacity",
+          "sub_themes": [
+            {
+              "code": "nonprofit-capacity",
+              "label": "Nonprofit capacity & technology",
+              "sdgs": [
+                "17"
+              ],
+              "csr": [],
+              "schemes": []
+            },
+            {
+              "code": "sector-knowledge",
+              "label": "Sector knowledge, research & media",
+              "sdgs": [
+                "16",
+                "17"
+              ],
+              "csr": [],
+              "schemes": []
+            }
+          ]
+        },
+        {
           "code": "disaster",
           "label": "Disaster preparedness & relief",
           "sub_themes": [

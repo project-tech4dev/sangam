@@ -277,7 +277,7 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   alone, is only ever proposed (`never_links`), never linked. A near spelling never adds to a funder matched exactly, and a foundation held back from its
   parent's filings is not matched to them by score either. `OUT=` writes `mca_fuzzy.csv` for a person to read.
 - **A matched funder's project lines become its spend lines** (`source_key = 'mca_csr'`), with their Schedule VII clause
-  and state, so the themes step skips them. Match counts one source a year: IATI, then MCA, then research (`ONE_SOURCE`).
+  and state. Match counts one source a year: IATI, then MCA, then research (`ONE_SOURCE`).
   The filing replaces a line another source holds for the same project, place and year (the unique key spans sources);
   lines a later load dropped are deleted. A negative outlay is not stored.
 - **A funder save links its filings too** (`mca.link`, in `catalog/save.py`): the companies whose names are near the
@@ -290,7 +290,10 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   foundation matched only to its parent, is skipped. An existing row keeps its own source columns; `notes` say what MCA filled or replaced.
   Later research for that year keeps the note and asks before overwriting a figure. Each apply is a logged promotion (`undo.start`), so staff can undo it.
 - **Themes come from the database's own tree**, so a code the model invents never resolves; a theme outside the line's
-  domain is left open, not refused for good. A line it cannot place is noted and not asked again. Confirmed lines are never touched, and
+  domain is left open, not refused for good. A line's filed sector (its Schedule VII clause, or the DAC sector an IATI
+  activity names) goes with it as a hint that settles a theme, never a sub-theme alone; a themed line still counts toward
+  its clause. Lines sharing a project, partner and sector are asked once. A line it cannot place is noted and not asked
+  again (one placed without its sector is asked once more with it). Confirmed lines are never touched, and
   funder tags it adds are `secondary`, inferred, `tagged_by = 'activity-classifier'`.
 - **Filed spend decides a funder's themes; research fills the gaps** (`funder_data/themes.py`, #590). The retag keeps a
   theme or clause at 5% of the funder's themed India spend (by amount when every line is priced, else by line count),
