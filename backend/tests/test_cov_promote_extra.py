@@ -150,6 +150,22 @@ async def test_link_partner_lines_also_links_a_named_spend_line(db):
     assert linked == {spend["id"]: oid, footprint["id"]: None}
 
 
+async def test_link_partner_lines_leaves_a_loan_and_an_unnamed_spend_line(db):
+    name = f"Zz Loan Trust {tag()}"
+    oid = await org(db, name)
+    fid = await funder(db, f"Zz Loan Giver {tag()}")
+    insert = ("INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name, flow_type) "
+              "VALUES (%s, 'spend', 'FY2022-23', %s, %s) RETURNING id")
+    grant = await one(db, insert, fid, name, "grant")
+    loan = await one(db, insert, fid, name, "loan")
+    unnamed = await one(db, insert, fid, None, None)
+    assert await link_partner_lines(db, oid) == 1
+    linked = {r["id"]: r["partner_org_id"] for r in await rows(
+        db, "SELECT id, partner_org_id FROM funder_activity WHERE id = ANY(%s)",
+        [grant["id"], loan["id"], unnamed["id"]])}
+    assert linked == {grant["id"]: oid, loan["id"]: None, unnamed["id"]: None}
+
+
 async def csr1_org(db, name: str, csr1: str) -> int:
     oid = await org(db, name)
     await db.execute("INSERT INTO org_identifiers (org_id, id_type, id_value, status) VALUES (%s, 'csr1', %s, "

@@ -245,7 +245,9 @@ async def link_partner_lines(conn: Any, org_id: int) -> int:
     )).fetchall()}
     rows = await (await conn.execute(
         f"SELECT id, partner_name, partner_canonical, {csr1_key_sql('partner_csr1')} AS csr1 FROM funder_activity "
-        "WHERE kind IN ('partner', 'spend') AND partner_org_id IS NULL AND (recipient_country IS NULL OR recipient_country = 'IN')"
+        "WHERE (kind = 'partner' OR (kind = 'spend' AND (flow_type IS NULL OR flow_type = 'grant'))) "
+        "AND (partner_name IS NOT NULL OR partner_canonical IS NOT NULL OR partner_csr1 IS NOT NULL) "
+        "AND partner_org_id IS NULL AND (recipient_country IS NULL OR recipient_country = 'IN')"
     )).fetchall()
     # A line whose CSR-1 differs from the NGO's is another organisation of that name.
     ids = [r["id"] for r in rows
