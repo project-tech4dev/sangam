@@ -155,10 +155,10 @@ async def test_link_partner_lines_leaves_a_loan_and_an_unnamed_spend_line(db):
     oid = await org(db, name)
     fid = await funder(db, f"Zz Loan Giver {tag()}")
     insert = ("INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name, flow_type) "
-              "VALUES (%s, 'spend', 'FY2022-23', %s, %s) RETURNING id")
-    grant = await one(db, insert, fid, name, "grant")
-    loan = await one(db, insert, fid, name, "loan")
-    unnamed = await one(db, insert, fid, None, None)
+              "VALUES (%s, 'spend', %s, %s, %s) RETURNING id")
+    grant = await one(db, insert, fid, "FY2021-22", name, "grant")
+    loan = await one(db, insert, fid, "FY2022-23", name, "loan")
+    unnamed = await one(db, insert, fid, "FY2023-24", None, None)
     assert await link_partner_lines(db, oid) == 1
     linked = {r["id"]: r["partner_org_id"] for r in await rows(
         db, "SELECT id, partner_org_id FROM funder_activity WHERE id = ANY(%s)",
