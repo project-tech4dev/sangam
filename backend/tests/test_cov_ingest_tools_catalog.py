@@ -344,9 +344,13 @@ class TestSavedState:
         monkeypatch.setattr(catalog_save.mca, "link", fake_link)
         monkeypatch.setattr(catalog_save.sectors, "sync", fake_sync)
         report = {"entity": {"kind": "funder", "id": 9}}
-        await catalog_save._record_save(pool.conn, {"id": 31, "slug": "acme"}, report)
+        assert await catalog_save._link_filings(pool.conn, report) is linked
         assert synced_ids == ([9] if synced else [])
         assert report["mca_linked"] is linked
+
+    async def test_only_a_written_funder_links_filings(self, pool):
+        for entity in (None, {"kind": "org", "id": 9}, {"kind": "funder", "id": UNWRITTEN}):
+            assert await catalog_save._link_filings(pool.conn, {"entity": entity}) is False
 
 
 async def _no_rows(conn, kind, entity_id):
@@ -530,7 +534,7 @@ class TestSaveToCatalog:
         rows(monkeypatch, {"slug": "acme", "entity_kind": "funder", "id": 31})
         saving.linked = linked
         await catalog_save.save_to_catalog("acme", STAFF)
-        await asyncio.gather(*catalog_save._PENDING)
+        await asyncio.gather(*catalog_save.PENDING)
         assert saving.themed == ([(9, 88, 1)] if linked else [])
 
     async def test_the_save_returns_before_the_theming_ends(self, monkeypatch, pool, saving):
@@ -542,9 +546,9 @@ class TestSaveToCatalog:
             saving.themed.append(funder_id)
         monkeypatch.setattr(catalog_save, "_theme_filed", slow)
         await catalog_save.save_to_catalog("acme", STAFF)
-        assert saving.themed == [] and len(catalog_save._PENDING) == 1
+        assert saving.themed == [] and len(catalog_save.PENDING) == 1
         release.set()
-        await asyncio.gather(*catalog_save._PENDING)
+        await asyncio.gather(*catalog_save.PENDING)
         assert saving.themed == [9]
 
     async def test_theming_the_filed_lines_runs_for_that_funder(self, monkeypatch, pool):

@@ -162,6 +162,23 @@ def saved_since_research(row: dict[str, Any]) -> bool:
     return not (saved_at and researched_at and researched_at > saved_at)
 
 
+async def _link_filings(conn: Any, report: dict[str, Any]) -> bool:
+    """Link a saved funder's MCA filings before the floor counts its profile; True when spend lines came with them."""
+    entity = report.get("entity")
+    if not (entity and entity["kind"] == "funder" and entity["id"] not in (None, UNWRITTEN)):
+        return False
+    filed = None
+    try:
+        async with conn.transaction():  # a savepoint: the MCA lines are a bonus, never a failed save
+            filed = await mca.link(conn, entity["id"])
+    except Exception:
+        logger.exception("funder %s: MCA filings not linked", entity["id"])
+    report["mca_linked"] = bool(filed and filed.get("spend lines"))
+    if filed:
+        await sectors.sync(conn, entity["id"])
+    return report["mca_linked"]
+
+
 async def _record_save(conn: Any, row: dict[str, Any], report: dict[str, Any]) -> None:
     """Keep what this save wrote on the research row. Afterwards a plan reads every row as `same`,
     so this is the only record of what the profile held before."""
@@ -170,14 +187,7 @@ async def _record_save(conn: Any, row: dict[str, Any], report: dict[str, Any]) -
         linked = await (await conn.execute(
             "UPDATE funder_pool SET ingest_status = 'done', funder_id = %s, last_error = NULL, updated_at = now() "
             "WHERE research_slug = %s AND ingest_status = 'not_saved' RETURNING id", (entity["id"], row["slug"]))).fetchall()
-        filed = None
-        try:
-            async with conn.transaction():  # a savepoint: the MCA lines are a bonus, never a failed save
-                filed = await mca.link(conn, entity["id"])
-        except Exception:
-            logger.exception("funder %s: MCA filings not linked", entity["id"])
-        report["mca_linked"] = bool(filed and filed.get("spend lines"))
-        if linked or filed:
+        if linked:
             await sectors.sync(conn, entity["id"])
     after = await _rows_now(conn, entity["kind"], entity["id"]) if entity else None
     saved = coverage.saved_record(row.get("saved"), report, after)
@@ -327,8 +337,10 @@ async def save_to_catalog(
                     async with pool.connection() as conn, conn.transaction():
                         promotion = await undo.start(conn, row.get("id"), row["slug"], caller.user_id)
                         report = await promote(conn, row, gate=Gate(decisions or {}))
+                        # A funder's filed CSR spend proves it, so the floor applies only without one.
+                        filed = await _link_filings(conn, report)
                         # Raised inside the transaction, so a profile under the floor rolls back whole.
-                        if floor is not None and (thin := await _under_floor(conn, report, floor)):
+                        if floor is not None and not filed and (thin := await _under_floor(conn, report, floor)):
                             raise SaveRefused(thin)
                         await _record_save(conn, row, report)
                         report["promotion_id"] = promotion if await undo.finish(conn, promotion) else None
@@ -344,13 +356,13 @@ async def save_to_catalog(
         await _publish_states(pool, row["slug"], report.get("facts") or {})
         if report.get("mca_linked"):  # the save is already committed: the person does not wait for the model
             task = asyncio.create_task(_theme_filed(pool, report["entity"]["id"], report["promotion_id"]))
-            _PENDING.add(task)
-            task.add_done_callback(_PENDING.discard)
+            PENDING.add(task)
+            task.add_done_callback(PENDING.discard)
     return reports
 
 
 # Held until done, since the loop keeps only a weak reference to a task.
-_PENDING: set[asyncio.Task] = set()
+PENDING: set[asyncio.Task] = set()
 
 
 async def _theme_filed(pool: Any, funder_id: int, promotion_id: int | None = None) -> None:

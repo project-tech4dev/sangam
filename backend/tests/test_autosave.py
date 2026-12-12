@@ -72,9 +72,61 @@ class TestFloor:
         monkeypatch.setattr(catalog_save, "_rows_now", rows_now)
         monkeypatch.setattr(catalog_save, "_record_save", record_save)
         monkeypatch.setattr(catalog_save, "_publish_states", publish_states)
+        monkeypatch.setattr(catalog_save, "_link_filings", _no_filings)
         with pytest.raises(catalog_save.SaveRefused, match="15% complete"):
             await catalog_save.save_to_catalog("ambuja", STAFF, floor=0.30)
         assert recorded == [] and published == []
+
+    @pytest.mark.parametrize("spend", [True, False])
+    async def test_filings_link_before_the_floor_and_spend_lines_lift_it(self, monkeypatch, spend):
+        pool = ScriptPool()
+        patch_catalog(monkeypatch, "get_pool", lambda: pool)
+        seen = []
+
+        async def research_rows(p, slug, caller, *, vault=False):
+            return [{"id": 32, "slug": "northwind", "entity_kind": "funder", "entity_name": "Northwind Foundation"}]
+
+        async def start(conn, rid, slug, user):
+            return 88
+
+        async def finish(conn, pid):
+            return True
+
+        async def promote(conn, row, *, gate):
+            return {"slug": row["slug"], "entity": {"kind": "funder", "id": 9, "name": "Northwind"}}
+
+        async def link_filings(conn, report):
+            seen.append("link")
+            return spend
+
+        async def rows_now(conn, kind, entity_id):
+            seen.append("floor")
+            return thirteen(2)
+
+        async def record_save(conn, row, report):
+            seen.append("record")
+
+        async def publish_states(p, slug, states):
+            pass
+        monkeypatch.setattr(catalog_save, "research_rows", research_rows)
+        monkeypatch.setattr(catalog_save.undo, "start", start)
+        monkeypatch.setattr(catalog_save.undo, "finish", finish)
+        patch_catalog(monkeypatch, "promote", promote)
+        monkeypatch.setattr(catalog_save, "_link_filings", link_filings)
+        monkeypatch.setattr(catalog_save, "_rows_now", rows_now)
+        monkeypatch.setattr(catalog_save, "_record_save", record_save)
+        monkeypatch.setattr(catalog_save, "_publish_states", publish_states)
+        if spend:
+            await catalog_save.save_to_catalog("northwind", STAFF, floor=0.30)
+            assert seen == ["link", "record"]
+        else:
+            with pytest.raises(catalog_save.SaveRefused, match="15% complete"):
+                await catalog_save.save_to_catalog("northwind", STAFF, floor=0.30)
+            assert seen == ["link", "floor"]
+
+
+async def _no_filings(conn, report):
+    return False
 
 
 @pytest.fixture

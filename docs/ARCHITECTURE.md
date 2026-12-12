@@ -126,7 +126,7 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   (blank = `RESEARCH_MODEL`), no web, comparing CIN, website, address and parent from public findings only: its reason
   is stored on the shared research row. Only DIFFERENT saves, as a new
   organisation, and only when it differs from every close candidate, not just the nearest; SAME and UNSURE wait. The
-  stored records are read first and the model is asked with no connection held. Its verdict is the `identity_verdict` Langfuse score. The floor binds only the automatic save; a person may save a thin profile.
+  stored records are read first and the model is asked with no connection held. Its verdict is the `identity_verdict` Langfuse score. The floor binds only the automatic save; a person may save a thin profile. A funder's MCA filings are linked before the floor counts, and one whose filings carry CSR spend lines is not held to it.
   A funder whose parent Sangam lacks saves without the link: most are foreign groups (Apple, Canon) no run researches,
   so holding them never cleared.
   `SCOUT_AUTO_SAVE=0` turns it off. A run with no user does not auto-save; the funder pool saves as its own user (`0069`).
