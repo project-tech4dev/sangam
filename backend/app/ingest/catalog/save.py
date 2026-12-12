@@ -319,7 +319,8 @@ async def _under_floor(conn: Any, report: dict[str, Any], floor: float) -> str |
 
 
 async def save_to_catalog(
-    slug: str, caller: CallerScope, decisions: dict[str, str] | None = None, *, floor: float | None = None
+    slug: str, caller: CallerScope, decisions: dict[str, str] | None = None, *, floor: float | None = None,
+    filed_lifts_floor: bool = False,
 ) -> list[dict[str, Any]]:
     """Write saved research into the catalog, one transaction and one undoable promotion per row.
     Raises LookupError with no research, SaveRefused when the caller may not save it or it ends under `floor`."""
@@ -341,8 +342,8 @@ async def save_to_catalog(
                     async with pool.connection() as conn, conn.transaction():
                         promotion = await undo.start(conn, row.get("id"), row["slug"], caller.user_id)
                         report = await promote(conn, row, gate=Gate(decisions or {}))
-                        # A funder's filed CSR spend proves it, so the floor applies only without one.
-                        filed = await _link_filings(conn, report, row["slug"])
+                        # Filed CSR spend proves a pool funder, named as the filer; a chat's name match does not.
+                        filed = await _link_filings(conn, report, row["slug"]) and filed_lifts_floor
                         # Raised inside the transaction, so a profile under the floor rolls back whole.
                         if floor is not None and not filed and (thin := await _under_floor(conn, report, floor)):
                             raise SaveRefused(thin)

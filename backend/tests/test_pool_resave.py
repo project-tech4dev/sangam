@@ -42,20 +42,20 @@ async def test_a_dry_run_counts_the_thin_rows_and_saves_nothing(monkeypatch):
 async def test_each_row_goes_through_autosave_and_one_failure_never_stops_the_rest(monkeypatch):
     seen = []
 
-    async def autosave(slug, caller, stub=None):
-        seen.append((slug, caller))
+    async def autosave(slug, caller, stub=None, filed_lifts_floor=False):
+        seen.append((slug, caller, filed_lifts_floor))
         if slug == "acme":
             raise RuntimeError("boom")
         return SimpleNamespace(outcome="saved") if slug == "northwind" else None
     monkeypatch.setattr(rs, "autosave", autosave)
     tally = await rs.resave(_Pool(ROWS), dry_run=False)
     assert tally == {"found": 3, "saved": 1, "failed": 1, "skipped": 1}
-    assert [s for s, _ in seen] == ["northwind", "acme", "contoso"]
-    assert all(c is rs.WORKER for _, c in seen)
+    assert [s for s, _, _ in seen] == ["northwind", "acme", "contoso"]
+    assert all(c is rs.WORKER and lifts for _, c, lifts in seen)
 
 
 async def test_a_row_held_again_records_its_new_reason_on_the_pool_row(monkeypatch):
-    async def autosave(slug, caller, stub=None):
+    async def autosave(slug, caller, stub=None, filed_lifts_floor=False):
         return SimpleNamespace(outcome="held", reason="might be Acme Ltd")
     monkeypatch.setattr(rs, "autosave", autosave)
     pool = _Pool([_row(7, "acme")])
@@ -66,7 +66,7 @@ async def test_a_row_held_again_records_its_new_reason_on_the_pool_row(monkeypat
 async def test_a_row_loaded_to_fill_a_placeholder_saves_onto_it(monkeypatch):
     stubs = []
 
-    async def autosave(slug, caller, stub=None):
+    async def autosave(slug, caller, stub=None, filed_lifts_floor=False):
         stubs.append(stub)
         return SimpleNamespace(outcome="saved")
 

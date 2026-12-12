@@ -47,7 +47,7 @@ async def resave(pool: Any, dry_run: bool) -> Counter:
         try:
             async with pool.connection() as conn:
                 stub = await stub_of(conn, row)
-            outcome = await autosave(row["research_slug"], WORKER, stub=stub)
+            outcome = await autosave(row["research_slug"], WORKER, stub=stub, filed_lifts_floor=True)
             if outcome and outcome.outcome == "held":  # the pool screen shows the new reason, not the thin one
                 async with pool.connection() as conn:
                     await conn.execute(HELD, (f"held for Review: {outcome.reason}"[:1000], row["id"]))

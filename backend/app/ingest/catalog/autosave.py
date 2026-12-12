@@ -110,9 +110,10 @@ async def _record(row_id: int, outcome: Outcome) -> None:
         )
 
 
-async def autosave(slug: str, caller: CallerScope, *, stub: int | None = None) -> Outcome | None:
+async def autosave(slug: str, caller: CallerScope, *, stub: int | None = None,
+                   filed_lifts_floor: bool = False) -> Outcome | None:
     """Save one researched organisation if it is new and fills enough of its profile; None when off or nothing to do.
-    `stub` is the placeholder funder a pool row was loaded to fill: research matching it is saved onto it."""
+    `stub` is the placeholder funder a pool row was loaded to fill; `filed_lifts_floor` is the pool's alone."""
     settings = get_settings()
     if not settings.scout_auto_save or caller.user_id is None:
         return None
@@ -127,7 +128,8 @@ async def autosave(slug: str, caller: CallerScope, *, stub: int | None = None) -
         outcome = Outcome("held", reason)
     else:
         try:
-            report = (await save_to_catalog(slug, caller, decisions, floor=settings.auto_save_floor))[0]
+            report = (await save_to_catalog(slug, caller, decisions, floor=settings.auto_save_floor,
+                                            filed_lifts_floor=filed_lifts_floor))[0]
             outcome = (Outcome("saved", f"saved as {report['entity']['name']}.{_unlinked(report)}") if report.get("entity")
                        else Outcome("held", " ".join(report.get("reasons") or ["nothing was written."])))
         except SaveRefused as exc:

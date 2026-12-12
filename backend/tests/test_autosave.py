@@ -77,8 +77,8 @@ class TestFloor:
             await catalog_save.save_to_catalog("ambuja", STAFF, floor=0.30)
         assert recorded == [] and published == []
 
-    @pytest.mark.parametrize("spend", [True, False])
-    async def test_filings_link_before_the_floor_and_spend_lines_lift_it(self, monkeypatch, spend):
+    @pytest.mark.parametrize(("spend", "pool_save"), [(True, True), (False, True), (True, False)])
+    async def test_filings_link_before_the_floor_and_lift_it_only_for_the_pool(self, monkeypatch, spend, pool_save):
         pool = ScriptPool()
         patch_catalog(monkeypatch, "get_pool", lambda: pool)
         seen = []
@@ -116,12 +116,12 @@ class TestFloor:
         monkeypatch.setattr(catalog_save, "_rows_now", rows_now)
         monkeypatch.setattr(catalog_save, "_record_save", record_save)
         monkeypatch.setattr(catalog_save, "_publish_states", publish_states)
-        if spend:
-            await catalog_save.save_to_catalog("northwind", STAFF, floor=0.30)
+        if spend and pool_save:
+            await catalog_save.save_to_catalog("northwind", STAFF, floor=0.30, filed_lifts_floor=True)
             assert seen == ["link", "record"]
-        else:
+        else:  # a chat's funder matches a filer by name only, so its spend lines never excuse a thin profile
             with pytest.raises(catalog_save.SaveRefused, match="15% complete"):
-                await catalog_save.save_to_catalog("northwind", STAFF, floor=0.30)
+                await catalog_save.save_to_catalog("northwind", STAFF, floor=0.30, filed_lifts_floor=pool_save)
             assert seen == ["link", "floor"]
 
 
@@ -150,8 +150,8 @@ def run(monkeypatch):
         asking.items.extend({**i, "outcome": "asked"} for i in state.asked)
         return state.match
 
-    async def save_to_catalog(slug, caller, decisions, *, floor):
-        state.decisions = decisions
+    async def save_to_catalog(slug, caller, decisions, *, floor, filed_lifts_floor):
+        state.decisions, state.lifts = decisions, filed_lifts_floor
         if state.refused:
             raise catalog_save.SaveRefused(state.refused)
         return [state.saved]
@@ -191,6 +191,9 @@ class TestAutosave:
         out = await auto.autosave("ambuja", STAFF)
         assert out == auto.Outcome("saved", "saved as Ambuja Foundation.")
         assert run.recorded == [(31, out)]
+        assert run.lifts is False  # only the pool's caller lets filed spend lift the floor
+        await auto.autosave("ambuja", STAFF, filed_lifts_floor=True)
+        assert run.lifts is True
 
     async def test_a_funder_sangam_holds_waits(self, run):
         run.plan = {"entity": {"kind": "funder", "id": 12, "name": "HDFC Bank"}, "reasons": []}
