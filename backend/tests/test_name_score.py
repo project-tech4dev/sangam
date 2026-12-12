@@ -162,9 +162,10 @@ class TestLinkNames:
 
 
 def test_a_pre_filter_searches_the_name_without_legal_words_and_each_abbreviation_both_ways():
-    assert matcher.search_names("GE BE Private Limited") == {"GE BE"}
+    assert matcher.search_names("GE BE Private Limited") == {"GE BE", "G E B E"}
     assert matcher.search_names("Acme Pharma & Co. Ltd.") == {"ACME PHARMA", "ACME PHARMACEUTICALS"}
     assert matcher.search_names("Acme Pharmaceuticals Ltd") == {"ACME PHARMA", "ACME PHARMACEUTICALS"}
-    assert matcher.search_names("M/S M R F Limited") == {"MRF"}
+    assert matcher.search_names("M/S M R F Limited") == {"MRF", "M R F"}
+    assert matcher.search_names("D.B. Corp Ltd") == matcher.search_names("DB Corp") == {"DB", "D B"}
     assert matcher.search_names("Acmé Corp") == {"ACME"}
     assert matcher.search_names("Private Limited") == set()

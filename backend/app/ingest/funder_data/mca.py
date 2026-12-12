@@ -35,7 +35,7 @@ SELECT DISTINCT company, lower(company) AS spelling, fiscal_year, average_net_pr
 # A core of three letters or fewer must match a whole word, or "GE" reaches every company starting "Ge".
 NEAR = """
 SELECT DISTINCT lower(company) AS c FROM mca_csr_lines
- WHERE %(n)s <%% company AND (length(%(n)s) > 3 OR %(n)s <<%% company)
+ WHERE %(n)s <%% company AND (length(replace(%(n)s, ' ', '')) > 3 OR %(n)s <<%% company)
 """
 FUNDER_NAMES = """
 SELECT f.id, array[f.name] || coalesce(f.aliases, '{}') || coalesce(p.names, '{}') AS names

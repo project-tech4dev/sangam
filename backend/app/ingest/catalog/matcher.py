@@ -118,12 +118,17 @@ LEGAL_WORDS = frozenset({
 })
 
 
-def _words(name: str) -> list[str]:
-    """ASCII, upper case, no leading M/S, '&' as AND, initials joined."""
+def _split_words(name: str) -> list[str]:
+    """ASCII, upper case, no leading M/S, '&' as AND, initials still apart."""
     s = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().upper()
     s = re.sub(r"^\s*M\s*/\s*S\.?\s*", "", s).replace("&", " AND ").replace("'", "")
     s = re.sub(r"\s+", " ", re.sub(r"[^A-Z0-9 ]", " ", s))
-    return re.sub(r"\b([A-Z])\s(?=[A-Z]\b)", r"\1", s).split()
+    return s.split()
+
+
+def _words(name: str) -> list[str]:
+    """The split words with single-letter initials joined."""
+    return re.sub(r"\b([A-Z])\s(?=[A-Z]\b)", r"\1", " ".join(_split_words(name))).split()
 
 
 def name_words(name: str) -> list[str]:
@@ -136,10 +141,14 @@ SHORT_FORMS = {long: short for short, long in ABBREVIATIONS.items() if long not 
 
 def search_names(name: str) -> set[str]:
     """What a fuzzy pre-filter over filed names searches for: legal words out, since "Private Limited" alone makes
-    most companies alike, and each abbreviation both short and long, as either may be filed. Empty for none left."""
-    words = [w for w in _words(name) if ABBREVIATIONS.get(w, w) not in LEGAL_WORDS]
-    forms = {" ".join(words), " ".join(ABBREVIATIONS.get(w, w) for w in words),
-             " ".join(SHORT_FORMS.get(w, w) for w in words)}
+    most companies alike, each abbreviation both short and long, and initials both joined and apart, as a filing
+    may spell any of them. Empty for none left."""
+    forms: set[str] = set()
+    for words in (_words(name), _split_words(name)):
+        words = [w for w in words if ABBREVIATIONS.get(w, w) not in LEGAL_WORDS]
+        forms |= {" ".join(words), " ".join(ABBREVIATIONS.get(w, w) for w in words),
+                  " ".join(SHORT_FORMS.get(w, w) for w in words)}
+        forms.add(" ".join(" ".join(w) if re.fullmatch(r"[A-Z]{2,3}", w) else w for w in words))
     return {f for f in forms if f}
 
 

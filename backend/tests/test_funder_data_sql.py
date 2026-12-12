@@ -66,10 +66,13 @@ def test_near_finds_a_company_by_its_name_core_and_a_short_core_only_as_a_whole_
     conn.execute("CREATE TEMP TABLE mca_csr_lines (company text)")  # shadows the real table for this transaction
     conn.execute("CREATE INDEX ON mca_csr_lines USING gin (company gin_trgm_ops)")
     conn.execute("INSERT INTO mca_csr_lines VALUES ('NORTHWIND PHARMA LIMITED'), ('NORTHWIND STEEL LIMITED'),"
-                 " ('GE SHIPPING LIMITED'), ('GENUS POWER LIMITED'), ('CONTOSO PRIVATE LIMITED')")
+                 " ('GE SHIPPING LIMITED'), ('GENUS POWER LIMITED'), ('CONTOSO PRIVATE LIMITED'),"
+                 " ('M R F LIMITED'), ('D.B. CORP LIMITED')")
 
     def near(n):
         return {r[0] for r in conn.execute(mca.NEAR, {"n": n})}
     assert near("NORTHWIND PHARMA") == {"northwind pharma limited"}
     assert near("GE") == {"ge shipping limited"}
     assert near("ACME") == set()
+    assert near("M R F") == {"m r f limited"}
+    assert near("D B") == {"d.b. corp limited"}
