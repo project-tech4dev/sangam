@@ -201,9 +201,11 @@ Publicly disclosed CSR roles: `name`, `role`, `kind`; a shared mailbox (`csr@`, 
 
 ## 11. Themes — `identity.themes` / `populations` / `lenses`
 
-The funder's **stated** focus — a CSR policy's focus areas, a foundation's themes page — with a `tag_note`
-quoting the page. At most three themes, main work first. What it spent on is the spend lines'
-classification, not a tag. SDGs are ⚙, derived from the themes.
+The funder's focus as its **work** shows it — a programme, a project, a named partner, a themes page that
+describes what it funds — with a `tag_note` quoting the page. At most three themes, main work first.
+A CSR policy's list of focus areas, or its copy of the Schedule VII clauses, is not work: tag nothing from it
+alone; record a `not_stated` gap whose detail says how many areas the policy lists. What it spent on is the
+spend lines' classification, not a tag. SDGs are ⚙, derived from the themes.
 
 ## Rules for every value
 
