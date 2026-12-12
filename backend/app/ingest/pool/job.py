@@ -80,11 +80,27 @@ async def same_or_not(pool: Any, row: dict[str, Any], match: Match) -> tuple[ide
     if not (row["cin"] or signals.get("website")):
         if await separate_filers(pool, row, match):
             return identity.Verdict(decision="DIFFERENT", reason="both file their own MCA CSR returns."), None
-        return identity.Verdict(decision="UNSURE", reason="no CIN or website to compare."), None
+        return await by_name(pool, row, match), None
     pooled = {"name": row["name"], "cin": row["cin"], "website": signals.get("website"),
               "parent_name": signals.get("parent_name"), "aliases": signals.get("aliases")}
     verdict, same = await identity.against_all(pooled, "funders", [c["id"] for c in match.candidates], pool)
     return verdict, same["id"] if same else None
+
+
+async def by_name(pool: Any, row: dict[str, Any], match: Match) -> identity.Verdict:
+    """Names alone may only reject; "same" or "related" still waits for a person, told which candidate and why."""
+    ids = [c["id"] for c in match.candidates]
+    answer = await identity.name_only(row["name"], ids, pool)
+    if answer is None:
+        return identity.Verdict(decision="UNSURE", reason="no CIN or website to compare.")
+    named = next((c for c in match.candidates if c["id"] == answer.candidate_id and answer.verdict != "different"), None)
+    if named:  # the queue card asks about the first candidate, so the one the model named goes first
+        match.candidates.sort(key=lambda c: c is not named)
+    to = f" to {named.get('name') or 'funder ' + str(named['id'])}" if named else ""
+    reason = f"(name only) {answer.verdict}{to}, confidence {answer.confidence:.2f}: {answer.reason}"
+    # A confidence off the 0-1 scale is not trusted to reject.
+    rejects = answer.verdict == "different" and identity.NAME_ONLY_REJECT <= answer.confidence <= 1
+    return identity.Verdict(decision="DIFFERENT" if rejects else "UNSURE", reason=reason)
 
 
 async def separate_filers(pool: Any, row: dict[str, Any], match: Match) -> bool:
@@ -127,6 +143,7 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
             "SELECT status, resolved_funder_id FROM resolution_queue "
             "WHERE entity_kind = 'funder' AND raw_name = %s AND source = %s", (row["name"], SOURCE))).fetchone()
         decided = prior["status"] if prior else "pending"
+        notes = None
         if match.method == "trigram" and decided == "accepted" and prior["resolved_funder_id"]:
             await record_item(conn, run_id, SOURCE, "funder", "matched", subject=row["name"], target_table="funders",
                               target_id=str(prior["resolved_funder_id"]), match_method="trigram",
@@ -145,15 +162,18 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
             if answer.decision == "DIFFERENT":
                 await decided_by_model(conn, row, "rejected", None, f"identity check: {answer.reason}")
                 decided = "rejected"
+            notes = f"identity check: {answer.reason}"
         if match.method == "trigram" and decided != "rejected":  # a rejected close name is researched as its own funder
             reason = "a close name in Sangam; a person decides whether it is the same funder"
             await record_item(conn, run_id, SOURCE, "funder", "queued", reason=reason, subject=row["name"],
                               match_method="trigram", match_score=match.score)
             await conn.execute(
-                "INSERT INTO resolution_queue (raw_name, entity_kind, context, candidates, source) "
-                "VALUES (%s, 'funder', %s::jsonb, %s::jsonb, %s) ON CONFLICT DO NOTHING",
+                "INSERT INTO resolution_queue (raw_name, entity_kind, context, candidates, notes, source) "
+                "VALUES (%s, 'funder', %s::jsonb, %s::jsonb, %s, %s) ON CONFLICT (entity_kind, raw_name, source) "
+                "DO UPDATE SET notes = excluded.notes "  # only a model's answer replaces earlier notes
+                "WHERE resolution_queue.status = 'pending' AND excluded.notes LIKE 'identity check: (name only)%%'",
                 (row["name"], json.dumps({"pool_funder_id": row["pool_funder_id"], "category": row["category"]}),
-                 json.dumps(match.candidates), SOURCE))
+                 json.dumps(match.candidates), notes, SOURCE))
             await queue.finish(conn, row, "needs_review", error=reason)
             return "needs_review", reason
 

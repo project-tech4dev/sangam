@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import json
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 
+from app.ingest.catalog import identity
 from app.ingest.pool import job, load, worker
 
 
@@ -206,6 +208,12 @@ class TestPick:
 
 
 class TestSeparateFilers:
+    @pytest.fixture(autouse=True)
+    def _names_off(self, monkeypatch):
+        async def name_only(name, ids, pool=None):
+            return None
+        monkeypatch.setattr(job.identity, "name_only", name_only)
+
     class _Pool:
         def __init__(self, filers):
             self.filers, self.asked = filers, 0
@@ -254,6 +262,72 @@ class TestSeparateFilers:
         pool = self._Pool({7})
         verdict, _ = await job.same_or_not(pool, self._row(**row), self._match(7))
         assert verdict.decision == "UNSURE" and pool.asked == 0
+
+
+class TestNameOnly:
+    class _Pool:
+        def __init__(self, rows):
+            self.rows, self.params = rows, None
+
+        def connection(self):
+            pool = self
+
+            class _Conn:
+                async def __aenter__(self):
+                    return self
+
+                async def __aexit__(self, *a):
+                    return False
+
+                async def execute(self, sql, params):
+                    pool.params = params
+
+                    class _Cur:
+                        async def fetchall(self):
+                            return pool.rows
+                    return _Cur()
+            return _Conn()
+
+    @pytest.fixture
+    def model(self, monkeypatch):
+        seen = SimpleNamespace(messages=None, reply=None, scores=[], spec="anthropic:claude-sonnet-5-5")
+
+        class Model:
+            def with_structured_output(self, schema, method):
+                return self
+
+            async def ainvoke(self, messages):
+                seen.messages = messages
+                if isinstance(seen.reply, Exception):
+                    raise seen.reply
+                return seen.reply
+        monkeypatch.setattr(identity, "get_settings", lambda: SimpleNamespace(identity_model=seen.spec))
+        monkeypatch.setattr(identity, "resolve_model", lambda spec: Model())
+        monkeypatch.setattr(identity, "score_answer", lambda name, value, comment=None: seen.scores.append(
+            (name, value)))
+        return seen
+
+    HELD = [{"id": 3, "name": "Acme Steel Ltd", "aliases": [], "cin": "L1", "website": None, "type": "csr_company"}]
+
+    async def test_every_candidate_in_one_call_and_a_score(self, model):
+        model.reply = identity.NameVerdict(verdict="related", candidate_id=3, confidence=0.8, reason="its trust.")
+        pool = self._Pool(self.HELD)
+        out = await identity.name_only("Acme Charitable Trust", [3], pool)
+        assert out.verdict == "related" and pool.params == ([3],)
+        assert model.scores == [("identity_verdict", 0.75)]
+        user = model.messages[1][1]
+        assert "id=3; name=Acme Steel Ltd; cin=L1; type=csr_company" in user and "aliases" not in user
+
+    async def test_off_a_failed_or_unread_call_and_no_candidate_left_are_none(self, model):
+        model.spec = ""
+        assert await identity.name_only("Acme", [3], self._Pool(self.HELD)) is None
+        model.spec, model.reply = "anthropic:claude-sonnet-5-5", RuntimeError("overloaded")
+        assert await identity.name_only("Acme", [3], self._Pool(self.HELD)) is None
+        model.reply = None  # an answer the parser could not read
+        assert await identity.name_only("Acme", [3], self._Pool(self.HELD)) is None
+        model.reply = identity.NameVerdict(verdict="different", confidence=1.0)
+        assert await identity.name_only("Acme", [3], self._Pool([])) is None
+        assert model.scores == []
 
 
 class TestResearchPromptScope:

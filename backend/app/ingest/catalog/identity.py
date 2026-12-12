@@ -95,3 +95,62 @@ async def decide(research: dict[str, Any], stored: dict[str, Any]) -> Verdict:
     score_answer("identity_verdict", {"SAME": 1.0, "DIFFERENT": 0.0, "UNSURE": 0.5}[verdict.decision],
                  comment=f"{research.get('name')} vs {stored.get('name')}: {verdict.reason}")
     return verdict
+
+
+NAME_PROMPT = """You check whether an Indian company name from a CSR spending list refers to one of the funders \
+already in a catalog. Only the name is known about the listed company.
+
+Answer one of:
+- "same": the same legal entity: identical name up to punctuation, "Limited"/"Ltd"/"Pvt" or abbreviations.
+  Give its candidate_id.
+- "related": not provably the same entity, but plausibly tied to one candidate: a foundation, trust or society
+  bearing the company's or its promoters' name; a parent, subsidiary or sister company in the same group; a possible
+  rename, merger or acquisition. Give that candidate_id.
+- "different": no candidate is the same or related. Sharing a common word ("India", "Finance", "Steel", "Pharma")
+  is not a tie.
+- "unsure": you cannot tell.
+confidence is 0 to 1. Give one sentence of reason."""
+
+# Only a confident "different" rejects: at 0.9 the spike rejected no name already known to be linked.
+NAME_ONLY_REJECT = 0.9
+
+CANDIDATES = ("SELECT id, name, aliases, cin, website, funder_type AS type FROM funders "
+              "WHERE id = ANY(%s) ORDER BY id")
+
+
+class NameVerdict(BaseModel):
+    verdict: Literal["same", "related", "different", "unsure"]
+    candidate_id: int | None = None
+    confidence: float = 0.0
+    reason: str = ""
+
+
+def _line(candidate: dict[str, Any]) -> str:
+    return "- " + "; ".join(f"{k}={v}" for k, v in candidate.items() if v not in (None, "", [], {}))
+
+
+async def name_only(name: str, ids: list[int], pool: Any = None) -> NameVerdict | None:
+    """One call over every candidate, on names alone; None when off, failed or no candidate is left."""
+    spec = get_settings().identity_model
+    if not spec or not ids:
+        return None
+    async with (pool or get_pool()).connection() as conn:
+        held = [dict(r) for r in await (await conn.execute(CANDIDATES, (ids,))).fetchall()]
+    if not held:
+        return None
+    try:
+        model = resolve_model(spec).with_structured_output(NameVerdict, method="json_schema")
+        verdict = await model.ainvoke([
+            ("system", NAME_PROMPT),
+            ("user", f"Name from the list: {name}\n\nCandidates:\n"
+                     + "\n".join(_line(c) for c in held)),
+        ])
+    except Exception:  # an unanswered check leaves the name with a person
+        logger.exception("name-only identity check failed for %s", name)
+        return None
+    if not isinstance(verdict, NameVerdict):  # an unparsed answer comes back as None, not an exception
+        logger.warning("name-only identity check gave no answer for %s", name)
+        return None
+    score_answer("identity_verdict", {"same": 1.0, "related": 0.75, "unsure": 0.5, "different": 0.0}[verdict.verdict],
+                 comment=f"name only: {name}: {verdict.verdict} {verdict.candidate_id}: {verdict.reason}")
+    return verdict

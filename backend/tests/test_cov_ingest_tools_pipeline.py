@@ -237,13 +237,15 @@ class TestPendingResolutions:
     async def test_rows_name_their_candidates_and_the_limit_is_capped(self, pool):
         pool.conn.on("FROM resolution_queue", [
             {"id": 1, "raw_name": "Acme Fdn", "entity_kind": "funder", "source": "csr", "source_url": "https://a",
-             "candidates": [{"name": "Acme Foundation", "id": 4, "score": 0.81}]},
+             "candidates": [{"name": "Acme Foundation", "id": 4, "score": 0.81}],
+             "notes": "identity check: (name only) related funder 4"},
             {"id": 2, "raw_name": "Zed", "entity_kind": "funder", "source": "csr", "source_url": "https://z",
-             "candidates": None},
+             "candidates": None, "notes": None},
         ])
         out = await as_staff(pipeline_tools.pending_resolutions, {"limit": 500})
         assert "#1 'Acme Fdn' from csr → Acme Foundation [funder:4] (0.81)" in out
         assert "#2 'Zed' from csr → no candidate above the threshold" in out
+        assert "  identity check: (name only) related funder 4" in out and out.count("identity check") == 1
         assert pool.conn.calls[0][1] == (100,)
 
     async def test_a_failure_is_returned(self, monkeypatch):

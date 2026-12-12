@@ -319,7 +319,7 @@ async def pending_resolutions(limit: int = 20) -> str:
         async with pool.connection() as conn:
             rows = await (
                 await conn.execute(
-                    "SELECT id, raw_name, entity_kind, source, candidates, source_url "
+                    "SELECT id, raw_name, entity_kind, source, candidates, source_url, notes "
                     "FROM resolution_queue WHERE status = 'pending' ORDER BY created_at DESC LIMIT %s",
                     (min(limit, 100),),
                 )
@@ -331,7 +331,8 @@ async def pending_resolutions(limit: int = 20) -> str:
             cands = ", ".join(
                 f"{c['name']} [funder:{c['id']}] ({c['score']})" for c in (r["candidates"] or [])
             ) or "no candidate above the threshold"
-            out.append(f"#{r['id']} {r['raw_name']!r} from {r['source']} → {cands}\n  {r['source_url']}")
+            out.append(f"#{r['id']} {r['raw_name']!r} from {r['source']} → {cands}\n  {r['source_url']}"
+                       + (f"\n  {r['notes']}" if r["notes"] else ""))
         return "\n".join(out)
     except Exception as exc:  # noqa: BLE001
         return f"pending_resolutions failed: {exc}"
