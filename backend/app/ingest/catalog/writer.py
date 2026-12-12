@@ -42,8 +42,10 @@ class Owner(NamedTuple):
 # Recorded on any tag we attach, because a Schedule VII clause chosen from a
 # funder's own wording is an inference and the row should say so.
 EXTRACTOR_TAGGER = "sangam-import"
-# funder_data/sectors.py's tags: research naming the same tag takes the row over.
+# funder_data/sectors.py's placeholder clauses: research naming the same tag takes the row over.
 FILED_SECTOR_TAGGER = "mca-filed-sector"
+# funder_data/themes.py's tags from filed lines: spend decides them, so research never takes one over.
+ACTIVITY_TAGGER = "activity-classifier"
 
 
 def slugify(name: str) -> str:

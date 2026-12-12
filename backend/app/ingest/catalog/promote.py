@@ -233,7 +233,7 @@ def _answered(asking: Gate | None, table: str, name: str, match: Match, report: 
 
 
 async def link_partner_lines(conn: Any, org_id: int) -> int:
-    """Funder partner lines that name this NGO but were written before Sangam held it, linked now. No model:
+    """Funder partner and spend lines that name this NGO but were written before Sangam held it, linked now. No model:
     the line's CSR-1 is the NGO's, or, unless both carry differing CSR-1s, its name or a variant is the NGO's."""
     org = await (await conn.execute("SELECT name, aliases FROM orgs WHERE id = %s", (org_id,))).fetchone()
     if org is None:
@@ -245,7 +245,7 @@ async def link_partner_lines(conn: Any, org_id: int) -> int:
     )).fetchall()}
     rows = await (await conn.execute(
         f"SELECT id, partner_name, partner_canonical, {csr1_key_sql('partner_csr1')} AS csr1 FROM funder_activity "
-        "WHERE kind = 'partner' AND partner_org_id IS NULL AND (recipient_country IS NULL OR recipient_country = 'IN')"
+        "WHERE kind IN ('partner', 'spend') AND partner_org_id IS NULL AND (recipient_country IS NULL OR recipient_country = 'IN')"
     )).fetchall()
     # A line whose CSR-1 differs from the NGO's is another organisation of that name.
     ids = [r["id"] for r in rows

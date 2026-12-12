@@ -135,6 +135,21 @@ async def test_link_partner_lines_matches_a_variant_and_ignores_a_missing_org(db
     assert await link_partner_lines(db, -1) == 0
 
 
+async def test_link_partner_lines_also_links_a_named_spend_line(db):
+    name = f"Zz Spend Trust {tag()}"
+    oid = await org(db, name)
+    fid = await funder(db, f"Zz Spend Giver {tag()}")
+    state = (await one(db, "SELECT id FROM locations WHERE kind = 'state' LIMIT 1"))["id"]
+    insert = ("INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name, state_location_id) "
+              "VALUES (%s, %s, 'FY2022-23', %s, %s) RETURNING id")
+    spend = await one(db, insert, fid, "spend", name, None)
+    footprint = await one(db, insert, fid, "footprint", name, state)
+    assert await link_partner_lines(db, oid) == 1
+    linked = {r["id"]: r["partner_org_id"] for r in await rows(
+        db, "SELECT id, partner_org_id FROM funder_activity WHERE id = ANY(%s)", [spend["id"], footprint["id"]])}
+    assert linked == {spend["id"]: oid, footprint["id"]: None}
+
+
 async def csr1_org(db, name: str, csr1: str) -> int:
     oid = await org(db, name)
     await db.execute("INSERT INTO org_identifiers (org_id, id_type, id_value, status) VALUES (%s, 'csr1', %s, "

@@ -77,6 +77,13 @@ def lines(*ids):
 
 
 @pytest.fixture(autouse=True)
+def no_taxonomy(monkeypatch):
+    async def taxonomy(_pool):
+        return themes.matching.Taxonomy([], [])
+    monkeypatch.setattr(themes.matching, "taxonomy", taxonomy)
+
+
+@pytest.fixture(autouse=True)
 def promotions(monkeypatch):
     """Each applied write opens a promotion so staff can undo it; recorded here, since the fake pool has no table."""
     opened = []
@@ -104,10 +111,12 @@ def model(monkeypatch):
 async def test_themes_saves_a_fit_notes_a_misfit_and_leaves_an_unanswered_line(model):
     # Once saved, the funder's one themed line carries eye care, so its tags are the theme and the line's population.
     pool = Pool({themes.TAXONOMY: TAXONOMY, themes.LINES: lines(10, 11, 12),
-                 themes.LINE_THEMES: [{"funder_id": 7, "tag": 2, "n": 1}]})
+                 themes.LINE_THEMES: [{"funder_id": 7, "tag": 2, "via": "theme", "filed": False, "complete": False,
+                                       "lines": 1, "amount": None, "unpriced": 1}]})
     model([themes.Line(id=10, code="eye-care", populations=["elderly", "nobody"]), themes.Line(id=11, code="unclear")])
     stats = await themes.run(pool, funder=None, apply=True, today="2026-12-02")
-    assert stats == {"lines": 3, "themed": 1, "no fit": 1, "not answered": 1, "tags held": 2, "tags dropped": 0}
+    assert stats == {"lines": 3, "themed": 1, "no fit": 1, "not answered": 1, "tags held": 2, "tags dropped": 0,
+                     "made stated": 0, "restored": 0}
     assert pool.sent(themes.SET_THEME) == [{"id": 10, "theme": 2, "domain": 1, "note": "activity classifier 2026-12-02"}]
     assert pool.sent(themes.SET_NO_FIT) == [{"id": 11, "note": themes.NO_FIT}]
     assert [p[:2] for p in pool.sent(themes.TAG)] == [(7, 2), (7, 4)]
@@ -135,7 +144,8 @@ async def test_a_theme_from_another_domain_stays_open_and_each_save_is_a_promoti
     ], themes.LINES: lines(10, 11)})
     model([themes.Line(id=10, code="school"), themes.Line(id=11, code="eye-care")])
     stats = await themes.run(pool, funder=None, apply=True, today="2026-12-02")
-    assert stats == {"lines": 2, "themed": 1, "domain mismatch": 1, "tags held": 0, "tags dropped": 0}
+    assert stats == {"lines": 2, "themed": 1, "domain mismatch": 1, "tags held": 0, "tags dropped": 0,
+                     "made stated": 0, "restored": 0}
     assert [p["id"] for p in pool.sent(themes.SET_NO_FIT)] == []
     assert promotions == ["csr-funder-data themes"] * 2  # the lines' save, then the funder's tags
 
@@ -292,6 +302,12 @@ def steps(monkeypatch):
     monkeypatch.setattr(csr.mca, "run", mca_run)
     monkeypatch.setattr(csr.mca_load, "load", load)
     monkeypatch.setattr(csr.themes, "run", themes_run)
+
+    async def retag_all(pool, *, funder, apply):
+        calls.append(("retag", funder, apply))
+        return {"funders": 1}
+
+    monkeypatch.setattr(csr.themes, "retag_all", retag_all)
     monkeypatch.setattr(csr.sectors, "run", sectors_run)
     monkeypatch.setattr(csr.match, "main", match_main)
     return calls
@@ -299,7 +315,7 @@ def steps(monkeypatch):
 
 async def test_a_dry_run_skips_match_and_writes_held_figures_for_a_person(steps, tmp_path, capsys):
     await csr.main(list(csr.STEPS), funder=7, org=None, apply=False, out=str(tmp_path))
-    assert steps == [("load", False), ("mca", False), ("themes", 7), ("sectors", False), "closed"]
+    assert steps == [("load", False), ("mca", False), ("themes", 7), ("retag", 7, False), ("sectors", False), "closed"]
     assert "Dry run" in capsys.readouterr().out
     assert "differs more than 2x" in (tmp_path / "mca_held.csv").read_text()
     assert "several funders" in (tmp_path / "mca_skipped.csv").read_text()

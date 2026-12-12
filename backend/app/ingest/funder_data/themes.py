@@ -8,6 +8,8 @@ import asyncio
 import collections
 import json
 import logging
+import re
+from collections.abc import Collection
 from typing import Any
 
 from pydantic import BaseModel
@@ -15,10 +17,19 @@ from pydantic import BaseModel
 from app.agentkit.models import resolve_model
 from app.core.config import get_settings
 from app.ingest.catalog import undo
+from app.ingest.catalog.writer import ACTIVITY_TAGGER, EXTRACTOR_TAGGER, FILED_SECTOR_TAGGER
+from app.repositories import matching
+from app.repositories.matching import COMPLETE_SOURCES, FILED_SOURCES, INDIA_GRANTS, counted_line
 
 log = logging.getLogger(__name__)
 
-TAGGER = "activity-classifier"
+TAGGER = ACTIVITY_TAGGER
+
+
+def _sql_list(values: tuple[str, ...]) -> str:
+    return ", ".join(f"'{v}'" for v in values)
+
+
 # Written on a line the model could not place, so the next run does not pay to ask again.
 NO_FIT = "activity classifier: no fit"
 CHUNK = 50
@@ -47,16 +58,30 @@ UPDATE funder_activity SET theme_tag_id = %(theme)s, domain_tag_id = coalesce(do
  WHERE id = %(id)s AND theme_tag_id IS NULL
 """
 SET_NO_FIT = "UPDATE funder_activity SET classification_note = concat_ws('; ', classification_note, %(note)s::text) WHERE id = %(id)s"
-# A funder carries an inferred tag only when this share of its themed lines carries it: one grant in a thousand on
-# primary care is not a focus, and Funder Match reads these tags.
+# A funder carries an inferred tag only when this share of its themed India spend carries it, by amount when every
+# themed line has one and by line count otherwise: Funder Match reads these tags. A research line in a year the funder
+# filed MCA is left out (counted_line). An unthemed line to a partner Sangam holds takes the partner's themes, split.
 MIN_SHARE = 0.05
-LINE_THEMES = """
-SELECT a.funder_id, a.theme_tag_id AS tag, count(*) AS n
-  FROM funder_activity a
- WHERE a.funder_id = ANY(%(funders)s) AND a.theme_tag_id IS NOT NULL
-   AND (a.recipient_country IS NULL OR a.recipient_country = 'IN') AND a.duplicate_of IS NULL
-   AND (a.flow_type IS NULL OR a.flow_type = 'grant')
- GROUP BY 1, 2
+LINE_THEMES = f"""
+WITH a AS MATERIALIZED (
+  SELECT id, funder_id, theme_tag_id, csr_sector_id, partner_org_id, source_key, amount FROM funder_activity
+   WHERE funder_id = ANY(%(funders)s) AND {INDIA_GRANTS} AND {counted_line('funder_activity')}
+), lined AS (
+  SELECT a.funder_id, a.source_key, a.amount, x.tag, x.via, coalesce(x.w, 1) AS w
+    FROM a LEFT JOIN LATERAL (
+      SELECT t.id AS tag, CASE WHEN t.id = a.theme_tag_id THEN 'theme' ELSE 'clause' END AS via, 1.0 AS w
+        FROM tags t WHERE t.id = coalesce(a.theme_tag_id, a.csr_sector_id) AND t.status <> 'deprecated'
+      UNION ALL
+      SELECT o.tag_id, 'partner', 1.0 / count(*) OVER ()
+        FROM org_tags o JOIN tags t ON t.id = o.tag_id AND t.kind IN ('theme', 'sub_theme') AND t.status <> 'deprecated'
+       WHERE a.theme_tag_id IS NULL AND a.csr_sector_id IS NULL AND o.org_id = a.partner_org_id
+    ) x ON true
+)
+SELECT funder_id, tag, via, coalesce(source_key IN ({_sql_list(FILED_SOURCES)}), false) AS filed,
+       coalesce(source_key IN ({_sql_list(COMPLETE_SOURCES)}), false) AS complete, sum(w)::float AS lines,
+       sum(CASE WHEN amount > 0 THEN amount * w END)::float AS amount,
+       sum(CASE WHEN amount > 0 THEN 0 ELSE w END)::float AS unpriced
+  FROM lined GROUP BY 1, 2, 3, 4, 5
 """
 # Populations are not kept on a line, so an earlier run's count lives only in its tag's note.
 TAGGED = f"""
@@ -64,11 +89,28 @@ SELECT ft.funder_id, ft.tag_id AS tag, t.kind, substring(ft.note from '^from ([0
   FROM funder_tags ft JOIN tags t ON t.id = ft.tag_id
  WHERE ft.tagged_by = '{TAGGER}' AND ft.funder_id = ANY(%(funders)s)
 """
+# Another tagger's row (a person's, a save's) is left as it is; it is counted apart in a dry run.
+HELD_ELSEWHERE = f"""
+SELECT funder_id, tag_id FROM funder_tags
+ WHERE funder_id = ANY(%(funders)s) AND coalesce(tagged_by, '') NOT IN ('{TAGGER}', '{FILED_SECTOR_TAGGER}')
+"""
+# A research tag the filings contradict turns 'stated', its earlier role kept in the note; staff tags are never judged.
+RESEARCH_TAGGERS = (EXTRACTOR_TAGGER, "sonnet-backfill", "activity-backfill")
+RESEARCH_TAGS = f"""
+SELECT funder_id, tag_id AS tag, role, note FROM funder_tags
+ WHERE funder_id = ANY(%(funders)s) AND tagged_by IN ({_sql_list(RESEARCH_TAGGERS)}) ORDER BY funder_id, tag_id
+"""
+SET_ROLE = f"""
+UPDATE funder_tags SET role = %s, note = %s
+ WHERE funder_id = %s AND tag_id = %s AND tagged_by IN ({_sql_list(RESEARCH_TAGGERS)})
+"""
+STATED = re.compile(r"^stated \(was (\w+)\)(?:; (.*))?$", re.DOTALL)
 UNTAG = f"DELETE FROM funder_tags WHERE funder_id = %s AND tag_id = %s AND tagged_by = '{TAGGER}'"
 TAG = f"""
 INSERT INTO funder_tags (funder_id, tag_id, role, is_inferred, tagged_by, note)
 VALUES (%s, %s, 'secondary', true, '{TAGGER}', %s)
-ON CONFLICT (funder_id, tag_id) DO UPDATE SET note = excluded.note WHERE funder_tags.tagged_by = '{TAGGER}'
+ON CONFLICT (funder_id, tag_id) DO UPDATE SET note = excluded.note, tagged_by = excluded.tagged_by
+ WHERE funder_tags.tagged_by IN ('{TAGGER}', '{FILED_SECTOR_TAGGER}')
 """
 
 
@@ -176,21 +218,123 @@ async def _save(pool: Any, tax: Taxonomy, chunk: list[dict[str, Any]], answers: 
     pops.update(found)  # counted once its lines are saved
 
 
-def tag_plan(lines: list[dict[str, Any]], tagged: list[dict[str, Any]], pops: collections.Counter,
-             ) -> tuple[dict[tuple[int, int], int], list[tuple[int, int]], collections.Counter]:
-    """(tags to hold with their line counts, tags to drop, themed lines per funder). A theme counts the funder's themed
-    lines, a population this run's lines plus the count its tag already notes; either is kept at MIN_SHARE of them."""
-    support = collections.Counter({(r["funder_id"], r["tag"]): r["n"] for r in lines})
-    themed = collections.Counter()
+Key = tuple[int, int]
+
+
+def _measure(rows: list[dict[str, Any]]) -> str:
+    """'amount' when every row is priced and some money is there, else 'lines', so rupees and counts never mix."""
+    priced = rows and all(not r["unpriced"] for r in rows) and sum(r["amount"] or 0 for r in rows) > 0
+    return "amount" if priced else "lines"
+
+
+def _by_funder(lines: list[dict[str, Any]]) -> dict[int, list[dict[str, Any]]]:
+    out: dict[int, list[dict[str, Any]]] = collections.defaultdict(list)
     for r in lines:
-        themed[r["funder_id"]] += r["n"]
+        out[r["funder_id"]].append(r)
+    return out
+
+
+def _note(n: float, base: float, m: str) -> str:
+    return f"{n / base:.0%} of themed India spend" if m == "amount" else f"from {n:g} of {base:g} themed activity lines"
+
+
+def tag_plan(lines: list[dict[str, Any]], tagged: list[dict[str, Any]], pops: collections.Counter,
+             ) -> tuple[dict[Key, str], list[Key]]:
+    """(tags to hold with their notes, tags to drop). A theme is a share of the funder's themed lines, a filed clause
+    of those and its clause-only lines, so many filings never crowd out a theme; a population is a share of lines."""
+    by_funder = _by_funder(lines)
+    pop = collections.Counter(pops)
     for r in tagged:
         if r["kind"] == "population":
-            support[(r["funder_id"], r["tag"])] += r["n"] or 0
-    support.update(pops)
-    keep = {k: n for k, n in support.items() if themed[k[0]] and n >= max(1, MIN_SHARE * themed[k[0]])}
+            pop[(r["funder_id"], r["tag"])] += r["n"] or 0
+    keep: dict[Key, str] = {}
+    for fid, rows in by_funder.items():
+        tagged_rows = [r for r in rows if r["tag"] is not None]
+        m = _measure(tagged_rows)
+        theme_base = sum(r[m] or 0 for r in tagged_rows if r["via"] != "clause")
+        clause_base = theme_base + sum(r[m] or 0 for r in tagged_rows if r["via"] == "clause")
+        support: collections.Counter = collections.Counter()
+        for r in tagged_rows:
+            support[(r["tag"], r["via"] == "clause")] += r[m] or 0
+        for (tag, clause), n in support.items():
+            base = clause_base if clause else theme_base
+            if base and n >= MIN_SHARE * base and (m == "amount" or n >= 1):
+                keep[(fid, tag)] = _note(n, base, m)
+    for (fid, tag), n in pop.items():
+        base = sum(r["lines"] for r in by_funder.get(fid, []) if r["tag"] is not None and r["via"] != "clause")
+        if base and n >= max(1, MIN_SHARE * base):
+            keep[(fid, tag)] = _note(n, base, "lines")
     drop = [(r["funder_id"], r["tag"]) for r in tagged if (r["funder_id"], r["tag"]) not in keep]
-    return keep, drop, themed
+    return keep, drop
+
+
+def _clauses(tax: matching.Taxonomy, tag: int) -> set[str]:
+    t = tax.by_id.get(tag)
+    if t is None:
+        return set()
+    return {t["slug"]} if t["kind"] == "csr_sector" else tax.clauses.get(tag, set())
+
+
+def _lineage(tax: matching.Taxonomy, tag: int) -> set[int]:
+    seen: set[int] = set()
+    while tag is not None and tag not in seen:
+        seen.add(tag)
+        tag = (tax.by_id.get(tag) or {}).get("parent_id")
+    return seen
+
+
+def _backs(tax: matching.Taxonomy, line_tag: int, tag: int) -> bool:
+    """A filed line backs a tag through a shared Schedule VII clause, or when one is the other's ancestor."""
+    return bool(_clauses(tax, line_tag) & _clauses(tax, tag)) or tag in _lineage(tax, line_tag) \
+        or line_tag in _lineage(tax, tag)
+
+
+def _pool(rows: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]], float] | None:
+    """The lines that judge a funder's research tags: a complete filing alone, a partial one with research lines.
+    None when there is no filing or it is thin: under 3 themed lines, or under half its weight themed."""
+    pool = [r for r in rows if r["complete"]] or (rows if any(r["filed"] for r in rows) else [])
+    m = _measure(pool)
+    themed = [r for r in pool if r["tag"] is not None]
+    base = sum(r[m] or 0 for r in themed)
+    if sum(r["lines"] for r in themed) < 3 or not base or base < sum(r[m] or 0 for r in pool) / 2:
+        return None
+    return m, themed, base
+
+
+def stated_plan(lines: list[dict[str, Any]], research: list[dict[str, Any]], tax: matching.Taxonomy,
+                keep: Collection[Key] = ()) -> list[tuple[int, int, str, str | None]]:
+    """(funder, tag, role, note) for each research tag whose role changes: 'stated' under 5% of the filed spend that
+    can judge it, its earlier role back once backed, kept by the retag, or no longer judged."""
+    by_funder = _by_funder(lines)
+    pools = {fid: _pool(rows) for fid, rows in by_funder.items()}
+    out = []
+    for r in research:
+        fid, tag, role, note = r["funder_id"], r["tag"], r["role"], r["note"]
+        pool, t = pools.get(fid), tax.by_id.get(tag)
+        judged = pool is not None and t is not None and t["kind"] != "domain" and bool(_clauses(tax, tag))
+        backed = not judged or (fid, tag) in keep
+        if judged and not backed:
+            m, themed, base = pool
+            backed = sum(x[m] or 0 for x in themed if _backs(tax, x["tag"], tag)) / base >= MIN_SHARE
+        if not backed and role != "stated":
+            out.append((fid, tag, "stated", f"stated (was {role})" + (f"; {note}" if note else "")))
+        elif backed and role == "stated" and (was := STATED.match(note or "")):
+            out.append((fid, tag, was[1], was[2]))
+    return out
+
+
+def plan_counts(keep: dict[Key, str], drop: list[Key], tagged: list[dict[str, Any]], elsewhere: set[Key],
+                stated: list[tuple[int, int, str, str | None]]) -> dict[str, int]:
+    """What a retag would change, for a dry run: tags it would write anew, the dropped ones by kind, roles it moves."""
+    held = {(r["funder_id"], r["tag"]): r["kind"] for r in tagged}
+    new = [k for k in keep if k not in held]
+    funders = {f for f, _ in keep} | {f for f, _ in drop} | {f for f, *_ in stated}
+    out = collections.Counter({"funders": len(funders), "tags held": len(keep),
+                               "tags added": sum(k not in elsewhere for k in new),
+                               "held by another tagger": sum(k in elsewhere for k in new)})
+    out.update(f"dropped {held[k]}" for k in drop)
+    out.update("made stated" if role == "stated" else "restored" for *_, role, _ in stated)
+    return dict(out)
 
 
 async def _promotion(conn: Any, join: int | None) -> int | None:
@@ -200,20 +344,48 @@ async def _promotion(conn: Any, join: int | None) -> int | None:
     return await undo.start(conn, None, "csr-funder-data themes", None)
 
 
-async def retag(pool: Any, funders: list[int], pops: collections.Counter, join: int | None = None) -> dict[str, int]:
-    """Rewrite the funders' inferred tags from all their themed lines, so a theme a few lines carry is not one."""
+async def retag(pool: Any, funders: list[int], pops: collections.Counter, join: int | None = None,
+                apply: bool = True) -> dict[str, int]:
+    """Rewrite the funders' inferred tags from all their themed lines, and mark research tags their filings contradict."""
+    tax = await matching.taxonomy(pool)
     async with pool.connection() as conn, conn.transaction():
         lines = await (await conn.execute(LINE_THEMES, {"funders": funders})).fetchall()
         tagged = await (await conn.execute(TAGGED, {"funders": funders})).fetchall()
-        keep, drop, themed = tag_plan(lines, tagged, pops)
+        research = await (await conn.execute(RESEARCH_TAGS, {"funders": funders})).fetchall()
+        keep, drop = tag_plan(lines, tagged, pops)
+        stated = stated_plan(lines, research, tax, keep)
+        if not apply:
+            elsewhere = await (await conn.execute(HELD_ELSEWHERE, {"funders": funders})).fetchall()
+            return plan_counts(keep, drop, tagged, {(r["funder_id"], r["tag_id"]) for r in elsewhere}, stated)
         promotion = await _promotion(conn, join)
         for funder, tag in drop:  # a delete is not logged: the next run writes the tag back if it earns it
             await conn.execute(UNTAG, (funder, tag))
-        for (funder, tag), n in sorted(keep.items()):
-            await conn.execute(TAG, (funder, tag, f"from {n} of {themed[funder]} themed activity lines"))
+        for (funder, tag), note in sorted(keep.items()):
+            await conn.execute(TAG, (funder, tag, note))
+        for funder, tag, role, note in stated:  # not logged either: the next run sets it again from the same lines
+            await conn.execute(SET_ROLE, (role, note, funder, tag))
         if promotion:
             await undo.finish(conn, promotion)
-    return {"tags held": len(keep), "tags dropped": len(drop)}
+    return {"tags held": len(keep), "tags dropped": len(drop), "made stated": sum(s[2] == "stated" for s in stated),
+            "restored": sum(s[2] != "stated" for s in stated)}
+
+
+RETAG_BATCH = 500
+# Every funder a retag would touch: one with a themed or clause line, or a tag this tagger wrote.
+RETAGGABLE = f"""
+SELECT funder_id FROM funder_activity WHERE coalesce(theme_tag_id, csr_sector_id) IS NOT NULL
+UNION SELECT funder_id FROM funder_tags WHERE tagged_by = '{TAGGER}'
+"""
+
+
+async def retag_all(pool: Any, *, funder: int | None, apply: bool) -> dict[str, int]:
+    """Rewrite every funder's inferred tags from its lines as they stand, with no model; the backfill's step."""
+    async with pool.connection() as conn:
+        funders = [funder] if funder else [r["funder_id"] for r in await (await conn.execute(RETAGGABLE)).fetchall()]
+    stats = collections.Counter({"funders": 0})
+    for i in range(0, len(funders), RETAG_BATCH):  # a transaction a batch, so a dropped connection loses one batch
+        stats.update(await retag(pool, funders[i:i + RETAG_BATCH], collections.Counter(), apply=apply))
+    return dict(stats)
 
 
 async def run(pool: Any, *, funder: int | None, apply: bool, today: str, join: int | None = None) -> dict[str, Any]:
@@ -222,6 +394,10 @@ async def run(pool: Any, *, funder: int | None, apply: bool, today: str, join: i
         lines = await (await conn.execute(LINES, {"funder": funder, "no_fit": f"%{NO_FIT}%"})).fetchall()
     if not apply and funder is None:  # a whole-catalog dry run would pay for answers it throws away
         return {"lines": len(lines), "model": "not asked; a dry run asks only with --funder"}
+    # One funder's tags are rewritten even with no line to ask about: its filed clauses alone may tag it.
+    funders = sorted({line["funder_id"] for line in lines} | ({funder} if funder else set()))
+    if not lines:
+        return {"lines": 0, **(await retag(pool, funders, collections.Counter(), join, apply=apply) if funders else {})}
     model = resolve_model(get_settings().research_model).with_structured_output(Lines, method="json_schema")
     gate, stats = asyncio.Semaphore(PARALLEL), collections.Counter({"lines": len(lines)})
     pops: collections.Counter = collections.Counter()
@@ -238,7 +414,6 @@ async def run(pool: Any, *, funder: int | None, apply: bool, today: str, join: i
         log.info("%d of %d lines done", min(i + CHUNK, len(lines)), len(lines))
 
     await asyncio.gather(*(one(i) for i in range(0, len(lines), CHUNK)))
-    funders = sorted({line["funder_id"] for line in lines})
     if apply and funders:
         stats.update(await retag(pool, funders, pops, join))
     return dict(stats)

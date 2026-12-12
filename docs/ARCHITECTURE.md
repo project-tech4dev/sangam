@@ -292,6 +292,13 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 - **Themes come from the database's own tree**, so a code the model invents never resolves; a theme outside the line's
   domain is left open, not refused for good. A line it cannot place is noted and not asked again. Confirmed lines are never touched, and
   funder tags it adds are `secondary`, inferred, `tagged_by = 'activity-classifier'`.
+- **Filed spend decides a funder's themes; research fills the gaps** (`funder_data/themes.py`, #590). The retag keeps a
+  theme or clause at 5% of the funder's themed India spend (by amount when every line is priced, else by line count),
+  counting a research line only in a year with no MCA filing; opaque lines are outside the base. A research tag the
+  filings contradict becomes `role = 'stated'` (its earlier role kept in `note`, restored when spend backs it): shown on
+  profiles, never read by Match or the focus list. MCA judges alone; IATI and 990-PF judge from a pool with research
+  grant lines and partner themes; under 3 themed lines or half the spend themed, nothing is judged. Staff tags, the
+  retag's own and tags with no clause path are never touched.
 - **A dry run never pays the model for the whole catalog**: it counts the lines, and asks only with `FUNDER=`.
 - **Filed sectors stand in only while a funder has no theme of its own** (`funder_data/sectors.py`): the MCA sectors on
   its pool rows become clause tags (`tagged_by = 'mca-filed-sector'`), never a sub-theme, and are deleted once research
