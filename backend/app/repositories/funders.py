@@ -30,7 +30,7 @@ SELECT f.id, f.slug, f.name, f.funder_type, f.website, f.profile,
 FROM funders f
 LEFT JOIN LATERAL (
   SELECT array_agg(tg.label ORDER BY ft.role, tg.label) AS focus_sectors
-  FROM funder_tags ft JOIN tags tg ON tg.id = ft.tag_id WHERE ft.funder_id = f.id
+  FROM funder_tags ft JOIN tags tg ON tg.id = ft.tag_id WHERE ft.funder_id = f.id AND ft.role <> 'stated'
 ) t ON true
 LEFT JOIN LATERAL (
   SELECT array_agg(lo.name ORDER BY lo.kind, lo.name) AS geographies
@@ -64,7 +64,7 @@ async def get_funder(pool: AsyncConnectionPool, slug_or_id: str) -> dict | None:
                 FROM funders f
                 LEFT JOIN LATERAL (
                   SELECT array_agg(tg.label ORDER BY ft.role, tg.label) AS focus_sectors
-                  FROM funder_tags ft JOIN tags tg ON tg.id = ft.tag_id WHERE ft.funder_id = f.id
+                  FROM funder_tags ft JOIN tags tg ON tg.id = ft.tag_id WHERE ft.funder_id = f.id AND ft.role <> 'stated'
                 ) t ON true
                 LEFT JOIN LATERAL (
                   SELECT array_agg(lo.name ORDER BY lo.kind, lo.name) AS geographies

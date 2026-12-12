@@ -29,6 +29,10 @@ def test_theme_updates_bind(conn):
     conn.execute(themes.SET_THEME, {"id": -1, "theme": 1, "domain": 1, "note": "x"})
     conn.execute(themes.SET_NO_FIT, {"id": -1, "note": "x"})
     conn.execute(themes.LINES, {"funder": None, "no_fit": f"%{themes.NO_FIT}%"})
+    conn.execute(themes.RETAGGABLE)
+    conn.execute(themes.HELD_ELSEWHERE, {"funders": [-1]})
+    conn.execute(themes.RESEARCH_TAGS, {"funders": [-1]})
+    conn.execute(themes.SET_ROLE, ("stated", "stated (was primary)", -1, -1))
 
 
 def test_mca_reads_bind(conn):
@@ -76,3 +80,28 @@ def test_near_finds_a_company_by_its_name_core_and_a_short_core_only_as_a_whole_
     assert near("ACME") == set()
     assert near("M R F") == {"m r f limited"}
     assert near("D B") == {"d.b. corp limited"}
+
+
+def test_a_line_themed_only_by_its_filed_clause_counts_toward_the_funders_tags(conn):
+    fid = conn.execute("INSERT INTO funders (slug, name) VALUES ('northwind-clause', 'Northwind') RETURNING id").fetchone()[0]
+    clause = conn.execute("SELECT id FROM tags WHERE kind = 'csr_sector' AND status <> 'deprecated' LIMIT 1").fetchone()
+    if clause is None:
+        pytest.skip("no csr_sector tags seeded")
+    conn.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, project_name, source_key, csr_sector_id) "
+                 "VALUES (%s, 'spend', 'FY2023-24', 'x', 'mca_csr', %s)", (fid, clause[0]))
+    rows = conn.execute(themes.LINE_THEMES, {"funders": [fid]}).fetchall()
+    assert rows == [(fid, clause[0], "clause", True, True, 1.0, None, 1.0)]
+
+
+def test_a_research_line_counts_only_in_a_year_with_no_mca_filing(conn):
+    fid = conn.execute("INSERT INTO funders (slug, name) VALUES ('northwind-years', 'Northwind') RETURNING id").fetchone()[0]
+    clause = conn.execute("SELECT id FROM tags WHERE kind = 'csr_sector' AND status <> 'deprecated' LIMIT 1").fetchone()
+    if clause is None:
+        pytest.skip("no csr_sector tags seeded")
+    line = ("INSERT INTO funder_activity (funder_id, kind, fiscal_year, project_name, source_key, csr_sector_id) "
+            "VALUES (%s, 'spend', %s, %s, %s, %s)")
+    conn.execute(line, (fid, "FY2023-24", "filed", "mca_csr", clause[0]))
+    conn.execute(line, (fid, "FY2023-24", "research, filed year", "sangam-import", clause[0]))
+    conn.execute(line, (fid, "FY2022-23", "research, open year", "sangam-import", clause[0]))
+    rows = conn.execute(themes.LINE_THEMES, {"funders": [fid]}).fetchall()
+    assert sorted((r[3], r[5]) for r in rows) == [(False, 1.0), (True, 1.0)]

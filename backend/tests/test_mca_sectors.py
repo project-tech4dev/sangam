@@ -197,3 +197,17 @@ async def test_the_catch_all_domain_is_not_a_theme():
         assert await _ours(conn, fid) == {"csr-education-and-livelihoods"}
 
     await _run(check, [{"themes": ["education"]}])
+
+
+@pytest.mark.integration
+async def test_research_naming_a_clause_the_filed_lines_hold_leaves_it_to_spend():
+    async def check(conn, fid):
+        sports = (await (await conn.execute("SELECT id FROM tags WHERE slug = 'csr-sports'")).fetchone())["id"]
+        await conn.execute("INSERT INTO funder_tags (funder_id, tag_id, role, is_inferred, tagged_by) "
+                           "VALUES (%s, %s, 'secondary', true, 'activity-classifier')", (fid, sports))
+        await write_funder_tag(conn, fid, sports, note="research")
+        held = await (await conn.execute(
+            "SELECT tagged_by, role FROM funder_tags WHERE funder_id = %s AND tag_id = %s", (fid, sports))).fetchone()
+        assert (held["tagged_by"], held["role"]) == ("activity-classifier", "secondary")
+
+    await _run(check, [])

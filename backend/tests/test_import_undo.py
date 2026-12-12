@@ -203,3 +203,22 @@ async def test_a_line_a_save_replaced_comes_back_with_its_id_and_a_later_theme_i
         "SELECT id, source_key FROM funder_activity WHERE funder_id = %s", (funder_id,))).fetchall()
     assert rows == [{"id": old["id"], "source_key": "research"}]
     assert not await undo.resume(db, promotion)  # an undone save takes no more writes
+
+
+async def test_a_research_tag_the_retag_marked_stated_still_undoes(db):
+    staff = await _staff(db)
+    funder = await (await db.execute("SELECT id FROM funders ORDER BY id LIMIT 1")).fetchone()
+    tag_id = await (await db.execute("SELECT id FROM tags WHERE kind = 'theme' ORDER BY id LIMIT 1")).fetchone()
+    if funder is None or tag_id is None:
+        pytest.skip("no funder or tag seeded")
+    await db.execute("DELETE FROM funder_tags WHERE funder_id = %s AND tag_id = %s", (funder["id"], tag_id["id"]))
+    promotion = await undo.start(db, None, "zz-stated", staff.user_id)
+    await db.execute("INSERT INTO funder_tags (funder_id, tag_id, role, tagged_by) VALUES (%s, %s, 'primary', "
+                     "'sangam-import')", (funder["id"], tag_id["id"]))
+    assert await undo.finish(db, promotion)
+    await db.execute("UPDATE funder_tags SET role = 'stated', note = 'stated (was primary)' "
+                     "WHERE funder_id = %s AND tag_id = %s", (funder["id"], tag_id["id"]))
+    done = await undo.undo(db, promotion, staff.user_id)
+    left = await (await db.execute("SELECT 1 FROM funder_tags WHERE funder_id = %s AND tag_id = %s",
+                                   (funder["id"], tag_id["id"]))).fetchone()
+    assert done["removed"] == 1 and left is None

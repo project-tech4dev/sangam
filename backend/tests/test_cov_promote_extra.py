@@ -135,6 +135,37 @@ async def test_link_partner_lines_matches_a_variant_and_ignores_a_missing_org(db
     assert await link_partner_lines(db, -1) == 0
 
 
+async def test_link_partner_lines_also_links_a_named_spend_line(db):
+    name = f"Zz Spend Trust {tag()}"
+    oid = await org(db, name)
+    fid = await funder(db, f"Zz Spend Giver {tag()}")
+    state = (await one(db, "SELECT id FROM locations WHERE kind = 'state' LIMIT 1"))["id"]
+    insert = ("INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name, state_location_id) "
+              "VALUES (%s, %s, 'FY2022-23', %s, %s) RETURNING id")
+    spend = await one(db, insert, fid, "spend", name, None)
+    footprint = await one(db, insert, fid, "footprint", name, state)
+    assert await link_partner_lines(db, oid) == 1
+    linked = {r["id"]: r["partner_org_id"] for r in await rows(
+        db, "SELECT id, partner_org_id FROM funder_activity WHERE id = ANY(%s)", [spend["id"], footprint["id"]])}
+    assert linked == {spend["id"]: oid, footprint["id"]: None}
+
+
+async def test_link_partner_lines_leaves_a_loan_and_an_unnamed_spend_line(db):
+    name = f"Zz Loan Trust {tag()}"
+    oid = await org(db, name)
+    fid = await funder(db, f"Zz Loan Giver {tag()}")
+    insert = ("INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name, flow_type) "
+              "VALUES (%s, 'spend', %s, %s, %s) RETURNING id")
+    grant = await one(db, insert, fid, "FY2021-22", name, "grant")
+    loan = await one(db, insert, fid, "FY2022-23", name, "loan")
+    unnamed = await one(db, insert, fid, "FY2023-24", None, None)
+    assert await link_partner_lines(db, oid) == 1
+    linked = {r["id"]: r["partner_org_id"] for r in await rows(
+        db, "SELECT id, partner_org_id FROM funder_activity WHERE id = ANY(%s)",
+        [grant["id"], loan["id"], unnamed["id"]])}
+    assert linked == {grant["id"]: oid, loan["id"]: None, unnamed["id"]: None}
+
+
 async def csr1_org(db, name: str, csr1: str) -> int:
     oid = await org(db, name)
     await db.execute("INSERT INTO org_identifiers (org_id, id_type, id_value, status) VALUES (%s, 'csr1', %s, "

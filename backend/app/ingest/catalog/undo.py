@@ -66,6 +66,10 @@ def _same(table: str, row: dict[str, Any], write_id: int) -> tuple[sql.Composabl
     t = sql.Identifier(table)
     where = sql.SQL("to_jsonb({t}.*) = (SELECT new_row FROM catalog_writes WHERE id = %s)").format(t=t)
     params: list[Any] = [write_id]
+    if table == "funder_tags":  # a later retag may only have marked the research tag 'stated': role and note differ
+        where = sql.SQL("({w} OR ({t}.role = 'stated' AND to_jsonb({t}.*) - 'role' - 'note' = "
+                        "(SELECT new_row - 'role' - 'note' FROM catalog_writes WHERE id = %s)))").format(w=where, t=t)
+        params.append(write_id)
     if "id" in row:
         where = sql.SQL("{t}.id = %s AND ").format(t=t) + where
         params.insert(0, row["id"])

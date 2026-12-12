@@ -1,5 +1,6 @@
 """make csr-funder-data: held funders' MCA filings from mca_csr_lines, activity themes, filed-sector themes, re-run Match.
 STEPS=load first reads the MCA CSR workbook into mca_csr_lines; only a new workbook needs it.
+STEPS=retag rewrites every funder's inferred tags from its lines, with no model; themes already does it for those it asks about.
 
 Dry run unless --apply."""
 
@@ -16,8 +17,8 @@ from app.db.checkpointer import make_pool
 from app.ingest.funder_data import mca, mca_load, sectors, themes
 from app.matching import run as match
 
-STEPS = ("load", "mca", "themes", "sectors", "match")
-DEFAULT = STEPS[1:]  # load reads a new workbook, so it runs only when asked
+STEPS = ("load", "mca", "themes", "retag", "sectors", "match")
+DEFAULT = ("mca", "themes", "sectors", "match")  # load and retag run only when asked
 
 
 def _report(name: str, result: dict, out: str | None) -> None:
@@ -46,6 +47,8 @@ async def main(steps: list[str], funder: int | None, org: str | None, apply: boo
             _report("mca", await mca.run(pool, funder=funder, apply=apply, today=today), out)
         if "themes" in steps:
             _report("themes", await themes.run(pool, funder=funder, apply=apply, today=today), out)
+        if "retag" in steps:
+            _report("retag", await themes.retag_all(pool, funder=funder, apply=apply), out)
         if "sectors" in steps:
             _report("sectors", await sectors.run(pool, funder=funder, apply=apply, out=out), out)
     finally:

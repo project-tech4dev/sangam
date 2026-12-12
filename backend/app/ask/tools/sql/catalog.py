@@ -402,7 +402,8 @@ _TABLES: tuple[Table, ...] = (
         columns=(
             Column("funder_id", "bigint", cites="funder"),
             Column("tag_id", "bigint"),
-            Column("role", "text", values=('primary', 'secondary')),
+            Column("role", "text", values=('primary', 'secondary', 'stated'),
+                   note="'stated': the funder says it works here but its filed spend does not show it; not a focus."),
             Column("is_inferred", "boolean"),
             Column("tagged_by", "text"),
             Column("note", "text"),

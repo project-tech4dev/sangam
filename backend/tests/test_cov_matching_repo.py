@@ -218,3 +218,33 @@ async def test_a_described_org_refuses_ids_that_do_not_exist_or_are_the_wrong_ki
     women = await _tag(db, "population-women")
     d = await matching.load_described(_PoolOf(db), await _caller(db, staff=False), None, [assam, -1], [women], [women])
     assert d.unknown == ["place -1", f"theme {women}"] and d.funders == []
+
+
+async def test_a_stated_tag_reaches_match_neither_as_a_tag_nor_through_a_research_line(db):
+    fid = await funder(db, f"Zz Stated Funder {tag()}")
+    sub = await _tag(db, "sub_theme-vocational-foundational")
+    clause = await _tag(db, "csr-rural-development")
+    other = await one(db, "SELECT id, slug FROM tags WHERE kind = 'theme' AND slug <> 'theme-skilling' "
+                          "AND status <> 'deprecated' LIMIT 1")
+    await db.execute("INSERT INTO funder_tags (funder_id, tag_id, role, tagged_by) VALUES (%s, %s, 'stated', "
+                     "'sangam-import')", (fid, sub))
+    line = ("INSERT INTO funder_activity (funder_id, kind, fiscal_year, amount, theme_tag_id, csr_sector_id, "
+            "classified_by, source_key, project_name) VALUES (%s, 'spend', %s, 10, %s, %s, 'report', %s, %s)")
+    await db.execute(line, (fid, "FY2021-22", sub, None, "research", "open year, stated tag"))
+    await db.execute(line, (fid, "FY2023-24", None, clause, "mca_csr", "filed"))
+    await db.execute(line, (fid, "FY2023-24", other["id"], None, "research", "research in a filed year"))
+    f = (await matching._funders(db, [fid], await matching._taxonomy(db)))[0]
+    assert "sub_theme-vocational-foundational" not in f.themes.sub_themes
+    assert other["slug"] not in f.themes.themes and "csr-rural-development" in f.themes.clauses
+    assert f.sub_theme_count == 0
+
+
+async def test_a_990_filing_outranks_research_for_the_same_year(db):
+    fid = await funder(db, f"Zz 990 Funder {tag()}")
+    state = await _state(db, "Assam")
+    for source, amount in (("irs990pf", 10), ("research", 20)):
+        await db.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, amount, classified_by, source_key, "
+                         "external_ref, project_name, state_location_id) VALUES (%s, 'spend', 'FY2022-23', %s, "
+                         "'report', %s, %s, %s, %s)", (fid, amount, source, f"zz-{tag()}", source, state))
+    f = (await matching._funders(db, [fid], await matching._taxonomy(db)))[0]
+    assert f.spend_places == [(10, None, state)]
