@@ -118,13 +118,29 @@ LEGAL_WORDS = frozenset({
 })
 
 
-def name_words(name: str) -> list[str]:
-    """A name as comparable words: ASCII, upper case, no leading M/S, '&' as AND, initials joined, abbreviations out."""
+def _words(name: str) -> list[str]:
+    """ASCII, upper case, no leading M/S, '&' as AND, initials joined."""
     s = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().upper()
     s = re.sub(r"^\s*M\s*/\s*S\.?\s*", "", s).replace("&", " AND ").replace("'", "")
     s = re.sub(r"\s+", " ", re.sub(r"[^A-Z0-9 ]", " ", s))
-    s = re.sub(r"\b([A-Z])\s(?=[A-Z]\b)", r"\1", s)
-    return [w for w in (ABBREVIATIONS.get(t, t) for t in s.split()) if w not in LEGAL_WORDS]
+    return re.sub(r"\b([A-Z])\s(?=[A-Z]\b)", r"\1", s).split()
+
+
+def name_words(name: str) -> list[str]:
+    """A name as comparable words: normalised, abbreviations expanded, legal words out."""
+    return [w for w in (ABBREVIATIONS.get(t, t) for t in _words(name)) if w not in LEGAL_WORDS]
+
+
+SHORT_FORMS = {long: short for short, long in ABBREVIATIONS.items() if long not in LEGAL_WORDS}
+
+
+def search_names(name: str) -> set[str]:
+    """What a fuzzy pre-filter over filed names searches for: legal words out, since "Private Limited" alone makes
+    most companies alike, and each abbreviation both short and long, as either may be filed. Empty for none left."""
+    words = [w for w in _words(name) if ABBREVIATIONS.get(w, w) not in LEGAL_WORDS]
+    forms = {" ".join(words), " ".join(ABBREVIATIONS.get(w, w) for w in words),
+             " ".join(SHORT_FORMS.get(w, w) for w in words)}
+    return {f for f in forms if f}
 
 
 @dataclass(frozen=True, slots=True)

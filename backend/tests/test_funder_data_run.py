@@ -236,7 +236,14 @@ async def test_link_reads_every_spelling_the_matched_company_filed_under(even_wo
     pool = Pool(reads)
     async with pool.connection() as conn:
         assert (await mca.link(conn, 1))["spend lines"] == 1
-    assert sorted(pool.sent(mca.NEAR)) == [("Acme Limited",), ("acme ltd",), ("acme ltd.",)]
+    assert pool.sent(mca.NEAR) == [{"n": "ACME"}, {"n": "ACME"}]  # one search per name once its legal words are out
+
+
+async def test_a_link_skips_an_empty_name_and_one_of_only_legal_words(even_words):
+    pool = Pool({mca.FUNDER_NAMES + " WHERE f.id = %s": [{"id": 1, "names": ["Acme Ltd", None, "Private Limited"]}]})
+    async with pool.connection() as conn:
+        assert await mca.link(conn, 1) is None
+    assert pool.sent(mca.NEAR) == [{"n": "ACME"}]
 
 
 def test_the_default_steps_leave_out_the_workbook_load():
