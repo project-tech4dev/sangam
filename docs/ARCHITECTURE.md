@@ -299,6 +299,11 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   profiles, never read by Match or the focus list. MCA judges alone; IATI and 990-PF judge from a pool with research
   grant lines and partner themes; under 3 themed lines or half the spend themed, nothing is judged. Staff tags, the
   retag's own and tags with no clause path are never touched.
+- **Research tags a funder's theme only from evidence of its work**: a programme, project, partner or a page that
+  describes what it funds. A CSR policy's list of focus areas or Schedule VII clauses gets no tag; it becomes a
+  `not_stated` gap that counts the areas, so an unfiled funder with only a policy list has no themes for Match
+  (theme unknown, not zero). The rule is in the `funder-intake-research` skill (§11), `Tagged.themes` and the
+  `_TAGS` themes note.
 - **A dry run never pays the model for the whole catalog**: it counts the lines, and asks only with `FUNDER=`.
 - **Filed sectors stand in only while a funder has no theme of its own** (`funder_data/sectors.py`): the MCA sectors on
   its pool rows become clause tags (`tagged_by = 'mca-filed-sector'`), never a sub-theme, and are deleted once research

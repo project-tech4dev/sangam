@@ -282,7 +282,8 @@ def _codes(field: str) -> tuple[str, ...]:
 
 _TAGS = (
     Expected(name="themes", type="text[]", note="codes from the theme taxonomy: sub-themes, or a theme when only "
-             "the broad area is clear; at most three, only what the source describes", values=_codes("themes"),
+             "the broad area is clear; at most three, only work the source describes, not a policy's list of focus "
+             "areas", values=_codes("themes"),
              required=False),
     Expected(name="populations", type="text[]", note="who the work is for, as the source says",
              values=_codes("populations"), required=False),
