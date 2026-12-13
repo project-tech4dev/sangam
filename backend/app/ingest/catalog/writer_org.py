@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.ingest.catalog.matcher import TRIGRAM_FLOOR, Match, name_key
+from app.ingest.catalog.matcher import TRIGRAM_FLOOR, Match, name_key, number_sql
 from app.ingest.catalog.rows import (
     OrgFinancialsRecord,
     OrgIdentifierRecord,
@@ -173,9 +173,11 @@ async def write_org_identifier(
 
     pending: list[Conflict] = []
     if rec.id_value:
+        # Compared as letters and digits, so "CSR 0001" on another org is still that org's number.
+        same, key = number_sql(rec.id_type, rec.id_value)
         target = await (
-            await conn.execute(head + "id_type = %s AND lower(id_value) = lower(%s) FOR UPDATE",
-                               (rec.id_type, rec.id_value))
+            await conn.execute(head + f"id_type = %s AND {same} ORDER BY org_id = %s DESC, id LIMIT 1 FOR UPDATE",
+                               (rec.id_type, key, org_id))
         ).fetchone()
         if target is not None and target["org_id"] != org_id:
             return "held", {}, [conflict(target, "org_id", f"[org:{target['org_id']}]", f"[org:{org_id}]")]
@@ -219,7 +221,7 @@ async def write_org_identifier(
         return await insert([])
 
     if target["id_value"] is not None:
-        proposed["id_value"] = None     # found by its number, case-insensitively: the spelling is not news
+        proposed["id_value"] = None     # found by its letters and digits: the spelling is not news
     if rec.status == "check_blocked":
         # A check nobody could make confirms nothing: no status, tier, method or provenance moves.
         same = target["status"] == "check_blocked"

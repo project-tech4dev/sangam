@@ -330,6 +330,28 @@ class TestNameOnly:
         assert model.scores == []
 
 
+    ORGS = [{"id": 7, "name": "Asha Trust", "aliases": [], "website": None, "state": "Assam",
+             "registered_address": "Guwahati", "identifiers": {"csr1": "CSR0001"}}]
+
+    async def test_orgs_get_the_ngo_prompt_their_identifiers_and_what_the_list_knows(self, model):
+        model.reply = identity.NameVerdict(verdict="different", candidate_id=None, confidence=0.95, reason="states.")
+        pool = self._Pool(self.ORGS)
+        out = await identity.name_only("Asha Trust", [7], pool, table="orgs",
+                                       known={"state": "Kerala", "csr1": None})
+        system, user = model.messages[0][1], model.messages[1][1]
+        assert out.verdict == "different" and system == identity.NAME_PROMPTS["orgs"]
+        assert "CSR-1" in system and "state" in system
+        assert "state=Assam" in user and "csr1" in user and "Known about it: state=Kerala" in user
+        assert "is_public" in identity.CANDIDATES["orgs"]
+
+    async def test_a_funder_message_is_unchanged(self, model):
+        model.reply = identity.NameVerdict(verdict="unsure")
+        await identity.name_only("Acme", [3], self._Pool(self.HELD))
+        assert model.messages[0][1] == identity.NAME_PROMPT
+        assert model.messages[1][1] == ("Name from the list: Acme\n\nCandidates:\n"
+                                        "- id=3; name=Acme Steel Ltd; cin=L1; type=csr_company")
+
+
 class TestResearchPromptScope:
     def test_no_staff_file_is_a_gap_when_none_were_chosen(self):
         from importlib.resources import files

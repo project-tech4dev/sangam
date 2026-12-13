@@ -31,7 +31,7 @@ def conn(*, staff=True, orgs=(ARPAN,), doc=None, current=(), by_number=None, ope
         ("FROM orgs", list(orgs)),
         ("FROM documents", doc),
         ("is_current ORDER BY id LIMIT 3", list(current)),
-        ("lower(id_value) = lower(%s)", by_number),
+        ("ORDER BY org_id = %s DESC", by_number),
         ("id_value IS NULL", open_row),
         ("is_current ORDER BY id LIMIT 2", list(one_current)),
         ("FROM org_identifiers WHERE id = %s", final),
