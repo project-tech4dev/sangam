@@ -168,12 +168,38 @@ class TestProcess:
             "needs_review", job.WAITING)
         assert links == [] and not conn.ran("INSERT INTO resolution_queue")
 
+    async def test_an_answer_for_another_csr1_does_not_merge_this_row_into_an_alias_match(self, conn, links, monkeypatch):
+        self._partner(monkeypatch, 5, "alias")  # the accepted org holds no CSR-1, so the matcher merges on the alias
+
+        async def resolve_org(conn, name):
+            return Match("alias", entity_id=5, score=1.0)
+        monkeypatch.setattr(job, "resolve_org", resolve_org)
+        conn.replies["SELECT id, name FROM orgs"] = [{"id": 5, "name": "Asha Trusts"}]
+        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
+            {"status": "accepted", "resolved_org_id": 5, "context": {"csr1": "CSR-2", "card": "close"},
+             "reviewed_at": "2026-12-13"}]
+        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == (
+            "needs_review", job.NO_CSR1)
+        assert links == [] and json.loads(conn.ran("INSERT INTO resolution_queue")[0][1])["csr1"] == "CSR1"
+
+    async def test_an_answer_for_another_csr1_still_links_a_row_whose_csr1_an_org_holds(self, conn, links, monkeypatch):
+        self._partner(monkeypatch, 6, "identifier")
+        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
+            {"status": "accepted", "resolved_org_id": 5, "context": {"csr1": "CSR-2", "card": "close"},
+             "reviewed_at": "2026-12-13"}]
+        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == ("skipped", None)
+        assert links[0] == ([6], True)
+
+    async def test_a_row_that_opens_a_card_releases_no_waiting_row(self, conn, other):
+        await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research)
+        assert not conn.ran("UPDATE ngo_pool SET last_error = NULL")
+
     async def test_an_accepted_row_sends_the_rows_waiting_behind_it_back(self, conn, other, links):
         conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
             {"status": "accepted", "resolved_org_id": 5, "context": {"csr1": "CSR1", "card": "close"},
              "reviewed_at": "2026-12-13"}]
         assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == ("skipped", None)
-        assert conn.ran("UPDATE ngo_pool SET ingest_status = 'pending'")
+        assert conn.ran("UPDATE ngo_pool SET last_error = NULL") == [("Asha Trust", job.WAITING)]
 
     async def test_an_answer_for_the_same_csr1_in_other_punctuation_links(self, conn, other, links):
         conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
@@ -187,7 +213,7 @@ class TestProcess:
              "reviewed_at": "2026-12-13"}]
         assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == (
             "needs_review", job.NOT_THE_NAMESAKE)
-        assert links == [] and conn.ran("UPDATE ngo_pool SET ingest_status = 'pending'")
+        assert links == [] and conn.ran("UPDATE ngo_pool SET last_error = NULL")
 
     async def test_a_person_s_reject_of_a_close_name_does_not_park_the_exact_name_org(self, conn, other, links):
         conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
@@ -278,14 +304,20 @@ class TestProcess:
         assert conn.ran("INSERT INTO ingest_run_items")[-1][3] == "added"
         assert 11 in conn.ran("UPDATE ngo_pool SET ingest_status")[-1]
 
-    async def test_research_that_saved_nothing_raises(self, conn, monkeypatch):
+    async def test_research_that_saved_nothing_fails_the_attempt(self, conn, monkeypatch):
         self._partner(monkeypatch, None, "no match")
 
         async def research(row):
             return [{"slug": "asha", "saved": False}]
 
-        with pytest.raises(RuntimeError, match="saved nothing"):
-            await job.process(FakePool(conn), _row(), research)
+        status, error = await job.process(FakePool(conn), _row(), research)
+        assert status == "pending" and "RuntimeError: researchers ran but saved nothing" in error
+        assert not conn.ran("UPDATE ngo_pool SET last_error = NULL")  # it will run again, so the others still wait
+        status, _ = await job.process(FakePool(conn), _row(attempts=3), research)
+        assert status == "failed" and conn.ran("UPDATE ngo_pool SET last_error = NULL")  # it will not: they go back
+
+    def test_a_reviewed_card_opens_again_when_the_kind_of_card_changes(self):
+        assert "context->>'card' IS DISTINCT FROM excluded.context->>'card'" in job.QUEUE_ITEM
 
     def test_research_is_read_from_org_rows_only(self):
         assert "entity_kind = 'org'" in job.EARLIER
