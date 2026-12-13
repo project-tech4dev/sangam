@@ -332,9 +332,16 @@ async def test_an_empty_text_layer_is_skipped(monkeypatch):
     async def download(bucket, key):
         return b"   "
 
+    skipped = []
+
+    async def skip(client, group_id, source, version, reason):
+        skipped.append((source, version, reason))
+
     monkeypatch.setattr(graph_search.storage, "download", download)
+    monkeypatch.setattr(graph_search, "_skip_document", skip)
     events = await _events(key="a.txt")
     assert events[-1]["file"]["reason"] == "no text layer (likely scanned)"
+    assert skipped == [("source-archive/a.txt", "v1", "no text layer")]
 
 
 async def test_each_chunk_is_one_episode_and_known_ones_are_skipped(monkeypatch):
@@ -444,13 +451,23 @@ async def test_files_done_reads_whole_files_by_source_and_version():
     driver = Driver([{"source": "b/a.md", "version": "v1"}])
     done = await graph_search._files_done(SimpleNamespace(driver=driver), "g", "b/")
     assert done == {("b/a.md", "v1")} and "done >= chunks" in driver.queries[0][0]
+    assert "SkippedDocument" in driver.queries[0][0]
 
 
-async def test_remove_episodes_deletes_the_facts_an_episode_stated_first():
+async def test_skip_document_remembers_the_version_without_text():
+    driver = Driver([])
+    await graph_search._skip_document(SimpleNamespace(driver=driver), "g", "b/a.pdf", "v1", "no text layer")
+    query, params = driver.queries[0]
+    assert "MERGE (s:SkippedDocument" in query and params["version"] == "v1" and params["source"] == "b/a.pdf"
+
+
+async def test_remove_episodes_keeps_facts_others_state_and_the_catalog_owns():
     driver = Driver([])
     await graph_search._remove_episodes(SimpleNamespace(driver=driver), "e.name = $name", group_id="g", name="n")
     query = driver.queries[0][0]
-    assert "r.episodes[0] = e.uuid" in query and "DETACH DELETE e" in query and "e.name = $name" in query
+    assert "r.episodes = [e.uuid] AND NOT coalesce(r.from_catalog, false)" in query
+    assert "SET r.episodes = [x IN r.episodes WHERE x <> e.uuid]" in query
+    assert "DETACH DELETE e" in query and "e.name = $name" in query
 
 
 async def test_one_bad_file_does_not_stop_the_batch(monkeypatch):
