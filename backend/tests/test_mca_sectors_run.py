@@ -147,7 +147,7 @@ async def test_the_worker_syncs_the_funder_a_finished_row_is_linked_to(monkeypat
     async def sync(conn, funder_id):
         seen.append(funder_id)
 
-    monkeypatch.setattr(queue.sectors, "sync", sync)
+    monkeypatch.setattr(sectors, "sync", sync)
     row = {"id": 1, "locked_by": "w1", "attempts": 1}
     conn = FakeConn({"RETURNING last_run_id": [{"last_run_id": 9, "funder_id": 12}]})
     await queue.finish(conn, row, "done")
