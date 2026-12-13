@@ -134,21 +134,36 @@ async def _episode_done(client, name: str, group_id: str, version: str) -> bool:
 
 
 async def _files_done(client, group_id: str, start: str) -> set[tuple[str, str]]:
-    """(bucket/key, version) of the files under start whose every chunk is in the graph."""
+    """(bucket/key, version) of the files under start that are whole in the graph or lastingly unreadable."""
     records, _, _ = await client.driver.execute_query(
         "MATCH (e:Episodic {group_id: $group_id}) WHERE e.sangam_source STARTS WITH $start "
         "WITH e.sangam_source AS source, e.sangam_version AS version, max(e.sangam_chunks) AS chunks, "
-        "count(DISTINCT e.name) AS done WHERE done >= chunks RETURN source, version",
+        "count(DISTINCT e.name) AS done WHERE done >= chunks RETURN source, version "
+        "UNION MATCH (s:SkippedDocument {group_id: $group_id}) WHERE s.sangam_source STARTS WITH $start "
+        "RETURN s.sangam_source AS source, s.sangam_version AS version",
         group_id=group_id, start=start)
     return {(r["source"], r["version"]) for r in records}
 
 
+async def _skip_document(client, group_id: str, source: str, version: str, reason: str) -> None:
+    """Remember a file with no text so later runs pass it over; a new version of it is tried again."""
+    await client.driver.execute_query(
+        "MERGE (s:SkippedDocument {group_id: $group_id, sangam_source: $source}) "
+        "SET s.sangam_version = $version, s.reason = $reason",
+        group_id=group_id, source=source, version=version, reason=reason)
+
+
 async def _remove_episodes(client, where: str, **params) -> None:
-    """Delete the matching episodes and the facts they stated first; entities stay, the catalog owns some."""
+    """Delete the matching episodes and the facts only they state; facts others state, or the catalog owns, stay."""
     await client.driver.execute_query(
         f"MATCH (e:Episodic {{group_id: $group_id}}) WHERE {where} "
-        "OPTIONAL MATCH ()-[r:RELATES_TO]->() WHERE r.uuid IN e.entity_edges AND r.episodes[0] = e.uuid "
-        "WITH e, collect(r) AS facts FOREACH (r IN facts | DELETE r) DETACH DELETE e", **params)
+        "OPTIONAL MATCH ()-[r:RELATES_TO]->() WHERE r.uuid IN e.entity_edges "
+        "WITH e, collect(r) AS facts "
+        "WITH e, [r IN facts WHERE r.episodes = [e.uuid] AND NOT coalesce(r.from_catalog, false)] AS own, "
+        "[r IN facts WHERE NOT (r.episodes = [e.uuid] AND NOT coalesce(r.from_catalog, false))] AS shared "
+        "FOREACH (r IN own | DELETE r) "
+        "FOREACH (r IN shared | SET r.episodes = [x IN r.episodes WHERE x <> e.uuid]) "
+        "DETACH DELETE e", **params)
 
 
 async def document_events(client, pool, *, bucket: str, key: str, size: int | None, version: str, group_id: str,
@@ -169,10 +184,11 @@ async def document_events(client, pool, *, bucket: str, key: str, size: int | No
         return
     parts = chunks(text)
     yield {"event": "chunked", "key": key, "chars": len(text.strip()), "chunks": len(parts), "chunk_chars": CHUNK_CHARS}
+    source = f"{bucket}/{key}"
     if not parts:
+        await _skip_document(client, group_id, source, version, "no text layer")
         yield {"event": "file_done", "file": {**result, "status": "skipped", "reason": "no text layer (likely scanned)"}}
         return
-    source = f"{bucket}/{key}"
     # A rewritten file replaces what the old text gave the graph.
     await _remove_episodes(client, "e.sangam_source = $source AND e.sangam_version <> $version",
                            group_id=group_id, source=source, version=version)
