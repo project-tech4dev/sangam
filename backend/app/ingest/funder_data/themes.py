@@ -75,7 +75,8 @@ def line_params(funder: int | None, reask: bool = False) -> dict[str, Any]:
             "domain_only": f"%{DOMAIN_ONLY}%", "reasked": f"%{REASKED}%", "reask": reask}
 
 SET_THEME = """
-UPDATE funder_activity SET theme_tag_id = %(theme)s, domain_tag_id = coalesce(domain_tag_id, %(domain)s),
+UPDATE funder_activity SET theme_tag_id = %(theme)s, domain_tag_id = coalesce(
+         (SELECT d.id FROM tags d WHERE d.id = funder_activity.domain_tag_id AND d.status <> 'deprecated'), %(domain)s),
        classified_by = coalesce(classified_by, CASE WHEN project_name IS NULL THEN 'partner' ELSE 'project_name' END),
        classification_note = concat_ws('; ', classification_note, %(note)s::text)
  WHERE id = %(id)s AND theme_tag_id IS NULL
@@ -193,7 +194,7 @@ class Taxonomy:
         self.prompt = PROMPT.replace("{TREE}", "\n".join(tree)).replace("{POPS}", pops)
 
     def _domain_of(self, answer: Line | None) -> str | None:
-        if answer is None:
+        if answer is None or answer.code == CATCH_ALL:
             return None
         t = self.themes.get(answer.code)
         return t["domain"] if t else answer.code if answer.code in self.domains else None

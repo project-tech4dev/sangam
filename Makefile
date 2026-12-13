@@ -134,7 +134,7 @@ graph-seed:  ## Build the Neo4j graph from Postgres (needs OPENAI_API_KEY)
 match:  ## Save a Funder Match run for every org, or ORG=<slug>
 	$(COMPOSE) run --rm --no-deps backend python -m app.matching.run $(if $(ORG),--org $(ORG))
 
-csr-funder-data:  ## Held funders' MCA lines, activity themes, filed-sector themes, Funder Match; STEPS=mca,themes,sectors,match (STEPS=load reads a new workbook: YEAR=FY2024-25 FILE=<xlsx>) FUNDER= ORG= OUT=<dir> REASK=1 (re-ask no-fit lines); dry run unless APPLY=1
+csr-funder-data:  ## Held funders' MCA lines, activity themes, filed-sector themes, Funder Match; STEPS=mca,themes,sectors,match (STEPS=load reads a new workbook: YEAR=FY2024-25 FILE=<xlsx>) FUNDER= ORG= OUT=<dir> REASK=1 (re-ask no-fit lines with no domain or only the filed clause's); dry run unless APPLY=1
 	$(COMPOSE) run --rm --no-deps $(if $(OUT),-v "$(abspath $(OUT)):/out") $(if $(FILE),-v "$(abspath $(FILE)):/book.xlsx:ro") \
 		backend python -m app.ingest.funder_data.csr \
 		$(if $(STEPS),--steps $(STEPS)) $(if $(FUNDER),--funder $(FUNDER)) $(if $(ORG),--org $(ORG)) \

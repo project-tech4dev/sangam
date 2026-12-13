@@ -72,7 +72,7 @@ if __name__ == "__main__":
     p.add_argument("--year", help="load only this year, as FY2024-25")
     p.add_argument("--file", help="load this workbook instead of the one in staff storage")
     p.add_argument("--out", help="a folder for the MCA held and skipped figures and the funders without a theme or place, as CSV")
-    p.add_argument("--reask", action="store_true", help="themes: ask again the lines marked no fit that have no domain")
+    p.add_argument("--reask", action="store_true", help="themes: ask again, once, the lines marked no fit that have no domain or only the filed clause's")
     a = p.parse_args()
     chosen = [s.strip() for s in a.steps.split(",") if s.strip()]
     if bad := set(chosen) - set(STEPS):

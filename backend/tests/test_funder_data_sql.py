@@ -171,6 +171,18 @@ def test_a_domain_only_answer_replaces_a_deprecated_domain(conn):
     assert conn.execute("SELECT domain_tag_id FROM funder_activity WHERE id = %s", (aid,)).fetchone()[0] == new
 
 
+def test_a_theme_answer_replaces_a_deprecated_domain(conn):
+    fid = conn.execute("INSERT INTO funders (slug, name) VALUES ('northwind-old-t', 'Northwind') RETURNING id").fetchone()[0]
+    old = conn.execute("INSERT INTO tags (kind, code, slug, label, status, domain) VALUES "
+                       "('domain', 'zz-old', 'domain-zz-old', 'Old', 'deprecated', 'zz-old') RETURNING id").fetchone()[0]
+    new = conn.execute("SELECT id FROM tags WHERE slug = 'domain-health'").fetchone()[0]
+    theme = conn.execute("SELECT id FROM tags WHERE kind = 'theme' AND domain = 'health' ORDER BY id LIMIT 1").fetchone()[0]
+    aid = conn.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, domain_tag_id, classified_by) "
+                       "VALUES (%s, 'spend', 'FY2023-24', %s, 'report') RETURNING id", (fid, old)).fetchone()[0]
+    conn.execute(themes.SET_THEME, {"id": aid, "theme": theme, "domain": new, "note": "n"})
+    assert conn.execute("SELECT domain_tag_id FROM funder_activity WHERE id = %s", (aid,)).fetchone()[0] == new
+
+
 @pytest.mark.parametrize(("sql", "theme"), [("REPLACE_THEME", True), ("REPLACE_DOMAIN", False)])
 def test_the_classifier_replaces_a_domain_read_from_the_filed_clause(conn, sql, theme):
     fid = conn.execute("INSERT INTO funders (slug, name) VALUES ('northwind-filed', 'Northwind') RETURNING id").fetchone()[0]

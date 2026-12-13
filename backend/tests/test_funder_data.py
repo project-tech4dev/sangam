@@ -143,6 +143,7 @@ def test_a_domain_answer_is_domain_only_not_a_theme():
 def test_the_catch_all_domain_is_no_answer():
     tax = Taxonomy([{"id": 5, "kind": "domain", "code": "others", "label": "Others", "parent": None, "domain": "others"}])
     assert tax.domain({"id": 9, "domain": None}, Line(id=9, code="others")) is None
+    assert not tax.mismatch({"id": 9, "domain": "health"}, Line(id=9, code="others"))
 
 
 def test_a_line_in_another_domain_is_a_mismatch_not_a_no_fit():
