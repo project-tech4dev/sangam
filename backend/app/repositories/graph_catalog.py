@@ -108,7 +108,7 @@ async def read_catalog(pool) -> dict[str, list[dict]]:
             "org_tags": await _rows(
                 conn, f"SELECT org_id, tag_id FROM org_tags WHERE org_id IN ({ORGS_SHOWN})"),
             "funder_tags": await _rows(
-                conn, f"SELECT funder_id, tag_id FROM funder_tags WHERE funder_id IN ({FUNDERS_SHOWN})"),
+                conn, f"SELECT funder_id, tag_id FROM funder_tags WHERE role <> 'stated' AND funder_id IN ({FUNDERS_SHOWN})"),
             "program_tags": await _rows(
                 conn, f"SELECT program_id, tag_id FROM program_tags WHERE program_id IN {PROGRAMS_SHOWN}"),
             "partner_lines": await _rows(conn, f"""

@@ -453,6 +453,13 @@ async def test_read_catalog_leaves_out_hidden_orgs_funders_and_what_hangs_off_th
     assert partner.count("registry_status <> 'hidden'") == 2  # the funder and the partner org
 
 
+async def test_read_catalog_does_not_read_a_stated_funder_tag_as_focus():
+    pool = Pool({})
+    await graph_catalog.read_catalog(pool)
+    sql = next(q for q, _ in pool.conn.sql if "SELECT funder_id, tag_id FROM funder_tags" in q)
+    assert "role <> 'stated'" in sql
+
+
 async def test_a_name_never_links_to_a_hidden_org_or_funder():
     sql = []
 
