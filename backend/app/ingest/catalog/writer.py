@@ -46,8 +46,12 @@ EXTRACTOR_TAGGER = "sangam-import"
 FILED_SECTOR_TAGGER = "mca-filed-sector"
 # funder_data/themes.py's tags from filed lines: spend decides them, so research never takes one over.
 ACTIVITY_TAGGER = "activity-classifier"
-# A line's note when the classifier's domain replaced the filed clause's: a re-import keeps it.
-OVER_FILED = "activity classifier: domain over the filed sector's"
+
+
+def keeps_classification(row: dict[str, Any], proposed: dict[str, Any]) -> bool:
+    """A confirmed classification, or one read from the line's text, is never re-inferred from a filed clause."""
+    return bool(row.get("classification_confirmed")) or (
+        row.get("classified_by") in ("project_name", "partner") and proposed.get("classified_by") == "filed_sector")
 
 
 def slugify(name: str) -> str:
@@ -434,7 +438,7 @@ async def _rename_into(
             f"SELECT {', '.join([*key, *updatable])}{confirmed} FROM {table} WHERE id = %s", (row_id,)
         )
     ).fetchone())
-    if existing.get("classification_confirmed"):
+    if keeps_classification(existing, proposed):
         proposed = {c: v for c, v in proposed.items() if c not in CLASSIFICATION}
     proposed = {c: v for c, v in proposed.items() if c != "source_key"}  # a row that exists keeps its source
     # A proposed NULL never erases, so the key the row ends up with keeps the row's own values there.

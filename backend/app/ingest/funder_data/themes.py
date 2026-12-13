@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from app.agentkit.models import resolve_model
 from app.core.config import get_settings
 from app.ingest.catalog import undo
-from app.ingest.catalog.writer import ACTIVITY_TAGGER, EXTRACTOR_TAGGER, FILED_SECTOR_TAGGER, OVER_FILED
+from app.ingest.catalog.writer import ACTIVITY_TAGGER, EXTRACTOR_TAGGER, FILED_SECTOR_TAGGER
 from app.matching.rules import CATCH_ALL_DOMAIN
 from app.repositories import matching
 from app.repositories.matching import COMPLETE_SOURCES, FILED_SOURCES, INDIA_GRANTS, counted_line
@@ -40,6 +40,7 @@ NO_FIT_SECTOR = "activity classifier: no fit, given its sector"
 DOMAIN_ONLY = "activity classifier: domain only"
 # A no-fit line a REASK run asked again and still could not place, so the next REASK skips it.
 REASKED = "activity classifier: re-asked"
+OVER_FILED = "activity classifier: domain over the filed sector's"
 CHUNK = 50
 PARALLEL = 8
 

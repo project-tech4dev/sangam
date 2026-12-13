@@ -235,22 +235,41 @@ async def test_a_confirmed_classification_is_never_re_inferred(db):
     assert (line["domain_tag_id"], line["classified_by"]) == (tags[0]["id"], "report")
 
 
-async def test_a_domain_the_classifier_put_over_the_filed_clause_is_not_re_inferred(db):
-    fid = await funder(db, f"Zz Over Filed Ltd {tag()}")
+async def _text_line(db, name: str) -> tuple[int, list[dict]]:
+    fid = await funder(db, f"{name} {tag()}")
     tags = await rows(db, "SELECT id FROM tags WHERE kind = 'domain' ORDER BY id LIMIT 2")
     await db.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, project_name, amount, "
-                     "domain_tag_id, classified_by, classification_note) "
-                     "VALUES (%s, 'spend', 'FY2023-24', 'Wells', 5, %s, 'project_name', %s)",
-                     (fid, tags[0]["id"], f"{writer.OVER_FILED} x"))
+                     "domain_tag_id, classified_by) VALUES (%s, 'spend', 'FY2023-24', 'Wells', 5, %s, 'project_name')",
+                     (fid, tags[0]["id"]))
+    return fid, tags
+
+
+@pytest.mark.parametrize(("by", "kept"), [("filed_sector", True), ("report", False)])
+async def test_a_filed_clause_never_re_infers_a_domain_read_from_the_lines_text(db, by, kept):
+    fid, tags = await _text_line(db, "Zz Text Line Ltd")
     spend = rec(activity_kind="spend", fiscal_year="FY2023-24", designation=None, project_name="Wells",
-                partner_name=None, classified_by="filed_sector", classification_note=None, implementation_mode=None,
+                partner_name=None, classified_by=by, classification_note=None, implementation_mode=None,
                 partner_csr1=None, outlay=None, amount=7.0, project_count=None, is_ongoing=None)
     status, _ = await writer_funder.write_csr_spend(db, spend, fid, program_id=None, state_id=None, district_id=None,
                                              csr_sector_id=None, domain_id=tags[1]["id"], theme_id=None,
                                              document_id=None)
     line = await one(db, "SELECT amount, domain_tag_id, classified_by FROM funder_activity WHERE funder_id = %s", fid)
     assert status == "updated" and float(line["amount"]) == 7
-    assert (line["domain_tag_id"], line["classified_by"]) == (tags[0]["id"], "project_name")
+    want = (tags[0]["id"], "project_name") if kept else (tags[1]["id"], by)
+    assert (line["domain_tag_id"], line["classified_by"]) == want
+
+
+async def test_a_close_match_rename_keeps_a_domain_read_from_the_lines_text(db):
+    fid, tags = await _text_line(db, "Zz Text Rename Ltd")
+    rid = (await one(db, "SELECT id FROM funder_activity WHERE funder_id = %s", fid))["id"]
+    key = writer_funder._activity_key(fid, "spend", "FY2023-24", project_name="Wells Project")
+    proposed = {"amount": 7.0, "domain_tag_id": tags[1]["id"], "classified_by": "filed_sector"}
+    status, _ = await writer._rename_into(db, "funder_activity", rid, key, writer_funder.FUNDER_ACTIVITY_UPDATABLE,
+                                          proposed, None, Gate())
+    line = await one(db, "SELECT project_name, domain_tag_id, classified_by FROM funder_activity WHERE id = %s", rid)
+    assert status == "updated"
+    assert (line["project_name"], line["domain_tag_id"], line["classified_by"]) == (
+        "Wells Project", tags[0]["id"], "project_name")
 
 
 async def test_an_ngo_partner_line_never_overwrites_the_funders_amount(db):

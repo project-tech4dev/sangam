@@ -290,8 +290,8 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   foundation matched only to its parent, is skipped. An existing row keeps its own source columns; `notes` say what MCA filled or replaced.
   Later research for that year keeps the note and asks before overwriting a figure. Each apply is a logged promotion (`undo.start`), so staff can undo it.
 - **Themes come from the database's own tree**, so a code the model invents never resolves. An answer outside the
-  line's domain replaces a domain read only from the filed clause (note "domain over the filed sector's", which a later
-  Import keeps); against a domain from research the line is noted no fit. A line it can place only in a domain keeps
+  line's domain replaces a domain read only from the filed clause, and an Import never puts a filed clause's domain back over
+  one read from the line's text (`keeps_classification`); against a domain from research the line is noted no fit. A line it can place only in a domain keeps
   that domain ("domain only") and Match reads it at that grain; the catch-all "others" counts as no domain. `REASK=1`
   asks the no-fit lines with no domain or only the filed clause's once more. A line's filed sector (its Schedule VII clause, or the DAC sector an IATI
   activity names) goes with it as a hint that settles a theme, never a sub-theme alone; a themed line still counts toward
