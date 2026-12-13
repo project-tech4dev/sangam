@@ -28,3 +28,6 @@ services:
   # extends is resolved per file, so the worker needs the staging URL of its own.
   pool-worker:
     environment: *staging_db
+
+  ngo-pool-worker:
+    environment: *staging_db

@@ -7,7 +7,7 @@ from typing import Any
 
 from app.ingest.catalog import identity, undo
 from app.ingest.catalog.link import link_csr1, link_lines, resolve_partner
-from app.ingest.catalog.matcher import Match, resolve_org
+from app.ingest.catalog.matcher import Match, csr1_key, resolve_org
 from app.ingest.ngo_pool.spec import NGO
 from app.ingest.pool import queue
 from app.ingest.pool.job import OUTAGE, Research, method, named, pick, verdict
@@ -18,6 +18,8 @@ from app.repositories.ingest import REQUEUE_NGO_ROWS
 SOURCE = "ngo_pool"
 CLOSE = "a close name in Sangam; a person decides whether it is the same NGO"
 OTHER_CSR1 = "the Registry org of this name holds another CSR-1; a person decides whether it is the same NGO"
+NOT_ANSWERED = "a person answered for another NGO of this name, with a different CSR-1; this one needs its own review"
+NOT_THE_NAMESAKE = "a person said this is not the Registry org of its name; saving it as a new org needs a person"
 
 # Each slug's latest research of an org; pick() reads a cin, which an NGO's research has none of.
 LATEST = """
@@ -47,7 +49,7 @@ QUEUE_ITEM = (
 
 
 def _context(row: dict[str, Any]) -> str:
-    return json.dumps({"pool_ngo_id": row["pool_ngo_id"], "category": row["category"]})
+    return json.dumps({"pool_ngo_id": row["pool_ngo_id"], "category": row["category"], "csr1": row["csr1"]})
 
 
 async def linked(conn: Any, row: dict[str, Any], run_id: int, org_id: int, how: str,
@@ -57,7 +59,7 @@ async def linked(conn: Any, row: dict[str, Any], run_id: int, org_id: int, how: 
     async with conn.transaction():
         promotion = await undo.start(conn, None, "link-partners", None)
         await link_lines(conn, [org_id], apply=True)
-        if csr1:
+        if csr1_key(csr1):
             await link_csr1(conn, org_id, csr1)
         await undo.finish(conn, promotion)
     await record_item(conn, run_id, SOURCE, "org", "matched", subject=row["name"], target_table="orgs",
@@ -119,14 +121,21 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
     async with pool.connection() as conn:
         run_id = await queue.start_run(conn, row, spec=NGO)
         prior = await (await conn.execute(
-            "SELECT status, resolved_org_id FROM resolution_queue "
+            "SELECT status, resolved_org_id, context FROM resolution_queue "
             "WHERE entity_kind = 'org' AND raw_name = %s AND source = %s", (row["name"], SOURCE))).fetchone()
         decided = prior["status"] if prior else "pending"
         org_id, why = await resolve_partner(conn, row["name"], row["csr1"])
         if org_id:  # a CSR-1 one org holds outranks a person's answer on the name
             return await linked(conn, row, run_id, org_id, why)
         if decided == "accepted" and prior["resolved_org_id"]:  # a person's answer, kept as an alias
+            seen = (prior.get("context") or {}).get("csr1")  # the card shows one NGO's CSR-1; an answer covers that one
+            if seen is not None and csr1_key(seen) != csr1_key(row["csr1"]):
+                await queue.finish(conn, row, "needs_review", error=NOT_ANSWERED, spec=NGO)
+                return "needs_review", NOT_ANSWERED
             return await linked(conn, row, run_id, prior["resolved_org_id"], "alias", csr1=row["csr1"])
+        if decided == "rejected" and why == "org's csr1 differs":  # Scout's save would merge it into that org
+            await queue.finish(conn, row, "needs_review", error=NOT_THE_NAMESAKE, spec=NGO)
+            return "needs_review", NOT_THE_NAMESAKE
         if decided != "rejected" and why == "org's csr1 differs":
             return await other_csr1(conn, row, run_id)
         if decided != "rejected" and why == "proposed only" and (done := await close_name(pool, conn, row, run_id)):

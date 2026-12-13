@@ -70,6 +70,19 @@ async def test_an_accepted_card_links_the_lines_of_its_csr1(db):
     assert got["partner_org_id"] == org["id"]
 
 
+async def test_a_csr1_of_only_punctuation_links_no_lines(db):
+    org = await (await db.execute("SELECT id FROM orgs ORDER BY id LIMIT 1")).fetchone()
+    funder = await (await db.execute("SELECT id FROM funders ORDER BY id LIMIT 1")).fetchone()
+    if org is None or funder is None:
+        pytest.skip("no org or funder seeded")
+    line = await (await db.execute(
+        "INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name, partner_csr1) "
+        "VALUES (%s, 'partner', 'FY2024-25', 'Zz Ngo Pool Dash Trust', '-') RETURNING id", (funder["id"],))).fetchone()
+    assert await link_csr1(db, org["id"], "-") == 0
+    got = await (await db.execute("SELECT partner_org_id FROM funder_activity WHERE id = %s", (line["id"],))).fetchone()
+    assert got["partner_org_id"] is None
+
+
 async def test_latest_reads_an_ngo_s_research_past_a_newer_namesake_funder_s(db):
     for kind, day in (("org", "2026-01-01"), ("funder", "2026-01-02")):
         await db.execute(
