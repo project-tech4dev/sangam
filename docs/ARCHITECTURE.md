@@ -222,14 +222,19 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   eight tools, including writes to real disk. A test walks the compiled subagent graphs.
 - **One name matcher for every entity.** `catalog/matcher.py`'s `name_score`/`by_name`/`pick` decide whether a name is one
   Sangam holds, after the exact, identifier and website steps: words weighted by rarity, linked at 0.85 with a 0.08 lead,
-  proposed from 0.4. A foundation or trust never matches a name without one, nor one number another, and a funder filed
-  under a different company's CIN is only proposed. A new matcher calls these rather than its own normaliser; why not
+  proposed from 0.4. A foundation or trust never matches a name without one, nor one number another, a name that
+  shares only one word beyond the generic ones (India, Foundation, Trust...) is only proposed unless its words are the same
+  in the same order, and a funder filed under a different company's CIN is only proposed. A new matcher calls these rather than its own normaliser; why not
   Splink is in [the design note](features/2026-12-11-entity-matcher.md).
 - **Geography is a closed list.** The matcher never creates a place; a weak near-match is held, not guessed.
 - **A partner line links to an org by its CSR-1 first, then its name.** At write time `_partner_org` tries the line's
-  `partner_csr1` before the name; `link_partner_lines` matches either when an org is promoted. CSR-1s compare as
-  letters and digits only (`csr1_key`). A line and an org that carry differing CSR-1s never link by name: they are
-  two organisations of one name (#556).
+  `partner_csr1` before the name. Later, `catalog/link.py` links a line to the org that *alone* holds its CSR-1,
+  else to the org `resolve_org` would merge it into (`MERGEABLE`); a tie or a mere proposal stays unlinked. It runs
+  for the org a save writes, and over every line with `make link-partners`. An org's own partner finding adopts the
+  funder's unlinked line in its name (`same_name`) that year rather than write a twin of it. CSR-1s compare as letters and
+  digits only (`csr1_key`). A line and an org that carry differing CSR-1s never link by name: they are two
+  organisations of one name (#556). `make link-partners APPLY=1` runs under a promotion, so Undo reverses it. MCA matching (`mca.matched`) keeps
+  linking on one shared word (`one_word_links`), since an unlinked funder's filed lines are deleted by the next apply.
 - **Undo replays `catalog_writes` newest-first**, and refuses when a row has changed since. A `funder_activity` delete is logged too (0080), so the line an MCA filing replaces comes back; a save's theming runs after it commits, under the same promotion, so it is undone first.
 - **Tools run on the owner pool**, so each checks `chat_scope` itself; private findings are stripped for non-staff.
 - **Scout is for staff and stewards only.** `require_scout` refuses everyone else (403) on the `/ingest` agent route

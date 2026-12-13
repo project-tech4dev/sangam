@@ -35,6 +35,10 @@ too little.
 - **A different company is blocked.** When the query carries a CIN, a held funder whose CIN has a different industry code or
   year (`cin_key`), or a different serial in the same state, can only be proposed (`other_company`). A company that moved
   state or listed keeps its industry code and year, so it may still link.
+- **One shared word is not enough.** A fuzzy match whose names share only one word beyond the generic ones (India,
+  Foundation, Trust, Society...) is capped just under a link and proposed, unless the words are the same ones in the same
+  order ("Acme Fdn", "Acme Foundation"). "Zenith India Foundation" and "Zenith Foundation India" can be two NGOs, and
+  order is not a difference the score can see. Funders and orgs alike.
 - **A fuzzy link adds no alias.** Only an exact or alias match makes the research's spelling an alias of the org.
 - **A shared acronym ties.** Two entities answering to the same alias tie, the lead is 0, and the name is only proposed.
 - **The method names stay.** `ingest_run_items.match_method` has a CHECK constraint (migration 0015), so a link keeps the

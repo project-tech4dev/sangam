@@ -152,6 +152,12 @@ class TestLinkNames:
         links = await matcher.link_names(None, held, ["ACME WIDGETS PVT LTD", "GAMMA TOOLS LTD"])
         assert {n: (m.entity_id, m.score) for n, m in links.items()} == {"ACME WIDGETS PVT LTD": (1, 1.0)}
 
+    async def test_one_shared_word_links_only_where_the_caller_allows_it(self):
+        held = {1: ["Zenith Foundation India"], 2: ["Beta Gears Ltd"]}
+        assert await matcher.link_names(None, held, ["ZENITH INDIA FOUNDATION"]) == {}
+        links = await matcher.link_names(None, held, ["ZENITH INDIA FOUNDATION"], one_word_links=True)
+        assert {n: m.entity_id for n, m in links.items()} == {"ZENITH INDIA FOUNDATION": 1}
+
     async def test_a_word_too_many_entities_share_picks_none(self):
         held = {i: [f"Widgets {i} Ltd"] for i in range(matcher.CROWDED + 1)}
         assert await matcher.link_names(None, held, ["WIDGETS"]) == {}
@@ -169,3 +175,15 @@ def test_a_pre_filter_searches_the_name_without_legal_words_and_each_abbreviatio
     assert matcher.search_names("D.B. Corp Ltd") == matcher.search_names("DB Corp") == {"DB", "D B"}
     assert matcher.search_names("Acmé Corp") == {"ACME"}
     assert matcher.search_names("Private Limited") == set()
+
+
+def test_one_shared_word_beyond_the_generic_ones_only_proposes():
+    # The order is not a difference, so a name whose only own word is one cannot be told from another of that word.
+    assert matcher.LINK_SCORE - 0.1 < name_score("Zenith India Foundation", "Zenith Foundation India", W) < matcher.LINK_SCORE
+    assert name_score("Zenithh Foundation", "Zenith Foundation", W) < matcher.LINK_SCORE
+    assert name_score("Gramothan Zenith Trust", "Gramotthan Zenith Trust", W) == 1.0
+
+
+def test_a_plural_generic_word_is_still_the_same_words_in_order():
+    assert name_score("Zenith Trusts", "Zenith Trust", W) == 1.0
+    assert name_score("Zenith Foundations", "Zenith Foundation", W) == 1.0

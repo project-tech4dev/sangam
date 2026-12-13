@@ -347,7 +347,8 @@ async def matched(conn: Any, names: list[str] | None = None) -> tuple[dict[int, 
     taken = {c for cs in exact.values() for c in cs}
     held = {fid for _, fid, _ in skipped}  # a foundation held back from its parent may not reach it by score either
     rest = {fid: ns for fid, ns in funders.items() if fid not in exact and fid not in held}
-    links = await link_names(conn, rest, [c for c in f.years if c not in taken])
+    # One shared word still links a filing to its funder: an unlinked funder's filed lines are deleted by STALE.
+    links = await link_names(conn, rest, [c for c in f.years if c not in taken], one_word_links=True)
     near = {c: (m.entity_id, m.score) for c, m in links.items()}
     return settle(exact, near, f.years, skipped), skipped, near, f
 

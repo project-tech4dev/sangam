@@ -100,6 +100,12 @@ def name_keys(name: str) -> set[str]:
     return {name_key(n) for n in (name, *variants(name))}
 
 
+def spelt_alike(names: list[str], held: dict[int, list[str]]) -> set[str]:
+    """The names whose own name_key, or a variant's, is one a held entity's name or alias has."""
+    keys = {name_key(n) for spellings in held.values() for n in spellings}
+    return {n for n in names if name_keys(n) & keys}
+
+
 # The rare-word scorer: why it is the matcher is in docs/features/2026-12-11-entity-matcher.md.
 LINK_SCORE = 0.85   # links when it also leads the next entity by LINK_LEAD
 LINK_LEAD = 0.08
@@ -186,9 +192,10 @@ def _same_word(a: str, b: str) -> bool:
     return a == b or (a[0] == b[0] and min(len(a), len(b)) >= 5 and fuzz.ratio(a, b) >= 88)
 
 
-def name_score(a: str, b: str, weight: WordWeights, kinds_apart: str = "zero") -> float:
+def name_score(a: str, b: str, weight: WordWeights, kinds_apart: str = "zero", one_word_links: bool = False) -> float:
     """0 to 1: the weighted share of each name's words the other carries, the lower of the two. Different numbers
-    score 0; a foundation or trust against a name without one scores 0, or with kinds_apart="propose" stays under a link."""
+    score 0; a foundation or trust against a name without one scores 0, or with kinds_apart="propose" stays under a link.
+    A single shared distinctive word stays under a link unless one_word_links."""
     wa, wb = name_words(a), name_words(b)
     kind = {w.upper() for w in _FOUNDATION_WORDS}
     ta, tb = _types(wa), _types(wb)
@@ -202,7 +209,16 @@ def name_score(a: str, b: str, weight: WordWeights, kinds_apart: str = "zero") -
         return sum(weight(w) for w in x if any(_same_word(w, v) for v in y)) / sum(weight(w) for w in x)
 
     score = min(covered(wa, wb), covered(wb, wa))
-    return min(score, LINK_SCORE - 0.01) if mixed else score
+    # Unless the words are the same ones in order, one shared word beyond the generic ones cannot tell two bodies
+    # apart ("Zenith India Foundation", "Zenith Foundation India"): a person says.
+    own = {w for w in wa if w.lower() not in NOISE and any(_same_word(w, v) for v in wb)}
+    lone = not one_word_links and len(own) < 2 and _singular(wa) != _singular(wb)
+    return min(score, LINK_SCORE - 0.01) if mixed or lone else score
+
+
+def _singular(words: list[str]) -> list[str]:
+    """Generic words without a plural S: "Acme Trusts" and "Acme Trust" are the same words in order."""
+    return [w[:-1] if w.endswith("S") and w[:-1].lower() in NOISE else w for w in words]
 
 
 def _types(words: list[str]) -> set[str]:
@@ -275,7 +291,8 @@ def pick(ranked: list[dict[str, Any]], blocked: set[int] | frozenset[int] = froz
 CROWDED = 500  # a word this many entities share cannot pick one out
 
 
-async def link_names(conn: Any, held: dict[int, list[str]], names: list[str]) -> dict[str, Match]:
+async def link_names(conn: Any, held: dict[int, list[str]], names: list[str], *,
+                     one_word_links: bool = False) -> dict[str, Match]:
     """Each name to the held entity it links to, scored as by_name scores one; names that only propose are left out."""
     weight = await word_weights(conn)
     index: dict[str, set[int]] = defaultdict(set)
@@ -289,8 +306,8 @@ async def link_names(conn: Any, held: dict[int, list[str]], names: list[str]) ->
         cands = set().union(*(index[w] for w in rare if 0 < len(index.get(w, ())) <= CROWDED))
         ranked = []
         for eid in cands:
-            score = max(min(name_score(name, n, weight), LINK_SCORE - 0.01) if never_links(name, n)
-                        else name_score(name, n, weight) for n in held[eid])
+            scored = (name_score(name, n, weight, one_word_links=one_word_links) for n in held[eid])
+            score = max(min(s, LINK_SCORE - 0.01) if never_links(name, n) else s for s, n in zip(scored, held[eid]))
             ranked.append({"id": eid, "score": round(score, 3)})
         m = pick(sorted(ranked, key=lambda c: -c["score"]))
         if m.resolved:
