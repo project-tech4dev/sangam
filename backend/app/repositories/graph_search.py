@@ -37,8 +37,8 @@ async def search(client, *, query: str, group_id: str | None, limit: int, types:
 
 
 async def extract(client, pool, *, name: str, text: str, source_description: str, group_id: str,
-                  vocab: dict[str, list[str]]) -> dict:
-    """add_episode under the ontology, then drop facts it does not allow and fold entities into the catalog."""
+                  vocab: dict[str, list[str]], mark: dict | None = None) -> dict:
+    """add_episode under the ontology, drop facts it does not allow, fold entities into the catalog, then stamp mark."""
     from graphiti_core.edges import EntityEdge
     from graphiti_core.nodes import EpisodeType
 
@@ -67,6 +67,9 @@ async def extract(client, pool, *, name: str, text: str, source_description: str
         await EntityEdge.delete_by_uuids(client.driver, [e.uuid for e in dropped])
     linked = await link_nodes(client, pool, nodes)
     unmapped = await reconcile_closed(client, group_id=group_id, nodes=nodes, linked=linked)
+    if mark:  # last, so an episode without the mark is one whose clean-up never finished
+        await client.driver.execute_query("MATCH (e:Episodic {uuid: $uuid}) SET e += $mark",
+                                          uuid=result.episode.uuid, mark=mark)
     return {
         "entities": [{"name": n.name, "type": entity_type(n.labels) or "Entity", "sangam_id": linked.get(n.uuid)}
                      for n in nodes],
@@ -118,14 +121,37 @@ def chunks(text: str, size: int = CHUNK_CHARS) -> list[str]:
     return [text[i:i + size] for i in range(0, len(text), size)]
 
 
-async def _episode_exists(client, name: str, group_id: str) -> bool:
+def _version(f: dict) -> str:
+    return f"{f.get('updated_at')}|{f.get('size')}"
+
+
+async def _episode_done(client, name: str, group_id: str, version: str) -> bool:
+    """True when this chunk of this version of the file went through the whole clean-up."""
     records, _, _ = await client.driver.execute_query(
-        "MATCH (e:Episodic {name: $name, group_id: $group_id}) RETURN count(e) AS n",
-        name=name, group_id=group_id)
+        "MATCH (e:Episodic {name: $name, group_id: $group_id, sangam_version: $version}) RETURN count(e) AS n",
+        name=name, group_id=group_id, version=version)
     return records[0]["n"] > 0
 
 
-async def document_events(client, pool, *, bucket: str, key: str, size: int | None, group_id: str,
+async def _files_done(client, group_id: str, start: str) -> set[tuple[str, str]]:
+    """(bucket/key, version) of the files under start whose every chunk is in the graph."""
+    records, _, _ = await client.driver.execute_query(
+        "MATCH (e:Episodic {group_id: $group_id}) WHERE e.sangam_source STARTS WITH $start "
+        "WITH e.sangam_source AS source, e.sangam_version AS version, max(e.sangam_chunks) AS chunks, "
+        "count(DISTINCT e.name) AS done WHERE done >= chunks RETURN source, version",
+        group_id=group_id, start=start)
+    return {(r["source"], r["version"]) for r in records}
+
+
+async def _remove_episodes(client, where: str, **params) -> None:
+    """Delete the matching episodes and the facts they stated first; entities stay, the catalog owns some."""
+    await client.driver.execute_query(
+        f"MATCH (e:Episodic {{group_id: $group_id}}) WHERE {where} "
+        "OPTIONAL MATCH ()-[r:RELATES_TO]->() WHERE r.uuid IN e.entity_edges AND r.episodes[0] = e.uuid "
+        "WITH e, collect(r) AS facts FOREACH (r IN facts | DELETE r) DETACH DELETE e", **params)
+
+
+async def document_events(client, pool, *, bucket: str, key: str, size: int | None, version: str, group_id: str,
                           vocab: dict[str, list[str]]):
     """One Storage file into the graph, a chunk per episode, yielding a progress event at each step."""
     result = {"key": key, "status": "added", "chunks": 0, "entities": 0, "facts": 0, "dropped_facts": 0,
@@ -146,9 +172,13 @@ async def document_events(client, pool, *, bucket: str, key: str, size: int | No
     if not parts:
         yield {"event": "file_done", "file": {**result, "status": "skipped", "reason": "no text layer (likely scanned)"}}
         return
+    source = f"{bucket}/{key}"
+    # A rewritten file replaces what the old text gave the graph.
+    await _remove_episodes(client, "e.sangam_source = $source AND e.sangam_version <> $version",
+                           group_id=group_id, source=source, version=version)
     for index, part in enumerate(parts, start=1):
-        name = f"{bucket}/{key}#{index}"
-        if await _episode_exists(client, name, group_id):
+        name = f"{source}#{index}"
+        if await _episode_done(client, name, group_id, version):
             chunk = {"index": index, "chars": len(part), "status": "skipped", "entities": [], "facts": [],
                      "dropped_facts": [], "unmapped": []}
             result["parts"].append(chunk)
@@ -156,10 +186,13 @@ async def document_events(client, pool, *, bucket: str, key: str, size: int | No
             continue
         yield {"event": "chunk_start", "key": key, "index": index, "total": len(parts), "chars": len(part),
                "episode": name, "group_id": group_id, "preview": part[:200]}
+        # An episode with no mark is a chunk whose clean-up failed: redo it whole.
+        await _remove_episodes(client, "e.name = $name AND e.sangam_version IS NULL", group_id=group_id, name=name)
         # Stopping cancels this generator; a chunk Graphiti has started still lands whole, never half-written.
         task = asyncio.ensure_future(extract(
             client, pool, name=name, text=part, group_id=group_id, vocab=vocab,
             source_description=f"supabase storage {bucket}/{key} (part {index} of {len(parts)})",
+            mark={"sangam_source": source, "sangam_version": version, "sangam_chunks": len(parts)},
         ))
         _in_flight.add(task)
         task.add_done_callback(_in_flight.discard)
@@ -179,15 +212,19 @@ async def document_events(client, pool, *, bucket: str, key: str, size: int | No
 async def documents_events(client, pool, *, bucket: str, prefix: str, limit: int, group_id: str):
     yield {"event": "listing", "bucket": bucket, "prefix": prefix}
     files = [f for f in await storage.list_all(bucket, prefix) if not f["key"].startswith(storage.TRASH)]
-    picked = files[:limit]
+    done = await _files_done(client, group_id, f"{bucket}/{prefix.strip('/')}")
+    readable = [f for f in files if Path(f["key"]).suffix.lower() in (".pdf", *TEXT_TYPES)]
+    todo = [f for f in readable if (f"{bucket}/{f['key']}", _version(f)) not in done]
+    picked = todo[:limit]  # files already whole or unreadable are passed over, so each run moves on to new ones
     vocab = await vocabulary(pool)
     yield {"event": "listed", "bucket": bucket, "prefix": prefix, "group_id": group_id, "found": len(files),
-           "reading": [f["key"] for f in picked]}
+           "in_graph": len(readable) - len(todo),
+           "unread": len(files) - len(readable), "reading": [f["key"] for f in picked]}
     for number, f in enumerate(picked, start=1):
         yield {"event": "file_start", "key": f["key"], "number": number, "total": len(picked)}
         try:
             async for event in document_events(client, pool, bucket=bucket, key=f["key"], size=f.get("size"),
-                                               group_id=group_id, vocab=vocab):
+                                               version=_version(f), group_id=group_id, vocab=vocab):
                 yield event
         except Exception as exc:  # noqa: BLE001 - one bad file must not lose the rest of the batch
             yield {"event": "file_done", "file": {"key": f["key"], "status": "failed", "chunks": 0, "entities": 0,

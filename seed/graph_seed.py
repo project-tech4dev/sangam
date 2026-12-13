@@ -156,6 +156,8 @@ async def ingest(episodes: list[dict]) -> None:
     if status != "ok":
         sys.exit(f"knowledge graph not configured: {status}")
     client = await open_graph(settings)
+    if client is None:
+        sys.exit(f"could not open the knowledge graph at {settings.neo4j_uri}")
     try:
         for i, ep in enumerate(episodes, 1):
             await client.add_episode(

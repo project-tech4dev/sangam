@@ -301,9 +301,13 @@ def _extracted(**over):
             "dropped_facts": [], "unmapped": [], **over}
 
 
+async def _no_removal(client, where, **params):
+    return None
+
+
 async def _events(**kwargs):
     return [e async for e in graph_search.document_events(
-        SimpleNamespace(), None, bucket="source-archive", size=10, group_id="g", vocab={}, **kwargs)]
+        SimpleNamespace(), None, bucket="source-archive", size=10, version="v1", group_id="g", vocab={}, **kwargs)]
 
 
 async def test_a_file_that_cannot_be_downloaded_fails(monkeypatch):
@@ -342,12 +346,13 @@ async def test_each_chunk_is_one_episode_and_known_ones_are_skipped(monkeypatch)
 
     present = {"source-archive/a.txt#1"}
 
-    async def exists(client, name, group_id):
+    async def done(client, name, group_id, version):
         return name in present
 
     monkeypatch.setattr(graph_search.storage, "download", download)
     monkeypatch.setattr(graph_search, "extract", extract)
-    monkeypatch.setattr(graph_search, "_episode_exists", exists)
+    monkeypatch.setattr(graph_search, "_episode_done", done)
+    monkeypatch.setattr(graph_search, "_remove_episodes", _no_removal)
     events = await _events(key="a.txt")
     kinds = [e["event"] for e in events]
     assert kinds == ["downloading", "extracting", "chunked", "chunk_done", "chunk_start", "chunk_done", "file_done"]
@@ -360,25 +365,100 @@ async def test_a_file_already_in_the_graph_is_skipped(monkeypatch):
     async def download(bucket, key):
         return b"abc"
 
-    async def exists(client, name, group_id):
+    async def done(client, name, group_id, version):
         return True
 
     monkeypatch.setattr(graph_search.storage, "download", download)
-    monkeypatch.setattr(graph_search, "_episode_exists", exists)
+    monkeypatch.setattr(graph_search, "_episode_done", done)
+    monkeypatch.setattr(graph_search, "_remove_episodes", _no_removal)
     events = await _events(key="a.txt")
     assert events[-1]["file"]["reason"] == "already in the graph"
 
 
-async def test_episode_exists_counts_by_name_and_group():
+async def test_episode_done_counts_by_name_group_and_version():
     driver = Driver([{"n": 1}], [{"n": 0}])
     client = SimpleNamespace(driver=driver)
-    assert await graph_search._episode_exists(client, "x", "g") is True
-    assert await graph_search._episode_exists(client, "x", "g") is False
+    assert await graph_search._episode_done(client, "x", "g", "v1") is True
+    assert await graph_search._episode_done(client, "x", "g", "v1") is False
+    assert "sangam_version: $version" in driver.queries[0][0]
+
+
+async def test_a_chunk_is_marked_only_after_its_clean_up(monkeypatch):
+    order = []
+
+    async def add_episode(**kwargs):
+        return SimpleNamespace(nodes=[], edges=[], episode=SimpleNamespace(uuid="ep"))
+
+    async def none(*args, **kwargs):
+        order.append("cleanup")
+        return {}
+
+    async def no_unmapped(*args, **kwargs):
+        order.append("reconcile")
+        return []
+
+    class Marking(Driver):
+        async def execute_query(self, query, **params):
+            order.append(("mark", params["uuid"], params["mark"]))
+            return await super().execute_query(query, **params)
+
+    monkeypatch.setattr(graph_search, "link_nodes", none)
+    monkeypatch.setattr(graph_search, "reconcile_closed", no_unmapped)
+    client = SimpleNamespace(add_episode=add_episode, driver=Marking([]))
+    await graph_search.extract(client, None, name="n", text="t", source_description="d", group_id="g", vocab={},
+                               mark={"sangam_version": "v1"})
+    assert order == ["cleanup", "reconcile", ("mark", "ep", {"sangam_version": "v1"})]
+
+
+async def test_a_chunk_without_a_mark_is_removed_and_redone(monkeypatch):
+    async def download(bucket, key):
+        return b"abc"
+
+    async def extract(client, pool, **kwargs):
+        removed.append("extract")
+        assert kwargs["mark"] == {"sangam_source": "source-archive/a.txt", "sangam_version": "v1",
+                                  "sangam_chunks": 1}
+        return _extracted()
+
+    async def done(client, name, group_id, version):
+        return False
+
+    removed = []
+
+    async def remove(client, where, **params):
+        removed.append((where, params))
+
+    monkeypatch.setattr(graph_search.storage, "download", download)
+    monkeypatch.setattr(graph_search, "extract", extract)
+    monkeypatch.setattr(graph_search, "_episode_done", done)
+    monkeypatch.setattr(graph_search, "_remove_episodes", remove)
+    events = await _events(key="a.txt")
+    assert events[-1]["file"]["status"] == "added"
+    stale, unfinished, _ = removed
+    assert "sangam_version <> $version" in stale[0] and stale[1]["source"] == "source-archive/a.txt"
+    assert "sangam_version IS NULL" in unfinished[0] and unfinished[1]["name"] == "source-archive/a.txt#1"
+    assert removed[-1] == "extract"
+
+
+async def test_files_done_reads_whole_files_by_source_and_version():
+    driver = Driver([{"source": "b/a.md", "version": "v1"}])
+    done = await graph_search._files_done(SimpleNamespace(driver=driver), "g", "b/")
+    assert done == {("b/a.md", "v1")} and "done >= chunks" in driver.queries[0][0]
+
+
+async def test_remove_episodes_deletes_the_facts_an_episode_stated_first():
+    driver = Driver([])
+    await graph_search._remove_episodes(SimpleNamespace(driver=driver), "e.name = $name", group_id="g", name="n")
+    query = driver.queries[0][0]
+    assert "r.episodes[0] = e.uuid" in query and "DETACH DELETE e" in query and "e.name = $name" in query
 
 
 async def test_one_bad_file_does_not_stop_the_batch(monkeypatch):
     async def listing(bucket, prefix):
         return [{"key": "bad.md", "size": 1}, {"key": "ok.md"}]
+
+    async def whole(client, group_id, start):
+        return set()
 
     async def vocab(pool):
         return {}
@@ -391,6 +471,7 @@ async def test_one_bad_file_does_not_stop_the_batch(monkeypatch):
     monkeypatch.setattr(graph_search.storage, "list_all", listing)
     monkeypatch.setattr(graph_search, "vocabulary", vocab)
     monkeypatch.setattr(graph_search, "document_events", document_events)
+    monkeypatch.setattr(graph_search, "_files_done", whole)
     out = await graph_search.add_documents(None, None, bucket="source-archive", prefix="", limit=5, group_id="g")
     assert out["found"] == 2
     assert [(f["key"], f["status"]) for f in out["files"]] == [("bad.md", "failed"), ("ok.md", "added")]
