@@ -125,7 +125,8 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
         decided = prior["status"] if prior else "pending"
         org_id, why = await resolve_partner(conn, row["name"], row["csr1"])
         if org_id:  # a CSR-1 one org holds outranks a person's answer on the name
-            return await linked(conn, row, run_id, org_id, why)
+            mine = decided == "accepted" and prior["resolved_org_id"] == org_id  # found again by its alias
+            return await linked(conn, row, run_id, org_id, why, csr1=row["csr1"] if mine else None)
         if decided == "accepted" and prior["resolved_org_id"]:  # a person's answer, kept as an alias
             return await linked(conn, row, run_id, prior["resolved_org_id"], "alias", csr1=row["csr1"])
         if why == "org's csr1 differs" and decided == "rejected" and prior["reviewed_at"]:  # Scout would merge it there
