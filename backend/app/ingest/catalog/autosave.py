@@ -61,7 +61,7 @@ def _unsure_parent(held: list[str]) -> str | None:
 
 
 def _unlinked(report: dict[str, Any]) -> str:
-    """Says a parent link was skipped, so a saved funder without one can be found later."""
+    """Says a parent link was skipped, so a saved organisation without one can be found later."""
     held = report.get("held") or []
     return (" Its parent is not in Sangam, so it is saved without the link."
             if any(h.startswith("parent ") and "Research the parent" in h for h in held) else "")
@@ -90,10 +90,9 @@ async def _plan(row: dict[str, Any], stub: int | None = None) -> tuple[str | Non
         if match is not None and match.method in MERGEABLE:
             return f"already in Sangam [org:{match.entity_id}].", {}, None
         record = _record_of(row, "orgs")
-        if record is not None and record.parent_name:
-            parent = await resolve_org(conn, record.parent_name)
-            if parent.method not in MERGEABLE:
-                return f"its parent {record.parent_name} is not in Sangam yet; save the parent first.", {}, None
+        parent = record.parent_name if record is not None else None
+        if parent and (await resolve_org(conn, parent)).method == "trigram":  # one Sangam lacks saves unlinked
+            return f"its parent {parent} might be in Sangam under another name; a person decides.", {}, None
         if match is not None:
             return None, {}, None
         if item := _close_name(asking, "orgs"):

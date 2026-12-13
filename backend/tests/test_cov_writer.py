@@ -431,6 +431,17 @@ async def test_a_status_with_no_number_updates_the_one_current_registration(db):
     assert status == "updated" and row == {"n": 1, "status": "not_available"}
 
 
+async def test_a_status_with_no_number_adds_no_row_beside_two_numbered_ones_saying_it(db):
+    oid = await org(db, f"Zz Renewed Org {tag()}")
+    for n in ("A", "B"):
+        await db.execute("INSERT INTO org_identifiers (org_id, id_type, id_value, status, source_type, evidence) "
+                         "VALUES (%s, '12a', %s, 'registered', 'org_document', 'claimed')", (oid, f"12A{n}{tag()}"))
+    status, _, _ = await writer_org.write_org_identifier(
+        db, ident(id_type="12a", id_value=None, source_type="aggregator", evidence_tier="claimed"), oid, None)
+    row = await one(db, "SELECT count(*) AS n FROM org_identifiers WHERE org_id = %s", oid)
+    assert (status, row["n"]) == ("matched", 2)
+
+
 async def test_an_application_with_no_stronger_registration_fills_the_open_row(db):
     oid = await org(db, f"Zz Applied Org {tag()}")
     await db.execute("INSERT INTO org_identifiers (org_id, id_type, status, source_type, evidence) "

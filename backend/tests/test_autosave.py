@@ -282,10 +282,21 @@ class TestAutosave:
         assert out.outcome == "held" and out.reason.startswith("its parent might be in Sangam under another name")
         assert run.decisions is None
 
-    async def test_an_ngo_whose_parent_is_not_saved_waits(self, run):
+    async def test_an_ngo_whose_parent_is_not_in_sangam_saves_without_the_link(self, run):
         run.row, run.match, run.parent, run.parent_match = dict(NGO), Match("none"), "Arpan Network", Match("none")
+        run.saved = {"entity": {"kind": "org", "id": 41, "name": "Arpan"},
+                     "held": [("parent 'Arpan Network' of 'Arpan' is not an organisation Sangam holds, so the link "
+                               "is not stored. Research the parent and promote it first.")]}
         assert await auto.autosave("arpan", STAFF) == auto.Outcome(
-            "held", "its parent Arpan Network is not in Sangam yet; save the parent first.")
+            "saved", "saved as Arpan. Its parent is not in Sangam, so it is saved without the link.")
+        assert run.decisions == {}
+
+    async def test_an_ngo_whose_parent_resembles_a_stored_name_waits(self, run):
+        run.row, run.match, run.parent = dict(NGO), Match("none"), "Arpan Network"
+        run.parent_match = Match("trigram", None, 0.6, [{"id": 7, "name": "Arpan Networks"}])
+        out = await auto.autosave("arpan", STAFF)
+        assert out.outcome == "held" and out.reason.startswith("its parent Arpan Network might be in Sangam")
+        assert run.decisions is None
 
     async def test_a_close_name_with_no_record_to_compare_waits(self, close, monkeypatch):
         monkeypatch.setattr(auto, "funder_from", lambda row, findings: None)
