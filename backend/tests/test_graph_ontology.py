@@ -304,9 +304,40 @@ async def test_documents_skip_trashed_files(monkeypatch):
         return
         yield
 
+    async def whole(client, group_id, start):
+        return set()
+
+    monkeypatch.setattr(graph_search, "_files_done", whole)
     monkeypatch.setattr(graph_search.storage, "list_all", listing)
     monkeypatch.setattr(graph_search, "vocabulary", no_vocab)
     monkeypatch.setattr(graph_search, "document_events", no_events)
     events = [e async for e in graph_search.documents_events(None, None, bucket="source-archive", prefix="",
                                                              limit=5, group_id="sangam")]
     assert [e["reading"] for e in events if e["event"] == "listed"] == [["a.md"]]
+
+
+async def test_a_run_moves_past_files_already_in_the_graph_and_unreadable_ones(monkeypatch):
+    async def listing(bucket, prefix):
+        return [{"key": "a.md", "size": 1, "updated_at": "t"}, {"key": "b.xlsx"}, {"key": "c.md", "size": 2},
+                {"key": "d.md", "size": 3}]
+
+    async def no_vocab(pool):
+        return {}
+
+    async def no_events(*args, **kwargs):
+        return
+        yield
+
+    async def whole(client, group_id, start):
+        assert start == "source-archive/entities"
+        return {("source-archive/a.md", "t|1")}
+
+    monkeypatch.setattr(graph_search.storage, "list_all", listing)
+    monkeypatch.setattr(graph_search, "vocabulary", no_vocab)
+    monkeypatch.setattr(graph_search, "document_events", no_events)
+    monkeypatch.setattr(graph_search, "_files_done", whole)
+    events = [e async for e in graph_search.documents_events(None, None, bucket="source-archive",
+                                                             prefix="entities/", limit=1, group_id="sangam")]
+    listed = next(e for e in events if e["event"] == "listed")
+    assert listed["reading"] == ["c.md"] and listed["found"] == 4 and listed["in_graph"] == 1
+    assert listed["unread"] == 1
