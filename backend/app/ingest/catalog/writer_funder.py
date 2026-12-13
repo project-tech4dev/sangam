@@ -296,7 +296,8 @@ async def _write_activity(
     where = " AND ".join(f"{c} IS NOT DISTINCT FROM %s" for c in key)
     row = await (
         await conn.execute(
-            f"SELECT classification_confirmed, amount, classified_by, source_key FROM funder_activity WHERE {where}",
+            f"SELECT classification_confirmed, amount, classified_by, domain_tag_id, source_key "
+            f"FROM funder_activity WHERE {where}",
             tuple(key.values()),
         )
     ).fetchone()

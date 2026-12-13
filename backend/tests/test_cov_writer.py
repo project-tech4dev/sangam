@@ -259,6 +259,18 @@ async def test_a_filed_clause_never_re_infers_a_domain_read_from_the_lines_text(
     assert (line["domain_tag_id"], line["classified_by"]) == want
 
 
+async def test_a_filed_clause_fills_a_line_classified_from_its_text_with_no_domain(db):
+    fid, tags = await _text_line(db, "Zz Text Empty Ltd")
+    await db.execute("UPDATE funder_activity SET domain_tag_id = NULL WHERE funder_id = %s", (fid,))
+    spend = rec(activity_kind="spend", fiscal_year="FY2023-24", designation=None, project_name="Wells",
+                partner_name=None, classified_by="filed_sector", classification_note=None, implementation_mode=None,
+                partner_csr1=None, outlay=None, amount=7.0, project_count=None, is_ongoing=None)
+    await writer_funder.write_csr_spend(db, spend, fid, program_id=None, state_id=None, district_id=None,
+                                        csr_sector_id=None, domain_id=tags[1]["id"], theme_id=None, document_id=None)
+    line = await one(db, "SELECT domain_tag_id, classified_by FROM funder_activity WHERE funder_id = %s", fid)
+    assert (line["domain_tag_id"], line["classified_by"]) == (tags[1]["id"], "filed_sector")
+
+
 async def test_a_close_match_rename_keeps_a_domain_read_from_the_lines_text(db):
     fid, tags = await _text_line(db, "Zz Text Rename Ltd")
     rid = (await one(db, "SELECT id FROM funder_activity WHERE funder_id = %s", fid))["id"]

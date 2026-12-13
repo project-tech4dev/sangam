@@ -51,7 +51,8 @@ ACTIVITY_TAGGER = "activity-classifier"
 def keeps_classification(row: dict[str, Any], proposed: dict[str, Any]) -> bool:
     """A confirmed classification, or one read from the line's text, is never re-inferred from a filed clause."""
     return bool(row.get("classification_confirmed")) or (
-        row.get("classified_by") in ("project_name", "partner") and proposed.get("classified_by") == "filed_sector")
+        row.get("domain_tag_id") is not None and row.get("classified_by") in ("project_name", "partner")
+        and proposed.get("classified_by") == "filed_sector")
 
 
 def slugify(name: str) -> str:

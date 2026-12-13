@@ -224,3 +224,13 @@ async def test_research_naming_a_clause_the_filed_lines_hold_leaves_it_to_spend(
         assert (held["tagged_by"], held["role"]) == ("activity-classifier", "secondary")
 
     await _run(check, [])
+
+
+@pytest.mark.integration
+async def test_a_domain_tag_from_research_does_not_replace_the_filed_clause():
+    async def check(conn, fid):
+        await _tag(conn, fid, "domain", "domain-education")
+        assert await sectors.sync(conn, fid) == 1
+        assert await _ours(conn, fid) == {"csr-education-and-livelihoods"}
+
+    await _run(check, [{"themes": ["education"]}])
