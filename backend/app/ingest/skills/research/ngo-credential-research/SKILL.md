@@ -55,7 +55,7 @@ Marks in the tables:
 | website | `org_identity.website` | |
 | own description | `org_identity.description` | Short, in its own words. |
 | staff count, and what was counted | `org_identity.staff_count`, `staff_count_note` | Two pages giving different counts are two findings, each with a note saying what was counted ("45 staff"; "60 including volunteers") — never pick one. Permanent staff is the count we want first. |
-| network or parent | `org_identity.parent_name` | Named as printed; linked only when Sangam holds it, never created or merged. |
+| network or parent | `org_identity.parent_name` | Only an organisation a source calls its parent or the network it belongs to. A related party, sister body, donor or overseas "friends of" fundraiser is not a parent: leave the field empty. Named as printed; linked only when Sangam holds it, never created or merged. |
 
 ## 2. Registrations — `org_identifier`, one per registration
 

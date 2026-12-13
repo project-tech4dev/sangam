@@ -120,15 +120,15 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   so an untick survives a task switch. An org's private files are always a deliberate tick; unticking everything blocks Send.
 - **A new organisation saves itself; anything a person must judge waits.** `AutoSave` (supervisor middleware) runs
   `catalog/autosave.py` as each researcher returns: a funder or NGO Sangam already holds, a close name, a funder whose parent
-  resembles a stored name without matching, an NGO whose parent Sangam lacks, or a save that
+  or NGO whose parent resembles a stored name without matching, or a save that
   leaves the profile under `AUTO_SAVE_FLOOR` (30%, rolled back inside the save's transaction) is held for Review with
   its reason in `entity_research.auto_save`. A close name goes to `catalog/identity.py`: one call on `IDENTITY_MODEL`
   (blank = `RESEARCH_MODEL`), no web, comparing CIN, website, address and parent from public findings only: its reason
   is stored on the shared research row. Only DIFFERENT saves, as a new
   organisation, and only when it differs from every close candidate, not just the nearest; SAME and UNSURE wait. The
   stored records are read first and the model is asked with no connection held. Its verdict is the `identity_verdict` Langfuse score. The floor binds only the automatic save; a person may save a thin profile. A funder's MCA filings are linked before the floor counts, and a pool funder whose filings carry CSR spend lines is not held to it. A chat's funder is: its filer is matched by name alone, which proves less than a pool row named as the filer.
-  A funder whose parent Sangam lacks saves without the link: most are foreign groups (Apple, Canon) no run researches,
-  so holding them never cleared.
+  A funder or NGO whose parent Sangam lacks saves without the link: most funder parents are foreign groups (Apple, Canon)
+  no run researches, so holding them never cleared, and an NGO's parent is only ever linked, never created.
   `SCOUT_AUTO_SAVE=0` turns it off. A run with no user does not auto-save; the funder pool saves as its own user (`0069`).
 - **The supervisor never reads the web or writes catalog rows.** Researchers read; `catalog/writer*.py` writes, always with fixed
   SQL. The model never writes SQL here.

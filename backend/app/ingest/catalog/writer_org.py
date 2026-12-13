@@ -217,6 +217,8 @@ async def write_org_identifier(
                                    "FOR UPDATE", (org_id, rec.id_type))
             ).fetchall()
             target = rows[0] if len(rows) == 1 else None
+            if target is None and any(r["status"] == rec.status for r in rows):
+                return "matched", {}, []  # numbered registrations already say it; a blank row adds nothing
     if target is None:
         return await insert([])
 
