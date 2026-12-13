@@ -152,6 +152,13 @@ class TestProcess:
         assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == ("skipped", None)
         assert links[0] == ([12], True) and not any(d[0] == "csr1" for d in links if isinstance(d[0], str))
 
+    async def test_an_accepted_close_name_found_again_by_its_alias_links_its_csr1(self, conn, links, monkeypatch):
+        self._partner(monkeypatch, 4, "alias")
+        conn.replies["SELECT status, resolved_org_id, reviewed_at FROM resolution_queue"] = [
+            {"status": "accepted", "resolved_org_id": 4}]
+        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == ("skipped", None)
+        assert links[0] == ([4], True) and ("csr1", 4, "CSR1") in links
+
     async def test_an_accepted_card_on_a_punctuation_only_csr1_links_no_csr1_lines(self, conn, other, links):
         conn.replies["SELECT status, resolved_org_id, reviewed_at FROM resolution_queue"] = [
             {"status": "accepted", "resolved_org_id": 5}]
