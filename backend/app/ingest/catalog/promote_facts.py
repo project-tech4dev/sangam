@@ -6,7 +6,8 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from app.ingest.catalog.matcher import Match, csr1_key, csr1_key_sql, resolve_funder, resolve_org
+from app.ingest.catalog.link import partner_org
+from app.ingest.catalog.matcher import csr1_key_sql, resolve_funder, same_name
 from app.ingest.catalog.promote_documents import Programmes
 from app.ingest.catalog.promote_records import (
     MERGEABLE,
@@ -56,38 +57,35 @@ from app.ingest.research.finding_types import Money
 from app.ingest.taxonomy import resolve_classification, resolve_csr_sector
 
 
-async def _partner_org(conn: Any, name: str, csr1: str | None) -> tuple[int, str] | None:
-    """(id, orgs.name) of the organisation a partner line names, only on a match the matcher would merge.
-    Its CSR-1, when filed, is tried before the name, in one canonical form so spacing and case do not matter."""
-    key = csr1_key(csr1)
-    if key:
-        holders = await (await conn.execute(
-            f"SELECT DISTINCT org_id FROM org_identifiers WHERE id_type = 'csr1' AND {csr1_key_sql('id_value')} = %s",
-            (key,),
-        )).fetchall()
-        match = Match("identifier", holders[0]["org_id"]) if len(holders) == 1 else await resolve_org(conn, name)
-    else:
-        match = await resolve_org(conn, name)
-    if match.method not in MERGEABLE:
-        return None
-    if key and match.method != "identifier" and await (await conn.execute(
-        f"SELECT 1 FROM org_identifiers WHERE org_id = %s AND id_type = 'csr1' AND {csr1_key_sql('id_value')} <> '' "
-        f"AND NOT EXISTS (SELECT 1 FROM org_identifiers WHERE org_id = %s AND id_type = 'csr1' "
-        f"AND {csr1_key_sql('id_value')} = %s) LIMIT 1",
-        (match.entity_id, match.entity_id, key),
-    )).fetchone():
-        return None  # the org holds a CSR-1 and it is not the line's: another organisation of that name
-    found = await (await conn.execute("SELECT name FROM orgs WHERE id = %s", (match.entity_id,))).fetchone()
-    return match.entity_id, found["name"]
-
-
 async def _org_line(conn: Any, funder_id: int, org_id: int, fiscal_year: str) -> list[dict[str, Any]]:
-    """A funder's partner lines for one organisation in one year, whatever programme or title they carry."""
-    return await (await conn.execute(
+    """A funder's partner lines for one organisation in one year, whatever programme or title they carry; with none
+    linked, its unlinked lines in the org's name that the matcher left (a tie), so the finding adopts one, not a twin."""
+    linked = await (await conn.execute(
         "SELECT id, program_id, project_name, partner_name FROM funder_activity WHERE funder_id = %s "
         "AND kind = 'partner' AND partner_org_id = %s AND fiscal_year = %s ORDER BY id",
         (funder_id, org_id, fiscal_year),
     )).fetchall()
+    if linked:
+        return linked
+    held = await (await conn.execute(
+        f"SELECT o.name, o.aliases, ARRAY(SELECT {csr1_key_sql('id_value')} FROM org_identifiers "
+        "WHERE org_id = o.id AND id_type = 'csr1') AS csr1s FROM orgs o WHERE o.id = %s", (org_id,),
+    )).fetchone()
+    names = [held["name"], *(held["aliases"] or [])]
+    csr1s = {c for c in held["csr1s"] if c}
+    lines = await (await conn.execute(
+        f"SELECT id, program_id, project_name, partner_name, {csr1_key_sql('partner_csr1')} AS csr1 "
+        "FROM funder_activity a WHERE funder_id = %s AND kind = 'partner' AND partner_org_id IS NULL "
+        "AND duplicate_of IS NULL AND fiscal_year = %s AND partner_name IS NOT NULL "
+        "AND (recipient_country IS NULL OR recipient_country = 'IN') AND NOT EXISTS (SELECT 1 FROM org_identifiers i "
+        f"WHERE i.id_type = 'csr1' AND i.org_id <> %s AND {csr1_key_sql('i.id_value')} = {csr1_key_sql('a.partner_csr1')}) "
+        "ORDER BY id",
+        (funder_id, fiscal_year, org_id),
+    )).fetchall()
+    return [
+        {k: r[k] for k in ("id", "program_id", "project_name", "partner_name")} for r in lines
+        if any(same_name(r["partner_name"], n) for n in names) and not (csr1s and r["csr1"] and r["csr1"] not in csr1s)
+    ]
 
 
 async def _place(conn: Any, f: Any, report: dict[str, Any]) -> tuple[int | None, int | None]:
@@ -397,7 +395,7 @@ async def write_facts(
                              "partner_canonical": catalogued, "notes": "\n".join(s for s in said if s)}
                 else:
                     line_funder, line_program, project = funder_id, program_id, f.project_name
-                    org = await _partner_org(conn, f.partner_name, f.partner_csr1)
+                    org = await partner_org(conn, f.partner_name, f.partner_csr1)
                     partner_org_id = org[0] if org else None
                     # A catalogued partner is named as Sangam holds it, as 0034 and the seed do, unless a line
                     # in the source's spelling, unlinked or linked to it, exists: renaming it would write a twin.

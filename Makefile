@@ -1,4 +1,4 @@
-.PHONY: help up down logs wiki wiki-update wiki-fix wiki-preview seed locations-seed taxonomy-seed graph-seed match csr-funder-data foreign-funder-data pool-load pool-worker source-check calls-pull calls-match news-pull news-visibility news-seed smoke client-docs foreign-load staff-source db-clean db-reset db-backup db-upgrade \
+.PHONY: help up down logs wiki wiki-update wiki-fix wiki-preview seed locations-seed taxonomy-seed graph-seed match link-partners csr-funder-data foreign-funder-data pool-load pool-worker source-check calls-pull calls-match news-pull news-visibility news-seed smoke client-docs foreign-load staff-source db-clean db-reset db-backup db-upgrade \
         db-init-remote db-push-remote migrate migrate-status psql db-url checkpoint-sizes prune-checkpoints audit-review \
         dev-backend dev-frontend frontend-reinstall evals
 
@@ -133,6 +133,10 @@ graph-seed:  ## Build the Neo4j graph from Postgres (needs OPENAI_API_KEY)
 
 match:  ## Save a Funder Match run for every org, or ORG=<slug>
 	$(COMPOSE) run --rm --no-deps backend python -m app.matching.run $(if $(ORG),--org $(ORG))
+
+link-partners:  ## Link funder partner and grant lines to the Registry org they name (CSR-1, else the entity matcher; ties and proposals left); ORG= RECHECK=1 (list existing links the matcher would not make); dry run unless APPLY=1
+	$(COMPOSE) run --rm --no-deps backend python -m app.ingest.catalog.link \
+		$(if $(ORG),--org $(ORG)) $(if $(RECHECK),--recheck) $(if $(APPLY),--apply)
 
 csr-funder-data:  ## Held funders' MCA lines, activity themes, filed-sector themes, Funder Match; STEPS=mca,themes,sectors,match (STEPS=load reads a new workbook: YEAR=FY2024-25 FILE=<xlsx>) FUNDER= ORG= OUT=<dir> REASK=1 (re-ask no-fit lines with no domain or only the filed clause's); dry run unless APPLY=1
 	$(COMPOSE) run --rm --no-deps $(if $(OUT),-v "$(abspath $(OUT)):/out") $(if $(FILE),-v "$(abspath $(FILE)):/book.xlsx:ro") \

@@ -100,6 +100,12 @@ def name_keys(name: str) -> set[str]:
     return {name_key(n) for n in (name, *variants(name))}
 
 
+def spelt_alike(names: list[str], held: dict[int, list[str]]) -> set[str]:
+    """The names whose own name_key, or a variant's, is one a held entity's name or alias has."""
+    keys = {name_key(n) for spellings in held.values() for n in spellings}
+    return {n for n in names if name_keys(n) & keys}
+
+
 # The rare-word scorer: why it is the matcher is in docs/features/2026-12-11-entity-matcher.md.
 LINK_SCORE = 0.85   # links when it also leads the next entity by LINK_LEAD
 LINK_LEAD = 0.08
@@ -202,7 +208,15 @@ def name_score(a: str, b: str, weight: WordWeights, kinds_apart: str = "zero") -
         return sum(weight(w) for w in x if any(_same_word(w, v) for v in y)) / sum(weight(w) for w in x)
 
     score = min(covered(wa, wb), covered(wb, wa))
-    return min(score, LINK_SCORE - 0.01) if mixed else score
+    # Unless the words are the same ones in order, one shared word beyond the generic ones cannot tell two bodies
+    # apart ("Zenith India Foundation", "Zenith Foundation India"): a person says.
+    own = {w for w in wa if w.lower() not in NOISE and any(_same_word(w, v) for v in wb)}
+    return min(score, LINK_SCORE - 0.01) if mixed or (len(own) < 2 and _singular(wa) != _singular(wb)) else score
+
+
+def _singular(words: list[str]) -> list[str]:
+    """Generic words without a plural S: "Acme Trusts" and "Acme Trust" are the same words in order."""
+    return [w[:-1] if w.endswith("S") and w[:-1].lower() in NOISE else w for w in words]
 
 
 def _types(words: list[str]) -> set[str]:
