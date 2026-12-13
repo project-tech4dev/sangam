@@ -26,6 +26,7 @@ from app.ingest.catalog.writer import (
     diff_row,
     ensure_document,
     free_slug,
+    keeps_classification,
     new_aliases,
     outranks,
     plain,
@@ -290,12 +291,13 @@ def _activity_refusal(key: dict[str, Any], row: dict[str, Any]) -> str | None:
 async def _write_activity(
     conn: Any, key: dict[str, Any], proposed: dict[str, Any], document_id: int | None
 ) -> tuple[str, dict]:
-    """One funder_activity line. A classification a person confirmed is never re-inferred (D11).
+    """One funder_activity line, its classification kept as keeps_classification says (D11).
     Returns ("held", {"reason": ...}) for a line the table's CHECKs would refuse."""
     where = " AND ".join(f"{c} IS NOT DISTINCT FROM %s" for c in key)
     row = await (
         await conn.execute(
-            f"SELECT classification_confirmed, amount, classified_by, source_key FROM funder_activity WHERE {where}",
+            f"SELECT classification_confirmed, amount, classified_by, domain_tag_id, source_key "
+            f"FROM funder_activity WHERE {where}",
             tuple(key.values()),
         )
     ).fetchone()
@@ -303,7 +305,7 @@ async def _write_activity(
         return "kept", {"reason": f"the line is {row['source_key']}'s own"}
     if row is None:
         proposed = {**proposed, "source_key": RESEARCH_SOURCE}
-    if row and row["classification_confirmed"]:
+    if row and keeps_classification(row, proposed):
         proposed = {c: v for c, v in proposed.items() if c not in CLASSIFICATION}
     # A proposed NULL never erases, so the row as it will stand is the stored one under the proposal.
     standing = {**(dict(row) if row else {}), **{c: v for c, v in proposed.items() if v is not None}}
