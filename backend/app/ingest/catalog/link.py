@@ -9,6 +9,7 @@ from typing import Any
 
 from app.core.config import get_settings
 from app.db.checkpointer import make_pool
+from app.ingest.catalog import undo
 from app.ingest.catalog.matcher import (
     Match,
     csr1_key,
@@ -139,7 +140,10 @@ async def main(org: str | None, apply: bool, check: bool) -> None:
                 if not found:
                     raise SystemExit(f"no org {org}")
                 org_ids = [found["id"]]
+            promotion = await undo.start(conn, None, "link-partners", None) if apply else None
             counts = await link_lines(conn, org_ids, apply=apply)
+            if promotion:
+                await undo.finish(conn, promotion)
             for k, v in sorted(counts.items()):
                 print(f"{v:>7}  {k}")
             print("applied" if apply else "dry run: nothing written (APPLY=1 writes)")

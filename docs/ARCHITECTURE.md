@@ -233,7 +233,8 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   for the org a save writes, and over every line with `make link-partners`. An org's own partner finding adopts the
   funder's unlinked line in its name (`same_name`) that year rather than write a twin of it. CSR-1s compare as letters and
   digits only (`csr1_key`). A line and an org that carry differing CSR-1s never link by name: they are two
-  organisations of one name (#556).
+  organisations of one name (#556). `make link-partners APPLY=1` runs under a promotion, so Undo reverses it. MCA matching (`mca.matched`) keeps
+  linking on one shared word (`one_word_links`), since an unlinked funder's filed lines are deleted by the next apply.
 - **Undo replays `catalog_writes` newest-first**, and refuses when a row has changed since. A `funder_activity` delete is logged too (0080), so the line an MCA filing replaces comes back; a save's theming runs after it commits, under the same promotion, so it is undone first.
 - **Tools run on the owner pool**, so each checks `chat_scope` itself; private findings are stripped for non-staff.
 - **Scout is for staff and stewards only.** `require_scout` refuses everyone else (403) on the `/ingest` agent route

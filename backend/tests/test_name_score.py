@@ -152,6 +152,12 @@ class TestLinkNames:
         links = await matcher.link_names(None, held, ["ACME WIDGETS PVT LTD", "GAMMA TOOLS LTD"])
         assert {n: (m.entity_id, m.score) for n, m in links.items()} == {"ACME WIDGETS PVT LTD": (1, 1.0)}
 
+    async def test_one_shared_word_links_only_where_the_caller_allows_it(self):
+        held = {1: ["Zenith Foundation India"], 2: ["Beta Gears Ltd"]}
+        assert await matcher.link_names(None, held, ["ZENITH INDIA FOUNDATION"]) == {}
+        links = await matcher.link_names(None, held, ["ZENITH INDIA FOUNDATION"], one_word_links=True)
+        assert {n: m.entity_id for n, m in links.items()} == {"ZENITH INDIA FOUNDATION": 1}
+
     async def test_a_word_too_many_entities_share_picks_none(self):
         held = {i: [f"Widgets {i} Ltd"] for i in range(matcher.CROWDED + 1)}
         assert await matcher.link_names(None, held, ["WIDGETS"]) == {}
