@@ -1,4 +1,4 @@
-.PHONY: help up down logs wiki wiki-update wiki-fix wiki-preview seed locations-seed taxonomy-seed graph-seed match link-partners csr-funder-data foreign-funder-data pool-load pool-worker source-check calls-pull calls-match news-pull news-visibility news-seed smoke client-docs foreign-load staff-source db-clean db-reset db-backup db-upgrade \
+.PHONY: help up down logs wiki wiki-update wiki-fix wiki-preview seed locations-seed taxonomy-seed graph-seed match link-partners csr-funder-data foreign-funder-data pool-load pool-worker ngo-pool-load ngo-pool-worker source-check calls-pull calls-match news-pull news-visibility news-seed smoke client-docs foreign-load staff-source db-clean db-reset db-backup db-upgrade \
         db-init-remote db-push-remote migrate migrate-status psql db-url checkpoint-sizes prune-checkpoints audit-review \
         dev-backend dev-frontend frontend-reinstall evals
 
@@ -158,6 +158,14 @@ pool-load:  ## Load FILE=<funder_pool_load.csv> into funder_pool; safe to rerun,
 pool-worker:  ## Start the funder pool worker; it claims nothing until a category is enabled
 	-docker builder prune -f --filter "until=168h" >/dev/null  # a full disk fails every PDF the worker downloads
 	$(COMPOSE) --profile pool up -d pool-worker
+
+ngo-pool-load:  ## Load FILE=<the NGO package's pool CSV> into ngo_pool, priorities 1-4; safe to rerun
+	$(if $(FILE),,$(error FILE is required: make ngo-pool-load FILE=/path/to/ngo_pool.csv))
+	$(COMPOSE) run --rm --no-deps -v "$(abspath $(dir $(FILE))):/pool:ro" backend \
+		python -m app.ingest.ngo_pool.load /pool/$(notdir $(FILE))
+
+ngo-pool-worker:  ## Start the NGO pool worker; it claims nothing until a category is enabled
+	$(COMPOSE) --profile pool up -d ngo-pool-worker
 
 source-check:  ## Check SLUG=<slug>'s sources for change, up to UNTIL=<stage>; WRITE=1 saves, REFRESH=1 also saves a delta
 	$(if $(SLUG),,$(error SLUG is required: make source-check SLUG=<slug>))

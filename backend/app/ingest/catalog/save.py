@@ -194,6 +194,10 @@ async def _record_save(conn: Any, row: dict[str, Any], report: dict[str, Any]) -
             "WHERE research_slug = %s AND ingest_status = 'not_saved' RETURNING id", (entity["id"], row["slug"]))).fetchall()
         if linked:
             await sectors.sync(conn, entity["id"])
+    elif entity and entity["kind"] == "org" and entity["id"] not in (None, UNWRITTEN):
+        await conn.execute(
+            "UPDATE ngo_pool SET ingest_status = 'done', org_id = %s, last_error = NULL, updated_at = now() "
+            "WHERE research_slug = %s AND ingest_status = 'not_saved'", (entity["id"], row["slug"]))
     after = await _rows_now(conn, entity["kind"], entity["id"]) if entity else None
     saved = coverage.saved_record(row.get("saved"), report, after)
     if saved is None:

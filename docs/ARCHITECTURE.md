@@ -380,6 +380,22 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 - **The pool is not Ask's.** `funder_pool`, `funder_ingest_settings` and `funder_pool_status` are in `KNOWN_EXCLUDED`;
   the view reports `funders.fetched_at` (funders have no `updated_at`).
 
+### NGO pool worker
+
+- **The funder pool's worker, run from another `PoolSpec`** (`app/ingest/ngo_pool/`, `ngo_pool`,
+  `ngo_ingest_settings`): same claims, caps, outage pause and loader rules, its own process (`--profile ngo-pool`).
+  Its tables are in `KNOWN_EXCLUDED`, like the funder pool's.
+- **An NGO in the Registry is linked, not researched.** `resolve_partner` on the list's name and CSR-1: a CSR-1 one org
+  holds, or a mergeable name, links that funder's lines (`link_lines`, undoable as one promotion) and the row is
+  `skipped` with the org. `skipped` always means linked.
+- **A person's answer outranks a name, never a CSR-1.** An accepted queue card links the row to its org and also the lines
+  carrying the row's CSR-1 (`link_csr1`), which the matcher declines when the org holds another; a CSR-1 one org holds
+  wins over the card. An org of the same name holding another CSR-1 waits on a card.
+- **Names alone only reject.** A close name goes to `identity.name_only`; "different" at 0.9 or more is researched,
+  anything else waits for a person. A new NGO is researched by Scout and saved as `done` with its org.
+- **Save and undo keep the row true.** Saving its research from Review makes it `done`; undoing the save that made its
+  org puts `done` rows back to `not_saved` and rows linked to that org back to `pending`.
+
 ## 5. Funder Match
 
 Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwiki/architecture/funder-match.md).

@@ -111,6 +111,17 @@ async def undo(conn: Any, promotion_id: int, user_id: Any) -> dict[str, Any]:
                         "last_error = 'the save that made its funder was undone', updated_at = now() "
                         "WHERE funder_id = %s AND ingest_status = 'done'",
                         (w["new_row"]["id"],))
+                elif table == "orgs":
+                    await conn.execute(
+                        "UPDATE ngo_pool SET ingest_status = 'not_saved', org_id = NULL, "
+                        "last_error = 'the save that made its org was undone', updated_at = now() "
+                        "WHERE org_id = %s AND ingest_status = 'done'",
+                        (w["new_row"]["id"],))
+                    await conn.execute(  # rows linked to that org: researched again, now it is gone
+                        "UPDATE ngo_pool SET ingest_status = 'pending', org_id = NULL, "
+                        "last_error = 'the org it was linked to was undone', updated_at = now() "
+                        "WHERE org_id = %s AND ingest_status = 'skipped'",
+                        (w["new_row"]["id"],))
                 if table in _RESOLVED:
                     await conn.execute(
                         sql.SQL("UPDATE entity_research SET {c} = NULL WHERE {c} = %s").format(
@@ -138,6 +149,12 @@ async def undo(conn: Any, promotion_id: int, user_id: Any) -> dict[str, Any]:
         await conn.execute(  # a save that merged into an existing funder finished its pool row too
             "UPDATE funder_pool SET ingest_status = 'not_saved', funder_id = NULL, "
             "last_error = 'the save that made its funder was undone', updated_at = now() "
+            "WHERE research_slug = %s AND ingest_status = 'done' AND NOT EXISTS "
+            "(SELECT 1 FROM promotions WHERE slug = %s AND undone_at IS NULL)",
+            (promo["slug"], promo["slug"]))
+        await conn.execute(
+            "UPDATE ngo_pool SET ingest_status = 'not_saved', org_id = NULL, "
+            "last_error = 'the save that made its org was undone', updated_at = now() "
             "WHERE research_slug = %s AND ingest_status = 'done' AND NOT EXISTS "
             "(SELECT 1 FROM promotions WHERE slug = %s AND undone_at IS NULL)",
             (promo["slug"], promo["slug"]))
