@@ -207,3 +207,21 @@ def test_reask_reads_a_no_fit_line_whose_domain_came_from_the_filed_clause(conn)
     conn.execute(line, (fid, "filed, re-asked", health, "filed_sector", f"{themes.NO_FIT}; {themes.REASKED}"))
     assert [r[4] for r in conn.execute(themes.LINES, themes.line_params(fid)).fetchall()] == []
     assert [r[4] for r in conn.execute(themes.LINES, themes.line_params(fid, reask=True)).fetchall()] == ["filed"]
+
+
+def test_a_catch_all_domain_reads_as_none_and_gives_way_to_the_answer(conn):
+    fid = conn.execute("INSERT INTO funders (slug, name) VALUES ('northwind-others', 'Northwind') RETURNING id").fetchone()[0]
+    others = conn.execute("SELECT id FROM tags WHERE slug = 'domain-others'").fetchone()[0]
+    health = conn.execute("SELECT id FROM tags WHERE slug = 'domain-health'").fetchone()[0]
+    theme = conn.execute("SELECT id FROM tags WHERE kind = 'theme' AND domain = 'health' ORDER BY id LIMIT 1").fetchone()[0]
+    line = ("INSERT INTO funder_activity (funder_id, kind, fiscal_year, project_name, domain_tag_id, classified_by, "
+            "classification_note) VALUES (%s, 'spend', 'FY2023-24', %s, %s, 'report', %s) RETURNING id")
+    themed = conn.execute(line, (fid, "themed", others, None)).fetchone()[0]
+    only = conn.execute(line, (fid, "domain only", others, None)).fetchone()[0]
+    conn.execute(line, (fid, "no fit", others, themes.NO_FIT))
+    rows = conn.execute(themes.LINES, themes.line_params(fid, reask=True)).fetchall()
+    assert [(r[4], r[3]) for r in rows] == [("themed", None), ("domain only", None), ("no fit", None)]
+    conn.execute(themes.SET_THEME, {"id": themed, "theme": theme, "domain": health, "note": "n"})
+    conn.execute(themes.SET_DOMAIN, {"id": only, "domain": health, "note": themes.DOMAIN_ONLY})
+    got = conn.execute("SELECT domain_tag_id FROM funder_activity WHERE id = ANY(%s) ORDER BY id", ([themed, only],))
+    assert [r[0] for r in got.fetchall()] == [health, health]

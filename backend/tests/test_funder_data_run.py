@@ -213,10 +213,12 @@ async def test_a_domain_answer_from_another_domain_is_noted_no_fit(model):
 
 
 async def test_a_reasked_line_left_open_is_noted_so_reask_asks_it_once(model):
-    pool = Pool({themes.TAXONOMY: TAXONOMY, themes.LINES: lines(10, 11)})
-    model([themes.Line(id=10, code="unclear"), themes.Line(id=11, code="health")])
+    first, no_fit, domain = lines(12, 10, 11)
+    pool = Pool({themes.TAXONOMY: TAXONOMY, themes.LINES: [first, {**no_fit, "note": themes.NO_FIT}, domain]})
+    model([themes.Line(id=10, code="unclear"), themes.Line(id=11, code="health"), themes.Line(id=12, code="unclear")])
     await themes.run(pool, funder=None, apply=True, today="d", reask=True)
-    assert pool.sent(themes.SET_NO_FIT) == [{"id": 10, "note": themes.NO_FIT}, {"id": 10, "note": themes.REASKED}]
+    assert pool.sent(themes.SET_NO_FIT) == [{"id": 12, "note": themes.NO_FIT}, {"id": 10, "note": themes.NO_FIT},
+                                            {"id": 10, "note": themes.REASKED}]
     assert pool.sent(themes.SET_DOMAIN) == [{"id": 11, "domain": 1, "note": themes.DOMAIN_ONLY}]
 
 

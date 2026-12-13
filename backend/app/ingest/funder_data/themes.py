@@ -50,9 +50,10 @@ SELECT t.id, t.kind, t.code, t.label, p.code AS parent, t.domain FROM tags t LEF
  ORDER BY t.sort_order NULLS LAST, t.id
 """
 # The sector a line was filed under: its Schedule VII clause, or the DAC sector an IATI activity names.
-LINES = """
+# The catch-all domain places nothing, so a line holding it reads, and is saved, as having none.
+LINES = f"""
 SELECT * FROM (
-  SELECT a.id, a.funder_id, a.kind, CASE WHEN d.status <> 'deprecated' THEN d.code END AS domain,
+  SELECT a.id, a.funder_id, a.kind, CASE WHEN d.status <> 'deprecated' AND d.slug <> '{CATCH_ALL_DOMAIN}' THEN d.code END AS domain,
          left(a.project_name, 300) AS project, a.partner_name AS partner,
          nullif(btrim(coalesce(s.label, substring(a.notes from 'Sector: (.*?) \\(DAC'))), '') AS sector,
          a.classification_note AS note, a.classified_by
@@ -74,22 +75,22 @@ def line_params(funder: int | None, reask: bool = False) -> dict[str, Any]:
     return {"funder": funder, "no_fit": f"%{NO_FIT}%", "no_fit_sector": f"%{NO_FIT_SECTOR}%",
             "domain_only": f"%{DOMAIN_ONLY}%", "reasked": f"%{REASKED}%", "reask": reask}
 
-SET_THEME = """
-UPDATE funder_activity SET theme_tag_id = %(theme)s, domain_tag_id = coalesce(
-         (SELECT d.id FROM tags d WHERE d.id = funder_activity.domain_tag_id AND d.status <> 'deprecated'), %(domain)s),
-       classified_by = coalesce(classified_by, CASE WHEN project_name IS NULL THEN 'partner' ELSE 'project_name' END),
+CLASSIFIED_BY_TEXT = "CASE WHEN project_name IS NULL THEN 'partner' ELSE 'project_name' END"
+KEPT_DOMAIN = (f"(SELECT d.id FROM tags d WHERE d.id = funder_activity.domain_tag_id AND d.status <> 'deprecated' "
+               f"AND d.slug <> '{CATCH_ALL_DOMAIN}')")
+SET_THEME = f"""
+UPDATE funder_activity SET theme_tag_id = %(theme)s, domain_tag_id = coalesce({KEPT_DOMAIN}, %(domain)s),
+       classified_by = coalesce(classified_by, {CLASSIFIED_BY_TEXT}),
        classification_note = concat_ws('; ', classification_note, %(note)s::text)
  WHERE id = %(id)s AND theme_tag_id IS NULL
 """
-SET_DOMAIN = """
-UPDATE funder_activity SET domain_tag_id = coalesce(
-         (SELECT d.id FROM tags d WHERE d.id = funder_activity.domain_tag_id AND d.status <> 'deprecated'), %(domain)s),
-       classified_by = coalesce(classified_by, CASE WHEN project_name IS NULL THEN 'partner' ELSE 'project_name' END),
+SET_DOMAIN = f"""
+UPDATE funder_activity SET domain_tag_id = coalesce({KEPT_DOMAIN}, %(domain)s),
+       classified_by = coalesce(classified_by, {CLASSIFIED_BY_TEXT}),
        classification_note = concat_ws('; ', classification_note, %(note)s::text)
  WHERE id = %(id)s AND theme_tag_id IS NULL
 """
 # A domain read only from the filed clause gives way to the classifier's answer from the project text.
-CLASSIFIED_BY_TEXT = "CASE WHEN project_name IS NULL THEN 'partner' ELSE 'project_name' END"
 REPLACE_THEME = f"""
 UPDATE funder_activity SET theme_tag_id = %(theme)s, domain_tag_id = %(domain)s, classified_by = {CLASSIFIED_BY_TEXT},
        classification_note = concat_ws('; ', classification_note, %(note)s::text)
@@ -266,7 +267,8 @@ async def _save(pool: Any, tax: Taxonomy, chunk: list[dict[str, Any]], answers: 
             continue
         answer = answers[line["id"]]
         no_fit = (SET_NO_FIT, {"id": line["id"], "note": NO_FIT_SECTOR if line.get("sector") else NO_FIT})
-        reasked = [(SET_NO_FIT, {"id": line["id"], "note": REASKED})] if reask else []
+        again = reask and NO_FIT in (line.get("note") or "")
+        reasked = [(SET_NO_FIT, {"id": line["id"], "note": REASKED})] if again else []
         # A domain read from the filed clause alone yields to the answer; one research gave is kept, and the line closed.
         set_theme, set_domain, after = SET_THEME, SET_DOMAIN, ""
         if tax.mismatch(line, answer) and line.get("classified_by") == "filed_sector":
