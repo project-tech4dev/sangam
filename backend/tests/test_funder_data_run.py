@@ -138,17 +138,33 @@ async def test_a_save_s_theming_joins_its_promotion_unless_that_is_undone(model,
     assert promotions == ([] if open_ else ["csr-funder-data themes"] * 2)  # its own only once the save is undone
 
 
-async def test_a_theme_from_another_domain_stays_open_and_each_save_is_a_promotion(model, promotions):
-    pool = Pool({themes.TAXONOMY: TAXONOMY + [
-        {"id": 5, "kind": "domain", "code": "education", "label": "Education", "parent": None, "domain": "education"},
-        {"id": 6, "kind": "theme", "code": "school", "label": "School", "parent": "education", "domain": "education"},
-    ], themes.LINES: lines(10, 11)})
+EDUCATION = [
+    {"id": 5, "kind": "domain", "code": "education", "label": "Education", "parent": None, "domain": "education"},
+    {"id": 6, "kind": "theme", "code": "school", "label": "School", "parent": "education", "domain": "education"},
+]
+
+
+async def test_a_theme_outside_a_researched_domain_is_noted_no_fit_and_each_save_is_a_promotion(model, promotions):
+    pool = Pool({themes.TAXONOMY: TAXONOMY + EDUCATION, themes.LINES: lines(10, 11)})
     model([themes.Line(id=10, code="school"), themes.Line(id=11, code="eye-care")])
     stats = await themes.run(pool, funder=None, apply=True, today="2026-12-02")
     assert stats == {"lines": 2, "asked": 2, "themed": 1, "domain mismatch": 1, "tags held": 0, "tags dropped": 0,
                      "made stated": 0, "restored": 0}
-    assert [p["id"] for p in pool.sent(themes.SET_NO_FIT)] == []
+    assert pool.sent(themes.SET_NO_FIT) == [{"id": 10, "note": themes.NO_FIT}]
     assert promotions == ["csr-funder-data themes"] * 2  # the lines' save, then the funder's tags
+
+
+async def test_an_answer_outside_a_domain_read_from_the_filed_clause_replaces_it(model):
+    filed = [{**line, "classified_by": "filed_sector"} for line in lines(10, 11, 12)]
+    pool = Pool({themes.TAXONOMY: TAXONOMY + EDUCATION, themes.LINES: filed})
+    model([themes.Line(id=10, code="school"), themes.Line(id=11, code="education"), themes.Line(id=12, code="others")])
+    stats = await themes.run(pool, funder=None, apply=True, today="d")
+    assert (stats["themed"], stats["domain only"], stats["no fit"]) == (1, 1, 1) and "domain mismatch" not in stats
+    over = f"{themes.OVER_FILED} health"
+    assert pool.sent(themes.REPLACE_THEME) == [{"id": 10, "theme": 6, "domain": 5, "note": f"activity classifier d; {over}"}]
+    assert pool.sent(themes.REPLACE_DOMAIN) == [{"id": 11, "domain": 5, "note": f"{themes.DOMAIN_ONLY}; {over}"}]
+    assert pool.sent(themes.SET_NO_FIT) == [{"id": 12, "note": themes.NO_FIT}]
+    assert pool.sent(themes.SET_THEME) == pool.sent(themes.SET_DOMAIN) == []
 
 
 async def test_lines_sharing_a_project_and_sector_are_asked_once_and_all_saved(monkeypatch):
@@ -175,6 +191,39 @@ async def test_a_line_with_a_sector_that_fits_nothing_is_not_asked_again(model):
     model([themes.Line(id=10, code="unclear"), themes.Line(id=11, code="unclear")])
     await themes.run(pool, funder=None, apply=True, today="d")
     assert pool.sent(themes.SET_NO_FIT) == [{"id": 10, "note": themes.NO_FIT_SECTOR}, {"id": 11, "note": themes.NO_FIT}]
+
+
+async def test_a_line_that_names_only_its_domain_is_saved_as_domain_only(model):
+    pool = Pool({themes.TAXONOMY: TAXONOMY, themes.LINES: lines(10, 11)})
+    model([themes.Line(id=10, code="health"), themes.Line(id=11, code="unclear")])
+    stats = await themes.run(pool, funder=None, apply=True, today="d")
+    assert (stats["domain only"], stats["no fit"]) == (1, 1) and "themed" not in stats
+    assert pool.sent(themes.SET_DOMAIN) == [{"id": 10, "domain": 1, "note": themes.DOMAIN_ONLY}]
+    assert pool.sent(themes.SET_THEME) == [] and pool.sent(themes.TAG) == []
+
+
+async def test_a_domain_answer_from_another_domain_is_noted_no_fit(model):
+    pool = Pool({themes.TAXONOMY: TAXONOMY + [
+        {"id": 5, "kind": "domain", "code": "education", "label": "Education", "parent": None, "domain": "education"},
+    ], themes.LINES: [{**lines(10)[0], "domain": "education"}]})
+    model([themes.Line(id=10, code="health")])
+    stats = await themes.run(pool, funder=None, apply=True, today="d")
+    assert stats["domain mismatch"] == 1
+    assert pool.sent(themes.SET_NO_FIT) == [{"id": 10, "note": themes.NO_FIT}] and pool.sent(themes.SET_DOMAIN) == []
+
+
+async def test_a_reasked_line_left_open_is_noted_so_reask_asks_it_once(model):
+    pool = Pool({themes.TAXONOMY: TAXONOMY, themes.LINES: lines(10, 11)})
+    model([themes.Line(id=10, code="unclear"), themes.Line(id=11, code="health")])
+    await themes.run(pool, funder=None, apply=True, today="d", reask=True)
+    assert pool.sent(themes.SET_NO_FIT) == [{"id": 10, "note": themes.NO_FIT}, {"id": 10, "note": themes.REASKED}]
+    assert pool.sent(themes.SET_DOMAIN) == [{"id": 11, "domain": 1, "note": themes.DOMAIN_ONLY}]
+
+
+async def test_reask_reads_lines_already_marked_no_fit():
+    pool = Pool({themes.TAXONOMY: TAXONOMY, themes.LINES: lines(10)})
+    await themes.run(pool, funder=None, apply=False, today="d", reask=True)
+    assert pool.sent(themes.LINES) == [themes.line_params(None, reask=True)]
 
 
 async def test_themes_dry_run_asks_no_model_for_the_whole_catalog():

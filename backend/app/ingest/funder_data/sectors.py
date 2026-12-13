@@ -45,12 +45,13 @@ MATCHED_LINE = "(a.recipient_country IS NULL OR a.recipient_country = 'IN') AND 
 THEME_LINE = f"""EXISTS (SELECT 1 FROM tags lt WHERE lt.id IN (a.domain_tag_id, a.theme_tag_id, a.csr_sector_id)
                     AND lt.slug <> '{CATCH_ALL_DOMAIN}') AND {MATCHED_LINE}"""
 THEME_TAG = f"t.kind IN ('domain', 'theme', 'sub_theme', 'csr_sector') AND t.slug <> '{CATCH_ALL_DOMAIN}'"
-# The themes Funder Match reads, less our own rows.
+# A theme, sub-theme or clause other than our own replaces the filed clauses; a domain is coarser, so it does not.
 THEMED = f"""
 SELECT EXISTS (SELECT 1 FROM funder_tags ft JOIN tags t ON t.id = ft.tag_id
-                WHERE ft.funder_id = %(f)s AND {THEME_TAG}
+                WHERE ft.funder_id = %(f)s AND t.kind IN ('theme', 'sub_theme', 'csr_sector')
                   AND ft.tagged_by IS DISTINCT FROM '{TAGGER}')
-    OR EXISTS (SELECT 1 FROM funder_activity a WHERE a.funder_id = %(f)s AND {THEME_LINE}) AS themed
+    OR EXISTS (SELECT 1 FROM funder_activity a WHERE a.funder_id = %(f)s
+                AND coalesce(a.theme_tag_id, a.csr_sector_id) IS NOT NULL AND {MATCHED_LINE}) AS themed
 """
 FILED = """
 SELECT DISTINCT lower(btrim(s)) AS sector

@@ -131,9 +131,24 @@ def test_a_note_names_every_figure_mca_filled_and_replaced():
     assert rows[0][-2] == "MCA load 2026-12-02; earlier source: research; filled average_net_profit; replaced prescribed_csr 2 cr"
 
 
+def test_a_domain_answer_is_domain_only_not_a_theme():
+    line = {"id": 9, "domain": None}
+    assert TAX.domain(line, Line(id=9, code="health")) == 1
+    assert TAX.verdict(line, Line(id=9, code="health")) is None
+    assert TAX.domain(line, Line(id=9, code="eye-care")) is None
+    assert TAX.domain(line, Line(id=9, code="unclear")) is None
+    assert TAX.domain({"id": 9, "domain": "education"}, Line(id=9, code="health")) is None
+
+
+def test_the_catch_all_domain_is_no_answer():
+    tax = Taxonomy([{"id": 5, "kind": "domain", "code": "others", "label": "Others", "parent": None, "domain": "others"}])
+    assert tax.domain({"id": 9, "domain": None}, Line(id=9, code="others")) is None
+
+
 def test_a_line_in_another_domain_is_a_mismatch_not_a_no_fit():
     line = {"id": 9, "domain": "education"}
     assert TAX.mismatch(line, Line(id=9, code="eye-care"))
+    assert TAX.mismatch(line, Line(id=9, code="health"))
     assert not TAX.mismatch(line, Line(id=9, code="unclear"))
     assert not TAX.mismatch({"id": 9, "domain": None}, Line(id=9, code="eye-care"))
 

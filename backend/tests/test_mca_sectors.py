@@ -200,6 +200,19 @@ async def test_the_catch_all_domain_is_not_a_theme():
 
 
 @pytest.mark.integration
+async def test_a_domain_on_a_line_does_not_replace_the_filed_clause():
+    async def check(conn, fid):
+        await sectors.sync(conn, fid)
+        await conn.execute(
+            "INSERT INTO funder_activity (funder_id, kind, fiscal_year, amount, domain_tag_id, classified_by) "
+            "SELECT %s, 'spend', 'FY2023-24', 1, id, 'project_name' FROM tags WHERE slug = 'domain-education'", (fid,))
+        assert await sectors.sync(conn, fid) == 0
+        assert await _ours(conn, fid) == {"csr-education-and-livelihoods"}
+
+    await _run(check, [{"themes": ["education"]}])
+
+
+@pytest.mark.integration
 async def test_research_naming_a_clause_the_filed_lines_hold_leaves_it_to_spend():
     async def check(conn, fid):
         sports = (await (await conn.execute("SELECT id FROM tags WHERE slug = 'csr-sports'")).fetchone())["id"]

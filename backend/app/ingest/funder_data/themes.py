@@ -18,12 +18,14 @@ from app.agentkit.models import resolve_model
 from app.core.config import get_settings
 from app.ingest.catalog import undo
 from app.ingest.catalog.writer import ACTIVITY_TAGGER, EXTRACTOR_TAGGER, FILED_SECTOR_TAGGER
+from app.matching.rules import CATCH_ALL_DOMAIN
 from app.repositories import matching
 from app.repositories.matching import COMPLETE_SOURCES, FILED_SOURCES, INDIA_GRANTS, counted_line
 
 log = logging.getLogger(__name__)
 
 TAGGER = ACTIVITY_TAGGER
+CATCH_ALL = CATCH_ALL_DOMAIN.removeprefix("domain-")  # "others" places nothing, so it is no answer
 
 
 def _sql_list(values: tuple[str, ...]) -> str:
@@ -34,6 +36,11 @@ def _sql_list(values: tuple[str, ...]) -> str:
 NO_FIT = "activity classifier: no fit"
 # A line first asked without its filed sector is asked once more with it.
 NO_FIT_SECTOR = "activity classifier: no fit, given its sector"
+# A line that names only its broad area (education, health) keeps that domain and is not asked again.
+DOMAIN_ONLY = "activity classifier: domain only"
+# A no-fit line a REASK run asked again and still could not place, so the next REASK skips it.
+REASKED = "activity classifier: re-asked"
+OVER_FILED = "activity classifier: domain over the filed sector's"
 CHUNK = 50
 PARALLEL = 8
 
@@ -48,20 +55,24 @@ SELECT * FROM (
   SELECT a.id, a.funder_id, a.kind, CASE WHEN d.status <> 'deprecated' THEN d.code END AS domain,
          left(a.project_name, 300) AS project, a.partner_name AS partner,
          nullif(btrim(coalesce(s.label, substring(a.notes from 'Sector: (.*?) \\(DAC'))), '') AS sector,
-         a.classification_note AS note
+         a.classification_note AS note, a.classified_by
     FROM funder_activity a LEFT JOIN tags d ON d.id = a.domain_tag_id
     LEFT JOIN tags s ON s.id = a.csr_sector_id AND s.status <> 'deprecated'
    WHERE a.theme_tag_id IS NULL AND NOT coalesce(a.classification_confirmed, false)
      AND coalesce(a.project_name, a.partner_name) IS NOT NULL
      AND (a.recipient_country IS NULL OR a.recipient_country = 'IN')
      AND (%(funder)s::bigint IS NULL OR a.funder_id = %(funder)s)
-) x WHERE coalesce(note, '') NOT LIKE %(no_fit)s OR (sector IS NOT NULL AND note NOT LIKE %(no_fit_sector)s)
+) x WHERE coalesce(note, '') NOT LIKE %(domain_only)s
+   AND (coalesce(note, '') NOT LIKE %(no_fit)s OR (sector IS NOT NULL AND note NOT LIKE %(no_fit_sector)s)
+        OR (%(reask)s AND (domain IS NULL OR classified_by = 'filed_sector') AND note NOT LIKE %(reasked)s))
  ORDER BY id
 """
 
 
-def line_params(funder: int | None) -> dict[str, Any]:
-    return {"funder": funder, "no_fit": f"%{NO_FIT}%", "no_fit_sector": f"%{NO_FIT_SECTOR}%"}
+def line_params(funder: int | None, reask: bool = False) -> dict[str, Any]:
+    """reask: also read no-fit lines with no domain or only the filed clause's, once, for the domain and trust rules."""
+    return {"funder": funder, "no_fit": f"%{NO_FIT}%", "no_fit_sector": f"%{NO_FIT_SECTOR}%",
+            "domain_only": f"%{DOMAIN_ONLY}%", "reasked": f"%{REASKED}%", "reask": reask}
 
 SET_THEME = """
 UPDATE funder_activity SET theme_tag_id = %(theme)s, domain_tag_id = coalesce(domain_tag_id, %(domain)s),
@@ -69,7 +80,30 @@ UPDATE funder_activity SET theme_tag_id = %(theme)s, domain_tag_id = coalesce(do
        classification_note = concat_ws('; ', classification_note, %(note)s::text)
  WHERE id = %(id)s AND theme_tag_id IS NULL
 """
-SET_NO_FIT = "UPDATE funder_activity SET classification_note = concat_ws('; ', classification_note, %(note)s::text) WHERE id = %(id)s"
+SET_DOMAIN = """
+UPDATE funder_activity SET domain_tag_id = coalesce(
+         (SELECT d.id FROM tags d WHERE d.id = funder_activity.domain_tag_id AND d.status <> 'deprecated'), %(domain)s),
+       classified_by = coalesce(classified_by, CASE WHEN project_name IS NULL THEN 'partner' ELSE 'project_name' END),
+       classification_note = concat_ws('; ', classification_note, %(note)s::text)
+ WHERE id = %(id)s AND theme_tag_id IS NULL
+"""
+# A domain read only from the filed clause gives way to the classifier's answer from the project text.
+CLASSIFIED_BY_TEXT = "CASE WHEN project_name IS NULL THEN 'partner' ELSE 'project_name' END"
+REPLACE_THEME = f"""
+UPDATE funder_activity SET theme_tag_id = %(theme)s, domain_tag_id = %(domain)s, classified_by = {CLASSIFIED_BY_TEXT},
+       classification_note = concat_ws('; ', classification_note, %(note)s::text)
+ WHERE id = %(id)s AND theme_tag_id IS NULL AND classified_by = 'filed_sector'
+"""
+REPLACE_DOMAIN = f"""
+UPDATE funder_activity SET domain_tag_id = %(domain)s, classified_by = {CLASSIFIED_BY_TEXT},
+       classification_note = concat_ws('; ', classification_note, %(note)s::text)
+ WHERE id = %(id)s AND theme_tag_id IS NULL AND classified_by = 'filed_sector'
+"""
+# A re-asked line keeps one copy of each note; whole parts are compared, as NO_FIT begins NO_FIT_SECTOR.
+SET_NO_FIT = """
+UPDATE funder_activity SET classification_note = concat_ws('; ', classification_note, %(note)s::text)
+ WHERE id = %(id)s AND NOT %(note)s::text = ANY(string_to_array(coalesce(classification_note, ''), '; '))
+"""
 # A funder carries an inferred tag only when this share of its themed India spend carries it, by amount when every
 # themed line has one and by line count otherwise: Funder Match reads these tags. A research line in a year the funder
 # filed MCA is left out (counted_line). An unthemed line to a partner Sangam holds takes the partner's themes, split.
@@ -147,6 +181,7 @@ class Taxonomy:
         self.themes = {r["code"]: r for r in rows if r["kind"] in ("theme", "sub_theme")
                        and ("domain", r["domain"]) in self.ids}
         self.populations = {r["code"]: r["id"] for r in rows if r["kind"] == "population"}
+        self.domains = {r["code"]: r["id"] for r in rows if r["kind"] == "domain"}
         tree = []
         for d in (r for r in rows if r["kind"] == "domain"):
             tree.append(f"{d['code']} — {d['label']}")
@@ -157,10 +192,22 @@ class Taxonomy:
         pops = "\n".join(f"{r['code']} — {r['label']}" for r in rows if r["kind"] == "population")
         self.prompt = PROMPT.replace("{TREE}", "\n".join(tree)).replace("{POPS}", pops)
 
+    def _domain_of(self, answer: Line | None) -> str | None:
+        if answer is None:
+            return None
+        t = self.themes.get(answer.code)
+        return t["domain"] if t else answer.code if answer.code in self.domains else None
+
     def mismatch(self, line: dict[str, Any], answer: Line | None) -> bool:
-        """A real theme from a domain other than the line's inferred one, which may itself be misfiled."""
-        t = self.themes.get(answer.code) if answer else None
-        return bool(t and line["domain"] and t["domain"] != line["domain"])
+        """A real theme or domain other than the line's inferred domain, which may itself be misfiled."""
+        d = self._domain_of(answer)
+        return bool(d and line["domain"] and d != line["domain"])
+
+    def domain(self, line: dict[str, Any], answer: Line | None) -> int | None:
+        """The domain tag when the answer is a domain alone and agrees with the line's."""
+        if answer is None or answer.code not in self.domains or answer.code == CATCH_ALL or self.mismatch(line, answer):
+            return None
+        return self.domains[answer.code]
 
     def verdict(self, line: dict[str, Any], answer: Line | None) -> tuple[int, int, list[int]] | None:
         """(theme tag, domain tag, population tags), or None when there is no fit or it is outside the line's domain."""
@@ -183,20 +230,22 @@ A line may carry the sector it was filed under (a Schedule VII clause, or a dono
 project text leaves open; on its own it supports a theme, never a sub-theme.
 
 For each line, return:
-- code: the most specific sub-theme that clearly fits; a theme if no sub-theme fits; or "unclear".
+- code: the most specific sub-theme that clearly fits; a theme if no sub-theme fits; a domain if the line names
+  only the broad area ("Promoting education" -> education, "Health care" -> health); or "unclear".
 - populations: only populations the line itself names or plainly implies (e.g. "orphans" -> children-in-need-of-care).
   Usually none.
 
 Say "unclear" when the line is only an organisation's name, an annexure or line reference, admin cost, a corpus
-transfer, a PM CARES or similar fund contribution, a religious event, or so generic ("Community Development",
-"Social Inclusion") that you would be guessing. Use the partner's name only when it makes the purpose obvious
+transfer, a PM CARES or similar fund contribution, a religious event, spans several domains, or is so generic
+("Community Development", "Social Inclusion") that you would be guessing even the domain. A filed sector alone
+supports a domain only when the project text agrees with it. Use the partner's name only when it makes the purpose obvious
 (e.g. "Sankara Eye Foundation" with "surgeries of needy patients"). When a domain is given and is plausible,
 pick a code inside it. If no sub-theme genuinely fits, answer with the theme; never force the nearest sub-theme.
 Never invent a code. Return one result for every line, by its id."""
 
 
 async def _ask(model: Any, tax: Taxonomy, chunk: list[dict[str, Any]], gate: asyncio.Semaphore) -> dict[int, Line]:
-    payload = [{k: v for k, v in line.items() if k not in ("funder_id", "note") and v} for line in chunk]
+    payload = [{k: v for k, v in line.items() if k not in ("funder_id", "note", "classified_by") and v} for line in chunk]
     async with gate:
         try:
             reply = await model.ainvoke([("system", tax.prompt), ("user", json.dumps(payload, ensure_ascii=False))])
@@ -207,23 +256,37 @@ async def _ask(model: Any, tax: Taxonomy, chunk: list[dict[str, Any]], gate: asy
 
 
 async def _save(pool: Any, tax: Taxonomy, chunk: list[dict[str, Any]], answers: dict[int, Line], note: str,
-                stats: collections.Counter, pops: collections.Counter, apply: bool, join: int | None = None) -> None:
+                stats: collections.Counter, pops: collections.Counter, apply: bool, join: int | None = None,
+                reask: bool = False) -> None:
     themed, found = [], collections.Counter()
     for line in chunk:
         if line["id"] not in answers:
             stats["not answered"] += 1
             continue
-        if tax.mismatch(line, answers[line["id"]]):  # not "no fit": stays open to be asked again
+        answer = answers[line["id"]]
+        no_fit = (SET_NO_FIT, {"id": line["id"], "note": NO_FIT_SECTOR if line.get("sector") else NO_FIT})
+        reasked = [(SET_NO_FIT, {"id": line["id"], "note": REASKED})] if reask else []
+        # A domain read from the filed clause alone yields to the answer; one research gave is kept, and the line closed.
+        set_theme, set_domain, after = SET_THEME, SET_DOMAIN, ""
+        if tax.mismatch(line, answer) and line.get("classified_by") == "filed_sector":
+            set_theme, set_domain, after = REPLACE_THEME, REPLACE_DOMAIN, f"; {OVER_FILED} {line['domain']}"
+            line = {**line, "domain": None}
+        elif tax.mismatch(line, answer):
             stats["domain mismatch"] += 1
+            themed += [no_fit] + reasked
             continue
-        v = tax.verdict(line, answers[line["id"]])
+        v = tax.verdict(line, answer)
+        if v is None and (domain := tax.domain(line, answer)):
+            stats["domain only"] += 1
+            themed.append((set_domain, {"id": line["id"], "domain": domain, "note": DOMAIN_ONLY + after}))
+            continue
         if v is None:
             stats["no fit"] += 1
-            themed.append((SET_NO_FIT, {"id": line["id"], "note": NO_FIT_SECTOR if line.get("sector") else NO_FIT}))
+            themed += [no_fit] + reasked
             continue
         theme, domain, who = v
         stats["themed"] += 1
-        themed.append((SET_THEME, {"id": line["id"], "theme": theme, "domain": domain, "note": note}))
+        themed.append((set_theme, {"id": line["id"], "theme": theme, "domain": domain, "note": note + after}))
         found.update((line["funder_id"], p) for p in who)
     if not apply or not themed:
         return
@@ -407,10 +470,11 @@ async def retag_all(pool: Any, *, funder: int | None, apply: bool) -> dict[str, 
     return dict(stats)
 
 
-async def run(pool: Any, *, funder: int | None, apply: bool, today: str, join: int | None = None) -> dict[str, Any]:
+async def run(pool: Any, *, funder: int | None, apply: bool, today: str, join: int | None = None,
+              reask: bool = False) -> dict[str, Any]:
     async with pool.connection() as conn:
         tax = Taxonomy(await (await conn.execute(TAXONOMY)).fetchall())
-        lines = await (await conn.execute(LINES, line_params(funder))).fetchall()
+        lines = await (await conn.execute(LINES, line_params(funder, reask))).fetchall()
     same: dict[tuple, list[dict[str, Any]]] = collections.defaultdict(list)  # one question per distinct line
     for line in lines:
         same[(line["kind"], line["domain"], (line["project"] or "").lower(), (line["partner"] or "").lower(),
@@ -435,7 +499,7 @@ async def run(pool: Any, *, funder: int | None, apply: bool, today: str, join: i
             every = [line for first in chunk for line in group[first["id"]]]
             answered = {line["id"]: answers[first["id"]] for first in chunk if first["id"] in answers
                         for line in group[first["id"]]}
-            await _save(pool, tax, every, answered, note, stats, pops, apply, join)
+            await _save(pool, tax, every, answered, note, stats, pops, apply, join, reask)
         except Exception as exc:  # noqa: BLE001 - its lines stay unthemed and are asked again next run
             stats["chunk failed"] += 1
             log.warning("questions %d-%d failed: %s", i, i + len(chunk), type(exc).__name__)

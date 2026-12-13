@@ -36,7 +36,7 @@ def _report(name: str, result: dict, out: str | None) -> None:
 
 
 async def main(steps: list[str], funder: int | None, org: str | None, apply: bool, out: str | None,
-               year: str | None = None, file: str | None = None) -> None:
+               year: str | None = None, file: str | None = None, reask: bool = False) -> None:
     today = datetime.now(UTC).date().isoformat()
     pool = make_pool(get_settings().database_url, max_size=themes.PARALLEL + 1)
     await pool.open()
@@ -46,7 +46,7 @@ async def main(steps: list[str], funder: int | None, org: str | None, apply: boo
         if "mca" in steps:
             _report("mca", await mca.run(pool, funder=funder, apply=apply, today=today), out)
         if "themes" in steps:
-            _report("themes", await themes.run(pool, funder=funder, apply=apply, today=today), out)
+            _report("themes", await themes.run(pool, funder=funder, apply=apply, today=today, reask=reask), out)
         if "retag" in steps:
             _report("retag", await themes.retag_all(pool, funder=funder, apply=apply), out)
         if "sectors" in steps:
@@ -72,8 +72,9 @@ if __name__ == "__main__":
     p.add_argument("--year", help="load only this year, as FY2024-25")
     p.add_argument("--file", help="load this workbook instead of the one in staff storage")
     p.add_argument("--out", help="a folder for the MCA held and skipped figures and the funders without a theme or place, as CSV")
+    p.add_argument("--reask", action="store_true", help="themes: ask again the lines marked no fit that have no domain")
     a = p.parse_args()
     chosen = [s.strip() for s in a.steps.split(",") if s.strip()]
     if bad := set(chosen) - set(STEPS):
         p.error(f"unknown step(s): {', '.join(sorted(bad))}")
-    asyncio.run(main(chosen, a.funder, a.org, a.apply, a.out, a.year, a.file))
+    asyncio.run(main(chosen, a.funder, a.org, a.apply, a.out, a.year, a.file, a.reask))
