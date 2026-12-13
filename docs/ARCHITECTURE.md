@@ -391,7 +391,8 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 - **A person's answer outranks a name, never a CSR-1.** An accepted queue card links the row to its org and also the lines
   carrying the row's CSR-1 (`link_csr1`), which the matcher declines when the org holds another; a CSR-1 one org holds
   wins over the card. An org of the same name holding another CSR-1 waits on a card; an answer covers only the CSR-1 the
-  card was opened for, and a rejected namesake is parked for a person, since Scout's save would merge it into that org.
+  card was opened for (another NGO of the name waits its turn, then gets the card), and a namesake a person rejected is
+  parked, since Scout's save would merge it into that org.
 - **Names alone only reject.** A close name goes to `identity.name_only`; "different" at 0.9 or more is researched,
   anything else waits for a person. A new NGO is researched by Scout and saved as `done` with its org.
 - **Save and undo keep the row true.** Saving its research from Review makes it `done`; undoing the save that made its

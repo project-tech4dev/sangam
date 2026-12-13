@@ -7,7 +7,7 @@ from typing import Any
 
 from app.ingest.catalog import identity, undo
 from app.ingest.catalog.link import link_csr1, link_lines, resolve_partner
-from app.ingest.catalog.matcher import Match, csr1_key, resolve_org
+from app.ingest.catalog.matcher import Match, csr1_key, csr1_key_sql, resolve_org
 from app.ingest.ngo_pool.spec import NGO
 from app.ingest.pool import queue
 from app.ingest.pool.job import OUTAGE, Research, method, named, pick, verdict
@@ -18,7 +18,7 @@ from app.repositories.ingest import REQUEUE_NGO_ROWS
 SOURCE = "ngo_pool"
 CLOSE = "a close name in Sangam; a person decides whether it is the same NGO"
 OTHER_CSR1 = "the Registry org of this name holds another CSR-1; a person decides whether it is the same NGO"
-NOT_ANSWERED = "a person answered for another NGO of this name, with a different CSR-1; this one needs its own review"
+WAITING = "a close name in Sangam is answered for another NGO of this name; this one waits its turn"
 NOT_THE_NAMESAKE = "a person said this is not the Registry org of its name; saving it as a new org needs a person"
 
 # Each slug's latest research of an org; pick() reads a cin, which an NGO's research has none of.
@@ -45,15 +45,19 @@ QUEUE_ITEM = (
     "INSERT INTO resolution_queue (raw_name, entity_kind, context, candidates, notes, source) "
     "VALUES (%s, 'org', %s::jsonb, %s::jsonb, %s, %s) ON CONFLICT (entity_kind, raw_name, source) "
     "DO UPDATE SET notes = excluded.notes, candidates = excluded.candidates, context = excluded.context, "
-    "status = 'pending' "  # a card the name check rejected on its own, with no person, opens again
-    "WHERE (resolution_queue.status = 'pending' OR resolution_queue.reviewed_at IS NULL) "
+    "status = 'pending', resolved_org_id = NULL, reviewed_by = NULL, reviewed_at = NULL "
+    # open again a card the name check rejected alone, or a person answered for another NGO of this name
+    "WHERE (resolution_queue.status = 'pending' OR resolution_queue.reviewed_at IS NULL "
+    "OR resolution_queue.context->>'csr1' IS DISTINCT FROM excluded.context->>'csr1') "
     "AND excluded.notes IS NOT NULL")
+SIBLING = ("SELECT 1 FROM ngo_pool WHERE name = %s AND id <> %s AND ingest_status IN ('pending', 'running') "
+           f"AND {csr1_key_sql('csr1')} = %s LIMIT 1")
 
 
-def _context(row: dict[str, Any], *, csr1: bool = False) -> str:
-    """csr1 only on a card about one NGO's CSR-1, so an answer is applied to that NGO alone."""
-    return json.dumps({"pool_ngo_id": row["pool_ngo_id"], "category": row["category"],
-                       **({"csr1": row["csr1"]} if csr1 else {})})
+def _context(row: dict[str, Any], card: str) -> str:
+    """The card's CSR-1 and kind: an answer covers the NGO of that CSR-1, and a rejection only its own kind."""
+    return json.dumps({"pool_ngo_id": row["pool_ngo_id"], "category": row["category"], "csr1": row["csr1"],
+                       "card": card})
 
 
 async def linked(conn: Any, row: dict[str, Any], run_id: int, org_id: int, how: str,
@@ -69,6 +73,8 @@ async def linked(conn: Any, row: dict[str, Any], run_id: int, org_id: int, how: 
     await record_item(conn, run_id, SOURCE, "org", "matched", subject=row["name"], target_table="orgs",
                       target_id=str(org_id), match_method=method(how), match_score=score)
     await queue.finish(conn, row, "skipped", org_id=org_id, spec=NGO)
+    if csr1 is not None:
+        await conn.execute(REQUEUE_NGO_ROWS, (row["name"],))  # the rows waiting for their turn
     return "skipped", None
 
 
@@ -91,7 +97,7 @@ async def other_csr1(conn: Any, row: dict[str, Any], run_id: int) -> tuple[str, 
     match = await resolve_org(conn, row["name"])
     org = await (await conn.execute("SELECT id, name FROM orgs WHERE id = %s", (match.entity_id,))).fetchone()
     await record_item(conn, run_id, SOURCE, "org", "queued", reason=OTHER_CSR1, subject=row["name"])
-    await conn.execute(QUEUE_ITEM, (row["name"], _context(row, csr1=True), json.dumps([dict(org)] if org else []),
+    await conn.execute(QUEUE_ITEM, (row["name"], _context(row, "other_csr1"), json.dumps([dict(org)] if org else []),
                                     f"{OTHER_CSR1} (the list gives {row['csr1']})", SOURCE))
     await queue.finish(conn, row, "needs_review", error=OTHER_CSR1, spec=NGO)
     return "needs_review", OTHER_CSR1
@@ -110,12 +116,12 @@ async def close_name(pool: Any, conn: Any, row: dict[str, Any], run_id: int) -> 
                 "INSERT INTO resolution_queue (raw_name, entity_kind, context, status, notes, source) "
                 "VALUES (%s, 'org', %s::jsonb, 'rejected', %s, %s) ON CONFLICT (entity_kind, raw_name, source) "
                 "DO UPDATE SET status = excluded.status, notes = excluded.notes",
-                (row["name"], _context(row), notes, SOURCE))
+                (row["name"], _context(row, "close"), notes, SOURCE))
             await conn.execute(REQUEUE_NGO_ROWS, (row["name"],))  # rows of this name parked behind it go back too
             return None
     await record_item(conn, run_id, SOURCE, "org", "queued", reason=CLOSE, subject=row["name"],
                       match_method="trigram", match_score=match.score)
-    await conn.execute(QUEUE_ITEM, (row["name"], _context(row), json.dumps(match.candidates), notes, SOURCE))
+    await conn.execute(QUEUE_ITEM, (row["name"], _context(row, "close"), json.dumps(match.candidates), notes, SOURCE))
     await queue.finish(conn, row, "needs_review", error=CLOSE, spec=NGO)
     return "needs_review", CLOSE
 
@@ -128,18 +134,22 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
             "SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue "
             "WHERE entity_kind = 'org' AND raw_name = %s AND source = %s", (row["name"], SOURCE))).fetchone()
         decided = prior["status"] if prior else "pending"
+        ctx = (prior.get("context") or {}) if prior else {}
+        if prior and prior.get("reviewed_at") and ctx.get("csr1") is not None \
+                and csr1_key(ctx["csr1"]) != csr1_key(row["csr1"]):  # the person answered for another NGO of the name
+            if await (await conn.execute(SIBLING, (row["name"], row["id"], csr1_key(ctx["csr1"])))).fetchone():
+                await queue.finish(conn, row, "needs_review", error=WAITING, spec=NGO)
+                return "needs_review", WAITING
+            decided = "pending"
         org_id, why = await resolve_partner(conn, row["name"], row["csr1"])
         if org_id:  # a CSR-1 one org holds outranks a person's answer on the name
             return await linked(conn, row, run_id, org_id, why)
         if decided == "accepted" and prior["resolved_org_id"]:  # a person's answer, kept as an alias
-            seen = (prior.get("context") or {}).get("csr1")  # the card shows one NGO's CSR-1; an answer covers that one
-            if seen is not None and csr1_key(seen) != csr1_key(row["csr1"]):
-                await queue.finish(conn, row, "needs_review", error=NOT_ANSWERED, spec=NGO)
-                return "needs_review", NOT_ANSWERED
             return await linked(conn, row, run_id, prior["resolved_org_id"], "alias", csr1=row["csr1"])
         if why == "org's csr1 differs":
-            if decided == "rejected" and prior.get("reviewed_at"):  # Scout's save would merge it into that org
-                await queue.finish(conn, row, "needs_review", error=NOT_THE_NAMESAKE, spec=NGO)
+            if decided == "rejected" and prior.get("reviewed_at") and ctx.get("card") == "other_csr1":
+                await queue.finish(conn, row, "needs_review", error=NOT_THE_NAMESAKE, spec=NGO)  # Scout would merge it
+                await conn.execute(REQUEUE_NGO_ROWS, (row["name"],))  # the rows waiting for their turn
                 return "needs_review", NOT_THE_NAMESAKE
             return await other_csr1(conn, row, run_id)
         if decided != "rejected" and why == "proposed only" and (done := await close_name(pool, conn, row, run_id)):
