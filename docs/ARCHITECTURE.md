@@ -390,12 +390,8 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   `skipped` with the org. `skipped` always means linked.
 - **A person's answer outranks a name, never a CSR-1.** An accepted queue card links the row to its org and also the lines
   carrying the row's CSR-1 (`link_csr1`), which the matcher declines when the org holds another; a CSR-1 one org holds
-  wins over the card. An org of the same name holding another CSR-1 waits on a card; an answer covers only the CSR-1 the
-  card was opened for. Another NGO of the name waits its turn, is sent back when the answered one finishes by any route
-  (linked, researched or failed for good), and then gets its own card unless one org holds its CSR-1. A namesake a
-  person rejected is parked, since Scout's save would merge it into that org. The CSR-1s a person answered for a name
-  stay in the card's context across a reopen; while any differs from a row's own, that row is never linked by name or
-  alias alone but gets its own card, and its own answer on that card is followed before any name match.
+  wins over the card. An org of the same name holding another CSR-1 waits on a card; one a person rejected is parked
+  for a person, since Scout's save would merge it into that org.
 - **Names alone only reject.** A close name goes to `identity.name_only`; "different" at 0.9 or more is researched,
   anything else waits for a person. A new NGO is researched by Scout and saved as `done` with its org.
 - **Save and undo keep the row true.** Saving its research from Review makes it `done`; undoing the save that made its

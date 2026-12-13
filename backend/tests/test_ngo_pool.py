@@ -139,146 +139,44 @@ class TestProcess:
         assert json.loads(params[2]) == [{"id": 5, "name": "Asha Trust"}] and "CSR1" in params[3]
 
     async def test_a_person_s_accept_links_past_another_csr1(self, conn, other, links):
-        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
+        conn.replies["SELECT status, resolved_org_id, reviewed_at FROM resolution_queue"] = [
             {"status": "accepted", "resolved_org_id": 5}]
         assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == ("skipped", None)
         assert links[0] == ([5], True) and "alias" in conn.ran("INSERT INTO ingest_run_items")[0]
         assert ("csr1", 5, "CSR1") in links  # its lines carry the CSR-1 the matcher declines on
 
+    async def test_a_csr1_held_by_one_org_wins_over_an_accepted_card(self, conn, links, monkeypatch):
+        self._partner(monkeypatch, 12, "identifier")
+        conn.replies["SELECT status, resolved_org_id, reviewed_at FROM resolution_queue"] = [
+            {"status": "accepted", "resolved_org_id": 7}]
+        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == ("skipped", None)
+        assert links[0] == ([12], True) and not any(d[0] == "csr1" for d in links if isinstance(d[0], str))
+
     async def test_an_accepted_card_on_a_punctuation_only_csr1_links_no_csr1_lines(self, conn, other, links):
-        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
+        conn.replies["SELECT status, resolved_org_id, reviewed_at FROM resolution_queue"] = [
             {"status": "accepted", "resolved_org_id": 5}]
         assert await job.process(FakePool(conn), _row(csr1="-"), self._no_research) == ("skipped", None)
         assert links[0] == ([5], True) and not any(d[0] == "csr1" for d in links if isinstance(d[0], str))
 
-    async def test_an_answer_for_another_csr1_of_the_name_does_not_link_this_row(self, conn, other, links):
-        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
-            {"status": "accepted", "resolved_org_id": 5, "context": {"csr1": "CSR-2", "card": "other_csr1"},
-             "reviewed_at": "2026-12-13"}]
-        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == (
-            "needs_review", job.OTHER_CSR1)
-        assert links == [] and json.loads(conn.ran("INSERT INTO resolution_queue")[0][1])["csr1"] == "CSR1"
-
-    async def test_that_row_waits_while_the_answered_one_is_still_to_be_processed(self, conn, other, links):
-        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
-            {"status": "accepted", "resolved_org_id": 5, "context": {"csr1": "CSR-2", "card": "close"},
-             "reviewed_at": "2026-12-13"}]
-        conn.replies["SELECT 1 FROM ngo_pool"] = [{"?column?": 1}]
-        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == (
-            "needs_review", job.WAITING)
-        assert links == [] and not conn.ran("INSERT INTO resolution_queue")
-
-    async def test_an_answer_for_another_csr1_does_not_merge_this_row_into_an_alias_match(self, conn, links, monkeypatch):
-        self._partner(monkeypatch, 5, "alias")  # the accepted org holds no CSR-1, so the matcher merges on the alias
-
-        async def resolve_org(conn, name):
-            return Match("alias", entity_id=5, score=1.0)
-        monkeypatch.setattr(job, "resolve_org", resolve_org)
-        conn.replies["SELECT id, name FROM orgs"] = [{"id": 5, "name": "Asha Trusts"}]
-        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
-            {"status": "accepted", "resolved_org_id": 5, "context": {"csr1": "CSR-2", "card": "close"},
-             "reviewed_at": "2026-12-13"}]
-        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == (
-            "needs_review", job.NO_CSR1)
-        assert links == [] and json.loads(conn.ran("INSERT INTO resolution_queue")[0][1])["csr1"] == "CSR1"
-
-    async def test_an_answer_for_another_csr1_still_links_a_row_whose_csr1_an_org_holds(self, conn, links, monkeypatch):
-        self._partner(monkeypatch, 6, "identifier")
-        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
-            {"status": "accepted", "resolved_org_id": 5, "context": {"csr1": "CSR-2", "card": "close"},
-             "reviewed_at": "2026-12-13"}]
-        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == ("skipped", None)
-        assert links[0] == ([6], True)
-
-    @pytest.fixture
-    def alias(self, conn, monkeypatch):
-        self._partner(monkeypatch, 5, "alias")  # an org with no CSR-1 matches the name by an alias
-
-        async def resolve_org(conn, name):
-            return Match("alias", entity_id=5, score=1.0)
-        monkeypatch.setattr(job, "resolve_org", resolve_org)
-        conn.replies["SELECT id, name FROM orgs"] = [{"id": 5, "name": "Asha Trusts"}]
-
-    async def test_a_rejected_no_csr1_card_parks_the_row_instead_of_linking_it_by_name(self, conn, alias, links):
-        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
-            {"status": "rejected", "resolved_org_id": None, "context": {"csr1": "CSR1", "card": "other_csr1"},
-             "reviewed_at": "2026-12-13"}]
-        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == (
-            "needs_review", job.NOT_THE_NAMESAKE)
-        assert links == []
-
-    async def test_an_accepted_no_csr1_card_links_the_row_and_its_csr1_lines(self, conn, alias, links):
-        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
-            {"status": "accepted", "resolved_org_id": 5, "context": {"csr1": "CSR1", "card": "other_csr1"},
-             "reviewed_at": "2026-12-13"}]
-        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == ("skipped", None)
-        assert ("csr1", 5, "CSR1") in links
-
-    async def test_an_answer_kept_across_a_reopen_still_stops_a_third_row_linking_by_name(self, conn, alias, links):
-        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
-            {"status": "pending", "resolved_org_id": None, "reviewed_at": None,
-             "context": {"csr1": "CSR2", "card": "other_csr1", "answered": ["CSR3"]}}]
-        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == (
-            "needs_review", job.NO_CSR1)
-        assert links == []
-
-    async def test_an_answer_for_an_ngo_with_no_csr1_still_stops_this_row_linking_by_name(self, conn, alias, links):
-        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
-            {"status": "accepted", "resolved_org_id": 5, "context": {"csr1": "", "card": "close"},
-             "reviewed_at": "2026-12-13"}]
-        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == (
-            "needs_review", job.NO_CSR1)
-        assert links == []
-
-    async def test_a_name_match_links_a_row_when_no_person_answered_for_another_csr1(self, conn, alias, links):
-        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == ("skipped", None)
-        assert links[0] == ([5], True)
-
-    async def test_a_row_that_opens_a_card_releases_no_waiting_row(self, conn, other):
-        await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research)
-        assert not conn.ran("UPDATE ngo_pool SET last_error = NULL")
-
-    async def test_an_accepted_row_sends_the_rows_waiting_behind_it_back(self, conn, other, links):
-        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
-            {"status": "accepted", "resolved_org_id": 5, "context": {"csr1": "CSR1", "card": "close"},
-             "reviewed_at": "2026-12-13"}]
-        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == ("skipped", None)
-        assert conn.ran("UPDATE ngo_pool SET last_error = NULL") == [("Asha Trust", job.WAITING)]
-
-    async def test_an_answer_for_the_same_csr1_in_other_punctuation_links(self, conn, other, links):
-        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
-            {"status": "accepted", "resolved_org_id": 5, "context": {"csr1": "csr 1"}, "reviewed_at": "2026-12-13"}]
-        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == ("skipped", None)
-        assert ("csr1", 5, "CSR1") in links
-
     async def test_a_rejected_namesake_is_parked_not_researched_into_that_org(self, conn, other, links):
-        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
-            {"status": "rejected", "resolved_org_id": None, "context": {"csr1": "CSR1", "card": "other_csr1"},
-             "reviewed_at": "2026-12-13"}]
+        conn.replies["SELECT status, resolved_org_id, reviewed_at FROM resolution_queue"] = [
+            {"status": "rejected", "resolved_org_id": None, "reviewed_at": "2026-12-14"}]
         assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == (
             "needs_review", job.NOT_THE_NAMESAKE)
-        assert links == [] and conn.ran("UPDATE ngo_pool SET last_error = NULL")
+        assert links == []
 
-    async def test_a_person_s_reject_of_a_close_name_does_not_park_the_exact_name_org(self, conn, other, links):
-        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
-            {"status": "rejected", "resolved_org_id": None, "context": {"csr1": "CSR1", "card": "close"},
-             "reviewed_at": "2026-12-13"}]
-        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == (
-            "needs_review", job.OTHER_CSR1)
+    async def test_a_name_check_s_reject_researches_past_another_csr1(self, conn, other):
+        conn.replies["SELECT status, resolved_org_id, reviewed_at FROM resolution_queue"] = [
+            {"status": "rejected", "resolved_org_id": None, "reviewed_at": None}]
+        conn.replies["SELECT r.slug"] = [{"slug": "asha", "entity_name": "Asha Trust", "canonical_name": None,
+                                          "status": "complete", "auto_save": {"outcome": "saved"},
+                                          "resolved_org_id": 12, "cin": None}]
 
-    async def test_a_card_the_name_check_rejected_alone_opens_again_for_a_person(self, conn, other, links):
-        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
-            {"status": "rejected", "resolved_org_id": None, "context": {}, "reviewed_at": None}]
-        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == (
-            "needs_review", job.OTHER_CSR1)
-        assert json.loads(conn.ran("INSERT INTO resolution_queue")[0][1])["csr1"] == "CSR1"
+        async def research(row):
+            return [{"slug": "asha", "saved": True}]
 
-    async def test_a_csr1_held_by_one_org_wins_over_an_accepted_card(self, conn, links, monkeypatch):
-        self._partner(monkeypatch, 12, "identifier")
-        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
-            {"status": "accepted", "resolved_org_id": 7}]
-        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == ("skipped", None)
-        assert links[0] == ([12], True) and not any(d[0] == "csr1" for d in links if isinstance(d[0], str))
+        assert await job.process(FakePool(conn), _row(csr1="CSR1"), research) == ("done", None)
+        assert not conn.ran("INSERT INTO resolution_queue")
 
     @pytest.fixture
     def close(self, monkeypatch):
@@ -316,13 +214,13 @@ class TestProcess:
         assert conn.ran("UPDATE ngo_pool SET ingest_status = 'pending'") == [("Asha Trust",)]
 
     async def test_a_person_s_accept_links_the_row(self, conn, close, links):
-        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
+        conn.replies["SELECT status, resolved_org_id, reviewed_at FROM resolution_queue"] = [
             {"status": "accepted", "resolved_org_id": 4}]
         assert await job.process(FakePool(conn), _row(), self._no_research) == ("skipped", None)
         assert links[0] == ([4], True)
 
     async def test_a_person_s_reject_researches_the_row(self, conn, close):
-        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
+        conn.replies["SELECT status, resolved_org_id, reviewed_at FROM resolution_queue"] = [
             {"status": "rejected", "resolved_org_id": None}]
         conn.replies["SELECT r.slug"] = [{"slug": "asha", "entity_name": "Asha Trust", "canonical_name": None,
                                           "status": "complete", "auto_save": {"outcome": "held", "reason": "thin."},
@@ -348,23 +246,14 @@ class TestProcess:
         assert conn.ran("INSERT INTO ingest_run_items")[-1][3] == "added"
         assert 11 in conn.ran("UPDATE ngo_pool SET ingest_status")[-1]
 
-    async def test_research_that_saved_nothing_fails_the_attempt(self, conn, monkeypatch):
+    async def test_research_that_saved_nothing_raises(self, conn, monkeypatch):
         self._partner(monkeypatch, None, "no match")
 
         async def research(row):
             return [{"slug": "asha", "saved": False}]
 
-        status, error = await job.process(FakePool(conn), _row(), research)
-        assert status == "pending" and "RuntimeError: researchers ran but saved nothing" in error
-        assert not conn.ran("UPDATE ngo_pool SET last_error = NULL")  # it will run again, so the others still wait
-        status, _ = await job.process(FakePool(conn), _row(attempts=3), research)
-        assert status == "failed" and conn.ran("UPDATE ngo_pool SET last_error = NULL")  # it will not: they go back
-
-    def test_a_reopened_card_keeps_the_csr1_a_person_answered(self):
-        assert "'answered'" in job.QUEUE_ITEM and "resolution_queue.reviewed_at IS NOT NULL" in job.QUEUE_ITEM
-
-    def test_a_reviewed_card_opens_again_when_the_kind_of_card_changes(self):
-        assert "context->>'card' IS DISTINCT FROM excluded.context->>'card'" in job.QUEUE_ITEM
+        with pytest.raises(RuntimeError, match="saved nothing"):
+            await job.process(FakePool(conn), _row(), research)
 
     def test_research_is_read_from_org_rows_only(self):
         assert "entity_kind = 'org'" in job.EARLIER
