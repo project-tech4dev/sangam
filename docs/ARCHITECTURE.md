@@ -352,6 +352,8 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   with a person. Otherwise the names alone are asked (`identity.name_only`, one call over every candidate:
   same, related, different or unsure): only "different" at confidence 0.9 or more is researched; a name is never
   linked on its spelling, and any other answer waits with its reason, naming the candidate, in the queue item's `notes`.
+  For an NGO (`table="orgs"`) the prompt is the NGO one and the call carries the list's state and CSR-1 and each
+  candidate's state, address and public numbers; 0.9 was set on funders and is re-measured on the NGO pool's first trial.
   The answer is written to `resolution_queue` as accepted or rejected with the reason,
   as a reviewer's would be; a reviewer's own answer is never asked again. Answering a parked close name puts every pool
   row of that name still parked back to `pending` (`answer_queue`), since the worker claims nothing else, and gives

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.ingest.catalog import writer, writer_funder, writer_org
+from app.ingest.catalog import identity, manual_checks, writer, writer_funder, writer_org
 from app.ingest.catalog.matcher import Match
 from app.ingest.catalog.promote import promote
 from app.ingest.catalog.rows import FunderRecord, OrgIdentifierRecord
@@ -508,3 +508,56 @@ async def test_a_conflict_resets_an_unreviewed_money_origin_and_clears_its_sourc
     row = await one(db, "SELECT money_origin, profile FROM funders WHERE id = %s", fid)
     assert status == "updated" and changes["money_origin"]["new"] == "unknown"
     assert row["money_origin"] == "unknown" and "money_origin_source" not in row["profile"]
+
+
+async def test_a_number_another_org_holds_in_another_spelling_is_held(db):
+    t = tag()
+    holder = await org(db, f"Zz Holder Org {t}")
+    newer = await org(db, f"Zz Newer Org {t}")
+    await db.execute("INSERT INTO org_identifiers (org_id, id_type, id_value, status, source_type, evidence) "
+                     "VALUES (%s, 'csr1', %s, 'registered', 'registry', 'evidenced')", (holder, f"CSR0{t}"))
+    status, _, found = await writer_org.write_org_identifier(db, ident(id_type="csr1", id_value=f"csr-0 {t}"),
+                                                             newer, None)
+    assert status == "held" and [(c.column, c.stored) for c in found] == [("org_id", f"[org:{holder}]")]
+    assert (await one(db, "SELECT count(*) AS n FROM org_identifiers WHERE org_id = %s", newer))["n"] == 0
+
+
+async def test_the_same_org_in_another_spelling_matches_its_own_row(db):
+    t = tag()
+    oid = await org(db, f"Zz Spaced Org {t}")
+    await db.execute("INSERT INTO org_identifiers (org_id, id_type, id_value, status, source_type, evidence) "
+                     "VALUES (%s, 'fcra', %s, 'registered', 'org_document', 'evidenced')", (oid, f"FC{t}"))
+    status, _, _ = await writer_org.write_org_identifier(db, ident(id_value=f"fc {t}"), oid, None)
+    assert status in ("matched", "updated")
+    assert (await one(db, "SELECT count(*) AS n FROM org_identifiers WHERE org_id = %s", oid))["n"] == 1
+
+
+async def test_a_reg_no_in_another_punctuation_is_another_number(db):
+    t = tag()
+    holder = await org(db, f"Zz Reg Holder {t}")
+    newer = await org(db, f"Zz Reg Newer {t}")
+    await db.execute("INSERT INTO org_identifiers (org_id, id_type, id_value, status, source_type, evidence) "
+                     "VALUES (%s, 'reg_no', %s, 'registered', 'registry', 'evidenced')", (holder, f"S-{t}"))
+    status, _, _ = await writer_org.write_org_identifier(db, ident(id_type="reg_no", id_value=f"S/{t}"), newer, None)
+    assert status == "added"
+
+
+async def test_a_manual_check_lands_on_the_row_the_writer_finds(db):
+    t = tag()
+    oid = await org(db, f"Zz Checked Org {t}")
+    await db.execute("INSERT INTO org_identifiers (org_id, id_type, id_value, status, source_type, evidence) "
+                     "VALUES (%s, 'fcra', %s, 'registered', 'org_document', 'evidenced')", (oid, f"FC{t}"))
+    row = await manual_checks._target(db, oid, "fcra", f"fc {t}")
+    assert row is not None and row["id_value"] == f"FC{t}"
+
+
+async def test_an_ngo_candidate_shows_every_current_public_number_and_no_other(db):
+    t = tag()
+    oid = await org(db, f"Zz Candidate Org {t}")
+    for value, public, current in ((f"A{t}", True, True), (f"B{t}", True, True), (f"OLD{t}", True, False),
+                                   (f"PRIV{t}", False, True)):
+        await db.execute("INSERT INTO org_identifiers (org_id, id_type, id_value, status, source_type, evidence, "
+                         "is_public, is_current) VALUES (%s, 'fcra', %s, 'registered', 'registry', 'evidenced', %s, %s)",
+                         (oid, value, public, current))
+    found = await one(db, identity.CANDIDATES["orgs"], [oid])
+    assert found["identifiers"] == {"fcra": f"A{t}, B{t}"}

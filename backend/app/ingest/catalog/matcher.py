@@ -33,6 +33,14 @@ def csr1_key_sql(column: str) -> str:
     """csr1_key in SQL, for a column or expression."""
     return f"upper(regexp_replace({column}, '[^A-Za-z0-9]', '', 'g'))"
 
+
+def number_sql(id_type: str, value: str) -> tuple[str, str]:
+    """A stored id_value test and its parameter: letters and digits, but a reg_no as spelt, since registrars
+    punctuate their numbers apart ('S-1234', 'S/1234')."""
+    if id_type in UNMATCHABLE_ID_TYPES:
+        return "lower(id_value) = lower(%s)", value
+    return f"{csr1_key_sql('id_value')} = %s", csr1_key(value)
+
 # Words that almost every Indian corporate and philanthropic name carries. Left in,
 # they dominate the score: "Bata India Limited" and "BASF India Limited" score 0.73
 # against each other on the raw string, which is a near-miss for two unrelated firms.
