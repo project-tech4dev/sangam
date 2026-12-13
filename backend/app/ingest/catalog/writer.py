@@ -46,6 +46,8 @@ EXTRACTOR_TAGGER = "sangam-import"
 FILED_SECTOR_TAGGER = "mca-filed-sector"
 # funder_data/themes.py's tags from filed lines: spend decides them, so research never takes one over.
 ACTIVITY_TAGGER = "activity-classifier"
+# A line's note when the classifier's domain replaced the filed clause's: a re-import keeps it.
+OVER_FILED = "activity classifier: domain over the filed sector's"
 
 
 def slugify(name: str) -> str:

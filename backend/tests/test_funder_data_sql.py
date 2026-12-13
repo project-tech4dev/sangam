@@ -223,5 +223,6 @@ def test_a_catch_all_domain_reads_as_none_and_gives_way_to_the_answer(conn):
     assert [(r[4], r[3]) for r in rows] == [("themed", None), ("domain only", None), ("no fit", None)]
     conn.execute(themes.SET_THEME, {"id": themed, "theme": theme, "domain": health, "note": "n"})
     conn.execute(themes.SET_DOMAIN, {"id": only, "domain": health, "note": themes.DOMAIN_ONLY})
-    got = conn.execute("SELECT domain_tag_id FROM funder_activity WHERE id = ANY(%s) ORDER BY id", ([themed, only],))
-    assert [r[0] for r in got.fetchall()] == [health, health]
+    got = conn.execute("SELECT domain_tag_id, classified_by FROM funder_activity WHERE id = ANY(%s) ORDER BY id",
+                       ([themed, only],))
+    assert [tuple(r) for r in got.fetchall()] == [(health, "project_name"), (health, "project_name")]

@@ -289,8 +289,11 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   is replaced, anything else is held back for a person (`OUT=` writes them). A company two funders claim, or a
   foundation matched only to its parent, is skipped. An existing row keeps its own source columns; `notes` say what MCA filled or replaced.
   Later research for that year keeps the note and asks before overwriting a figure. Each apply is a logged promotion (`undo.start`), so staff can undo it.
-- **Themes come from the database's own tree**, so a code the model invents never resolves; a theme outside the line's
-  domain is left open, not refused for good. A line's filed sector (its Schedule VII clause, or the DAC sector an IATI
+- **Themes come from the database's own tree**, so a code the model invents never resolves. An answer outside the
+  line's domain replaces a domain read only from the filed clause (note "domain over the filed sector's", which a later
+  Import keeps); against a domain from research the line is noted no fit. A line it can place only in a domain keeps
+  that domain ("domain only") and Match reads it at that grain; the catch-all "others" counts as no domain. `REASK=1`
+  asks the no-fit lines with no domain or only the filed clause's once more. A line's filed sector (its Schedule VII clause, or the DAC sector an IATI
   activity names) goes with it as a hint that settles a theme, never a sub-theme alone; a themed line still counts toward
   its clause. Lines sharing a project, partner and sector are asked once. A line it cannot place is noted and not asked
   again (one placed without its sector is asked once more with it). Confirmed lines are never touched, and
@@ -310,7 +313,7 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 - **A dry run never pays the model for the whole catalog**: it counts the lines, and asks only with `FUNDER=`.
 - **Filed sectors stand in only while a funder has no theme of its own** (`funder_data/sectors.py`): the MCA sectors on
   its pool rows become clause tags (`tagged_by = 'mca-filed-sector'`), never a sub-theme, and are deleted once research
-  or a line Match reads (India, grant) gives it a theme; research naming the same clause takes the row over. `sync` runs
+  or a line Match reads (India, grant) gives it a theme (a domain alone on a line does not); research naming the same clause takes the row over. `sync` runs
   when a pool row is linked to its funder (`queue.finish`, a Review save) and on a funder save; `OUT=` lists the
   funders still with no theme or place.
 

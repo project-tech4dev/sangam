@@ -235,6 +235,24 @@ async def test_a_confirmed_classification_is_never_re_inferred(db):
     assert (line["domain_tag_id"], line["classified_by"]) == (tags[0]["id"], "report")
 
 
+async def test_a_domain_the_classifier_put_over_the_filed_clause_is_not_re_inferred(db):
+    fid = await funder(db, f"Zz Over Filed Ltd {tag()}")
+    tags = await rows(db, "SELECT id FROM tags WHERE kind = 'domain' ORDER BY id LIMIT 2")
+    await db.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, project_name, amount, "
+                     "domain_tag_id, classified_by, classification_note) "
+                     "VALUES (%s, 'spend', 'FY2023-24', 'Wells', 5, %s, 'project_name', %s)",
+                     (fid, tags[0]["id"], f"{writer.OVER_FILED} x"))
+    spend = rec(activity_kind="spend", fiscal_year="FY2023-24", designation=None, project_name="Wells",
+                partner_name=None, classified_by="filed_sector", classification_note=None, implementation_mode=None,
+                partner_csr1=None, outlay=None, amount=7.0, project_count=None, is_ongoing=None)
+    status, _ = await writer_funder.write_csr_spend(db, spend, fid, program_id=None, state_id=None, district_id=None,
+                                             csr_sector_id=None, domain_id=tags[1]["id"], theme_id=None,
+                                             document_id=None)
+    line = await one(db, "SELECT amount, domain_tag_id, classified_by FROM funder_activity WHERE funder_id = %s", fid)
+    assert status == "updated" and float(line["amount"]) == 7
+    assert (line["domain_tag_id"], line["classified_by"]) == (tags[0]["id"], "project_name")
+
+
 async def test_an_ngo_partner_line_never_overwrites_the_funders_amount(db):
     fid = await funder(db, f"Zz Guard Ltd {tag()}")
     await db.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name, amount, notes, "

@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from app.agentkit.models import resolve_model
 from app.core.config import get_settings
 from app.ingest.catalog import undo
-from app.ingest.catalog.writer import ACTIVITY_TAGGER, EXTRACTOR_TAGGER, FILED_SECTOR_TAGGER
+from app.ingest.catalog.writer import ACTIVITY_TAGGER, EXTRACTOR_TAGGER, FILED_SECTOR_TAGGER, OVER_FILED
 from app.matching.rules import CATCH_ALL_DOMAIN
 from app.repositories import matching
 from app.repositories.matching import COMPLETE_SOURCES, FILED_SOURCES, INDIA_GRANTS, counted_line
@@ -40,7 +40,6 @@ NO_FIT_SECTOR = "activity classifier: no fit, given its sector"
 DOMAIN_ONLY = "activity classifier: domain only"
 # A no-fit line a REASK run asked again and still could not place, so the next REASK skips it.
 REASKED = "activity classifier: re-asked"
-OVER_FILED = "activity classifier: domain over the filed sector's"
 CHUNK = 50
 PARALLEL = 8
 
@@ -80,13 +79,13 @@ KEPT_DOMAIN = (f"(SELECT d.id FROM tags d WHERE d.id = funder_activity.domain_ta
                f"AND d.slug <> '{CATCH_ALL_DOMAIN}')")
 SET_THEME = f"""
 UPDATE funder_activity SET theme_tag_id = %(theme)s, domain_tag_id = coalesce({KEPT_DOMAIN}, %(domain)s),
-       classified_by = coalesce(classified_by, {CLASSIFIED_BY_TEXT}),
+       classified_by = CASE WHEN {KEPT_DOMAIN} IS NULL THEN {CLASSIFIED_BY_TEXT} ELSE classified_by END,
        classification_note = concat_ws('; ', classification_note, %(note)s::text)
  WHERE id = %(id)s AND theme_tag_id IS NULL
 """
 SET_DOMAIN = f"""
 UPDATE funder_activity SET domain_tag_id = coalesce({KEPT_DOMAIN}, %(domain)s),
-       classified_by = coalesce(classified_by, {CLASSIFIED_BY_TEXT}),
+       classified_by = CASE WHEN {KEPT_DOMAIN} IS NULL THEN {CLASSIFIED_BY_TEXT} ELSE classified_by END,
        classification_note = concat_ws('; ', classification_note, %(note)s::text)
  WHERE id = %(id)s AND theme_tag_id IS NULL
 """
