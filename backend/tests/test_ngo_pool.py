@@ -190,6 +190,42 @@ class TestProcess:
         assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == ("skipped", None)
         assert links[0] == ([6], True)
 
+    @pytest.fixture
+    def alias(self, conn, monkeypatch):
+        self._partner(monkeypatch, 5, "alias")  # an org with no CSR-1 matches the name by an alias
+
+        async def resolve_org(conn, name):
+            return Match("alias", entity_id=5, score=1.0)
+        monkeypatch.setattr(job, "resolve_org", resolve_org)
+        conn.replies["SELECT id, name FROM orgs"] = [{"id": 5, "name": "Asha Trusts"}]
+
+    async def test_a_rejected_no_csr1_card_parks_the_row_instead_of_linking_it_by_name(self, conn, alias, links):
+        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
+            {"status": "rejected", "resolved_org_id": None, "context": {"csr1": "CSR1", "card": "other_csr1"},
+             "reviewed_at": "2026-12-13"}]
+        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == (
+            "needs_review", job.NOT_THE_NAMESAKE)
+        assert links == []
+
+    async def test_an_accepted_no_csr1_card_links_the_row_and_its_csr1_lines(self, conn, alias, links):
+        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
+            {"status": "accepted", "resolved_org_id": 5, "context": {"csr1": "CSR1", "card": "other_csr1"},
+             "reviewed_at": "2026-12-13"}]
+        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == ("skipped", None)
+        assert ("csr1", 5, "CSR1") in links
+
+    async def test_an_answer_kept_across_a_reopen_still_stops_a_third_row_linking_by_name(self, conn, alias, links):
+        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
+            {"status": "pending", "resolved_org_id": None, "reviewed_at": None,
+             "context": {"csr1": "CSR2", "card": "other_csr1", "answered": ["CSR3"]}}]
+        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == (
+            "needs_review", job.NO_CSR1)
+        assert links == []
+
+    async def test_a_name_match_links_a_row_when_no_person_answered_for_another_csr1(self, conn, alias, links):
+        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == ("skipped", None)
+        assert links[0] == ([5], True)
+
     async def test_a_row_that_opens_a_card_releases_no_waiting_row(self, conn, other):
         await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research)
         assert not conn.ran("UPDATE ngo_pool SET last_error = NULL")
@@ -315,6 +351,9 @@ class TestProcess:
         assert not conn.ran("UPDATE ngo_pool SET last_error = NULL")  # it will run again, so the others still wait
         status, _ = await job.process(FakePool(conn), _row(attempts=3), research)
         assert status == "failed" and conn.ran("UPDATE ngo_pool SET last_error = NULL")  # it will not: they go back
+
+    def test_a_reopened_card_keeps_the_csr1_a_person_answered(self):
+        assert "'answered'" in job.QUEUE_ITEM and "resolution_queue.reviewed_at IS NOT NULL" in job.QUEUE_ITEM
 
     def test_a_reviewed_card_opens_again_when_the_kind_of_card_changes(self):
         assert "context->>'card' IS DISTINCT FROM excluded.context->>'card'" in job.QUEUE_ITEM

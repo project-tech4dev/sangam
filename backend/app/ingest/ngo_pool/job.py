@@ -42,10 +42,15 @@ SELECT slug, entity_name, canonical_name FROM entity_research
  LIMIT 50
 """
 
+OLD_KEY = csr1_key_sql("resolution_queue.context->>'csr1'")
 QUEUE_ITEM = (
     "INSERT INTO resolution_queue (raw_name, entity_kind, context, candidates, notes, source) "
     "VALUES (%s, 'org', %s::jsonb, %s::jsonb, %s, %s) ON CONFLICT (entity_kind, raw_name, source) "
-    "DO UPDATE SET notes = excluded.notes, candidates = excluded.candidates, context = excluded.context, "
+    "DO UPDATE SET notes = excluded.notes, candidates = excluded.candidates, "
+    # the CSR-1s a person answered stay in the context across a reopen, so the next row of the name still sees them
+    "context = excluded.context || jsonb_build_object('answered', coalesce(resolution_queue.context->'answered', "
+    "'[]'::jsonb) || CASE WHEN resolution_queue.reviewed_at IS NOT NULL AND resolution_queue.context->>'csr1' "
+    f"IS NOT NULL THEN to_jsonb({OLD_KEY}) ELSE '[]'::jsonb END), "
     "status = 'pending', resolved_org_id = NULL, reviewed_by = NULL, reviewed_at = NULL "
     # open again a card the name check rejected alone, or a person answered for another NGO or kind of card
     "WHERE (resolution_queue.status = 'pending' OR resolution_queue.reviewed_at IS NULL "
@@ -152,24 +157,30 @@ async def _process(pool: Any, row: dict[str, Any], research: Research) -> tuple[
             "WHERE entity_kind = 'org' AND raw_name = %s AND source = %s", (row["name"], SOURCE))).fetchone()
         decided = prior["status"] if prior else "pending"
         ctx = (prior.get("context") or {}) if prior else {}
-        other = False
-        if prior and prior.get("reviewed_at") and ctx.get("csr1") is not None \
-                and csr1_key(ctx["csr1"]) != csr1_key(row["csr1"]):  # the person answered for another NGO of the name
-            if await (await conn.execute(SIBLING, (row["name"], row["id"], csr1_key(ctx["csr1"])))).fetchone():
-                await queue.finish(conn, row, "needs_review", error=WAITING, spec=NGO)
-                return "needs_review", WAITING
-            decided, other = "pending", True
+        key = csr1_key(row["csr1"])
+        answered = {csr1_key(k) for k in ctx.get("answered") or []}  # the CSR-1s a person answered for this name
+        if prior and prior.get("reviewed_at") and ctx.get("csr1") is not None:
+            answered.add(csr1_key(ctx["csr1"]))
+            if csr1_key(ctx["csr1"]) != key:  # the card's answer is for another NGO of the name
+                if await (await conn.execute(SIBLING, (row["name"], row["id"], csr1_key(ctx["csr1"])))).fetchone():
+                    await queue.finish(conn, row, "needs_review", error=WAITING, spec=NGO)
+                    return "needs_review", WAITING
+                decided = "pending"
+        other = bool(answered - {"", key})
         org_id, why = await resolve_partner(conn, row["name"], row["csr1"])
-        if org_id and other and why != "identifier":  # the answer was for another NGO: this one gets its own card
-            return await other_csr1(conn, row, run_id, NO_CSR1)
-        if org_id:  # a CSR-1 one org holds outranks a person's answer on the name
+        if org_id and why == "identifier":  # a CSR-1 one org holds outranks a person's answer on the name
             return await linked(conn, row, run_id, org_id, why)
         if decided == "accepted" and prior["resolved_org_id"]:  # a person's answer, kept as an alias
             return await linked(conn, row, run_id, prior["resolved_org_id"], "alias", csr1=row["csr1"])
+        if decided == "rejected" and prior.get("reviewed_at") and ctx.get("card") == "other_csr1" \
+                and (org_id or why == "org's csr1 differs"):
+            await queue.finish(conn, row, "needs_review", error=NOT_THE_NAMESAKE, spec=NGO)  # Scout would merge it
+            return "needs_review", NOT_THE_NAMESAKE
+        if org_id and other:  # a person answered for another NGO of this name: this one gets its own card
+            return await other_csr1(conn, row, run_id, NO_CSR1)
+        if org_id:
+            return await linked(conn, row, run_id, org_id, why)
         if why == "org's csr1 differs":
-            if decided == "rejected" and prior.get("reviewed_at") and ctx.get("card") == "other_csr1":
-                await queue.finish(conn, row, "needs_review", error=NOT_THE_NAMESAKE, spec=NGO)  # Scout would merge it
-                return "needs_review", NOT_THE_NAMESAKE
             return await other_csr1(conn, row, run_id)
         if decided != "rejected" and why == "proposed only" and (done := await close_name(pool, conn, row, run_id)):
             return done
