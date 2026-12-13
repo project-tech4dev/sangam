@@ -1140,6 +1140,10 @@ KNOWN_EXCLUDED: frozenset[str] = frozenset(
         "funder_pool",
         "funder_ingest_settings",
         "funder_pool_status",
+        # The NGO pool's queue and its worker switches.
+        "ngo_pool",
+        "ngo_ingest_settings",
+        "ngo_pool_status",
         # What each make source-check WRITE=1 run found, per source.
         "source_checks",
         # One row per change check run: its depth, decision and who ran it.

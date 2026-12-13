@@ -116,6 +116,17 @@ async def link_lines(conn: Any, org_ids: list[int] | None = None, apply: bool = 
     return counts
 
 
+async def link_csr1(conn: Any, org_id: int, csr1: str) -> int:
+    """Link the unlinked lines carrying this CSR-1 to org_id, which a person said it is; how many were linked."""
+    key = csr1_key(csr1)
+    if not key:
+        return 0
+    done = await conn.execute(
+        f"UPDATE funder_activity SET partner_org_id = %s WHERE id IN (SELECT id FROM ({LINES}) l WHERE l.csr1 = %s) "
+        "AND partner_org_id IS NULL", (org_id, key))
+    return done.rowcount
+
+
 async def recheck(conn: Any, org_ids: list[int] | None = None) -> list[tuple[dict[str, Any], int | None, str]]:
     """Existing links the matcher would not make: the line, the org it picks (or None), and why."""
     out = []

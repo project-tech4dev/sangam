@@ -152,6 +152,10 @@ services:
     stop_grace_period: 150s   # the worker's own grace is 120 s
     mem_limit: ${POOL_WORKER_MEM_LIMIT:-2g}   # about 1g per POOL_MAX_JOBS
 
+  ngo-pool-worker:
+    extends: pool-worker
+    command: python -m app.ingest.ngo_pool.worker
+
   frontend:
     build:
       context: ./frontend

@@ -32,7 +32,12 @@ main() {
   fi
 
   logs() { docker compose logs --tail=100 backend frontend; }
+  # A profiled worker is left out of a plain up; one running before it restarts on the new image.
+  ngo_worker="$(docker compose --profile ngo-pool ps -q ngo-pool-worker)"
   docker compose up -d --remove-orphans || { echo "restart failed"; logs; exit 1; }
+  if [ -n "$ngo_worker" ]; then
+    docker compose --profile ngo-pool up -d ngo-pool-worker || { echo "ngo-pool-worker restart failed"; exit 1; }
+  fi
   docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 
   health() { docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$1")"; }
