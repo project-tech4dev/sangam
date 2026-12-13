@@ -222,6 +222,14 @@ class TestProcess:
             "needs_review", job.NO_CSR1)
         assert links == []
 
+    async def test_an_answer_for_an_ngo_with_no_csr1_still_stops_this_row_linking_by_name(self, conn, alias, links):
+        conn.replies["SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue"] = [
+            {"status": "accepted", "resolved_org_id": 5, "context": {"csr1": "", "card": "close"},
+             "reviewed_at": "2026-12-13"}]
+        assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == (
+            "needs_review", job.NO_CSR1)
+        assert links == []
+
     async def test_a_name_match_links_a_row_when_no_person_answered_for_another_csr1(self, conn, alias, links):
         assert await job.process(FakePool(conn), _row(csr1="CSR1"), self._no_research) == ("skipped", None)
         assert links[0] == ([5], True)

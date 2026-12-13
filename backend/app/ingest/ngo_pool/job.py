@@ -57,8 +57,9 @@ QUEUE_ITEM = (
     "OR resolution_queue.context->>'csr1' IS DISTINCT FROM excluded.context->>'csr1' "
     "OR resolution_queue.context->>'card' IS DISTINCT FROM excluded.context->>'card') "
     "AND excluded.notes IS NOT NULL")
+POOL_KEY = csr1_key_sql("coalesce(csr1, '')")  # an NGO with no CSR-1 is the key ''
 SIBLING = ("SELECT 1 FROM ngo_pool WHERE name = %s AND id <> %s AND ingest_status IN ('pending', 'running') "
-           f"AND {csr1_key_sql('csr1')} = %s LIMIT 1")
+           f"AND {POOL_KEY} = %s LIMIT 1")
 # The rows parked behind an answered sibling go back once it will not come to a card again.
 RELEASE = ("UPDATE ngo_pool SET last_error = NULL, ingest_status = 'pending', attempts = greatest(attempts - 1, 0), "
            "updated_at = now() WHERE name = %s AND ingest_status = 'needs_review' AND last_error = %s")
@@ -67,7 +68,7 @@ PARKED = (CLOSE, OTHER_CSR1, NO_CSR1, WAITING)  # an exit on a card or a turn: n
 
 def _context(row: dict[str, Any], card: str) -> str:
     """The card's CSR-1 and kind: an answer covers the NGO of that CSR-1, and a rejection only its own kind."""
-    return json.dumps({"pool_ngo_id": row["pool_ngo_id"], "category": row["category"], "csr1": row["csr1"],
+    return json.dumps({"pool_ngo_id": row["pool_ngo_id"], "category": row["category"], "csr1": row["csr1"] or "",
                        "card": card})
 
 
@@ -107,7 +108,7 @@ async def other_csr1(conn: Any, row: dict[str, Any], run_id: int, reason: str = 
     org = await (await conn.execute("SELECT id, name FROM orgs WHERE id = %s", (match.entity_id,))).fetchone()
     await record_item(conn, run_id, SOURCE, "org", "queued", reason=reason, subject=row["name"])
     await conn.execute(QUEUE_ITEM, (row["name"], _context(row, "other_csr1"), json.dumps([dict(org)] if org else []),
-                                    f"{reason} (the list gives {row['csr1']})", SOURCE))
+                                    f"{reason} (the list gives {row['csr1'] or 'no CSR-1'})", SOURCE))
     await queue.finish(conn, row, "needs_review", error=reason, spec=NGO)
     return "needs_review", reason
 
@@ -166,7 +167,7 @@ async def _process(pool: Any, row: dict[str, Any], research: Research) -> tuple[
                     await queue.finish(conn, row, "needs_review", error=WAITING, spec=NGO)
                     return "needs_review", WAITING
                 decided = "pending"
-        other = bool(answered - {"", key})
+        other = bool(answered - {key})  # '' is the answer for an NGO with no CSR-1
         org_id, why = await resolve_partner(conn, row["name"], row["csr1"])
         if org_id and why == "identifier":  # a CSR-1 one org holds outranks a person's answer on the name
             return await linked(conn, row, run_id, org_id, why)
