@@ -6,6 +6,7 @@ import json
 import os
 import time
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -15,6 +16,7 @@ import pytest
 from app.ingest.catalog import identity
 from app.ingest.catalog.matcher import Match
 from app.ingest.pool import job, load, queue, worker
+from app.ingest.pool.spec import FUNDER
 from app.ingest.reading import search_health
 
 
@@ -714,7 +716,7 @@ class TestRunOne:
 
         failed = []
 
-        async def fail(conn, row, error):
+        async def fail(conn, row, error, **kw):
             failed.append(error)
             return "pending"
 
@@ -748,10 +750,10 @@ class TestTick:
     async def test_low_disk_claims_nothing(self, monkeypatch):
         claimed = []
 
-        async def settings(conn):
+        async def settings(conn, **kw):
             return [{"category": "indian_csr"}]
 
-        async def claim(conn, category, worker_id, limit=None):
+        async def claim(conn, category, worker_id, limit=None, **kw):
             claimed.append(category)
             return []
 
@@ -764,11 +766,11 @@ class TestTick:
     async def test_a_search_outage_claims_nothing(self, monkeypatch):
         claimed = []
 
-        async def claim(conn, category, worker_id, limit=None):
+        async def claim(conn, category, worker_id, limit=None, **kw):
             claimed.append(category)
             return []
 
-        async def settings(conn):
+        async def settings(conn, **kw):
             return [{"category": "indian_csr"}]
 
         monkeypatch.setattr(worker, "HEALTH", search_health.Health(failed=search_health.FAILS_TO_PAUSE,
@@ -785,7 +787,7 @@ class TestTick:
         stale = time.time() - (worker.get_settings().downloads_max_age_min + 1) * 60
         os.utime(old, (stale, stale))
 
-        async def settings(conn):
+        async def settings(conn, **kw):
             return []
 
         monkeypatch.setattr(worker.queue, "enabled_settings", settings)
@@ -799,13 +801,13 @@ class TestTick:
     async def test_claimed_rows_start_at_once(self, monkeypatch):
         started = []
 
-        async def run_one(pool, row, research):
+        async def run_one(pool, row, research, **kw):
             started.append(row["id"])
 
-        async def settings(conn):
+        async def settings(conn, **kw):
             return [{"category": "indian_csr"}, {"category": "global"}]
 
-        async def claim(conn, category, worker_id, limit=None):
+        async def claim(conn, category, worker_id, limit=None, **kw):
             if category == "global":
                 raise RuntimeError("db blip")
             return [_row(), _row(id=2)]
@@ -822,13 +824,13 @@ class TestTick:
         limits = []
         release = asyncio.Event()
 
-        async def run_one(pool, row, research):
+        async def run_one(pool, row, research, **kw):
             await release.wait()  # still running on the next tick
 
-        async def settings(conn):
+        async def settings(conn, **kw):
             return [{"category": "a"}, {"category": "b"}]
 
-        async def claim(conn, category, worker_id, limit=None):
+        async def claim(conn, category, worker_id, limit=None, **kw):
             limits.append(limit)
             return [_row(id=len(limits)) for _ in range(limit)]
 
@@ -846,7 +848,7 @@ class TestTick:
         await asyncio.gather(*running)
 
     async def test_nothing_enabled_claims_nothing(self, monkeypatch):
-        async def settings(conn):
+        async def settings(conn, **kw):
             return []
 
         monkeypatch.setattr(worker.queue, "enabled_settings", settings)
@@ -858,13 +860,13 @@ class TestTick:
 class TestLoad:
     def _write(self, path: Path, rows: list[dict[str, str]]) -> Path:
         with path.open("w", newline="", encoding="utf-8") as f:
-            writer = csv.DictWriter(f, fieldnames=load.COLUMNS)
+            writer = csv.DictWriter(f, fieldnames=FUNDER.columns)
             writer.writeheader()
             writer.writerows(rows)
         return path
 
     def test_read_rows_reads_every_line(self, tmp_path):
-        rows = [{c: "" for c in load.COLUMNS} | {"pool_funder_id": pid, "category": "indian_csr", "name": "Acme",
+        rows = [{c: "" for c in FUNDER.columns} | {"pool_funder_id": pid, "category": "indian_csr", "name": "Acme",
                                                   "rank_in_category": "1", "export_version": "v1"}
                 for pid in ("a--indian_csr", "b--indian_csr")]
         path = self._write(tmp_path / "pool.csv", rows)
@@ -909,12 +911,20 @@ class TestLoad:
             async def close(self):
                 closed.append(True)
 
-        async def fake_load(pool, rows):
+        async def fake_load(pool, rows, spec):
             return 1, 0, [{"category": "indian_csr", "ingest_status": "pending", "n": 1}]
 
-        monkeypatch.setattr(load, "read_rows", lambda path: [()])
+        monkeypatch.setattr(load, "read_rows", lambda path, spec: [()])
         monkeypatch.setattr(load, "get_settings", lambda: SimpleNamespace(database_url="postgresql://x"))
         monkeypatch.setattr(load, "make_pool", lambda url, max_size=None: Pool())
         monkeypatch.setattr(load, "load", fake_load)
         assert await load.main(tmp_path / "pool.csv") == 0
         assert "1 inserted, 0 updated" in capsys.readouterr().out and closed
+
+
+async def test_another_pool_must_bring_its_own_process_and_ask():
+    other = replace(FUNDER, name="other_pool", table="other_pool")
+    with pytest.raises(ValueError, match="own process and ask"):
+        await worker.main(spec=other)
+    with pytest.raises(ValueError, match="own process and ask"):
+        await worker.main(spec=other, process=job.process)

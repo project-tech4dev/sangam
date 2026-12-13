@@ -1,4 +1,5 @@
-"""make pool-worker: claim funder_pool rows in rank order and research each with Scout, within the settings' limits."""
+"""make pool-worker: claim a pool's rows in rank order and research each with Scout, within the settings' limits.
+The funder pool by default; another pool passes its PoolSpec, job and request to main()."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ import os
 import signal
 import socket
 import time
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from langchain_core.messages import ToolMessage
@@ -22,12 +24,11 @@ from app.db import pool as db_pool
 from app.db.checkpointer import make_pool
 from app.ingest.agent import build_ingest_agent
 from app.ingest.pool import job, queue
+from app.ingest.pool.spec import FUNDER, PoolSpec
 from app.ingest.reading import fetch
 from app.ingest.reading.search_health import HEALTH
 from app.ingest.research.contract import MCA_LOADED
 from app.integrations.tracing import configure_langfuse, flush_traces
-
-log = logging.getLogger("funder_pool")
 
 TICK_SECONDS = 60
 # One funder is 10-20 min of reading; past this the attempt counts as failed and the row retries.
@@ -97,19 +98,27 @@ def summaries(state: dict[str, Any]) -> list[dict[str, Any]]:
     return found
 
 
+Process = Callable[[Any, dict[str, Any], job.Research], Awaitable[tuple[str, str | None]]]
+
+
 class Scout:
     """One Import agent for the worker's life; each row is its own thread."""
 
-    def __init__(self, settings: Settings) -> None:
+    spec: PoolSpec = FUNDER
+    ask: Callable[[dict[str, Any]], str] = staticmethod(request)
+
+    def __init__(self, settings: Settings, spec: PoolSpec = FUNDER,
+                 ask: Callable[[dict[str, Any]], str] = request) -> None:
+        self.spec, self.ask = spec, ask
         self.saver = InMemorySaver()
         self.graph = build_ingest_agent(settings, self.saver)
 
     async def research(self, row: dict[str, Any]) -> list[dict[str, Any]]:
         chat_scope.set(job.WORKER)
-        thread = f"funder-pool-{row['pool_funder_id']}-{row['attempts']}"
+        thread = f"{self.spec.thread}-{row[self.spec.key]}-{row['attempts']}"
         config = {"configurable": {"thread_id": thread}, "metadata": {"langfuse_session_id": thread}}
         try:
-            return await asyncio.wait_for(self._until_done(request(row), config), timeout=RUN_TIMEOUT_SECONDS)
+            return await asyncio.wait_for(self._until_done(self.ask(row), config), timeout=RUN_TIMEOUT_SECONDS)
         finally:
             self.saver.delete_thread(thread)  # a finished row's messages would otherwise stay for the worker's life
 
@@ -127,27 +136,31 @@ class Scout:
         raise RuntimeError("Scout kept pausing after its sources were chosen")
 
 
-async def run_one(pool: Any, row: dict[str, Any], research: job.Research) -> None:
+async def run_one(pool: Any, row: dict[str, Any], research: job.Research, *,
+                  spec: PoolSpec = FUNDER, process: Process | None = None) -> None:
+    log = logging.getLogger(spec.name)
     started = time.monotonic()
     try:
-        status, error = await job.process(pool, row, research)
+        status, error = await (process or job.process)(pool, row, research)
     except asyncio.CancelledError:
         async with pool.connection() as conn:
-            await queue.finish(conn, row, "pending", error="stopped by worker shutdown", refund=True)
-        log.info("finish pool_funder_id=%s status=pending seconds=%.0f error=shutdown",
-                 row["pool_funder_id"], time.monotonic() - started)
+            await queue.finish(conn, row, "pending", error="stopped by worker shutdown", refund=True, spec=spec)
+        log.info("finish %s=%s status=pending seconds=%.0f error=shutdown",
+                 spec.key, row[spec.key], time.monotonic() - started)
         raise
-    except Exception as exc:  # noqa: BLE001 - one funder's failure never stops the worker
+    except Exception as exc:  # noqa: BLE001 - one row's failure never stops the worker
         error = f"{type(exc).__name__}: {exc}"
         async with pool.connection() as conn:
-            status = await queue.fail(conn, row, error)
+            status = await queue.fail(conn, row, error, spec=spec)
     finally:
         flush_traces()
-    log.info("finish pool_funder_id=%s status=%s seconds=%.0f error=%s",
-             row["pool_funder_id"], status, time.monotonic() - started, error)
+    log.info("finish %s=%s status=%s seconds=%.0f error=%s",
+             spec.key, row[spec.key], status, time.monotonic() - started, error)
 
 
-async def tick(pool: Any, worker_id: str, research: job.Research, running: set[asyncio.Task]) -> None:
+async def tick(pool: Any, worker_id: str, research: job.Research, running: set[asyncio.Task], *,
+               spec: PoolSpec = FUNDER, process: Process | None = None) -> None:
+    log = logging.getLogger(spec.name)
     settings = get_settings()
     if pruned := await asyncio.to_thread(fetch.prune_downloads, settings.downloads_max_age_min):
         log.info("pruned downloads=%d", pruned)
@@ -160,7 +173,7 @@ async def tick(pool: Any, worker_id: str, research: job.Research, running: set[a
         log.warning("heartbeat paused: web search failing (%s): %s running=%d", why, HEALTH.last_error, len(running))
         return
     async with pool.connection() as conn:
-        enabled = await queue.enabled_settings(conn)
+        enabled = await queue.enabled_settings(conn, spec=spec)
     claimed = 0
     turn = int(time.time() // TICK_SECONDS) % len(enabled) if enabled else 0
     for setting in enabled[turn:] + enabled[:turn]:  # rotated, so one category cannot hold every slot
@@ -169,14 +182,14 @@ async def tick(pool: Any, worker_id: str, research: job.Research, running: set[a
             break
         try:
             async with pool.connection() as conn:
-                rows = await queue.claim(conn, setting["category"], worker_id, room)
+                rows = await queue.claim(conn, setting["category"], worker_id, room, spec=spec)
         except Exception:  # one category failing must not strand rows another already claimed
             log.exception("claim failed category=%s", setting["category"])
             continue
         for row in rows:  # started straight away: a claimed row with no task would sit running until its lock expires
-            log.info("claim pool_funder_id=%s category=%s rank=%s attempt=%s",
-                     row["pool_funder_id"], row["category"], row["rank_in_category"], row["attempts"])
-            task = asyncio.create_task(run_one(pool, row, research))
+            log.info("claim %s=%s category=%s rank=%s attempt=%s",
+                     spec.key, row[spec.key], row["category"], row["rank_in_category"], row["attempts"])
+            task = asyncio.create_task(run_one(pool, row, research, spec=spec, process=process))
             running.add(task)
             task.add_done_callback(running.discard)
         claimed += len(rows)
@@ -184,7 +197,11 @@ async def tick(pool: Any, worker_id: str, research: job.Research, running: set[a
              ",".join(s["category"] for s in enabled) or "-", len(running), claimed)
 
 
-async def main() -> int:
+async def main(spec: PoolSpec = FUNDER, process: Process | None = None,
+               ask: Callable[[dict[str, Any]], str] = request) -> int:
+    if spec is not FUNDER and (process is None or ask is request):
+        raise ValueError(f"{spec.name} needs its own process and ask; the defaults are the funder pool's")
+    log = logging.getLogger(spec.name)
     configure_logging()
     settings = get_settings()
     configure_langfuse(settings)
@@ -201,14 +218,14 @@ async def main() -> int:
 
     async def research(row: dict[str, Any]) -> list[dict[str, Any]]:
         nonlocal scout
-        scout = scout or Scout(settings)  # built on first use, so an idle worker never loads the agent
+        scout = scout or Scout(settings, spec, ask)  # built on first use, so an idle worker never loads the agent
         return await scout.research(row)
 
     log.info("start worker=%s", worker_id)
     try:
         while not stop.is_set():
             try:
-                await tick(pool, worker_id, research, running)
+                await tick(pool, worker_id, research, running, spec=spec, process=process)
             except Exception:  # a database blip skips one tick, not the worker
                 log.exception("tick failed")
             try:

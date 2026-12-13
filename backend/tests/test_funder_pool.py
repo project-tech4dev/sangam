@@ -8,10 +8,11 @@ import pytest
 
 from app.ingest.catalog import identity
 from app.ingest.pool import job, load, worker
+from app.ingest.pool.spec import FUNDER
 
 
 def _csv_row(**over: str) -> dict[str, str]:
-    row = {c: "" for c in load.COLUMNS}
+    row = {c: "" for c in FUNDER.columns}
     row.update(pool_funder_id="acme--indian_csr", category="indian_csr", name="Acme Ltd", rank_in_category="4",
                csr_spend_3y_avg_cr="12.5", ingest_status="pending", export_version="2026-11-27",
                signals='{"aliases": ["Acme"]}')
@@ -21,14 +22,14 @@ def _csv_row(**over: str) -> dict[str, str]:
 
 class TestLoaderRows:
     def test_blank_cells_are_null(self):
-        values = dict(zip(load.COLUMNS, load.row_values(_csv_row(cin="", score_total=" ")), strict=True))
+        values = dict(zip(FUNDER.columns, load.row_values(_csv_row(cin="", score_total=" ")), strict=True))
         assert values["cin"] is None and values["score_total"] is None
         assert values["rank_in_category"] == 4
 
     def test_signals_stay_json_and_blank_is_empty(self):
-        values = dict(zip(load.COLUMNS, load.row_values(_csv_row()), strict=True))
+        values = dict(zip(FUNDER.columns, load.row_values(_csv_row()), strict=True))
         assert json.loads(values["signals"]) == {"aliases": ["Acme"]}
-        blank = dict(zip(load.COLUMNS, load.row_values(_csv_row(signals="")), strict=True))
+        blank = dict(zip(FUNDER.columns, load.row_values(_csv_row(signals="")), strict=True))
         assert blank["signals"] == "{}"
 
     def test_a_missing_column_is_refused(self):
@@ -38,7 +39,7 @@ class TestLoaderRows:
             load.row_values(row)
 
     def test_the_update_never_touches_worker_state(self):
-        updated = load.UPSERT.split("DO UPDATE SET", 1)[1]
+        updated = load.upsert().split("DO UPDATE SET", 1)[1]
         for column in ("ingest_status", "funder_id", "cin", "attempts", "locked_at", "last_run_id"):
             assert column not in updated
 
