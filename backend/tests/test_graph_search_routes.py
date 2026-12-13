@@ -461,13 +461,20 @@ async def test_skip_document_remembers_the_version_without_text():
     assert "MERGE (s:SkippedDocument" in query and params["version"] == "v1" and params["source"] == "b/a.pdf"
 
 
-async def test_remove_episodes_keeps_facts_others_state_and_the_catalog_owns():
+async def test_remove_episodes_keeps_catalog_facts_and_deletes_the_ones_left_with_no_source():
+    driver = Driver([{"uuid": "a", "edges": ["f1"]}, {"uuid": "b", "edges": ["f1", "f2"]}])
+    await graph_search._remove_episodes(SimpleNamespace(driver=driver), "e.name = $name", group_id="g", name="n")
+    find, strip, delete = driver.queries
+    assert "e.name = $name" in find[0]
+    assert set(strip[1]["edges"]) == {"f1", "f2"} and strip[1]["gone"] == ["a", "b"]
+    assert "NOT x IN $gone" in strip[0] and "size(r.episodes) = 0 AND NOT coalesce(r.from_catalog, false)" in strip[0]
+    assert "DETACH DELETE e" in delete[0] and delete[1] == {"gone": ["a", "b"]}
+
+
+async def test_remove_episodes_with_no_match_writes_nothing():
     driver = Driver([])
     await graph_search._remove_episodes(SimpleNamespace(driver=driver), "e.name = $name", group_id="g", name="n")
-    query = driver.queries[0][0]
-    assert "r.episodes = [e.uuid] AND NOT coalesce(r.from_catalog, false)" in query
-    assert "SET r.episodes = [x IN r.episodes WHERE x <> e.uuid]" in query
-    assert "DETACH DELETE e" in query and "e.name = $name" in query
+    assert len(driver.queries) == 1
 
 
 async def test_one_bad_file_does_not_stop_the_batch(monkeypatch):

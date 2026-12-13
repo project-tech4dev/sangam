@@ -155,15 +155,19 @@ async def _skip_document(client, group_id: str, source: str, version: str, reaso
 
 async def _remove_episodes(client, where: str, **params) -> None:
     """Delete the matching episodes and the facts only they state; facts others state, or the catalog owns, stay."""
+    found, _, _ = await client.driver.execute_query(
+        f"MATCH (e:Episodic {{group_id: $group_id}}) WHERE {where} RETURN e.uuid AS uuid, e.entity_edges AS edges",
+        **params)
+    gone = [r["uuid"] for r in found]
+    if not gone:
+        return
+    edges = list({u for r in found for u in (r["edges"] or [])})
+    # One pass over the edges, so a fact stated by several removed episodes is left with none and deleted.
     await client.driver.execute_query(
-        f"MATCH (e:Episodic {{group_id: $group_id}}) WHERE {where} "
-        "OPTIONAL MATCH ()-[r:RELATES_TO]->() WHERE r.uuid IN e.entity_edges "
-        "WITH e, collect(r) AS facts "
-        "WITH e, [r IN facts WHERE r.episodes = [e.uuid] AND NOT coalesce(r.from_catalog, false)] AS own, "
-        "[r IN facts WHERE NOT (r.episodes = [e.uuid] AND NOT coalesce(r.from_catalog, false))] AS shared "
-        "FOREACH (r IN own | DELETE r) "
-        "FOREACH (r IN shared | SET r.episodes = [x IN r.episodes WHERE x <> e.uuid]) "
-        "DETACH DELETE e", **params)
+        "MATCH ()-[r:RELATES_TO]->() WHERE r.uuid IN $edges "
+        "SET r.episodes = [x IN r.episodes WHERE NOT x IN $gone] "
+        "WITH r WHERE size(r.episodes) = 0 AND NOT coalesce(r.from_catalog, false) DELETE r", edges=edges, gone=gone)
+    await client.driver.execute_query("MATCH (e:Episodic) WHERE e.uuid IN $gone DETACH DELETE e", gone=gone)
 
 
 async def document_events(client, pool, *, bucket: str, key: str, size: int | None, version: str, group_id: str,
