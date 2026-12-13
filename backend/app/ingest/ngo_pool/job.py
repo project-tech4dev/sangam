@@ -44,12 +44,16 @@ SELECT slug, entity_name, canonical_name FROM entity_research
 QUEUE_ITEM = (
     "INSERT INTO resolution_queue (raw_name, entity_kind, context, candidates, notes, source) "
     "VALUES (%s, 'org', %s::jsonb, %s::jsonb, %s, %s) ON CONFLICT (entity_kind, raw_name, source) "
-    "DO UPDATE SET notes = excluded.notes, candidates = excluded.candidates "
-    "WHERE resolution_queue.status = 'pending' AND excluded.notes IS NOT NULL")
+    "DO UPDATE SET notes = excluded.notes, candidates = excluded.candidates, context = excluded.context, "
+    "status = 'pending' "  # a card the name check rejected on its own, with no person, opens again
+    "WHERE (resolution_queue.status = 'pending' OR resolution_queue.reviewed_at IS NULL) "
+    "AND excluded.notes IS NOT NULL")
 
 
-def _context(row: dict[str, Any]) -> str:
-    return json.dumps({"pool_ngo_id": row["pool_ngo_id"], "category": row["category"], "csr1": row["csr1"]})
+def _context(row: dict[str, Any], *, csr1: bool = False) -> str:
+    """csr1 only on a card about one NGO's CSR-1, so an answer is applied to that NGO alone."""
+    return json.dumps({"pool_ngo_id": row["pool_ngo_id"], "category": row["category"],
+                       **({"csr1": row["csr1"]} if csr1 else {})})
 
 
 async def linked(conn: Any, row: dict[str, Any], run_id: int, org_id: int, how: str,
@@ -87,7 +91,7 @@ async def other_csr1(conn: Any, row: dict[str, Any], run_id: int) -> tuple[str, 
     match = await resolve_org(conn, row["name"])
     org = await (await conn.execute("SELECT id, name FROM orgs WHERE id = %s", (match.entity_id,))).fetchone()
     await record_item(conn, run_id, SOURCE, "org", "queued", reason=OTHER_CSR1, subject=row["name"])
-    await conn.execute(QUEUE_ITEM, (row["name"], _context(row), json.dumps([dict(org)] if org else []),
+    await conn.execute(QUEUE_ITEM, (row["name"], _context(row, csr1=True), json.dumps([dict(org)] if org else []),
                                     f"{OTHER_CSR1} (the list gives {row['csr1']})", SOURCE))
     await queue.finish(conn, row, "needs_review", error=OTHER_CSR1, spec=NGO)
     return "needs_review", OTHER_CSR1
@@ -121,7 +125,7 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
     async with pool.connection() as conn:
         run_id = await queue.start_run(conn, row, spec=NGO)
         prior = await (await conn.execute(
-            "SELECT status, resolved_org_id, context FROM resolution_queue "
+            "SELECT status, resolved_org_id, context, reviewed_at FROM resolution_queue "
             "WHERE entity_kind = 'org' AND raw_name = %s AND source = %s", (row["name"], SOURCE))).fetchone()
         decided = prior["status"] if prior else "pending"
         org_id, why = await resolve_partner(conn, row["name"], row["csr1"])
@@ -133,10 +137,10 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
                 await queue.finish(conn, row, "needs_review", error=NOT_ANSWERED, spec=NGO)
                 return "needs_review", NOT_ANSWERED
             return await linked(conn, row, run_id, prior["resolved_org_id"], "alias", csr1=row["csr1"])
-        if decided == "rejected" and why == "org's csr1 differs":  # Scout's save would merge it into that org
-            await queue.finish(conn, row, "needs_review", error=NOT_THE_NAMESAKE, spec=NGO)
-            return "needs_review", NOT_THE_NAMESAKE
-        if decided != "rejected" and why == "org's csr1 differs":
+        if why == "org's csr1 differs":
+            if decided == "rejected" and prior.get("reviewed_at"):  # Scout's save would merge it into that org
+                await queue.finish(conn, row, "needs_review", error=NOT_THE_NAMESAKE, spec=NGO)
+                return "needs_review", NOT_THE_NAMESAKE
             return await other_csr1(conn, row, run_id)
         if decided != "rejected" and why == "proposed only" and (done := await close_name(pool, conn, row, run_id)):
             return done
