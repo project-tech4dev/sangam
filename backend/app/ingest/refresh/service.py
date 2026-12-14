@@ -288,9 +288,9 @@ async def update_refused(pool: Any, slug: str) -> str | None:
         entity, _rows = await delta.load(conn, slug)
         if entity is None:
             return "Nothing to update: no research of this organisation is on file."
-        if await delta.researched_today(conn, slug):
-            return ("This organisation was already researched today, and a day holds one research row, "
-                    "so an update can be saved from tomorrow.")
+        if await delta.today_is_another(conn, entity):
+            return ("Today's research under this name was saved as another organisation, and a day holds one "
+                    "research row, so an update can be saved from tomorrow.")
     why = delta.cannot_refresh(entity)
     return f"No update: {why}." if why else None
 
@@ -301,11 +301,11 @@ async def _refresh(pool: Any, run_id: UUID, slug: str, checks: list[compare.Chec
     settings = get_settings()
     async with pool.connection() as conn:
         entity, rows = await delta.load(conn, slug)
-        today = entity is not None and await delta.researched_today(conn, slug)
+        another = entity is not None and await delta.today_is_another(conn, entity)
     if entity is None:
         return None, f"{slug}: no refresh: no research row to carry forward"
-    if today:
-        return None, f"{slug}: no refresh: it was already researched today"
+    if another:
+        return None, f"{slug}: no refresh: today's research of it is another organisation"
     if why := delta.cannot_refresh(entity):
         return None, f"{slug}: no refresh: {why}"
     name, kind = entity["canonical_name"] or entity["entity_name"], entity.get("entity_kind")
