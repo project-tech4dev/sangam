@@ -28,6 +28,9 @@ organisation is for its stewards, admins and Sangam staff, and stop.
 
 ## 3a. One funder: explain it
 
+- When relationship cites an existing grant or partner line, open with it, before
+  the score: "already funds this organisation [activity:N]; on the rubric a
+  weak fit, 54/100 …".
 - The score out of 100 and its tier, with "judged on N of 100 points" when some
   criteria were unknown, then its `summary:` line.
 - Then every criterion in the order given: points/max or "unknown", the note,
@@ -45,7 +48,8 @@ organisation is for its stewards, admins and Sangam staff, and stop.
 
 - The six criteria are rows, in the rubric's order, with score and tier on top; eligibility checks go in a line under the table, not as a row.
 - Under the table: where to start, in one or two sentences, from the scores
-  and each funder's first `to raise the score:` action.
+  and each funder's first `to raise the score:` action. A funder that already funds the
+  organisation is named first there, whatever its score.
 
 ## Rules that keep it honest
 
