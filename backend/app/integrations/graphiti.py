@@ -30,12 +30,15 @@ async def open_graph(settings: Settings):
     # Imported lazily so the app still boots if graph deps are missing.
     from graphiti_core import Graphiti
     from graphiti_core.driver.neo4j_driver import Neo4jDriver
+    from graphiti_core.llm_client import LLMConfig, OpenAIClient
 
     graphiti = None
     try:
         database = await _home_database(settings)
         driver = Neo4jDriver(settings.neo4j_uri, settings.neo4j_user, settings.neo4j_password, database=database)
-        graphiti = Graphiti(graph_driver=driver)
+        llm = OpenAIClient(config=LLMConfig(api_key=settings.openai_api_key, model=settings.graph_model,
+                                            small_model=settings.graph_small_model))
+        graphiti = Graphiti(graph_driver=driver, llm_client=llm)
         await graphiti.build_indices_and_constraints()
     except Exception as exc:  # noqa: BLE001 - the graph is optional; a bad connection must not stop the app
         logger.warning("Knowledge graph disabled: could not open %s: %s", settings.neo4j_uri, exc)

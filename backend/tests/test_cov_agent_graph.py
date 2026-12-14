@@ -59,8 +59,9 @@ async def test_open_graph_builds_indices_and_sets_the_client(monkeypatch):
 
     built = {}
 
-    def make(graph_driver):
+    def make(graph_driver, llm_client):
         built["driver"] = graph_driver
+        built["llm"] = llm_client
         built["g"] = FakeGraph()
         return built["g"]
 
@@ -71,10 +72,17 @@ async def test_open_graph_builds_indices_and_sets_the_client(monkeypatch):
     monkeypatch.setattr(neo4j_driver, "Neo4jDriver",
                         lambda uri, user, password, database: ("driver", uri, user, password, database))
     monkeypatch.setattr(graphiti, "_home_database", home)
-    settings = Settings(neo4j_uri="bolt://n", neo4j_user="u", neo4j_password="p", openai_api_key="k")
+    settings = Settings(neo4j_uri="bolt://n", neo4j_user="u", neo4j_password="p", openai_api_key="k",
+                        graph_model="big", graph_small_model="small")
     g = await graphiti.open_graph(settings)
     assert g is built["g"] and g.indexed and graphiti.client is g
     assert built["driver"] == ("driver", "bolt://n", "u", "p", "home-db")
+    assert (built["llm"].model, built["llm"].small_model) == ("big", "small")
+
+
+def test_graph_models_default_when_blank():
+    s = Settings(graph_model="", graph_small_model=" ")
+    assert (s.graph_model, s.graph_small_model) == ("gpt-5.5", "gpt-5.5")
 
     await graphiti.close_graph()
     assert g.closed and graphiti.client is None

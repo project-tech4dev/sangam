@@ -716,7 +716,7 @@ async def test_open_graph_closes_a_client_whose_indices_failed(monkeypatch):
     closed = []
 
     class Broken:
-        def __init__(self, graph_driver):
+        def __init__(self, graph_driver, llm_client):
             pass
 
         async def build_indices_and_constraints(self):

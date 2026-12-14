@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     neo4j_user: str = "neo4j"
     neo4j_password: str = ""
     openai_api_key: str = ""
+    # Graphiti's OpenAI models, named here because its own small default (gpt-4.1-nano) is retired.
+    graph_model: str = "gpt-5.5"
+    graph_small_model: str = "gpt-5.5"
 
     # Langfuse tracing (agent runs → traces/generations/costs). Enabled only
     # when both keys are set; the SDK reads LANGFUSE_* from the environment.
@@ -166,6 +169,8 @@ class Settings(BaseSettings):
         "source_check_gap_model",
         "research_judge_model",
         "identity_model",
+        "graph_model",
+        "graph_small_model",
         "max_parallel_research", "research_page_limit", "research_model_call_limit", "ask_model_call_limit",
         "ask_web", "free_questions", "quick_scan_daily_cap", "scout_auto_save", "auto_save_floor",
         "db_pool_max_size", "db_pool_timeout_s", "db_connect_timeout_s", "db_statement_timeout_ms",
