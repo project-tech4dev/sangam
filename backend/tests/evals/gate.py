@@ -62,10 +62,11 @@ def level_cases(cases: list[dict], level: str, targets: set[str], extra: set[str
 
 
 def key(sha: str, harness: str) -> str:
-    """Saved answers are reused only when this matches: same app trees, same harness running and checking them."""
+    """Saved answers are reused only when this matches: same app trees, harness and model; unset MODEL keeps old keys."""
     trees = [git("rev-parse", f"{sha}:{p}") for p in KEY_PATHS]
     files = [git("rev-parse", f"{harness}:{HARNESS}/{f}") for f in HARNESS_FILES]
-    return hashlib.sha256("\n".join(trees + files).encode()).hexdigest()[:16]
+    model = [f"MODEL={m}"] if (m := os.environ.get("MODEL")) else []
+    return hashlib.sha256("\n".join(trees + files + model).encode()).hexdigest()[:16]
 
 
 def load(dirs: list[Path], side: str) -> dict[str, list[dict]]:

@@ -227,6 +227,14 @@ def test_the_reuse_key_follows_the_app_trees_and_the_harness(monkeypatch):
     assert "abc:backend/app" in seen and "def:backend/tests/evals/report.py" in seen
 
 
+def test_the_reuse_key_changes_with_the_model(monkeypatch):
+    monkeypatch.setattr(gate, "git", lambda *a, **_: "h")
+    monkeypatch.delenv("MODEL", raising=False)
+    default = gate.key("abc", "def")
+    monkeypatch.setenv("MODEL", "anthropic:claude-sonnet-5-5")
+    assert gate.key("abc", "def") != default
+
+
 def test_baseline_runs_the_base_alone_split_by_phase(tmp_path, monkeypatch, capsys):
     asked = []
 
