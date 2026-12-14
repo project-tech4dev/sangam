@@ -15,7 +15,7 @@ from seed.taxonomy_seed import DATA, TAXONOMY, seed_schedule_vii, seed_taxonomy,
 
 DSN = os.environ.get("TEST_DATABASE_URL", "postgresql://sangam:sangam@localhost:5433/sangam")
 
-TAG_COUNTS = {"sdg": 17, "population": 15, "scheme": 67, "lens": 4, "domain": 5, "theme": 18, "sub_theme": 66}
+TAG_COUNTS = {"sdg": 17, "population": 15, "scheme": 67, "lens": 4, "domain": 5, "theme": 19, "sub_theme": 68}
 
 
 def load() -> tuple[dict, dict]:
@@ -27,7 +27,7 @@ class TestTaxonomyRows:
     def test_counts(self):
         tags, links = taxonomy_rows(*load())
         assert Counter(t.kind for t in tags) == TAG_COUNTS
-        assert len(links) == 281  # 119 + 4 lens SDG, 82 clause, 76 scheme
+        assert len(links) == 284  # 122 + 4 lens SDG, 82 clause, 76 scheme
 
     def test_parents_come_before_children(self):
         tags, _ = taxonomy_rows(*load())
@@ -94,7 +94,7 @@ class TestSeedAgainstPostgres:
             "JOIN tags t ON t.id = l.tag_id WHERE t.slug = ANY(%s) GROUP BY 1",
             (slugs,),
         )
-        assert dict(cur.fetchall()) == {"sdg": 123, "csr_sector": 82, "scheme": 76}
+        assert dict(cur.fetchall()) == {"sdg": 126, "csr_sector": 82, "scheme": 76}
 
     def test_a_dropped_tag_is_deprecated_not_deleted(self, cur):
         seed_schedule_vii(cur)

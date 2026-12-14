@@ -32,9 +32,10 @@ from app.ingest.catalog.writer import slugify
 from app.ingest.reading import snapshots
 from app.ingest.reading.access import check_url
 from app.ingest.reading.fetch import downloads_dir, fetch_document_file, read_page_text
+from app.ingest.reading.search_health import HEALTH, NO_RESULTS, error_of
 from app.ingest.reading.staff_sources import is_staff_source_url
 from app.ingest.research import draft
-from app.ingest.research.contract import quoted_only, spread, unanswered, written_by_save
+from app.ingest.research.contract import UNRECORDED, ours, quoted_only, spread, unanswered, written_by_save
 from app.ingest.research.expectations import concepts_for
 from app.ingest.research.finding_types import SCHEMA_VERSION, STORED
 from app.ingest.research.findings import EntityResearch, Gap
@@ -76,20 +77,31 @@ async def search_public_sources(query: str, max_results: int = 6) -> str:
             "SEARCH UNAVAILABLE: no TAVILY_API_KEY is configured, so nothing can be "
             "discovered. Ask the user for a URL instead, and say why."
         )
+    raw: Any = None
     try:
         # max_results is a constructor argument, not an invoke one: passing it in
         # the payload is silently ignored and the default is used.
         search = make_web_search(settings.tavily_api_key, max_results=max(3, min(max_results, 10)))
         raw = await search.ainvoke({"query": query})
     except Exception as exc:  # noqa: BLE001 - a failed search must not end the run
-        return f"search failed: {type(exc).__name__}: {exc}"
+        error = f"{type(exc).__name__}: {exc}"
+    else:
+        error = error_of(raw)
+    if NO_RESULTS in (error or (raw if isinstance(raw, str) else "")):  # an empty answer, not a failure
+        raw, error = {"results": []}, None
+    if error:  # never "No results": the researcher would reword and save an empty run
+        HEALTH.record(error)
+        logger.warning("search failed: %s", error)
+        return f"search failed: {error}"
 
     try:
         results = raw.get("results", []) if isinstance(raw, dict) else raw
         # Tavily can answer with a bare string instead of a result list. Iterating that
         # yields characters, and the AttributeError ended the whole run rather than the turn.
         if not isinstance(results, list):
+            HEALTH.record(f"search returned {type(results).__name__}: {str(results)[:300]}")
             return f"search returned {type(results).__name__}, not results, for {query!r}: {str(results)[:300]}"
+        HEALTH.record(None)
         results = [r for r in results if isinstance(r, dict)]
         if not results:
             return f"No results for {query!r}. Try the funder's own domain, or different wording."
@@ -192,7 +204,7 @@ def read_document_pages(
     """
     destination = downloads_dir() / safe_name(filename)
     if not destination.exists():
-        available = ", ".join(sorted(p.name for p in downloads_dir().iterdir())) or "(none)"
+        available = ", ".join(sorted(p.name for p in downloads_dir().iterdir() if p.suffix != ".part")) or "(none)"
         return f"ERROR: {filename} is not in the downloads folder. Available: {available}"
     if find is not None:
         return _find_pages(filename, destination, find)
@@ -307,7 +319,9 @@ def _merged(head: dict[str, Any], current: draft.Draft, prior: dict[str, Any] | 
             # 'complete' needs findings of its own; the saved ones stay in the brief.
             head = {**head, "status": "partial", "stopped_reason": head["stopped_reason"]
                     or "This top-up found nothing new; the findings are from earlier research."}
-        open_gaps = spread(_json(earlier[0]["gaps"]), list(earlier[0].get("years") or []))
+        # Our own failure is not carried as written, but as not reached: today's gap or finding replaces it.
+        open_gaps = spread([{**g, "reason": "not_reached", "detail": UNRECORDED} if ours(g) else g
+                            for g in _json(earlier[0]["gaps"])], list(earlier[0].get("years") or []))
         # Promotion reads private findings from the newest row only, as a refresh row's carry does.
         found = {fact_key(f) for f in current.findings}
         carried = [{**f, CARRIED: True} for f in _json(earlier[0]["findings"])

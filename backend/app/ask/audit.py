@@ -35,7 +35,7 @@ DATA_TOOLS = {"db_query", "db_profile_column", "search_graph", "compare_fit", "q
 NO_DATA = ("The knowledge graph is not available", "No graph facts found")  # search_graph's empty replies
 LARGE_RESULTS = "/large_tool_results/"  # where FilesystemMiddleware moves a result too big to keep inline
 _EXECUTED = re.compile(r"^executed: (.+)$", re.MULTILINE)
-_CITE = re.compile(r"\[(?:org|funder|activity|grant|score|news|graph):[a-zA-Z0-9]+\]")
+_CITE = re.compile(r"\[(?:org|funder|activity|grant|score|news|graph|mca):[a-zA-Z0-9]+\]")
 
 PROMPT = """You are auditing a data assistant's answer AFTER it was given. Report problems \
 that would make the answer WRONG. Ignore style, tone and formatting.

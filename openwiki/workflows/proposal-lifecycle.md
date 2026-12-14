@@ -94,10 +94,10 @@ sources:
     resource: repo://frontend/features/ask/views/rfp-watch/CallCard.tsx
   - id: openwiki-source-d9a884d0a22ed50f19bac516
     resource: repo://frontend/features/ask/views/RfpWatchView.tsx
-generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-09T09:16:22.239Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-12-04T09:10:24.969Z
+    at: 2026-12-09T09:16:22.239Z
 ---
 
 # One proposal, end to end
@@ -246,7 +246,7 @@ Public research was a step 2 reader before `0050`; it now runs from the Secondar
 
 - **A supervisor and researchers.** `readers.build` makes a supervisor that only splits the work and launches one `public-researcher` subagent per angle, all at once. `ResearchProgress` writes each researcher's line (`work.readers.public.slices`) to the proposal so the card lists them while they run.
 - **Starting.** The card's buttons call `POST /proposals/{id}/research`, which returns 202 and runs `readers.search` in a background task so neither the chat nor a stream ending can stop it. The route refuses 409 before step 2, 409 while another search is running (`Busy`), and 503 without a search key.
-- **Inputs.** The task is built from the registry's public rows and the match (places, themes, programmes, SDGs and the sections the search may serve), never from a file or the fact list. A `PublicGuard` refuses any search naming the organisation, and records the text of every page it reads. A separate model call writes a **brief** with Anthropic's own web search and fetch (`brief.write`); its task never names the organisation either, and a failed brief never fails the search.
+- **Inputs.** The task is built from the registry's public rows and the match (places, themes, programmes, SDGs and the sections the search may serve), never from a file or the fact list. A `PublicGuard` (in `middleware.py`, carried by every researcher because researchers run isolated) refuses any `search_public_sources` query naming the organisation. It also records the text of every page a researcher reads, keyed by a normalised url (no scheme, `www.` or trailing slash), with link labels stripped so a link's label cannot pass as a quote. A fetched PDF counts once its pages are read with `read_document_pages`, but a `find` search over it lists snippets and does not count. A host whose `read_page` or `fetch_document` was refused or failed is kept (except when our own disk was full) and listed as `unopened` in the run's report for the screen. A separate model call writes a **brief** with Anthropic's own web search and fetch (`brief.write`); its task never names the organisation either, and a failed brief never fails the search.
 - **Research deeper.** `GET /proposals/{id}/research/angles` is allowed once A2 and A3 are marked done (409 "Not yet." otherwise). The utility model reads the case into up to eight search angles, and any angle naming the org, funder, a partner or a person is dropped (502 if the model call fails). The person edits the angles on the card, and "Search these" sends a chat message that makes the agent call `read_files(public=True, deeper=True)` with them. Each run is recorded under `work.research_asks`.
 - **Delete or start fresh.** `DELETE /proposals/{id}/research` runs `research.reset` under the row lock with `via="reset"`, the one change that removes keys. It refuses 409 while a search runs or when there is nothing to delete. It removes `readers.public`, `research_asks` and every public fact that no part's text cites, no other fact derives from and no correction replaced.
 - **What its facts must pass.** `facts.off_page` allows only `web` facts, for sections A2, A3, A4, A14 or F1, with a topic (problem, place, government, sdg or elsewhere), a stated year, a source that is not Wikipedia, and an exact quote from a page read in that run containing every number of the value. They are stamped `found_by: "public"` (and `ask` when a run answers one).

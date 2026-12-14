@@ -61,13 +61,13 @@ def _unsure_parent(held: list[str]) -> str | None:
 
 
 def _unlinked(report: dict[str, Any]) -> str:
-    """Says a parent link was skipped, so a saved funder without one can be found later."""
+    """Says a parent link was skipped, so a saved organisation without one can be found later."""
     held = report.get("held") or []
     return (" Its parent is not in Sangam, so it is saved without the link."
             if any(h.startswith("parent ") and "Research the parent" in h for h in held) else "")
 
 
-async def _plan(row: dict[str, Any]) -> tuple[str | None, dict[str, str], dict[str, Any] | None]:
+async def _plan(row: dict[str, Any], stub: int | None = None) -> tuple[str | None, dict[str, str], dict[str, Any] | None]:
     """Why a person must look first, else the answers its save needs, else the close-name item the model checks."""
     kind = row.get("entity_kind")
     if kind not in ("funder", "org"):
@@ -77,7 +77,7 @@ async def _plan(row: dict[str, Any]) -> tuple[str | None, dict[str, str], dict[s
         if kind == "funder":
             plan = await promote(conn, row, gate=asking)
             entity = plan.get("entity")
-            if entity is not None and entity.get("id") != UNWRITTEN:
+            if entity is not None and entity.get("id") not in (UNWRITTEN, stub):
                 return f"already in Sangam as {entity['name']} [funder:{entity['id']}].", {}, None
             if parent := _unsure_parent(plan.get("held") or []):
                 return parent, {}, None
@@ -90,10 +90,9 @@ async def _plan(row: dict[str, Any]) -> tuple[str | None, dict[str, str], dict[s
         if match is not None and match.method in MERGEABLE:
             return f"already in Sangam [org:{match.entity_id}].", {}, None
         record = _record_of(row, "orgs")
-        if record is not None and record.parent_name:
-            parent = await resolve_org(conn, record.parent_name)
-            if parent.method not in MERGEABLE:
-                return f"its parent {record.parent_name} is not in Sangam yet; save the parent first.", {}, None
+        parent = record.parent_name if record is not None else None
+        if parent and (await resolve_org(conn, parent)).method == "trigram":  # one Sangam lacks saves unlinked
+            return f"its parent {parent} might be in Sangam under another name; a person decides.", {}, None
         if match is not None:
             return None, {}, None
         if item := _close_name(asking, "orgs"):
@@ -110,8 +109,10 @@ async def _record(row_id: int, outcome: Outcome) -> None:
         )
 
 
-async def autosave(slug: str, caller: CallerScope) -> Outcome | None:
-    """Save one researched organisation if it is new and fills enough of its profile; None when off or nothing to do."""
+async def autosave(slug: str, caller: CallerScope, *, stub: int | None = None,
+                   filed_lifts_floor: bool = False) -> Outcome | None:
+    """Save one researched organisation if it is new and fills enough of its profile; None when off or nothing to do.
+    `stub` is the placeholder funder a pool row was loaded to fill; `filed_lifts_floor` is the pool's alone."""
     settings = get_settings()
     if not settings.scout_auto_save or caller.user_id is None:
         return None
@@ -119,14 +120,15 @@ async def autosave(slug: str, caller: CallerScope) -> Outcome | None:
     if not rows or (rows[0].get("saved_at") and saved_since_research(rows[0])):
         return None  # this research is already saved, by a person or an earlier pass
     row = rows[0]
-    reason, decisions, close = await _plan(row)
+    reason, decisions, close = await _plan(row, stub)
     if close is not None:  # asked with no connection held: the model takes seconds
         reason, decisions = await _same_or_not(row, close["table"], close)
     if reason:
         outcome = Outcome("held", reason)
     else:
         try:
-            report = (await save_to_catalog(slug, caller, decisions, floor=settings.auto_save_floor))[0]
+            report = (await save_to_catalog(slug, caller, decisions, floor=settings.auto_save_floor,
+                                            filed_lifts_floor=filed_lifts_floor))[0]
             outcome = (Outcome("saved", f"saved as {report['entity']['name']}.{_unlinked(report)}") if report.get("entity")
                        else Outcome("held", " ".join(report.get("reasons") or ["nothing was written."])))
         except SaveRefused as exc:

@@ -33,13 +33,13 @@ describe("linkifyCitations", () => {
 });
 
 describe("missingCitations", () => {
-  it("lists cited orgs, scores and partner lines the index lacks, once each", () => {
-    const text = "KABIL [org:1], Udalguri NGO [org:812] [org:812] [score:3] [score:40] [activity:5] [activity:77] [funder:9] [news:2]";
-    expect(missingCitations(text, index)).toEqual({ org: [812], score: [40], activity: [77] });
+  it("lists cited orgs, funders, scores and activity lines the index lacks, once each", () => {
+    const text = "KABIL [org:1], Udalguri NGO [org:812] [org:812] [score:3] [score:40] [activity:5] [activity:77] [funder:2] [funder:9] [news:2]";
+    expect(missingCitations(text, index)).toEqual({ org: [812], funder: [9], score: [40], activity: [77] });
   });
 
   it("skips ids a lookup cannot ask for", () => {
-    expect(missingCitations("[org:abc] [graph:1f2e3d4c]", index)).toEqual({ org: [], score: [], activity: [] });
+    expect(missingCitations("[org:abc] [graph:1f2e3d4c]", index)).toEqual({ org: [], funder: [], score: [], activity: [] });
   });
 });
 
@@ -59,16 +59,18 @@ describe("chipText", () => {
     expect(chipText("activity", "9", index)).toBe("Funding record");
     expect(chipText("grant", "1", index)).toBe("Past grant");
     expect(chipText("news", "1", index)).toBe("News");
+    expect(chipText("mca", "1", index)).toBe("MCA filing");
     expect(chipText("graph", "abcdef12", index)).toBe("Sangam's links");
   });
 });
 
 describe("extractCitations", () => {
   it("lists each marker once, in order of first mention", () => {
-    expect(extractCitations("[org:1] and [funder:2], again [org:1], graph [graph:ab12cd34ef]")).toEqual([
+    expect(extractCitations("[org:1] and [funder:2], again [org:1], graph [graph:ab12cd34ef], filing [mca:3]")).toEqual([
       { kind: "org", id: "1" },
       { kind: "funder", id: "2" },
       { kind: "graph", id: "ab12cd34ef" },
+      { kind: "mca", id: "3" },
     ]);
   });
 });
@@ -97,6 +99,7 @@ describe("citationTarget", () => {
   it("renders retired, news and graph markers unlinked", () => {
     expect(citationTarget("grant", "5", index)).toEqual({ href: null, label: "grant #5 (retired)" });
     expect(citationTarget("news", "6", index)).toEqual({ href: null, label: "news story #6" });
+    expect(citationTarget("mca", "7", index)).toEqual({ href: null, label: "MCA CSR filing line #7" });
     expect(citationTarget("graph", "abcdef1234567", index)).toEqual({ href: null, label: "graph evidence abcdef12" });
   });
 });

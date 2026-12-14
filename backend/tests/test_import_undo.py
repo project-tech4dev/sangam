@@ -11,6 +11,7 @@ from app.ingest.catalog import undo
 from app.ingest.tools import catalog_tools
 from app.repositories import ingest as repo
 from tests.cov_ingest_fakes import patch_catalog
+from tests.test_cov_promote import funder, tag
 from tests.test_import_roles import running_as
 from tests.test_storage import _PoolOf
 
@@ -82,12 +83,17 @@ async def test_a_pool_row_waiting_on_the_research_is_done_by_the_save_and_waits_
     staff = await _staff(db)
     await _research(db)
     await db.execute(
-        "INSERT INTO funder_pool (pool_funder_id, category, name, ingest_status, research_slug) "
-        "VALUES ('zz-undo-test', 'indian_csr', 'Zz Undo Test Foundation', 'not_saved', %s)", (SLUG,))
+        "INSERT INTO funder_pool (pool_funder_id, category, name, ingest_status, research_slug, signals) "
+        "VALUES ('zz-undo-test', 'indian_csr', 'Zz Undo Test Foundation', 'not_saved', %s, "
+        "'{\"themes\": [\"training to promote sports\"]}')", (SLUG,))
     pool_row = "SELECT ingest_status, funder_id FROM funder_pool WHERE pool_funder_id = 'zz-undo-test'"
     promo = await _save(db, monkeypatch, staff)
     saved = await (await db.execute(pool_row)).fetchone()
     assert saved["ingest_status"] == "done" and saved["funder_id"]
+    tagged = await (await db.execute(
+        "SELECT t.slug FROM funder_tags ft JOIN tags t ON t.id = ft.tag_id "
+        "WHERE ft.funder_id = %s AND ft.tagged_by = 'mca-filed-sector'", (saved["funder_id"],))).fetchall()
+    assert [r["slug"] for r in tagged] == ["csr-sports"]  # its filed sector, now that the row names the funder
     await undo.undo(db, promo["id"], staff.user_id)
     assert await (await db.execute(pool_row)).fetchone() == {"ingest_status": "not_saved", "funder_id": None}
 
@@ -172,3 +178,47 @@ async def test_a_save_from_the_screen_is_logged_and_undone(db, monkeypatch):
     assert row["promoted_by"] == staff.user_id and await _funders(db) == 1
     await undo.undo(db, promotion, staff.user_id)
     assert await _funders(db) == 0
+
+
+async def _line(db, funder_id: int, source: str) -> dict:
+    return await (await db.execute(
+        "INSERT INTO funder_activity (funder_id, kind, fiscal_year, project_name, source_key) "
+        "VALUES (%s, 'spend', 'FY2023-24', 'Zz undo project', %s) RETURNING id, source_key", (funder_id, source))).fetchone()
+
+
+async def test_a_line_a_save_replaced_comes_back_with_its_id_and_a_later_theme_is_undone_first(db):
+    staff = await _staff(db)
+    funder_id = await funder(db, f"Zz Replaced Ltd {tag()}")
+    old = await _line(db, funder_id, "research")
+    promotion = await undo.start(db, None, "zz-replaced", staff.user_id)
+    await db.execute("DELETE FROM funder_activity WHERE id = %s", (old["id"],))
+    new = await _line(db, funder_id, "mca_csr")
+    assert await undo.finish(db, promotion)
+    # The theme arrives after the save committed, under the same promotion.
+    assert await undo.resume(db, promotion)
+    await db.execute("UPDATE funder_activity SET classification_note = 'themed' WHERE id = %s", (new["id"],))
+    done = await undo.undo(db, promotion, staff.user_id)
+    assert done["removed"] == 1 and done["restored"] == 2
+    rows = await (await db.execute(
+        "SELECT id, source_key FROM funder_activity WHERE funder_id = %s", (funder_id,))).fetchall()
+    assert rows == [{"id": old["id"], "source_key": "research"}]
+    assert not await undo.resume(db, promotion)  # an undone save takes no more writes
+
+
+async def test_a_research_tag_the_retag_marked_stated_still_undoes(db):
+    staff = await _staff(db)
+    funder = await (await db.execute("SELECT id FROM funders ORDER BY id LIMIT 1")).fetchone()
+    tag_id = await (await db.execute("SELECT id FROM tags WHERE kind = 'theme' ORDER BY id LIMIT 1")).fetchone()
+    if funder is None or tag_id is None:
+        pytest.skip("no funder or tag seeded")
+    await db.execute("DELETE FROM funder_tags WHERE funder_id = %s AND tag_id = %s", (funder["id"], tag_id["id"]))
+    promotion = await undo.start(db, None, "zz-stated", staff.user_id)
+    await db.execute("INSERT INTO funder_tags (funder_id, tag_id, role, tagged_by) VALUES (%s, %s, 'primary', "
+                     "'sangam-import')", (funder["id"], tag_id["id"]))
+    assert await undo.finish(db, promotion)
+    await db.execute("UPDATE funder_tags SET role = 'stated', note = 'stated (was primary)' "
+                     "WHERE funder_id = %s AND tag_id = %s", (funder["id"], tag_id["id"]))
+    done = await undo.undo(db, promotion, staff.user_id)
+    left = await (await db.execute("SELECT 1 FROM funder_tags WHERE funder_id = %s AND tag_id = %s",
+                                   (funder["id"], tag_id["id"]))).fetchone()
+    assert done["removed"] == 1 and left is None

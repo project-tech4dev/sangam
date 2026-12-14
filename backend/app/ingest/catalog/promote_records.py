@@ -49,8 +49,8 @@ logger = logging.getLogger(__name__)
 MERGEABLE = ("identifier", "exact", "alias", "boilerplate", "website")
 
 
-# Only a match made on the name makes the research's spelling an alias; a number match says nothing of names.
-NAME_MATCHES = ("exact", "alias", "boilerplate")
+# Only an exact or alias match makes the spelling an alias; a fuzzy link or a number match says nothing of names.
+NAME_MATCHES = ("exact", "alias")
 
 
 # A number resolves an org only when a finding says it is a live registration, not a listing that was not found.

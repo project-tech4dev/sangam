@@ -24,6 +24,12 @@ services:
     stop_grace_period: 150s   # the worker's own grace is 120 s
     mem_limit: ${POOL_WORKER_MEM_LIMIT:-2g}   # about 1g per POOL_MAX_JOBS
 
+  # The NGO pool's worker; started by hand (--profile ngo-pool), so a deploy does not add its memory.
+  ngo-pool-worker:
+    extends: pool-worker
+    profiles: ["ngo-pool"]
+    command: python -m app.ingest.ngo_pool.worker
+
   frontend:
     image: ghcr.io/project-tech4dev/sangam-frontend:${TAG:-latest}
     build:

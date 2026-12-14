@@ -81,6 +81,12 @@ describe("WaitingForYou", () => {
     expect(screen.getByText("Is “Pratham Edu” the same as “Pratham”?")).toBeInTheDocument();
   });
 
+  it("shows the identity check's answer when there is one", () => {
+    const noted = queueItem({ raw_name: "Acme Steel", notes: "identity check: (name only) related to Acme, confidence 0.80: a group company." });
+    render(<WaitingForYou items={[noted]} sources={[]} />);
+    expect(screen.getByText("Sangam's check: (name only) related to Acme, confidence 0.80: a group company.")).toBeInTheDocument();
+  });
+
   it("renders nothing when no name has a candidate", () => {
     const { container } = render(<WaitingForYou items={[items[2]!]} sources={[]} />);
     expect(container).toBeEmptyDOMElement();

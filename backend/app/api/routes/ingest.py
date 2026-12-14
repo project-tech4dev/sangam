@@ -222,10 +222,12 @@ async def delete_research(slug: str, pool: OwnerPoolDep) -> None:
              summary="Undo one save: remove the rows it added and restore the ones it changed")
 async def undo_promotion(promotion_id: int, pool: OwnerPoolDep, user_id: UUID = Depends(require_user)) -> UndoOut:
     from app.ingest.catalog import undo
+    from app.ingest.funder_data import sectors
 
     try:
         async with pool.connection() as conn, conn.transaction():
             done = await undo.undo(conn, promotion_id, user_id)
+            await sectors.resync(conn, promotion_id)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=f"no save {promotion_id}") from exc
     except undo.UndoRefused as exc:

@@ -66,6 +66,7 @@ class QueueItemOut(ReadModel):
     source: str | None = None
     candidates: list[dict] = []
     source_url: str | None = None
+    notes: str | None = None
     created_at: datetime
 
 

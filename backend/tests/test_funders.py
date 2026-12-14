@@ -43,6 +43,19 @@ async def test_india_csr_filter_forwarded(client_for, monkeypatch):
     assert captured["india_csr"] is True
 
 
+async def test_ids_filter_forwarded(client_for, monkeypatch):
+    captured = {}
+
+    async def fake_list(pool, **kwargs):
+        captured.update(kwargs)
+        return [], 0
+
+    monkeypatch.setattr("app.api.routes.funders.repo.list_funders", fake_list)
+    async with client_for(funders_api.router) as client:
+        await client.get("/api/funders?ids=3&ids=7")
+    assert captured["ids"] == [3, 7]
+
+
 async def test_scores_404_when_empty(client_for, monkeypatch):
     async def fake_scores(pool, funder_id):
         return []
@@ -124,6 +137,7 @@ async def test_list_funders_pages_its_filters_through_fetch_page(recording_pool)
     from app.repositories.funders import list_funders
 
     pool = recording_pool([{"id": 29, "total": 38}])
-    rows, total = await list_funders(pool, limit=2, offset=6, tag="health", india_csr=True)
+    rows, total = await list_funders(pool, limit=2, offset=6, tag="health", india_csr=True, ids=[29])
     assert ([r["id"] for r in rows], total) == ([29], 38)
-    assert pool.params == {"tag": "health", "india_csr": True, "limit": 2, "offset": 6}
+    assert pool.params == {"tag": "health", "india_csr": True, "ids": [29], "limit": 2, "offset": 6}
+    assert "f.id = ANY(%(ids)s)" in pool.sql

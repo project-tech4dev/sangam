@@ -52,10 +52,10 @@ sources:
     resource: repo://scripts/smoke.sh
   - id: openwiki-source-3389819aa0f2ff0939e53590
     resource: repo://scripts/sql/prune_subagent_checkpoints.sql
-generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-09T09:16:22.239Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-12-04T09:10:24.969Z
+    at: 2026-12-09T09:16:22.239Z
 ---
 
 # Deploying by Hand
@@ -200,7 +200,7 @@ These apply to Vercel.
 - **Request bodies are capped at a few MB** on Vercel Functions, which is why large uploads go straight from the browser to Supabase Storage on signed URLs.
 - **`NEXT_PUBLIC_*` is inlined at build time.** Changing one in the Vercel dashboard has no effect until the frontend is redeployed. Dispatch the workflow again. It deploys both projects regardless.
 - **Frontend dependencies are installed by Vercel at build.** `frontend/package.json` (including its `overrides` block for security pins) and its lockfile are what the remote build uses. CI runs `npm run lint`, `npx tsc --noEmit`, `npm run coverage` and `npm run build`, so a green CI is the nearest thing to a pre-deploy check of the frontend manifest.
-- **Backend env changes apply on the next deploy.** The backend reads its Vercel environment, which overrides the code defaults, so set or clear variables (model tiers, `DATABASE_URL`) before you dispatch. Blank values are treated as the default (`Settings` maps an empty string to the field default for its numeric and model fields), so clearing a variable is safe. `STAGING_DB_*` is for local tooling only and does nothing on Vercel, because the backend reads `DATABASE_URL`.
+- **Backend env changes apply on the next deploy.** The backend reads its Vercel environment, which overrides the code defaults, so set or clear variables (model tiers, `DATABASE_URL`) before you dispatch. Blank values are treated as the default (`Settings` maps an empty string to the field default for its model, numeric, `ASK_WEB` and `SCOUT_AUTO_SAVE` fields, and an empty `DEV_AUTH` means off), so clearing a variable is safe. `STAGING_DB_*` is for local tooling only and does nothing on Vercel, because the backend reads `DATABASE_URL`.
 - **Outbound fetches are guarded.** The backend's research and news fetches go through `app/core/egress.py`, which refuses private, loopback, link-local and internal addresses before and after DNS, on every redirect hop. TLS verification stays on, using certifi plus the bundled `app/core/certs/intermediates.pem`. Nothing here needs deploy configuration, but a site that fails to resolve to a public address, or whose chain is not trusted, is refused on the deployed backend exactly as locally.
 - **Keep-warm cron.** `backend/vercel.json` also defines a cron that calls `GET /health` every five minutes (`*/5 * * * *`) to keep roughly one backend instance warm.
 

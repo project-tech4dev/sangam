@@ -1,9 +1,9 @@
 "use client";
 
-import { Menu, X } from "lucide-react";
+import { ChevronDown, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SignInButton } from "@/features/auth/sign-in-button";
 
 // One entry point per destination. Ask Sangam is public: signed out it previews,
@@ -11,10 +11,76 @@ import { SignInButton } from "@/features/auth/sign-in-button";
 const LINKS = [
   { id: "registry", label: "Registry", href: "/registry" },
   { id: "ask", label: "Ask Sangam", href: "/ask" },
-  { id: "resources", label: "Resources", href: "/resources" },
 ] as const;
 
-export type NavSection = "home" | (typeof LINKS)[number]["id"];
+// Resources is a menu of two pages, not one link.
+const RESOURCES = [
+  { href: "/resources/methodology", label: "How Sangam works", note: "Methodology and taxonomy" },
+  { href: "/resources/articles", label: "Articles", note: "From the Tech4Dev blog" },
+] as const;
+
+const resourceOn = (pathname: string, current: NavSection, href: string) =>
+  current === "resources" && (href === "/resources/articles") === pathname.startsWith("/resources/articles");
+
+function ResourcesMenu({ current }: { current: NavSection }) {
+  const pathname = usePathname() ?? "";
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const open = openOn === pathname;
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: Event) => {
+      if (!ref.current?.contains(e.target as Node)) setOpenOn(null);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpenOn(null);
+      ref.current?.querySelector("button")?.focus();
+    };
+    document.addEventListener("mousedown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+
+  return (
+    <div className="nav-dd" ref={ref}>
+      <button
+        type="button"
+        className="nav-link nav-dd-button text-sm font-semibold"
+        aria-expanded={open}
+        aria-controls={open ? "nav-dd-resources" : undefined}
+        aria-current={current === "resources" ? "page" : undefined}
+        onClick={() => setOpenOn(open ? null : pathname)}
+      >
+        Resources <ChevronDown className="icon" aria-hidden />
+      </button>
+      {open && (
+        <div id="nav-dd-resources" className="nav-dd-menu">
+          {RESOURCES.map((r) => (
+            <Link
+              key={r.href}
+              href={r.href}
+              className="nav-dd-item"
+              aria-current={resourceOn(pathname, current, r.href) ? "page" : undefined}
+              onClick={() => setOpenOn(null)}
+            >
+              <b>{r.label}</b>
+              <small>{r.note}</small>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export type NavSection = "home" | "resources" | (typeof LINKS)[number]["id"];
 
 export function Nav({ current }: { current: NavSection }) {
   const pathname = usePathname();
@@ -50,6 +116,7 @@ export function Nav({ current }: { current: NavSection }) {
               {link.label}
             </Link>
           ))}
+          <ResourcesMenu current={current} />
         </div>
         <SignInButton />
         <button
@@ -74,6 +141,18 @@ export function Nav({ current }: { current: NavSection }) {
               onClick={() => setOpen(false)}
             >
               {link.label}
+            </Link>
+          ))}
+          <div className="nav-menu-group">Resources</div>
+          {RESOURCES.map((r) => (
+            <Link
+              key={r.href}
+              href={r.href}
+              className="nav-menu-link nav-menu-sub"
+              aria-current={resourceOn(pathname ?? "", current, r.href) ? "page" : undefined}
+              onClick={() => setOpen(false)}
+            >
+              {r.label}
             </Link>
           ))}
         </div>

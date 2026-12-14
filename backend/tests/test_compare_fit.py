@@ -97,7 +97,7 @@ def test_named_funders_none_shared(funders):
 
 def test_not_scored_keeps_unknown_apart_from_nothing_shared(funders):
     reply = _reply(funders({1: None, 2: None, 4: 0.6}), shortlist=True)
-    assert "not scored, nothing in common recorded: Funder 2 [funder:2]" in reply
+    assert "not scored, nothing in common earns points: Funder 2 [funder:2]" in reply
     assert "not scored, the funder has nothing recorded (unknown, not a poor fit): Funder 1 [funder:1]" in reply
     assert "scored 1: 1 medium · not scored 2" in reply
 

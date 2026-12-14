@@ -18,7 +18,14 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-from app.ingest.catalog.matcher import Match, _is_foundation, name_key, resolve_funder, resolve_org, variants
+from app.ingest.catalog.link import link_lines
+from app.ingest.catalog.matcher import (
+    Match,
+    _is_foundation,
+    name_key,
+    resolve_funder,
+    resolve_org,
+)
 from app.ingest.catalog.promote_documents import (
     staff_dataset_rows,
     write_document_links,
@@ -52,6 +59,7 @@ from app.ingest.catalog.rows import (
 from app.ingest.catalog.writer import GATE, Gate, Owner
 from app.ingest.catalog.writer_funder import cin_holder, write_csr_year, write_funder
 from app.ingest.catalog.writer_org import org_alias_holders, write_org
+from app.ingest.funder_data import sectors
 from app.ingest.reading import staff_sources, vault
 from app.ingest.research import source_guards
 from app.ingest.research.expectations import PROMOTABLE
@@ -124,11 +132,11 @@ async def _link_research(
 
 
 async def _reconcile_org_aliases(
-    conn: Any, record: OrgRecord, match: Match, report: dict[str, Any]
+    conn: Any, record: OrgRecord, match: Match, report: dict[str, Any], rerun: bool = False
 ) -> OrgRecord:
     """Aliases to add: the research's own spelling (on a matched org) and its aliases, less any another
     organisation already answers to. Those are held: a shared spelling resolves neither org."""
-    by_name = match.method in NAME_MATCHES
+    by_name = match.method in NAME_MATCHES and not rerun  # a re-run's link may have been fuzzy: the first save decided
     wanted = [*([record.name] if by_name else []), *record.aliases]
     holders = await org_alias_holders(conn, wanted, match.entity_id)
     for spelling in wanted:
@@ -226,25 +234,6 @@ def _answered(asking: Gate | None, table: str, name: str, match: Match, report: 
     return None
 
 
-async def link_partner_lines(conn: Any, org_id: int) -> int:
-    """Funder partner lines that name this NGO but were written before Sangam held it, linked now. No model:
-    the line's name, or a variant of it, must be the NGO's name or one of its aliases."""
-    org = await (await conn.execute("SELECT name, aliases FROM orgs WHERE id = %s", (org_id,))).fetchone()
-    if org is None:
-        return 0
-    keys = {name_key(n) for n in (org["name"], *(org["aliases"] or []))}
-    rows = await (await conn.execute(
-        "SELECT id, partner_name, partner_canonical FROM funder_activity "
-        "WHERE kind = 'partner' AND partner_org_id IS NULL AND (recipient_country IS NULL OR recipient_country = 'IN')"
-    )).fetchall()
-    ids = [r["id"] for r in rows
-           if keys & {name_key(n) for raw in (r["partner_name"], r["partner_canonical"]) if raw
-                      for n in (raw, *variants(raw))}]
-    if ids:
-        await conn.execute("UPDATE funder_activity SET partner_org_id = %s WHERE id = ANY(%s)", (org_id, ids))
-    return len(ids)
-
-
 async def _resolved(conn: Any, row: dict[str, Any]) -> Match | None:
     """The entity an earlier save of this slug wrote to, while it still exists: a re-run never matches again.
     An "alias" match, because a person or the matcher already settled that this spelling is that entity."""
@@ -276,14 +265,13 @@ async def _promote_funder(
         report["reasons"].append("no identity finding to build a funder from")
         return
 
-    match = await _resolved(conn, row) or await resolve_funder(
-        conn, record.name, record.cin, record.website, record.external_ids
-    )
+    prior = await _resolved(conn, row)
+    match = prior or await resolve_funder(conn, record.name, record.cin, record.website, record.external_ids)
     if match.method == "trigram":
         match = _answered(asking, "funders", record.name, match, report)
         if match is None:
             return
-    if match.resolved:  # the same funder: every spelling the research used becomes an alias
+    if match.resolved and match.method != "boilerplate" and not prior:  # a fuzzy link's spelling is no alias
         record = record.model_copy(update={"aliases": [*record.aliases, record.name]})
     record = await _reconcile_with_stored(conn, record, match, report)
     parent_id = await _parent(conn, record, report)
@@ -316,6 +304,7 @@ async def _promote_funder(
     if not (gate and gate.plan):
         await write_document_links(conn, findings, owner, programs, docs, report)
         await _link_research(conn, row, funder_id=funder_id)
+        await sectors.sync(conn, funder_id)
 
 
 async def _promote_org(
@@ -332,28 +321,30 @@ async def _promote_org(
         )
         return
 
-    match = await _resolved(conn, row) or await resolve_org(
-        conn, record.name, record.identifiers, record.website)
+    prior = await _resolved(conn, row)
+    match = prior or await resolve_org(conn, record.name, record.identifiers, record.website)
     if match.method == "trigram":
         match = _answered(asking, "orgs", record.name, match, report)
         if match is None:
             return
-    record = await _reconcile_org_aliases(conn, record, match, report)
+    record = await _reconcile_org_aliases(conn, record, match, report, rerun=prior is not None)
     parent_id = await _org_parent(conn, record, match, report)
     status, org_id, _, conflicts = await write_org(conn, record, match, parent_id=parent_id)
     report["entity"] = {"kind": "org", "status": status, "id": org_id, "name": record.name}
     settle_identity(report, findings, "org_identity", status, f"[org:{org_id}]")
-    if linked := await link_partner_lines(conn, org_id):
-        report["written"].setdefault("funder_activity (partner link)", collections.Counter())["updated"] += linked
     await write_record_tags(conn, "org_id", org_id, record, record.name, report)
     report["conflicts"].extend(c.describe() for c in conflicts)
 
     owner = Owner.org(org_id)
     docs = await write_documents(conn, row, findings, owner, report)
     programs = await write_programs(conn, row, findings, owner, docs, report)
-    await write_facts(
-        conn, row, findings, owner, programs, docs, report, order=ORG_WRITE_ORDER
-    )
+    # Identifiers first, then the link, then the rest: the link and its guard read the org's CSR-1, and the
+    # partner facts must find a funder's earlier line linked, or they write a twin of it.
+    await write_facts(conn, row, findings, owner, programs, docs, report, order=ORG_WRITE_ORDER[:1])
+    linked = await link_lines(conn, [org_id], apply=True)
+    if linked.total():
+        report["written"].setdefault("funder_activity (partner link)", collections.Counter())["updated"] += linked.total()
+    await write_facts(conn, row, findings, owner, programs, docs, report, order=ORG_WRITE_ORDER[1:])
     await write_document_links(conn, findings, owner, programs, docs, report)
     await _link_research(conn, row, org_id=org_id)
 

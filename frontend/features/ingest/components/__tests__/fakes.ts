@@ -46,6 +46,7 @@ export const queueItem = (over: Partial<QueueItem> = {}): QueueItem => ({
   source: "csr",
   candidates: [{ id: 9, name: "Tata Trusts", score: 0.9 }],
   source_url: null,
+  notes: null,
   created_at: "2026-10-20T10:00:00Z",
   ...over,
 });

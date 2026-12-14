@@ -55,6 +55,7 @@ class MatchCard(ReadModel):
     reasons: list[MatchReason]
     judged: int | None = Field(default=None, description="judged points out of 100; null on a v2 row")
     checks: list[MatchCheck] = []
+    look: Literal["place_unknown"] | None = Field(default=None, description="theme fits, no place recorded")
 
 
 class MatchOut(ReadModel):

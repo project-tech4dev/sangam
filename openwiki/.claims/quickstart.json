@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:2c79357bf15c9de21865a147ff55923da2deb303bdb16a4f464abd1becbac4eb",
+  "pageVersion": "sha256:131e9224ab5ca8523ae6486c5f0c346521ed409d1ab03bf7948fd3a30c9ae898",
   "claims": [
     {
       "id": "claim_80d2fb637e374fd1b2373e7269787859",
@@ -46,14 +46,14 @@
     },
     {
       "id": "claim_38c493daf5fb4d14add2047decddaa0b",
-      "statement": "backend/app/ask/tools/sql/catalog.py is the allowlist of tables and columns Ask's SQL tool may read: 39 tables in the catalog, plus 30 names in KNOWN_EXCLUDED (including proposals, users, the four checkpoint tables, deleted_documents, the funder_pool tables and the source_checks, source_check_runs and source_snapshots tables). At boot `_verify_sql_catalog` raises RuntimeError if the catalog drifts from the database (a catalogued table or column missing, or a catalogued column the authenticated or anon role cannot SELECT), while undeclared database tables are only logged at info level and stay invisible to the agent until catalogued or excluded.",
+      "statement": "backend/app/ask/tools/sql/catalog.py is the allowlist of tables and columns Ask's SQL tool may read: 39 tables in the catalog, plus 31 names in KNOWN_EXCLUDED (including proposals, users, the four checkpoint tables, deleted_documents, ask_memory, the funder_pool tables and the source_checks, source_check_runs and source_snapshots tables). At boot `_verify_sql_catalog` raises RuntimeError if the catalog drifts from the database (a catalogued table or column missing, or a catalogued column the authenticated or anon role cannot SELECT), while undeclared database tables are only logged at info level and stay invisible to the agent until catalogued or excluded.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1068-L1122",
-          "version": "repo-lines-v1:sha256:45b7732dd6c54ffacb0c9c394bf65f6aff3e8c2b056237c346bc2bba1a20fb77:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNjRkZmVkZjFlNTExMGY0NTkzZTIzZDczMmNmMGZlZmZjZDlhZjliZmQ5MDNiOWM5OGMyMjc5MmJmZjZjYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllOGVjMGI1NDVlM2E1ZDUwZWY5MDNkNGMwN2NiNjc4Nzk3YjNhYjg1MGI0ZjUzOTdhZWQzM2RkOGZiZDI0ZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlNDIzZTczMTUzNWQxNmY4Y2E2OWRlNDg4NjQ5ZDU5NjM4N2JiZTY1NGE4ZDg3NDZjN2Q4ZjM1YjgwNDM1MDEifQ"
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1068-L1124",
+          "version": "repo-lines-v1:sha256:3cb37985813d2f38b9d066c997f7aa6aa6076074a62a32f74d88fed2fdcc0007:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNjRkZmVkZjFlNTExMGY0NTkzZTIzZDczMmNmMGZlZmZjZDlhZjliZmQ5MDNiOWM5OGMyMjc5MmJmZjZjYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllOGVjMGI1NDVlM2E1ZDUwZWY5MDNkNGMwN2NiNjc4Nzk3YjNhYjg1MGI0ZjUzOTdhZWQzM2RkOGZiZDI0ZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlNDIzZTczMTUzNWQxNmY4Y2E2OWRlNDg4NjQ5ZDU5NjM4N2JiZTY1NGE4ZDg3NDZjN2Q4ZjM1YjgwNDM1MDEifQ"
         },
         {
-          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1155-L1201",
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1157-L1203",
           "version": "repo-lines-v1:sha256:ad0b56a446927d6382872a548a7246393d4e32eec72a605c1e506b1ae75d4cc2:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3YTMyOGIzYmNmNTEyNWMxZmRkNzg5MDRiZTI4MTliNzI0MjRmYjE0MmM0MjE4OGE3NmQwY2I1YmVhMjNiMmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3MWI0ZjAzNDJmMDc3ZDhjZDA3Y2ZkMDJlYzAwNDBiZTkxYzkxYTc1NWM5NTM5NmUxNTQ3Y2Q2MzA5YmEzMTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4N2IzMGM1YWM0NTA0YzdiNWRhMjEyZjYxN2JmNzA1MzAyYTIxYzhhOTNiZGU3YmRlYWJkYzc3ODI0ZTFmM2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
@@ -67,7 +67,7 @@
       "statement": "Postgres is the system of record; the Neo4j graph is derived from it by `make graph-seed` (which needs OPENAI_API_KEY) and is rebuildable, so nothing should live only in the graph.",
       "evidence": [
         {
-          "resource": "repo://CLAUDE.md#L206-L214",
+          "resource": "repo://CLAUDE.md#L207-L215",
           "version": "repo-lines-v1:sha256:50f4fbf55b1cd8f466689fe208a4b6d7a31fd9fb2b8f5147e7aa0ac5cde9e901:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTVmMjI2Y2Q4MWQxZGNhMzc3ZDRmNDQ4ZjMyMWIzODQzNWNmOTg1MzQyYzI5ZDZmNGEzZjIzM2VmYzNkNGU1NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmEwZjIxMDI3MGM1MzVhYjk4ZmE4MjAwMGQ0N2U5NTIwYWU0MDAxMGIwZDMzNDRmMGUzZjg4MmU4YTc3NmI1MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjRlNTlkZWYzNTc2NWI5OTJhZTM4MmY4YzI3ZDE1ODVjOGJmZmQ3ODFjODk4Y2ExNzBhNDliNzg3NTFlMzY2YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDIwYzA4MDU2ZDVjMjE3MTM3Y2FjN2Y4MDZlNDUzYmExZWFkZWRjOTM0YTA2ZjE3Y2E3ZTFmM2I4YzA1MDZiYSJ9"
         },
         {
@@ -89,22 +89,22 @@
           "version": "repo-lines-v1:sha256:baae00159db9edda7196d689668939d05ee8f2abf718b0bcaac84aaaa682d7f2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhNzNmY2NkYzk5ZWE4MzU5NjdjN2RlZTdlZmJlZDFmM2NhODcyNjBkOTI5MzE4NTBmZGQ2NmRhOGNiMTJmMWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjMTZlZDIzOWEzNjUxYjUwNzljMGU0ZTdmMDc4NDRlYTMyOWM4NzYyOGJmOWZjYzQ2MzY3NzMzZjVlMWU5M2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxYjM0ODA2Nzk0YzY1NzM5Mzk0YzZiZTNlYmNlZjc0ZjVmNWI2OTIzYjA4ZjI4YTM3ODRmNDJhY2MwM2QyYTgifQ"
         },
         {
-          "resource": "repo://docker-compose.yml#L117-L131",
+          "resource": "repo://docker-compose.yml#L122-L136",
           "version": "repo-lines-v1:sha256:79449362f31bb89aff7c64913117b6af5f138ab966d7350184588ca1fe6c3109:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjMTZlZDIzOWEzNjUxYjUwNzljMGU0ZTdmMDc4NDRlYTMyOWM4NzYyOGJmOWZjYzQ2MzY3NzMzZjVlMWU5M2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxMmVhNmJhNWE0NzNjOGIyNjA2NzE1ZDU1Mjk0ZmU0M2M1ZTc1M2U0MTlmMTI0MDk3YTQ4ZDZhMzQ2NTMzMzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRiYjA0YzhjMjZkYWE2ZDE1MzE0Y2Q5ZTA1OTZlZGI5YTY4ZjZlYmZjNmQwYmVmNzgwYTNkOGI1MWUyZDY1YjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIzMGM5NDNjZGI1N2I0NTU0NGVlOTg3MWU1Zjc0YzFhZTI3YWU2NzhlZTU0NjhlZWYxMWMzMmZlZWEzZDBkZDkifQ"
         },
         {
-          "resource": "repo://docker-compose.yml#L162-L167",
+          "resource": "repo://docker-compose.yml#L167-L172",
           "version": "repo-lines-v1:sha256:2942810663cbc64dec94c46a8d4171ebe0210fa149143471b519076046e51611:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmMxNmVkMjM5YTM2NTFiNTA3OWMwZTRlN2YwNzg0NGVhMzI5Yzg3NjI4YmY5ZmNjNDYzNjc3MzNmNWUxZTkzZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzJmYzNhMGIzOWUwYmE3Y2M0ZDhkY2Y5NzFjY2IxMTU2ZjI5ZTEzOGE2YzAzMWIzZDYxY2Y2MmU5NGQ3OTY0ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDIzYjg1NDYxNjM4ZGI0YWU3NDdlNmZhZDVlMmMxZTgzZmNkZjMzY2E0MzRjNzM0MzIwMDU0MGRkOWVhMWU5ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDk0Y2Q2MjYzZWU1NDI1YmUyY2Q4NGYyYzRiMTNiOWMxYTc1ZGY1NjMxNzMwYTNjZmY4NTYwMzkxYzRhZTBlMSJ9"
         }
       ]
     },
     {
       "id": "claim_829dda1126d7485c954db54928324634",
-      "statement": "Agents are built lazily: lifespan opens the pool, verifies the SQL catalog, warns on shared storage, opens the optional graph and the checkpointer, sets app.state.agents to None and registers the /agent, /ingest and /proposal routes at boot (each guarded by an AGENT_ACCESS entry), while load_agents builds all three agents together once under agents_lock on the first post to any of those routes (or the first REST route calling get_graph); backend/app/ask/agent.py gives Ask exactly six tools (db_list_tables, db_describe_table, db_profile_column, db_query, search_graph, compare_fit) plus read_file and ls, with compare_fit the only one using fixed rather than model-written SQL.",
+      "statement": "Agents are built lazily: lifespan opens the pool, verifies the SQL catalog, warns on shared storage, opens the optional graph and the checkpointer, sets app.state.agents to None and registers the /agent, /ingest and /proposal routes at boot (each guarded by an AGENT_ACCESS entry), while load_agents builds all three agents together once under agents_lock on the first post to any of those routes (or the first REST route calling get_graph). backend/app/ask/agent.py gives Ask exactly nine tools (db_list_tables, db_describe_table, db_profile_column, db_query, search_graph, compare_fit, quick_scan_funder, quick_scan_org, remember), plus Anthropic's native web_search and web_fetch when ask_web_enabled, and read_file and ls; compare_fit is the only SQL tool using fixed rather than model-written queries.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/agent.py#L32-L69",
-          "version": "repo-lines-v1:sha256:84c48f7e5e6039ba6826d82e9e91930ef317bcb6c42f0385ab3dd6a1ee85f086:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyZDgxNDdjYjUxOTg4ZGQxNDg0ZjU2MTc1YjE5NDI2NzI1MTc5MWJhMjA0ZTdhYTVmZmIzMzYwOTJjMDk3ZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1MDM5ZWM5YjQ0ZjQyMTJmZmZlZTYwNDgzMmQxYzI3NTAxOTk0ZjAyNjFkMWUwMzgwZmUzNDk2YzZmMGVhNWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE3N2FiY2ExY2Y5YzE1NWE2YTA5ZDQwZWFiY2NlZDEyZDFhYTE3YjY2ODFjMzg4YWMyNzVhMDNkZTc2YTVlNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFlYTMwZWUzN2YwOGVmMmQyYWNhM2RlMjZjNGM2NjdhNjc0OGMyZGFhMDM3MmMxYTcwNDE0MDk5OTA5MTJmZGMifQ"
+          "resource": "repo://backend/app/ask/agent.py#L34-L124",
+          "version": "repo-lines-v1:sha256:3d741fb4ba27653b5cff18cb92ce3f23bb0bf8e131eff6e482b801df2ad0f68c:eyJzZWxlY3RlZExpbmVDb3VudCI6OTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyZDgxNDdjYjUxOTg4ZGQxNDg0ZjU2MTc1YjE5NDI2NzI1MTc5MWJhMjA0ZTdhYTVmZmIzMzYwOTJjMDk3ZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE3N2FiY2ExY2Y5YzE1NWE2YTA5ZDQwZWFiY2NlZDEyZDFhYTE3YjY2ODFjMzg4YWMyNzVhMDNkZTc2YTVlNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
           "resource": "repo://backend/app/core/lifespan.py#L174-L220",
@@ -122,15 +122,19 @@
     },
     {
       "id": "claim_83d260bc61334b3886c8449627c2e9f5",
-      "statement": "`make evals` runs the golden questions through the real agent on the host venv backend/.venv with --run-evals, so it makes paid model calls: about 10 cents a case, except the `cost` cases (about $0.90 a run), which a run with no TAG includes. TAG=canary selects the cheap subset, TAG=import the Import canaries, and K=<name> one case. Unit tests never touch a database: they use a router-only app with a sentinel pool that raises on any use.",
+      "statement": "`make evals` runs the golden questions through the real agent on the host venv backend/.venv with --run-evals, so it makes paid model calls: about 10 cents a case, except the `cost` cases (about $0.90 a run), which a run with no TAG includes. TAG=canary selects the cheap subset, TAG=import the Import canaries, K=<name> one case, and TAG=analyst with ARM=<arms> the analyst eval. Unit tests never touch a database: they use a router-only app with a sentinel pool that raises on any use.",
       "evidence": [
         {
-          "resource": "repo://CLAUDE.md#L80-L114",
-          "version": "repo-lines-v1:sha256:3f0eef789a328fc6a007467242711e9bd1af964844cbaae6a7b7a38a5905fe05:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxMjA3MTQ4Yzc0YzdjOWRjMzE0NDQwNTMzNTRkYjFlODhmYWVmNWMwN2QyYWMyZmQ1YWQ3MWFhYWJlZjFkYmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI5NGJlMzBlYTE4OTNkYmNhZDIwMWVhNDI3NTNmNzk4NjM3NWMxYzM5Yjg3MmE5ZmMyZGRhOTIyZTI1NDU2NGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAzNmUxM2M4MTRhNWNhNmQ1MzdhNDE2OWM0N2FmNTQ2NmE2MWJmYTQ0OTAyOTA1NDRlNjY4MTI5MTMzNTZhYzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVlZDQzZGNlMWVlYzE1OTQ0MDc2Mjk0YzA5MzMyNWE4MGFmMzE2OGQzZDdiZWQwZmRjOGZiZDNkM2JmODAzNjcifQ"
+          "resource": "repo://CLAUDE.md#L80-L119",
+          "version": "repo-lines-v1:sha256:8c5cee75498fc4b60d95c7eef309cacb0d7c27315bf3f29fae867e6b74546def:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxMjA3MTQ4Yzc0YzdjOWRjMzE0NDQwNTMzNTRkYjFlODhmYWVmNWMwN2QyYWMyZmQ1YWQ3MWFhYWJlZjFkYmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdiMDA3MWQ4YTc0ZDIyNzk2MTUwZTQzNDc1MDJmMDcwZDFiM2ViMjdkZDdmNmUxMWI2ZWJmMGM5ZGQwN2ZmMDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAzNmUxM2M4MTRhNWNhNmQ1MzdhNDE2OWM0N2FmNTQ2NmE2MWJmYTQ0OTAyOTA1NDRlNjY4MTI5MTMzNTZhYzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNmZDM1MzdjYTcxYzJiNzU1OThmMWYwZjk5ZTY4MzNmYTc1NTIyYWFhMjEzODZmM2U1NDQ3OTM4NjY5YWE1OWQifQ"
         },
         {
           "resource": "repo://Makefile#L192-L212",
-          "version": "repo-lines-v1:sha256:df0d5450d2d801f4de8956166d8e8b985316012d14466fa0b6824f1a590dc069:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4NDBlOTg0YTBhMmFlM2NhNjMxNjE3MzlhYWU0NWExZGYzMzk1YmEzYTg5MzYwNzhkNjAyNTQxY2Y3YTVlNDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiYjA2ODNhZDcxYTIwMGIyM2EzOGMyNGM1YWI0ZTAxZDFmYTIzZDJmMzgxMzM2YjhkYTZjYTJlNDFhMDZlNWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJjYTVkOGU0MTM0NWRiZjc3YmQ5NGRiNTBjZjIzZjU3ZWY2MjcyYmFhYzk2OTFlZDE2MTNjNTkwYTkwNTBkNWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU4NWMxMTM3NWJmZWM2NmZmOTE3MWE5OTRlYmZkYWYyMjE2ODcyZTYzZjBkY2ViNmY0M2E3ZmJkZjYyOTc4MDgifQ"
+          "version": "repo-lines-v1:sha256:cf2f2fed2cd195ac2b424925bca5e1e97e2015d6009b19f3b42ac03b3615ba80:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4NDBlOTg0YTBhMmFlM2NhNjMxNjE3MzlhYWU0NWExZGYzMzk1YmEzYTg5MzYwNzhkNjAyNTQxY2Y3YTVlNDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI3NDJlNjE3YzI4OTRhMzg0MTkzOGE3Zjc2MDFiMDkxNDNjNmVjMDUxY2MwZTYwZjVjOTVjYjBlYzllY2MxNzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJjYTVkOGU0MTM0NWRiZjc3YmQ5NGRiNTBjZjIzZjU3ZWY2MjcyYmFhYzk2OTFlZDE2MTNjNTkwYTkwNTBkNWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU4NWMxMTM3NWJmZWM2NmZmOTE3MWE5OTRlYmZkYWYyMjE2ODcyZTYzZjBkY2ViNmY0M2E3ZmJkZjYyOTc4MDgifQ"
+        },
+        {
+          "resource": "repo://backend/tests/evals/conftest.py#L52-L52",
+          "version": "repo-lines-v1:sha256:2f6f23e35ab95897ee4c2d5815888937b33a827e6e35ecc177961806c09f294a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmY2ZjIzZTM1YWI5NTg5N2VlNGMyZDU4MTU4ODg5MzdiMzNhODI3ZTZlMzVlY2MxNzc5NjE4MDZjMDlmMjk0YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmY2ZjIzZTM1YWI5NTg5N2VlNGMyZDU4MTU4ODg5MzdiMzNhODI3ZTZlMzVlY2MxNzc5NjE4MDZjMDlmMjk0YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzNmYzM2OTY4MDFmZWU3YmQ1OGVlYjJmZWQ2OTU2MWU4MzA0MTgxMmRkMGI5YjQ0ODBkOTUwMmUxOTQzMDEyNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGU5MWRhOTYzZWE0NzIxYTQwYmM0ZmQ5YTc2YThkN2E1MzQxY2UxYjYxNzNmOTkyMzZiMzI0YzU1ZTI0YWE1MCJ9"
         }
       ]
     },
@@ -153,7 +157,7 @@
       "statement": "The ENV variable (local default, staging; any other value is a make error) selects the database for DB-touching make targets and is honoured by up, down, logs, seed, migrate, psql, client-docs and remote targets but not by the local-only db-clean/db-reset/db-backup/db-upgrade group, which refuses to run on staging; STAGING_DB_* are local-tooling variables, as the backend reads DATABASE_URL.",
       "evidence": [
         {
-          "resource": "repo://CLAUDE.md#L134-L156",
+          "resource": "repo://CLAUDE.md#L135-L157",
           "version": "repo-lines-v1:sha256:8b6e1abb50a1f0c0c28b7c8324dca4405713405e00109a953859f290389df805:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0N2Q5NGU0NzNkYzQ4MWJiMTVlZWQ0MTU3NjA3NDVlZDQ0MmQwYzA3MjI2YzU3M2FhNmRlODdmZmMzZjdjMWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRhZjY1MzZmNzBmNjcyZDFkNGU0YTdkMmI2ODMyZTY0NWE5NjU1NTAzYjAwZWIwMThiZjRiZjI2YzdmZGY4NGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUxYmE4NGM5M2E3ZTA0ZTAyZDJkYzQ4NzljYjE5ZjdlN2I5M2Q1OTI5MGRiZTBhM2ZmZDE2ZTViNTljMzNiZGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3YTc1Nzk5NzNmYjA2ZGRhM2Y3MGMyMjM4YzQyMWExZTAwZGYxNjIxMGRlMzI2N2RiYWE4MmQ0YWU2ZjYyZGEifQ"
         },
         {
@@ -209,7 +213,7 @@
       "statement": "The backend runs three agents, each on its own AG-UI route registered in lifespan: Ask on /agent, Import (Scout) on /ingest and Proposal Copilot (Sangam Pitch) on /proposal. AGENT_ACCESS declares who may post to each (ask_access; require_scout plus chat_access; proposal_chat_access), and a path with no entry fails at boot.",
       "evidence": [
         {
-          "resource": "repo://CLAUDE.md#L363-L369",
+          "resource": "repo://CLAUDE.md#L379-L385",
           "version": "repo-lines-v1:sha256:bd211dd764acf0cfdc4ee774ccce77167a409e1e41b93cc1d5b0a488b6353a63:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzg2YzJhODFiMzAzNWNjN2Y0YzEwODFjZTIyNzYxNzhmMTE5MDFhZDI0NWExMTY1MzU4MjM2YWJiNjNlODU5ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDJiNGY4ZWEwZTc3OGUxYTE3ZTUxMDUzOTM0NWIwMDk0MGZkZGNmMWNjZTlhNThhYzA0M2QwZjc2YjE2ZmJjYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2QxYjU1ZmU2MTU4MWM0MjY0ZTQ2NmI4MTM4MWQ0ZTFmMDNkOTAyYmRlZmE3M2RiNmVhNDRiYzc5MDc3Y2Q0OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTdmYzQ1Mjg3ZjcwYmI1NWNkNTA0ZjUxYWE1ODIxOGVhNTBjNzkwZGU4NmFjNGEzZmE3MDlhN2QzODg3YmZmZCJ9"
         },
         {
@@ -249,7 +253,7 @@
       "statement": "proposal_chat_access gives each editor a private chat per proposal (thread id proposal-<id>-<user id>): another person's thread or an org the caller cannot read is 404, a member who may not edit gets 403, and it sets chat_user_id, chat_scope and chat_proposal so the model never names the proposal.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/security.py#L344-L369",
+          "resource": "repo://backend/app/core/security.py#L394-L419",
           "version": "repo-lines-v1:sha256:dcf0d3f6b69813da165aebea4ac366f653107c1ba0094a67ae0869b615a67320:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAyYzAwNjM5ZTdjYmQ1MDVkZWRiYTYzZDE3ZWMzOGU1YWFmYzAzYzVjYzU1YTEwYmM4Y2Q4M2RlYzE0M2ExYTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgzMmE1YWFjYjlhY2Y3YTliYTZkNDAxNmQyYTZlMmFjMDExMTVmYmI1ODc3YzYxM2QzZDBlY2Q2YzlmZWQxYmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkyZTY0MTJjZjZhYjNhNzExN2E2NGViMDE1OTEwZWRjOTJmYWU3YzllNmQxZGM5NDQ0ZjJlM2MzOTM2YzFmMDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
@@ -263,7 +267,7 @@
           "version": "repo-lines-v1:sha256:cabbff1ecbdfb45004dddc1b46c838f8a4de9a6c6b0b0635760e796b9b1ac657:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhYzU5NjQ3MGU3YjhjNzZkZmI5NDU0MGM2Njg3NmVjMWE2ZDdkNTQ1NzhjYWY0Yzc0NzM2ZjI3ZDRhODAyMjc1IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmZmM0ZTU1ZWJhMGU3Mzg0MWM2OTQzZGE5MGRjNjY4MjY4NDEyMjIzYWEyMDVhZmQ3MDQxMTExYTkwMmU3NzFmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         },
         {
-          "resource": "repo://CLAUDE.md#L124-L127",
+          "resource": "repo://CLAUDE.md#L125-L128",
           "version": "repo-lines-v1:sha256:14d91ec27320420bce192b727dd4469244cbcf8e0ad59a235e431302bee79c52:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWI4Y2E4MGI4NTU2OTMyNjQ5ZmJkNjg3MWM5YWU3NjM0ZGRmMmNkMjEzMTI1ZmUzNzUyYzQ1Y2ZjNzJhYzAwMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTYwNmVjODFhYzdhYzJlZTg2M2NjZjQ0NDU4M2UzNGRmMWExNDg5YzQ4NTQwZDFhZDVhODkzZGRlYTYxMTYyMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2RiMzM5NDUxZjAzZjZiMDQ4OWI0MTkwZTFlODMyNjY4ZmQyZDc5Y2JlN2VkMzkyYTQwMzI5OGExMjcwMTc0NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDRiYzJmNDdlZDM2ODlhMTRmMzlmNzk1ODlmOTEzMmJkMDlkODc0NDQzNTRiNDM0MjJjYzU5YTJjNzczMTM4OCJ9"
         },
         {
@@ -284,7 +288,7 @@
     },
     {
       "id": "claim_1cd4b00359424c6888ee909fa28496fe",
-      "statement": "Migration 0049_rfp_match_saved.sql widens the rfp_matches status check to allow 'saved'; 0050 shifted proposal stages, 0051 and 0052 added the documents and proposals delete policies, 0053 added the deleted_documents log, 0054 and 0055 set the org-vault bucket's allowed file types, and 0056 restricts a signed-in caller's documents insert to its own org's vault folder. Later migrations add source snapshots and source-check tables (0058 to 0063), funder types (0064), the funder pool, its settings and worker user (0065 to 0069), and India CSR, foreign money, US foundations and funder filings (0070 to 0073); the latest is 0073_funder_filings.sql, and the numbers 0044 and 0067 are each used by two files.",
+      "statement": "Migration 0049_rfp_match_saved.sql widens the rfp_matches status check to allow 'saved'; 0050 shifted proposal stages, 0051 and 0052 added the documents and proposals delete policies, 0053 added the deleted_documents log, 0054 and 0055 set the org-vault bucket's allowed file types, and 0056 restricts a signed-in caller's documents insert to its own org's vault folder. Later migrations add source snapshots and source-check tables (0058 to 0063), funder types (0064), the funder pool, its settings and worker user (0065 to 0069), India CSR, foreign money, US foundations and funder filings (0070 to 0073), the funder pool's not-saved state (0074) and ask_memory (0076); the latest is 0076_ask_memory.sql, there is no 0075 file, and the numbers 0044 and 0067 are each used by two files.",
       "evidence": [
         {
           "resource": "repo://db/migrations/0049_rfp_match_saved.sql#L1-L3",
@@ -331,16 +335,16 @@
           "version": "repo-file-v1:sha256:bdc345a9eabe71bf6cc11a5e1cb83c65b549d62056fdb920c7e9e7dca797b813"
         },
         {
-          "resource": "repo://db/migrations/0071_foreign_money.sql",
-          "version": "repo-file-v1:sha256:1f1c23b1dca164a89d3f26d832f31bcf068be4cfb4e0857983569a9b567f3494"
-        },
-        {
-          "resource": "repo://db/migrations/0072_us_foundations.sql",
-          "version": "repo-file-v1:sha256:1cdf5bcd46b511d2ebbfef4cd053164e62f5d14aac5e443597050e29379e1e35"
-        },
-        {
           "resource": "repo://db/migrations/0073_funder_filings.sql",
           "version": "repo-file-v1:sha256:cf128dc0bc53e5ea5a93f657b7b8bc456edfb95acbd8bd05b0a8ed48fd48d549"
+        },
+        {
+          "resource": "repo://db/migrations/0074_funder_pool_not_saved.sql",
+          "version": "repo-file-v1:sha256:25e8212838620e63d20e74032f5e002bf9b0f93d6ea92922574d388392050a21"
+        },
+        {
+          "resource": "repo://db/migrations/0076_ask_memory.sql",
+          "version": "repo-file-v1:sha256:e438b13b549c0f805995c983256087289e966ef6ef7eae903e58b3aa1622fee4"
         }
       ]
     },
@@ -353,7 +357,7 @@
           "version": "repo-lines-v1:sha256:b0e874708c819c72de93ea40788aa8acfbf827eeba3331290735a44a502d4a4d:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkZDI2MDg4MGUwMTQyZjc2YTliNDhkMzNkZDczMDE2MmZkZTlkNjMxNWY2YTA5MDYyNmE0MDJiNGEwYmRmMmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlNTA3MmJlOTY0MGNkZjc1MTUzY2U2MzA3Njg2Y2FmYzk3NTg0NmE2ZjlhMGU1NjAyNGUzOWUyZWJlMTI1NTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAwNzYwYjhjZTE4YWVlZWIzM2FlZTY4MTI4Zjk5MGY2YjYwMTIzMGNkNmQ3NjAyYzhlODU2MWEyOWZlZjY4NWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://backend/app/ask/agent.py#L58-L70",
+          "resource": "repo://backend/app/ask/agent.py#L73-L85",
           "version": "repo-lines-v1:sha256:b13f92ad33578c77366cf9113505f975d350bdd5fb395ac184e7fbe4d6221951:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViZmJlNDZiY2Y5ODRkYTcxZDk5MzFhZWUyZmM0MWJiNDYzODhlNDlmMzFjYzRlYjBkZWE1ODJiYzE5N2JhOTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1NjgyNTA2ZDQ5ZjJmMmRhODY2YjhiZWU1NDI4MDQ3NWQxNThhMjJjMmFmOTc5MjMyZWI5YWVhM2Q5NGZjNTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI5ZTY0ODJhOWUzZWUzNDc2ZDg2ZmQ1NGM2NmVhZjcxMzE1ZmE1ZGMxYTM3MjZhODQ4OWQwYmVmZjE2MTQwYmMifQ"
         },
         {
@@ -371,7 +375,7 @@
       "statement": "Compose defaults STORAGE_BUCKET_SUFFIX to -local (and make dev-backend does the same), so a local backend's Supabase Storage files go to separate -local buckets; the backend logs a warning at boot when storage is enabled with no suffix on a database outside the Storage project.",
       "evidence": [
         {
-          "resource": "repo://CLAUDE.md#L146-L152",
+          "resource": "repo://CLAUDE.md#L147-L153",
           "version": "repo-lines-v1:sha256:ca5ecdf98ef68f6b5c842d8dd0848ada6d0a0d9ef5c6382e16289c8f77850dee:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDc1YWI5NmVhMzBiOGJhYmMxN2Q2ODkzMzc2NWU3YTYzNWU3MGI2MDQ1MGMxY2FjN2U3NTlmNTZmNzBkNmM2NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTMwZGUxNDA4MGM4YTBiZWI3YmU5OGVkYzFmMWYzYjEwYjlmNmM5YjQyMjA1ZjdjODVmMThhNGU0ZmYzZTVhOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTg0ZTcyNjU2ZDk2NjkzMzk1OGJkMGZiOTEzZjYwMTg2NzNkMjIxOTEyNDhjZTBjNTM1OGI3ZDY0OWIzZWI5NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWY0ZGYxNmQ4MWRjYWUzMDRmYzBiMTIwODI1ODYyZDdiM2QyZGE2MzlkZDQ0MDRlNTcwZTk5YTc3OGNjMjBiYyJ9"
         },
         {
@@ -383,7 +387,7 @@
           "version": "repo-lines-v1:sha256:48acc09d14775a840c698e44565de544ed697967636c73a13063f368f0127ccc:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzY1ZDcxZjE4MzI3NDZiNDlhNGJhMzY4MjZhODNmYWQ2ZGZkMWVkMTc3OTk3ZmM5MmNmOGZhM2RlNDc4OWQ4ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTkwOWE1M2E2MThkMDI4ZTFkMzAwMGMwYTdhYmNlZWNiZTVmYjM3ZjRlNTExZWZlNDY2NDNmYWQ2ZTY2ODcyZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTk2NGZiNTNiMjcyMTYzNmQ0ODQ2OWNlN2M0M2Q5ZTliMmU4NDY1ZDM2Y2FlMjRmMzA3YzNlZjQzYjcwM2NhNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmU0MDFhMGI5NTA5ZDg1MDMxYWQzOTIxNzQwYTIyMDlkNDE3NjI0M2ZjMzc0ZDcxOGRkNGZiYzU2NGM5YzA1ZSJ9"
         },
         {
-          "resource": "repo://docker-compose.yml#L89-L95",
+          "resource": "repo://docker-compose.yml#L94-L100",
           "version": "repo-lines-v1:sha256:4cf384181e06c837554432f239674ec37d06d0a1c4ec45fd0d893df7b6a49dcd:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWI2YmI1YTRjYTk2MDUxZTM4YmY3YjYzMWM4YmU5NjlmYzIzYWU0NGE2YWRhZGU5MjFmZTYxNTQxMjVhNTM1ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2M0ZjQwNjk3NjdkODM5NmEzMjViOWZlOGNiNDc5ZDQwYzNlZWE5MDY3NDEwODY1NmY2M2Q1MjE4NzBiODU5ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTgxMjU2NGQ5YzI2NDliZDE1MmY5Njg5YmUyZGU5M2NkZTZkNmU0NjEzZmJiNTc4MWI1MzVkMTkyMmYwMmZkZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzIxNzkyZGQwZjE4NWM2NGMzNWFiNDBmY2RmMjcwMTdhMDc3NGM2YzczNjczNTNmZDk4ZmEzZTE5NmZlODA5ZCJ9"
         }
       ]
@@ -421,7 +425,7 @@
           "version": "repo-lines-v1:sha256:d238d7aa79951e2c147be242651189dcd6ce427da53d2f467ae246720f66df20:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGFhZWY0YzkyZGYzMzM0NjE4NTNhZWNlMTljZDA4NDZiYzM3ZmNlNWZkMDYwYmE1ZDYzY2MxY2RhNDk4NTMzNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODRjNjMxOTE4M2NjZTcwZWE4Mzk2ZTllNWVkMjdmZGZhZGI3ZTIwNTEyZDNmOGMxNjY3NTFjYjMwYjdjNTkwNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzc3NTEwOTU1ODMyOTE0Zjk0MjY5NWM1NjA5NTVjMWEzODY3NWUwNTFmZTUyOWM2YWY3OWM3OTQzNTE1MzBkMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWQwOWE2Mjc1MjdmNGFmNGRmM2EzYjg4NWEzMDNlZDk5MDc3Yzk4N2QzNDcyMjE2MDZlZDVmOWE5ZmY5ODk0ZiJ9"
         },
         {
-          "resource": "repo://docker-compose.yml#L136-L141",
+          "resource": "repo://docker-compose.yml#L141-L146",
           "version": "repo-lines-v1:sha256:febfa09240038672bc0c91de90e02097021e3b913150ab98ab0d6b1508a86125:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjFlM2ZhMTY3ODhmODZlZDQ3OTcxYTAwZTE0MTEwZDJmNzJmYjdlZTEzZjczZDg0MjhiN2RlNzk5MGQyNGI5YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjM3NzZiMTllMjZlMzJmZTYyZGFiYzk3ZjQ4NWM0ZTk1MWNkMTYzMTQ2NTdkOWUyZGViODE0NDBmMmIxZjZhNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDlmZjMwODUyMzA0ZTE0ODM0NGQ2MmU2NTFmMDRhYjIzNTU2YzZjMTIxZmVmYTlmMjY2NGI4YTQyMWFiODRkMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzI0ZmNhYjM4OTI5NGQ3NmQwNDJjYjJiYTM2Y2U5NDkyMWVkMDU0OTZhODcyZDViNWQxMzA3NDNmNDNhN2JmMSJ9"
         }
       ]
@@ -439,10 +443,32 @@
           "version": "repo-lines-v1:sha256:4b49e95bf0204117b6f102bdc852b0774f4c2e32141a15fdffa2d3ed7a03f7e5:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzY2N2YwYjE5ZDg1MzgxOTI0Y2UwNjc1YTBmOTBkZmM5MTI1Njk5M2M3OTZhZWZkMDI5OTdkYmUwNDY3ZjcyMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDcwZGU1ZjhhOTE2OWFmOGU5NDgwYWY5ZDQ1OTg0NjIxYWQ5MmUzZjY1OTNhNGMwYWQyZDQ0ZjNjNDM4Njg3MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWY3NWNiYWM1ZjYxZWMwNWY1OWRjYmUxNTUwOGNmZTA5ZjAxYTBkMjE2MjBiOTBjMGJhNTU3N2JiZDJjYzExMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2UwNTdkZDE0OWI4YTM1Y2VlYWI2NGZhN2I2NWI2NjI5MGFlY2ZlYmNiODU3MWYyYWEzZGUxMDM2NzM4MGI3MyJ9"
         }
       ]
+    },
+    {
+      "id": "claim_54b384a497534bbbab868928dbf828c7",
+      "statement": "Ask's one write is `remember`, wired as the only entry in INTERRUPT_ON (approve, edit or reject), so a line reaches the ask_memory table only after the person approves it. The AskMemory middleware adds the caller's memory to each model request rather than to graph state, so no checkpoint holds it; ask_memory is in the SQL catalog's KNOWN_EXCLUDED so db_query can never read it.",
+      "evidence": [
+        {
+          "resource": "repo://CLAUDE.md#L255-L261",
+          "version": "repo-lines-v1:sha256:cf66303f896d7e9ceced0ec5b8dd3ab596f73853a7e2eac2c02957ed47240c02:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTQzZTc2MTVkNGNmMjQ0ZjU5NmI5ZGUzNTI5MjBjY2Q2NDRkNzJkY2I0YWE1YzMyYTc1ZWY0OGI4ODEyZTI2OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2UxMGRmMzg1N2I1NGYwOWI4NDlhNzQwN2Y3ZjNlZDI1MjRiYjc1MzMxZGUxYTdkZmE1MmI4YTBmN2I0NTJkYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWQ3NzY5MDI4MDYxYzVjYmQ1YzZlOWVlNjI1ZjY3YzFjZjRlZWZmNjY1ZDI1MWNjZTZlZmYxMmJlZTlkZWNkNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTQ4NGM5MjVkODg0YjcxYmRhYjgwYzhhODg5MDE2NzUwYzFiZGUxMDE1MmZkMDExYjNiNTVlYzNhOTU3YjExZCJ9"
+        },
+        {
+          "resource": "repo://backend/app/ask/agent.py#L55-L57",
+          "version": "repo-lines-v1:sha256:b7d6dc0bdb63c292eac645abda55591600aa3874cf36e31352d8101dc5043e6e:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTYzOTZkM2NmNzU4NTUzZDJkNTBlN2YzMDcyNjEyMDlmMTE4NmNhYzI3MWJiYzUzY2E5NmQ3YWU5MmU1NzA5ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2Y3Nzk0ZTlmOTIxNWU3YWZkY2MwNzZjN2I1YWJjYzQ0NzcwMmFkMWFiYmUyODkxZmM4MjVlMzgzM2YxNTdjMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODA0YmI5YzE1MmVmZmE4NzRjNDU5NjRkODE5M2EwNjUwYjdmYmM0MWEzMzFiY2I5Njc4NjQxMWNmZTY3MDI2MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmI1NDQ5NTViNGE3ZTM3N2VlZWZkNWI3MzBmNTFlNjc1MjAwODdjNTU0NTNjNjZlMDIzODA4NDU2MDc4MDU3MiJ9"
+        },
+        {
+          "resource": "repo://backend/app/ask/agent.py#L83-L95",
+          "version": "repo-lines-v1:sha256:07a2038db184cdec38ca0ca0b19dc8314dc39d340f60dcd87ecc701703599711:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5YTI3N2U1MGQ0NTJlMDIwYTgzOWU3YjgwY2ZkN2IzNGIwOGM0ODQ5ZmVlNTBlNmJlMjNkZWEzNjg2N2Q5Y2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkZDI0NDU4MmI2ZmIwM2QyM2I4NDE1YWJlY2QzNDZiMGM5ZjQ2NmI2Zjc1MmIwNjgxODljZTdlOWEyZGMzNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImViMjRkYzUzNmNmZmFlOTE1NmVmZjM0NjFhMzRkMWI5OWQ2OTg1ZGQwMDI4ZTM2NWIzMWI3NGRhOWNiNmFmNDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA5MmNmZmNhMzE2NmE2MWRiNjY0NjdhYWMxYzkyODJlNzgwMDIyODAxYTg1N2VhZGFjYzhiNTRjNjMwMjVkYzIifQ"
+        },
+        {
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1080-L1081",
+          "version": "repo-lines-v1:sha256:2800f572a6b89f0aef195c9cf6a46c2c67519484a12e4a46df2354852627b534:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTFjMWMwM2FhY2VjZTUxNjZmMjVkNjEzZWNmYzJhMWZjZTE0ZGE2NzBjMmE1NGQ3Y2RiMGEzNzI1MGMxYThhNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZjMThjNTg3MzEzZTEwYjhjMjM5ZGY5OWM5YWI5ZTY5NzUzMmIwOTg3YTE5ODJhNjUzNDllNDI4NDQxNWQxYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGE3YzNjY2E1ZjgzYjk3NDU2MTY2NGEyNDNjZDQyNTEwYzg2NjQ0NzQ2ODA5Y2JlNGJlOGEwZGFmMWM3NDJjNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGFlMDg4ZjlkMTM3ZDVkMjE4NGE2ODc1YTk1YzEwNTQ1ZmE2MjUzZmUwYTVhYWI5NDY2M2RmY2JhNWRjOThmMiJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.2",
-    "at": "2026-12-04T09:10:24.969Z"
+    "at": "2026-12-09T09:16:22.239Z"
   }
 }

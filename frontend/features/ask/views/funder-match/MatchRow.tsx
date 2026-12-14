@@ -5,6 +5,8 @@ import { shortDate } from "@/lib/format";
 import { CheckChips } from "./CheckChips";
 import { funderTypeLabel } from "./funderType";
 
+export const PLACE_UNKNOWN = "Place not recorded — check their site";
+
 const TIER_WORD: Record<MatchTier, string> = { strong: "Strong", medium: "Medium", weak: "Low", not_scored: "Not scored" };
 
 /* One funder as a compact row; `children` (the detail) show below it while it is open. */
@@ -40,6 +42,7 @@ export function MatchRow({
               Judged on {match.card.judged} of 100
             </span>
           )}
+          {match.card.look === "place_unknown" && <span className="muted">{PLACE_UNKNOWN}</span>}
         </span>
         <span className="match-row-tier">
           <span className="tag" data-tier={match.tier}>{TIER_WORD[match.tier]}</span>

@@ -9,7 +9,7 @@ import type {
   ScoreRow,
 } from "@/lib/api";
 import type { IndexPayload } from "@/features/ask/AskWorkspace";
-import { activityEntry, orgEntry, scoreEntry } from "@/features/ask/lib/indexRows";
+import { activityEntry, funderEntry, orgEntry, scoreEntry } from "@/features/ask/lib/indexRows";
 import { AskPreview } from "@/features/ask/preview/AskPreview";
 import { canUseScout } from "@/features/ingest/lib/access";
 import { WorkspaceLoader } from "@/features/ask/WorkspaceLoader";
@@ -57,14 +57,7 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
   // without a second round trip.
   const payload: IndexPayload = {
     orgs: orgs.map(orgEntry),
-    funders: funders.map((f) => ({
-      id: f.id,
-      slug: f.slug,
-      name: f.name,
-      sourceUrl: f.source_url,
-      sourceName: f.source_name,
-      fetchedAt: f.fetched_at,
-    })),
+    funders: funders.map(funderEntry),
     scores: scores.map((s) => scoreEntry(s, funderSlugById.get(s.funder_id))),
     activities: lines.map(activityEntry),
     stats,

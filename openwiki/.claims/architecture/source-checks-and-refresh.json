@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:f9bf734469a24e6a82db42623e8801a6d24388488d0034ff68b0537a57a4002e",
+  "pageVersion": "sha256:446b8ece3419be5e6e54f924839e0227f25f30bffeff5413dd0de862356d9d56",
   "claims": [
     {
       "id": "claim_513d6bb2710c40f19711f88c9dc1e243",
@@ -54,15 +54,15 @@
     },
     {
       "id": "claim_137ec1f0d5ab46b09d0f7b8305b06b5b",
-      "statement": "Fetch failures are never treated as changes. fetch_status.classify marks refusals, size-limit hits, errors, non-2xx other than 404/410, empty text and page/document kind mismatches as unverified. Only 404/410 or a redirect to the site root (unless the content still hashes to the baseline) is dead. Compare keeps a failed fetch's own status through later stages.",
+      "statement": "Fetch failures are never treated as changes. fetch_status.classify tests in a fixed order: a full local disk, access-registry refusals, size-limit hits, fetch errors, non-2xx other than 404/410, page/document kind mismatches and empty text (no file) are unverified. Only 404/410 or a redirect to the site root (unless the content still hashes to the baseline fingerprint) is dead. Compare keeps a failed fetch's own status through later stages.",
       "evidence": [
         {
           "resource": "repo://backend/app/ingest/refresh/compare.py#L28-L31",
           "version": "repo-lines-v1:sha256:f9df0a622fa5651249191de274a43d106ea348723dbf4e8e3c9cbdadea51ee08:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTdkMGYzNDVlYTM2NWVmMTZjY2E0Yjk0OTE4YjUxYjQ3MjliM2EyNTg2YWQyNWMzOWUxNTYzNzhlZTEzOGE4NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzBlMmI1MWVjYjVmNTViOTg4Y2U1YWVlNTkyYzFiM2YxNTA4MzMwZjA4ZGIyMmJhZWUzYWQyNWE1NTIwZTZmYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmQxZDg1MTNhZTE0MmQ2OWE1ZjNhNjA0MTJhODAwYzQwMTkyYmRiYzZmZTE5Y2Q4YWVjNWQ1ZTgwNTQ0YjVjOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2NiMTkzMDgzZTU4OTg4YmNjOTRjNzkxOTRhOWEyYzYxNDQ2NTAyOGJhMWU2MmM4ODg0N2M0NDI1ZTcwNTQ4NiJ9"
         },
         {
-          "resource": "repo://backend/app/ingest/refresh/fetch_status.py#L66-L104",
-          "version": "repo-lines-v1:sha256:4c855ac8b0532ebaf977aac02cbc3493a794418835a71d12ef9392be6e67d3d5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiYTIwYzYwZThkZmI3MjA3NzU3OGYyYTkxMDZhN2ZmMmExMjlmMTUyMzRjYzE1ZTk5ZWM3YTQ2NGI1NzIzYjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyMzQxOTc1ZDllNDFjYTdlMWMxZGQ1YWFmOGRkMzRmZmNjZTkwMzdjM2FiYjkzYWEyZWI1MjhlZTVlYzc1YWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVkNDM4ZTgyZjA1NGNkZmNmZDkzM2MyNjk1ZDBiZjU1ZTFiMjM0ZDAxOWIyMzcyYjg2NTVlMGUwMmE4ZTRkNzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5OTY3NTg4Nzg0ODBkMzM3NjA2ZGM0NmJiZDQxZWEwMTkxN2UzYzAzNzNmZGExMTAxOGM1YzNiMmNjYmJiN2YifQ"
+          "resource": "repo://backend/app/ingest/refresh/fetch_status.py#L66-L106",
+          "version": "repo-lines-v1:sha256:b878c6b763fdc4ef9d11f0dab75ea5d67b36300269bb3db92274599055f5f4e0:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiYTIwYzYwZThkZmI3MjA3NzU3OGYyYTkxMDZhN2ZmMmExMjlmMTUyMzRjYzE1ZTk5ZWM3YTQ2NGI1NzIzYjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyMzQxOTc1ZDllNDFjYTdlMWMxZGQ1YWFmOGRkMzRmZmNjZTkwMzdjM2FiYjkzYWEyZWI1MjhlZTVlYzc1YWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVkNDM4ZTgyZjA1NGNkZmNmZDkzM2MyNjk1ZDBiZjU1ZTFiMjM0ZDAxOWIyMzcyYjg2NTVlMGUwMmE4ZTRkNzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5OTY3NTg4Nzg0ODBkMzM3NjA2ZGM0NmJiZDQxZWEwMTkxN2UzYzAzNzNmZGExMTAxOGM1YzNiMmNjYmJiN2YifQ"
         }
       ]
     },
@@ -117,7 +117,7 @@
       "statement": "The judge (cheap model, default utility_model) only sees pages still marked differs. Page text is treated as data in the prompt, and the answer is structured. meaningful gives changed, otherwise minor. A judge failure or empty answer marks the page changed rather than crashing. Invented new_facts that are not verbatim quotes of the added lines are dropped. The answer is kept as hints for the update.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/config.py#L184-L187",
+          "resource": "repo://backend/app/core/config.py#L199-L202",
           "version": "repo-lines-v1:sha256:81d2a28283802f7051e540cd94de803ee3b36fb2959ce66563c966c49bbcd8ea:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDczMmVmMGRiYTViYjZjYWE3ZjI4NGIzODdkOWY4NGU4NTljMTg2M2ZiYTY2MTQzZjM3ODhjOWM4YTdhMGRmZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzMzMTgxZWYxNjA1YzA3MTM3MTE5OGE0YWIzNjZlOTI1ODY2Mjc5ZWZhZDNhZTY5ZDQ0MzZjNDIxMDFhNjUzZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDkxOTc4Mzk5MGRjMGQwYmI3ZDBjY2U0ZjhjYjBjMDk2MzQxNTBhOTkwYTM3ODRkYzQ5MzM1MDUxMjE0ZDEzMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzcxOTAzMjdiYjZjMWFkNjk0NTM2MDllYWFhZDUxZmY1ZTRmZTAyODA3NTYxMjRlYTRiNzIzZTQ3MTkxYjg5OSJ9"
         },
         {
@@ -347,7 +347,7 @@
       "statement": "During Scout top-ups, reading tools use saved_reading to detect that a page version was already read by the same slug's saved research and answer 'already read' instead of resending the text. The version is still recorded in the run's snapshot list.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ingest/reading/fetch.py#L234-L246",
+          "resource": "repo://backend/app/ingest/reading/fetch.py#L266-L278",
           "version": "repo-lines-v1:sha256:2a62675e7a053fc47b179d8e7d9fb7d3e2758a22e93e06f1a99930764172ccc5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjZTI0NTkxZTA4MDczODk0OTcyOTVlMmM0NDc4OTQ1ZTQ2OTVlYzAyZTM4MjIzYTI5Mjg1YTY5M2E3OGU5M2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwYWZmOTA3ZjlkNTM0ZmM2NTdiZGRlMjU1YzdlNjlmZmE1ZjY1ZmQwNGRiZDg1YzlhNTI1ZWNlMjNiYzA5Y2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2NTI0Mjg1ZGVlMWZlMmRhMzY2NGQ5YzgzMWJhMmRhNWJkZTU1OTMzMjhhZjQ5YjZlOTA5NDAzY2IyZjM2ZDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY4MDgzODJjNTBkZjU0ZmEyODVkM2I0NDBjODEzOTI4ZmMyMDEwNmFmNmEyM2JhMjkwYzViODA2NmVkNjA1NWUifQ"
         },
         {
@@ -365,7 +365,7 @@
           "version": "repo-lines-v1:sha256:86b54e43b06a2424b7e458f4544bc9683f657a9a0fe62c5954505e65cdb9d097:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzhhMTM5MTc1NzhhMzA4YjU1ODcwNzEzMGM1NjhjY2FkY2Y0OGJmODViYzY4MzM4NDU5NGFmZDIxNTA3MjA3NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGUwOGY4ZjhiMzM0ZjNlYWNmODc0ZTE0NTI0ZmFiYmNkMjg2Y2QyZWM5MTJiMDlhN2I1ZGJkZjVjMTVmMjc1MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGRhNzMwODBmZmVmNDVjMjA3OTY5ZmIxMDljMTcxMDVkMzk5OGM3ZTU2NzQwYmU0ZTg3MTAwOGI2YjNiOWRmNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGYxNzc2M2I0YWY1MzY3NDIyMDFhYTkzM2RlYzg0N2M0MDhhNTcwYTY1N2UwNTYyNmRiNDk3ZTc3OTI2NzMyMiJ9"
         },
         {
-          "resource": "repo://docs/CHANGELOG.md#L334-L350",
+          "resource": "repo://docs/CHANGELOG.md#L341-L357",
           "version": "repo-lines-v1:sha256:d5ab2d4b95683c8b14d64c93735c0e22d5521834d8a6d53ec962df5dfbe2da5b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzMjFiNDQyYWM0YTE2NTY1YjhlYjQ5MWEyNGNiNGM0Yzk3ZmY3MGY1OWVmODcyYWRmOGMwNjg0NGE4MGMyYmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3ZThiZDUwMDQ0NTk0ZTlkNmM3OGNmZjE3ZTE3ZDBjYWE5MDcxZTY1MGM2ZjAzZGJkNWI2ZGQ5Zjc4MjY1N2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAwMWYyZWMxNzU5M2MxMDU0ZWI0NjM2N2Q4NDUzZWYyNGExNzNjZTk2YjcxMTdkOTFmOWE2OGQ0NGZlZjhiMDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkzZjA3OGRiYjkxY2Q2MjZhZjdiMWFkYzkzNjcxNjQyZTZmMGZlYTBlY2Y5MmI3OTY0YWY0NDZlZWFmNWY1NWUifQ"
         },
         {
@@ -387,10 +387,24 @@
           "version": "repo-lines-v1:sha256:5631a3c3ec94f1cd934032367dc5a8ef613cd40fd9eb34050d7e1b466df940ae:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyMDkwYTc3ZjdiYTk4NDRlODc3M2Q0M2I2NzM2ZjZmYzBjNDVmMDEyYTEwYjI1Nzg4YjZmZGNhNTUzNWFiYTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2NDJkNjVkYzNkNjA1MzI0ZDNkZGVjOWUyNWIwMGMwNTI0N2JiYWRiMzA5MTYxM2ExYWZjNzY5NTE4YmE3ODMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY3ZDk3ZTI1YTFhYzYwNDUzODQwODYwMWZhYmU3N2M4OGE1MWNjNDFhMmJlNjEyNTk5MjVlYWQ0MDA4ODE2ZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
+    },
+    {
+      "id": "claim_1f437ca83c7b4ef69111c749f39756ac",
+      "statement": "fetch_today chooses the page or document path from the baseline's kind: a discovered lead without a baseline hash whose URL serves a document is re-fetched as a document, but a baseline page that now serves a PDF stays unverified rather than being compared as one. Documents download into their own scratch subfolder and are fingerprinted with the tools' document_hash so they match the baseline.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/refresh/fetch_status.py#L37-L52",
+          "version": "repo-lines-v1:sha256:3b7d1d898bb0cfaf0daaf50d30593baf3cf828daa6e217657660e963107a3a70:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwM2M2OTRmNWQ2ZjIwMjdiNDkxMGRmMWFlNTYyNjY3Y2EyZDY2NWUwMjRiMWQ0OWU2NGVjYjI5ZmIzYjk5MWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmMDU1ZGFhOTY3NjA2MWQyYThlMTQxMmE0NTE3YjM0MzRiMjRkMjEyN2EwODYwYTE1OTM0ZjhkMGY5ZDkyODgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU2ZDVlNjE2ZDFiMTQ4NGJjYzBlYTY4ZTliMmI4MDNkOGU1OTlkZGFiZTVhYTVhOGM1NzI4MDlhMWUxNjc4ZmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5ZmQyOGFjMDVmNjU1MDliYmM1YTNiYTFmNmFiN2EzZDk0ODI5ZWEwY2I5YTM3NjE4MzMxYWE2NmU5YmQ2YzEifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_fetch_status.py#L82-L95",
+          "version": "repo-lines-v1:sha256:51e395e2d978a0d74021e57fd4a39170b7a72248fd55604bf9ffbd5c4e01a2d2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmNThkODNiMGE2MzEyZjY1N2M2ZTZhMmQxMTk2YWEwY2Y5OWQ2OTg4M2NkZTYwNWEzNzc1M2ZkYmYzZmUzNWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI5NDU0Nzg4NDgwYTg3MWYzZWNjNzM5NTgwMDJjMGY4ZmU1OWU0MDI1N2U1MzUxNzRmYzk4ZTViN2M3YWFmZmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkNTRmZjU0MjZlZjc5NzI3OWQxYTRkZWVjZjI5MzE4NTEwNjEyMTkzZTYxMDU1Mjg1OTQwOWVmY2M2ODBiZmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIxMzZiZWM3MDRiYjhiNTdkMzkyY2FkOGRjNGI1ZTRjZmZlZjc0NWVjOTA5NDU5NjE5NjYyYWYxMWI2NzBmNTkifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.2",
-    "at": "2026-12-04T09:10:24.969Z"
+    "at": "2026-12-09T09:16:22.239Z"
   }
 }

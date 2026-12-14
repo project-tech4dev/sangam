@@ -8,7 +8,7 @@ from uuid import UUID
 import pytest
 
 from app.ingest.refresh import decision, service
-from app.ingest.research.contract import UNRECORDED
+from app.ingest.research.contract import MCA_LOADED, UNRECORDED
 from app.ingest.research.saved import Saved
 from app.ingest.tools import catalog_tools
 from tests.cov_ingest_fakes import ScriptPool, running_as
@@ -93,6 +93,16 @@ async def test_fields_the_save_filled_launch_no_researcher_alone(check):
     assert "Launch no researcher" in await ask()
     check["saved"] = saved(gaps=[unrecorded, {"concept": "csr_spend", "reason": "not_reached", "detail": "stopped"}])
     assert "a top-up with top_up='hcl-technologies-limited' of the 2 items" in await ask()
+
+
+async def test_years_loaded_from_mca_launch_no_researcher(check):
+    mca = [{"concept": "csr_spend", "fiscal_year": y, "reason": "not_reached", "detail": MCA_LOADED}
+           for y in ("FY2023-24", "FY2024-25")]
+    check["saved"] = saved(gaps=mca)
+    assert "Launch no researcher" in await ask()
+    assert check["saved"].to_try == []
+    check["saved"] = saved(gaps=[*mca, {"concept": "rfp", "reason": "not_reached", "detail": "stopped"}])
+    assert "a top-up with top_up='hcl-technologies-limited' of the 1 items" in await ask()
 
 
 async def test_a_changed_page_goes_to_the_check_screen(check):

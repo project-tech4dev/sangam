@@ -72,7 +72,7 @@ async def test_a_stale_lock_returns_to_pending_and_its_run_fails():
         run_id = await queue.start_run(conn, row)
         await conn.execute("UPDATE funder_pool SET locked_at = now() - interval '2 hours' WHERE id = %s",
                            (row["id"],))
-        await conn.execute(queue.RECOVER, {"category": CAT})
+        await conn.execute(queue.sql(queue.RECOVER), {"category": CAT})
         back = await (await conn.execute("SELECT ingest_status, last_error FROM funder_pool WHERE id = %s",
                                          (row["id"],))).fetchone()
         assert back["ingest_status"] == "pending" and "lock expired" in back["last_error"]

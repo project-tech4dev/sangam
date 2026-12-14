@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.ingest.catalog.matcher import TRIGRAM_FLOOR, Match, name_key
+from app.ingest.catalog.matcher import TRIGRAM_FLOOR, Match, name_key, number_sql
 from app.ingest.catalog.rows import (
     OrgFinancialsRecord,
     OrgIdentifierRecord,
@@ -173,19 +173,20 @@ async def write_org_identifier(
 
     pending: list[Conflict] = []
     if rec.id_value:
+        # Compared as letters and digits, so "CSR 0001" on another org is still that org's number.
+        same, key = number_sql(rec.id_type, rec.id_value)
         target = await (
-            await conn.execute(head + "id_type = %s AND lower(id_value) = lower(%s) FOR UPDATE",
-                               (rec.id_type, rec.id_value))
+            await conn.execute(head + f"id_type = %s AND {same} ORDER BY org_id = %s DESC, id LIMIT 1 FOR UPDATE",
+                               (rec.id_type, key, org_id))
         ).fetchone()
         if target is not None and target["org_id"] != org_id:
             return "held", {}, [conflict(target, "org_id", f"[org:{target['org_id']}]", f"[org:{org_id}]")]
         if target is None:
             target = await open_row()
-            # A number fills the open row only when its source supersedes the row's; else it is its own fact.
-            if target is not None and not (target["status"] == "check_blocked"
+            # A number fills an open row that says the same, or one its source supersedes; else it is its own fact.
+            if target is not None and not (target["status"] in ("check_blocked", rec.status)
                                            or may_overwrite(target["source_type"], tier.source_type)):
-                differs = target["status"] != rec.status
-                return await insert([conflict(target, "status", target["status"], rec.status)] if differs else [])
+                return await insert([conflict(target, "status", target["status"], rec.status)])
     elif rec.status == "applied":
         # An application never lands on a number; a live registration of the type is a conflict with it.
         numbered = await (
@@ -215,11 +216,13 @@ async def write_org_identifier(
                                    "FOR UPDATE", (org_id, rec.id_type))
             ).fetchall()
             target = rows[0] if len(rows) == 1 else None
+            if target is None and any(r["status"] == rec.status for r in rows):
+                return "matched", {}, []  # numbered registrations already say it; a blank row adds nothing
     if target is None:
         return await insert([])
 
     if target["id_value"] is not None:
-        proposed["id_value"] = None     # found by its number, case-insensitively: the spelling is not news
+        proposed["id_value"] = None     # found by its letters and digits: the spelling is not news
     if rec.status == "check_blocked":
         # A check nobody could make confirms nothing: no status, tier, method or provenance moves.
         same = target["status"] == "check_blocked"

@@ -7,6 +7,8 @@ import re
 import tempfile
 import time
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -15,6 +17,7 @@ from app.ask import agent as ask_agent
 from app.core.config import Settings
 from app.core.security import DEV_USER, CurrentUser
 from app.ingest.reading.fetch import document_text, download, fetch_page
+from app.repositories import quick_scan
 from tests.evals.harness import CASE_TIMEOUT_SECONDS, run_agent
 
 ARMS = ("ask-v2", "ask-v2-quick", "ask-web", "web")
@@ -42,6 +45,31 @@ WEB_SYSTEM = (
     "Name a funder only with evidence, and give each fact's source. Never say or imply that a funder will fund "
     "an organisation. Say what you could not find."
 )
+
+
+@contextmanager
+def scans_unsaved() -> Iterator[None]:
+    """The eval's pool is read-only, so a scan keeps its brief nowhere: every run searches afresh and no run reuses
+    another's, which also keeps base and branch from sharing one."""
+
+    async def none(*_: Any, **__: Any) -> None:
+        return None
+
+    async def zero(*_: Any, **__: Any) -> int:
+        return 0
+
+    async def claimed(*_: Any, **__: Any) -> int:
+        return -1
+
+    stubs = {"recent_brief": none, "claim": claimed, "finish": none, "keep_brief": none, "scans_today": zero}
+    saved = {name: getattr(quick_scan, name) for name in stubs}
+    for name, stub in stubs.items():
+        setattr(quick_scan, name, stub)
+    try:
+        yield
+    finally:
+        for name, real in saved.items():
+            setattr(quick_scan, name, real)
 
 
 @dataclass
@@ -185,9 +213,9 @@ async def read_named(answer: str, evidence: list[Evidence]) -> tuple[list[Eviden
     return [e for e in merged if e.text] + [e for e in merged if not e.text], sum(1 for v in texts.values() if v)
 
 
-def native_web(messages: list[Any]) -> tuple[list[Evidence], Counter]:
-    """What Ask's own searches and fetches returned: fetched page text, cited sentences, and every result's URL."""
-    fetched, cited, seen, uses = {}, {}, {}, Counter()
+def native_web(messages: list[Any]) -> tuple[list[Evidence], Counter, list[str]]:
+    """What Ask's own searches and fetches returned, how many of each it ran, and the URLs it opened."""
+    fetched, cited, seen, uses, opened = {}, {}, {}, Counter(), set()
     for m in messages:
         if not isinstance(m.content, list) or getattr(m, "type", "") != "ai":
             continue
@@ -200,6 +228,7 @@ def native_web(messages: list[Any]) -> tuple[list[Evidence], Counter]:
                     seen.setdefault(r.get("url", ""), Evidence(r.get("url", ""), "", r.get("title") or ""))
             elif kind == "web_fetch_tool_result":
                 got = b.get("content") or {}
+                opened.add(got.get("url") or "")
                 source = (got.get("content") or {}).get("source") or {}
                 if source.get("type") == "text" and got.get("url"):
                     fetched[got["url"]] = Evidence(got["url"], source.get("data", ""))
@@ -211,7 +240,25 @@ def native_web(messages: list[Any]) -> tuple[list[Evidence], Counter]:
                         cited[c["url"]] = Evidence(c["url"], text, c.get("title") or "")
     pages = list(fetched.values()) + [e for u, e in cited.items() if u not in fetched]
     pages += [e for u, e in seen.items() if u and u not in fetched and u not in cited]
-    return pages, uses
+    return pages, uses, sorted(opened - {""})
+
+
+def sequence(messages: list[Any]) -> list[dict[str, str]]:
+    """Every tool Ask called, its own and Anthropic's, in order, with each query's SQL: what ran before a search."""
+    calls = []
+    for m in messages:
+        if getattr(m, "type", "") != "ai":
+            continue
+        blocks = m.content if isinstance(m.content, list) else []
+        used = [b for b in blocks if isinstance(b, dict) and b.get("type") in ("tool_use", "server_tool_use")]
+        if not used:
+            used = [{"name": c["name"], "input": c.get("args") or {}} for c in getattr(m, "tool_calls", [])]
+        for b in used:
+            call = {"tool": b.get("name", "")}
+            if sql := (b.get("input") or {}).get("sql"):
+                call["sql"] = sql
+            calls.append(call)
+    return calls
 
 
 async def run_ask(
@@ -222,12 +269,14 @@ async def run_ask(
     run = await run_agent(question, settings, timeout=timeout, user=user, tools=tools)
     evidence = [Evidence(f"tool:{name}", text) for name, text in run.tool_results]
     seconds = round(time.monotonic() - started, 1)
-    pages, uses = native_web(run.messages)
+    pages, uses, fetched = native_web(run.messages)
+    web_pages = sorted({e.source for e in pages if e.source})
     read = 0
     if pages:
         # As the web arm: pages the answer names but Ask never fetched are read again for the claim checker.
         pages, read = await read_named(run.answer, pages)
     stats = {**run.stats.as_dict(), "models": sorted(run.models), "seconds": seconds,
-             "searches": uses["web_search"], "fetches": uses["web_fetch"], "pages_read": read}
+             "searches": uses["web_search"], "fetches": uses["web_fetch"], "pages_read": read,
+             "fetched": fetched, "web_pages": web_pages, "sql": run.agent_sql, "sequence": sequence(run.messages)}
     evidence += pages
     return ArmRun(run.answer, evidence, stats)

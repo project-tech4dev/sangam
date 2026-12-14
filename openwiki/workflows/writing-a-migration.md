@@ -1,7 +1,7 @@
 ---
 type: workflow
 title: Writing and Applying a Migration
-description: Step-by-step for adding a schema change in db/migrations/ - file naming (and why the duplicate 0044 and 0067 numbers pass), transaction and checksum rules, RLS and grants for new tables, the separate SQL-catalog decision, the checkpointer step, and applying locally and then to staging after a backup.
+description: Step-by-step for adding a schema change in db/migrations/ (next number 0077) - file naming (and why the duplicate 0044 and 0067 numbers and the missing 0075 pass), transaction and checksum rules, RLS and grants for new tables, the separate SQL-catalog decision, the checkpointer step, and applying locally and then to staging after a backup.
 tags: [migrations, database, rls, sql-catalog, workflow, staging]
 sources:
   - id: openwiki-source-f87376c232395da9df1de706
@@ -20,12 +20,16 @@ sources:
     resource: repo://backend/app/db/pool.py
   - id: openwiki-source-bbb88a9dc2dd928de209ddbb
     resource: repo://backend/app/integrations/storage.py
+  - id: openwiki-source-d60b08cb80d147b2160a5bfd
+    resource: repo://backend/tests/test_ask_memory_rls.py
   - id: openwiki-source-e5554658094627ddf1bb9942
     resource: repo://backend/tests/test_cov_db_migrate.py
   - id: openwiki-source-c19bf12e33dd13dd52164b8e
     resource: repo://backend/tests/test_migration_integrity.py
   - id: openwiki-source-07ca0e4c27acfd28d4d53aca
     resource: repo://backend/tests/test_source_checks_migration.py
+  - id: openwiki-source-b9b33576e920a6ec443c1309
+    resource: repo://backend/tests/test_sql_catalog.py
   - id: openwiki-source-77a336ada304965e7aa89c22
     resource: repo://backend/tests/test_storage.py
   - id: openwiki-source-5871ea1c2ab913bbd11be84f
@@ -76,6 +80,10 @@ sources:
     resource: repo://db/migrations/0072_us_foundations.sql
   - id: openwiki-source-4126cf768824b7c54e37ba79
     resource: repo://db/migrations/0073_funder_filings.sql
+  - id: openwiki-source-e55cc9f06626ee09176d91c3
+    resource: repo://db/migrations/0074_funder_pool_not_saved.sql
+  - id: openwiki-source-b187d26088a4f6f346d2fd59
+    resource: repo://db/migrations/0076_ask_memory.sql
   - id: openwiki-source-82b4a7ca109f9768db60ccbf
     resource: repo://db/migrations/README.md
   - id: openwiki-source-093cd3e20819d97ab4faddda
@@ -84,10 +92,10 @@ sources:
     resource: repo://docker-compose.yml
   - id: openwiki-source-012f2c78e3b1446dfc35803f
     resource: repo://Makefile
-generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-09T09:16:22.239Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-12-04T09:10:24.969Z
+    at: 2026-12-09T09:16:22.239Z
 ---
 
 # Writing and Applying a Migration
@@ -98,12 +106,13 @@ Every schema change after the baseline is a new forward-only SQL file in `db/mig
 
 - **Schema changes go only in `db/migrations/*.sql`.** `db/init/02_schema.sql` is the baseline for a brand-new database and is not edited for later changes ([README](../../db/migrations/README.md), [db/CLAUDE.md](../../db/CLAUDE.md)).
 - **A new table needs RLS policies and an explicit grant.** Adding it to the agent's SQL catalog is a separate security decision (see below).
+- **Apply migrations only with `make migrate`** (add `ENV=staging` for the managed database). It is the one path that records the version and checksum in `schema_migrations` and then brings the LangGraph checkpoint tables to the expected version; running a file by hand through `psql` skips the ledger, so the runner would apply it again.
 - **Never edit a file once it has been applied anywhere.** Write a new migration instead.
 - **Record the change** in `docs/CHANGELOG.md`, then run `make wiki-update` so the generated wiki pages that cite changed sources are refreshed (per `db/CLAUDE.md`). Do not hand-edit generated `openwiki/` pages. The rules themselves live in `docs/ARCHITECTURE.md` §7 (Data) and §8 (Auth, roles and RLS); edit those only if a rule changes, not for an ordinary schema change.
 
 ## 1. Create the file
 
-Name it `NNNN_short_name.sql`, taking the next number after the highest in `db/migrations/` (currently `0073_funder_filings.sql`, so the next file is `0074_…`; re-list the directory before you pick, since another branch may have taken it). Order is plain filename order, because the runner sorts `*.sql` by name. The runner records the *full stem* as the version, so two files may share a prefix without a primary-key clash, and two pairs do: `0044_news.sql` with `0044_one_read_policy_and_fk_indexes.sql`, and `0067_funder_match_hidden.sql` with `0067_funder_pool_max_parallel.sql`. The `0067` pair arose because two unmerged branches each took the next number (the Funder Match plan says to renumber if the earlier branch changes before merge; neither file was renamed).
+Name it `NNNN_short_name.sql`, taking the next number after the highest in `db/migrations/` (currently `0076_ask_memory.sql`, so the next file is `0077_…`; re-list the directory before you pick, since another branch may have taken it). The sequence already has a gap: there is no `0075`, because `0076_ask_memory.sql` says in its header comment that `0075` is taken on a branch. Skipping a number is harmless to the runner, which only sorts names. Order is plain filename order, because the runner sorts `*.sql` by name. The runner records the *full stem* as the version, so two files may share a prefix without a primary-key clash, and two pairs do: `0044_news.sql` with `0044_one_read_policy_and_fk_indexes.sql`, and `0067_funder_match_hidden.sql` with `0067_funder_pool_max_parallel.sql`. The `0067` pair arose because two unmerged branches each took the next number (the Funder Match plan says to renumber if the earlier branch changes before merge; neither file was renamed).
 
 **Nothing checks numbering.** `backend/tests/test_migration_integrity.py` reads data from a migrated database (and replays `0070`); it never lists the directory or parses file names, and neither do the runner's own tests (`backend/tests/test_cov_db_migrate.py` drives it with throwaway files in a temporary directory). The runner itself only sorts names. That is why the duplicate `0044` and `0067` files pass. Within a shared number the order is alphabetical (`0067_funder_match_hidden` runs before `0067_funder_pool_max_parallel`), so two files that share a number must be independent of each other. Never rename an applied file to "fix" a duplicate: the runner would see a new version and run it again on a database that already applied it. For a new file, pick the next free number rather than relying on this leniency.
 
@@ -139,12 +148,15 @@ Migrations 0053-0056 are all part of the Doc Vault delete-and-upload hardening a
 - **Guarded storage-bucket updates (`0054_org_vault_mime_types.sql`, `0055_org_vault_pptx.sql`).** Both `UPDATE storage.buckets SET allowed_mime_types` for `org-vault` and `org-vault-local`, inside a `DO $$` block that first checks `pg_namespace` for a `storage` schema and, if absent, raises a NOTICE and returns. The bundled local Postgres has no `storage` schema, so without the guard the migration would fail there (the same guard as `0020`). `0055` repeats the whole list with the `.pptx` type added, because an `UPDATE` replaces the array rather than appending. That list is duplicated in `storage.VAULT_TYPES` in `backend/app/integrations/storage.py`, and `test_the_vault_bucket_takes_exactly_the_types_the_routes_allow` in `backend/tests/test_storage.py` compares the two. The test reads `0055` by name, so a later migration that changes the list must update the test too.
 - **Tightening a policy with `ALTER POLICY` (`0056_documents_path_in_org.sql`).** It adds a `starts_with(storage_path, 'org-vault/' || org_id::text || '/')` condition to the `documents_insert` `WITH CHECK`, so a signed-in caller's row can only name a file in its own org's vault folder. Rows written on the owner pool (library, staff dataset, seeds) are not subject to RLS. Its comment notes there is no update policy to tighten because `authenticated` has no `UPDATE` on `documents`.
 
-Migrations 0057-0073 repeat those patterns and add four more:
+Migrations 0057-0076 repeat those patterns and add six more:
 
 - **Staff-only evidence tables, copied from each other.** `0058_source_snapshots.sql`, `0059_source_checks.sql` and `0062_source_check_runs.sql` each create a table, `GRANT SELECT ... TO authenticated`, enable RLS and add one `FOR SELECT TO authenticated USING ((SELECT app.is_staff()))` policy; the grant is to `authenticated` and the policy narrows it to staff, with nothing for `anon`. `0062` also swaps `source_checks_status_check` in the same `ALTER TABLE` (drop and re-add), and `0063_source_checks_gap.sql` is the one-statement version of that. Pair such a table with a test that reads `pg_class`, `has_table_privilege` and `pg_policies`: `test_source_snapshots_migration.py` and `test_source_checks_migration.py` (which reuses the first file's `conn` fixture) check columns, the CHECK values and that the roles' access matches. They are integration tests and skip when compose Postgres is unreachable, like `test_migration_integrity.py`. `0060` (`entity_research.supersedes`) has the same shape of test.
 - **Rewriting the Import undo log when a logged table changes.** Import's undo compares `to_jsonb(row)` of a live row with the row its save logged in `catalog_writes`, so any change to a table Import writes must leave the log consistent with the live rows. `0064_funder_types.sql` and `0070_india_csr.sql` map funder values and the renamed column over `catalog_writes.new_row`/`old_row` (through `pg_temp` helpers) as well as over `funders`; `0071_foreign_money.sql` and `0073_funder_filings.sql` add columns and prepend the new keys at their defaults to every logged `funders`/`funder_activity` row. `test_india_csr_backfills_corporate_funders_and_their_undo_log` in `test_migration_integrity.py` replays `0070` in a rolled-back transaction to prove it. Skip this step and Undo stops recognising rows as the save left them.
+- **A CHECK swap with a data backfill (`0074_funder_pool_not_saved.sql`).** It drops and re-adds `funder_pool_ingest_status_check` to allow `not_saved`, adds `funder_pool.research_slug` with a partial index, then runs `UPDATE`s that link or reclassify existing `done` rows. Its comment notes it uses plain equality joins because an `OR` join timed out on production, so test a backfill's plan against realistic volume.
 - **Seeded rows and a changed default (`0067_funder_pool_max_parallel.sql`).** It sets the column default and moves only rows still at the old value with `updated_by = 'migration'`, so a value a person chose is kept. Funder-pool tables (`0065`) are staff-read through the same `is_staff()` policy and written as the owner by the worker; `0069` inserts the worker's own `users` row with `ON CONFLICT (id) DO NOTHING`.
 - **New public data tables.** `us_foundations` (`0072`) and `funder_filings` (`0073`) are open data, so each has `GRANT SELECT ... TO anon, authenticated` and a `USING (true)` read policy; both are catalogued in `catalog.py`, which `verify_against_db` then checks against the grants. `funder_match_hidden` (`0067_funder_match_hidden.sql`) shows per-command policies for a caller-written table: `SELECT, INSERT, DELETE` granted, with policies tied to `app.my_org_ids()` / `app.my_match_org_ids()` and an insert check that `hidden_by = (SELECT app.user_id())`.
+
+- **A person-owned table with no staff bypass (`0076_ask_memory.sql`).** `ask_memory` holds what Ask remembers about someone: a `NULL` `org_id` row is its author's alone, a row with an `org_id` is shared with that org. It grants `SELECT, INSERT, DELETE` to `authenticated`, but `UPDATE` only on `(text, updated_at)`, so an edit cannot change a row's author, org or dates, and `GRANT USAGE ON SEQUENCE ask_memory_id_seq` for the identity column. Reads use `app.user_id()` and `app.my_org_ids()`; inserts must name the caller as `user_id` and an org row also needs `app.my_match_org_ids()` (stewards and admins); update and delete follow the same rule. Its header comment says staff get no bypass, because a person's memory is not catalogue data, so, unlike the staff-only tables above, there is no `app.is_staff()` branch. `thread_id` deliberately has no foreign key, so deleting a chat keeps the memory. The table is in `KNOWN_EXCLUDED` with the reason "read only by its own middleware, as the caller, never by db_query". `backend/tests/test_ask_memory_rls.py` is the integration test for this access shape (see [Ask memory](../architecture/ask-memory.md)).
 
 Choose the policy by the kind of table: public rows, a child that follows its org or funder, signed-in-only, or staff-only. The existing rules in `0027` are the patterns to copy.
 
@@ -160,7 +172,7 @@ This is why the policy matters even for a table you only plan to read from the a
 
 ## 3. Decide separately about the SQL catalog
 
-`backend/app/ask/tools/sql/catalog.py` is the allowlist of tables and columns the agent's SQL tool may read. **Adding a table or column there is a security decision, not a mechanical follow-up to the migration.** The tool queries as the caller, so grants and RLS apply, but the catalog also decides what the model is told exists and how it is cited. Tables holding private or sensitive data stay in `KNOWN_EXCLUDED` regardless of grants. Today that set covers chat history (`checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations`, `threads`), accounts and membership (`users`, `org_members`), private per-org data (`proposals`, `funder_matches`, `funder_match_details`, `funder_match_hidden`, `vault_research`), the delete log (`deleted_documents`), Import's save log and bookkeeping (`promotions`, `catalog_writes`, `ingest_runs`, `ingest_run_items`, `ingest_source_proposals`, `entity_research`, `resolution_queue`), the funder pool queue (`funder_pool`, `funder_ingest_settings`, `funder_pool_status`), Scout's change-check evidence (`source_snapshots`, `source_checks`, `source_check_runs`), news pipeline state (`news_link_scores`, `news_watch`) and infrastructure (`schema_migrations`, `graph_ingest_log`). Open-data tables such as `us_foundations` and `funder_filings` are catalogued instead. A new table:
+`backend/app/ask/tools/sql/catalog.py` is the allowlist of tables and columns the agent's SQL tool may read. **Adding a table or column there is a security decision, not a mechanical follow-up to the migration.** The tool queries as the caller, so grants and RLS apply, but the catalog also decides what the model is told exists and how it is cited. Tables holding private or sensitive data stay in `KNOWN_EXCLUDED` regardless of grants. **Counts:** counting `catalog.py` today gives **39** catalogued tables (39 `Table(...)` entries in `_TABLES`) and **31** names in `KNOWN_EXCLUDED`. Older notes and briefs say **37** allowlisted and **22** excluded; those figures predate later additions (such as `us_foundations`, `funder_filings` on the allowlist and `ask_memory` and the Scout and funder-pool tables on the excluded side), so treat 37/22 as historical and re-count from the file when you change either set. No test pins the totals; `backend/tests/test_sql_catalog.py` pins membership rules, not counts. Today the excluded set covers chat history (`checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations`, `threads`), accounts and membership (`users`, `org_members`), private per-org and per-person data (`proposals`, `funder_matches`, `funder_match_details`, `funder_match_hidden`, `vault_research`, `ask_memory`), the delete log (`deleted_documents`), Import's save log and bookkeeping (`promotions`, `catalog_writes`, `ingest_runs`, `ingest_run_items`, `ingest_source_proposals`, `entity_research`, `resolution_queue`), the funder pool queue (`funder_pool`, `funder_ingest_settings`, `funder_pool_status`), Scout's change-check evidence (`source_snapshots`, `source_checks`, `source_check_runs`), news pipeline state (`news_link_scores`, `news_watch`) and infrastructure (`schema_migrations`, `graph_ingest_log`). Open-data tables such as `us_foundations` and `funder_filings` are catalogued instead. A new table:
 
 - stays invisible to the agent by default;
 - is only logged at INFO at boot as "not readable by the SQL tool and not declared as excluded" until someone either adds it to `_TABLES` or lists it in `KNOWN_EXCLUDED`, with a comment giving the reason. Declare the exclusion in the same change as the migration, as `0053` did for `deleted_documents`, so the INFO line does not become noise that hides a real undecided table.

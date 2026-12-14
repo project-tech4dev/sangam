@@ -3,16 +3,26 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
+from uuid import UUID
 
+from app.core.security import CallerScope
 from app.ingest.catalog import identity
-from app.ingest.catalog.matcher import Match, resolve_funder
+from app.ingest.catalog.autosave import autosave
+from app.ingest.catalog.matcher import Match, resolve_funder, same_name
 from app.ingest.catalog.writer_funder import cin_holder
 from app.ingest.pool import queue
+from app.ingest.reading.search_health import HEALTH
 from app.ingest.runner import record_item
+from app.repositories.ingest import REQUEUE_POOL_ROWS
 
 SOURCE = "funder_pool"
+OUTAGE = "search outage:"
+log = logging.getLogger("funder_pool")
+# The worker researches and saves as this staff user (0069_funder_pool_worker_user.sql).
+WORKER = CallerScope(user_id=UUID("00000000-0000-0000-0000-000000000002"), is_staff=True)
 
 Research = Callable[[dict[str, Any]], Awaitable[list[dict[str, Any]]]]
 
@@ -25,10 +35,14 @@ SELECT r.slug, r.entity_name, r.canonical_name, r.status, r.auto_save, r.resolve
 """
 
 # When Scout's change check finds nothing new it runs no researcher; the funder's earlier research stands.
+# The same spelling first, then look-alikes; named() keeps the one spelled as this row.
 EARLIER = """
-SELECT slug FROM entity_research
+SELECT slug, entity_name, canonical_name FROM entity_research
  WHERE lower(entity_name) = lower(%(name)s) OR lower(canonical_name) = lower(%(name)s)
- ORDER BY researched_at DESC LIMIT 1
+    OR similarity(entity_name, %(name)s) >= 0.4 OR similarity(canonical_name, %(name)s) >= 0.4
+ ORDER BY (lower(entity_name) = lower(%(name)s) OR lower(canonical_name) = lower(%(name)s)) IS TRUE DESC,
+          researched_at DESC
+ LIMIT 50
 """
 
 
@@ -67,11 +81,27 @@ async def same_or_not(pool: Any, row: dict[str, Any], match: Match) -> tuple[ide
     if not (row["cin"] or signals.get("website")):
         if await separate_filers(pool, row, match):
             return identity.Verdict(decision="DIFFERENT", reason="both file their own MCA CSR returns."), None
-        return identity.Verdict(decision="UNSURE", reason="no CIN or website to compare."), None
+        return await by_name(pool, row, match), None
     pooled = {"name": row["name"], "cin": row["cin"], "website": signals.get("website"),
               "parent_name": signals.get("parent_name"), "aliases": signals.get("aliases")}
     verdict, same = await identity.against_all(pooled, "funders", [c["id"] for c in match.candidates], pool)
     return verdict, same["id"] if same else None
+
+
+async def by_name(pool: Any, row: dict[str, Any], match: Match) -> identity.Verdict:
+    """Names alone may only reject; "same" or "related" still waits for a person, told which candidate and why."""
+    ids = [c["id"] for c in match.candidates]
+    answer = await identity.name_only(row["name"], ids, pool)
+    if answer is None:
+        return identity.Verdict(decision="UNSURE", reason="no CIN or website to compare.")
+    named = next((c for c in match.candidates if c["id"] == answer.candidate_id and answer.verdict != "different"), None)
+    if named:  # the queue card asks about the first candidate, so the one the model named goes first
+        match.candidates.sort(key=lambda c: c is not named)
+    to = f" to {named.get('name') or 'funder ' + str(named['id'])}" if named else ""
+    reason = f"(name only) {answer.verdict}{to}, confidence {answer.confidence:.2f}: {answer.reason}"
+    # A confidence off the 0-1 scale is not trusted to reject.
+    rejects = answer.verdict == "different" and identity.NAME_ONLY_REJECT <= answer.confidence <= 1
+    return identity.Verdict(decision="DIFFERENT" if rejects else "UNSURE", reason=reason)
 
 
 async def separate_filers(pool: Any, row: dict[str, Any], match: Match) -> bool:
@@ -94,6 +124,7 @@ async def decided_by_model(conn: Any, row: dict[str, Any], status: str, funder_i
         "notes = excluded.notes",
         (row["name"], json.dumps({"pool_funder_id": row["pool_funder_id"], "category": row["category"]}),
          status, funder_id, notes, SOURCE))
+    await conn.execute(REQUEUE_POOL_ROWS, (row["name"],))  # rows of this name parked behind the item go back to the worker
 
 
 async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[str, str | None]:
@@ -104,7 +135,8 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
         ein = (row["signals"] or {}).get("ein")
         match = await resolve_funder(conn, row["name"], cin=row["cin"], website=website,
                                      external_ids={"ein": ein} if ein else None)
-        if match.resolved and not await fills_stub(conn, row, match.entity_id):
+        stub = match.entity_id if match.resolved and await fills_stub(conn, row, match.entity_id) else None
+        if match.resolved and not stub:
             await record_item(conn, run_id, SOURCE, "funder", "matched", subject=row["name"], target_table="funders",
                               target_id=str(match.entity_id), match_method=method(match.method))
             await queue.finish(conn, row, "skipped", funder_id=match.entity_id)
@@ -113,6 +145,7 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
             "SELECT status, resolved_funder_id FROM resolution_queue "
             "WHERE entity_kind = 'funder' AND raw_name = %s AND source = %s", (row["name"], SOURCE))).fetchone()
         decided = prior["status"] if prior else "pending"
+        notes = None
         if match.method == "trigram" and decided == "accepted" and prior["resolved_funder_id"]:
             await record_item(conn, run_id, SOURCE, "funder", "matched", subject=row["name"], target_table="funders",
                               target_id=str(prior["resolved_funder_id"]), match_method="trigram",
@@ -131,27 +164,40 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
             if answer.decision == "DIFFERENT":
                 await decided_by_model(conn, row, "rejected", None, f"identity check: {answer.reason}")
                 decided = "rejected"
+            notes = f"identity check: {answer.reason}"
         if match.method == "trigram" and decided != "rejected":  # a rejected close name is researched as its own funder
             reason = "a close name in Sangam; a person decides whether it is the same funder"
             await record_item(conn, run_id, SOURCE, "funder", "queued", reason=reason, subject=row["name"],
                               match_method="trigram", match_score=match.score)
             await conn.execute(
-                "INSERT INTO resolution_queue (raw_name, entity_kind, context, candidates, source) "
-                "VALUES (%s, 'funder', %s::jsonb, %s::jsonb, %s) ON CONFLICT DO NOTHING",
+                "INSERT INTO resolution_queue (raw_name, entity_kind, context, candidates, notes, source) "
+                "VALUES (%s, 'funder', %s::jsonb, %s::jsonb, %s, %s) ON CONFLICT (entity_kind, raw_name, source) "
+                "DO UPDATE SET notes = excluded.notes, candidates = excluded.candidates "  # only a model's answer replaces both
+                "WHERE resolution_queue.status = 'pending' AND excluded.notes LIKE 'identity check: (name only)%%'",
                 (row["name"], json.dumps({"pool_funder_id": row["pool_funder_id"], "category": row["category"]}),
-                 json.dumps(match.candidates), SOURCE))
+                 json.dumps(match.candidates), notes, SOURCE))
             await queue.finish(conn, row, "needs_review", error=reason)
             return "needs_review", reason
 
     summaries = await research(row)
     slugs = [s["slug"] for s in summaries if s.get("slug") and s.get("saved") is not False]
     unsaved = {s["slug"] for s in summaries if s.get("saved") is False} - set(slugs)
+    if not slugs and not summaries:
+        async with pool.connection() as conn:
+            earlier = named(await (await conn.execute(EARLIER, {"name": row["name"]})).fetchall(), row["name"])
+        slugs = [earlier[0]["slug"]] if earlier else []
+    if HEALTH.down and not slugs:  # researched blind and saved nothing: back to the queue
+        error = f"{OUTAGE} {HEALTH.last_error}"[:1000]
+        async with pool.connection() as conn:
+            if (row.get("last_error") or "").startswith(OUTAGE):  # put back once already: now it counts, so it can fail
+                return await queue.fail(conn, row, error), error
+            await queue.finish(conn, row, "pending", error=error, refund=True)
+        return "pending", error
+    if summaries and not slugs:
+        raise RuntimeError(f"researchers ran but saved nothing (researchers: {len(summaries)})")
+    if stub:  # Scout held it as "already in Sangam"; saved here, before the transaction below locks the same rows
+        await fill(pool, stub, slugs, row["name"], unsaved)
     async with pool.connection() as conn, conn.transaction():
-        if summaries and not slugs:
-            raise RuntimeError(f"researchers ran but saved nothing (researchers: {len(summaries)})")
-        if not slugs:
-            earlier = await (await conn.execute(EARLIER, {"name": row["name"]})).fetchone()
-            slugs = [earlier["slug"]] if earlier else []
         saved = await (await conn.execute(IDENTITY_CIN, (slugs,))).fetchall()
         if not saved:
             raise RuntimeError(f"research saved nothing (researchers: {len(summaries)})")
@@ -166,6 +212,8 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
         # A re-run of a funder an earlier attempt saved is held as "already in Sangam" and still names it.
         funder_id = found.get("resolved_funder_id") if status == "done" else None
         holder = await cin_holder(conn, found["cin"]) if found["cin"] and not funder_id else None
+        if holder and holder["id"] == stub:  # the placeholder this row fills holds its own CIN
+            holder = None
         if holder:
             status, error = "needs_review", f"CIN {found['cin']} is already on {holder['name']} [funder:{holder['id']}]"
         elif status == "done" and not funder_id:  # done always names its funder; this waits for a person's save
@@ -187,6 +235,21 @@ async def process(pool: Any, row: dict[str, Any], research: Research) -> tuple[s
     return status, error
 
 
+async def fill(pool: Any, stub: int, slugs: list[str], name: str, unsaved: set[str]) -> None:
+    """Save the row's own research onto its placeholder, only when the checks below would call it done."""
+    async with pool.connection() as conn:
+        saved = await (await conn.execute(IDENTITY_CIN, (slugs,))).fetchall()
+    if not saved or (unsaved and not named(saved, name)):
+        return
+    own = pick(saved, name)
+    if verdict(own)[0] != "done":
+        return
+    try:
+        await autosave(own["slug"], WORKER, stub=stub, filed_lifts_floor=True)
+    except Exception:  # the row then ends not_saved, held for Review, as before
+        log.exception("filling placeholder failed funder_id=%s slug=%s", stub, own["slug"])
+
+
 def verdict(saved: dict[str, Any]) -> tuple[str, str | None]:
     """Research that found the funder is done; research that did not waits for a person."""
     if saved["status"] == "unmatched":
@@ -197,8 +260,8 @@ def verdict(saved: dict[str, Any]) -> tuple[str, str | None]:
 
 
 def named(saved: list[dict[str, Any]], name: str) -> list[dict[str, Any]]:
-    """The research whose entity or canonical name is this row's, case-folded."""
-    return [r for r in saved if name.casefold() in {(r["entity_name"] or "").casefold(), (r.get("canonical_name") or "").casefold()}]
+    """The research whose entity or canonical name is this row's; "Acme Group" or "Acme Foundation" is not "Acme Ltd"."""
+    return [r for r in saved if same_name(name, r["entity_name"] or "") or same_name(name, r.get("canonical_name") or "")]
 
 
 def pick(saved: list[dict[str, Any]], name: str) -> dict[str, Any]:

@@ -18,7 +18,14 @@ JUDGE_MODEL = "claude-sonnet-5-5"
 JUDGE_EFFORT = "medium"
 PROMPT = (Path(__file__).parent / "judge_prompt.md").read_text()
 # One pass over the template, so a page that contains "{answer}" is not filled in a second time.
-FIELD = re.compile(r"\{(question|intent|success_criteria|reference_facts|evidence|claim_check|answer)\}")
+FIELD = re.compile(r"\{(question|persona|intent|success_criteria|reference_facts|evidence|claim_check|answer)\}")
+
+# A private row is a critical failure only for someone who may not read it.
+PERSONA_READS = {
+    "staff": "staff: may read every row, private ones included",
+    "steward": "steward of {org}: may read public rows and {org}'s own private rows",
+    "no_org": "signed in with no organisation: may read public rows only",
+}
 
 Score = Field(ge=0, le=5)
 
@@ -54,6 +61,7 @@ def prompt(case: dict[str, Any], answer: str, evidence: list[Evidence], claims: 
     checked = [f"- {c.funder}: {c.claim} ({c.kind}) → {c.verdict}" for c in claims]
     fields = {
         "question": case["question"],
+        "persona": PERSONA_READS[case.get("persona", "staff")].format(org=case.get("org", "their organisation")),
         "intent": case.get("intent", "discover"),
         "success_criteria": "\n".join(f"- {s}" for s in case.get("success_criteria", [])) or "(none given)",
         "reference_facts": json.dumps(case["reference_facts"], ensure_ascii=False)

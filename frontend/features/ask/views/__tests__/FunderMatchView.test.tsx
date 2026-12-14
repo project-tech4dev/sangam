@@ -82,19 +82,101 @@ describe("FunderMatchView", () => {
     expect(getMe).not.toHaveBeenCalled();
   });
 
-  it("lists the shortlist by rank and counts the Low and Hidden buckets", async () => {
+  it("lists the shortlist by rank and counts the Hidden bucket", async () => {
     route(list({ matches: [...list().matches, { ...row(5, "Gone", 70, "medium"), hidden: true, hidden_by: "Asha", hidden_at: "2026-10-02T00:00:00Z" }] }));
     render(<FunderMatchView orgs={ORGS} nav={nav} />);
     expect(await screen.findByRole("button", { name: /Axis/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Tata/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Gone/ })).toBeNull();
-    expect(bucketBtn(/Low/)).toHaveTextContent("2");
     expect(bucketBtn(/Hidden/)).toHaveTextContent("1");
     expect(screen.getByText(/Latest run .* 4 funders checked · 2 earlier runs/)).toBeInTheDocument();
     expect(call).toHaveBeenCalledWith("/api/funder-matches?org=kabil");
     expect(screen.getByRole("combobox", { name: /Organisation · all/ })).toHaveValue("kabil");
     await userEvent.click(bucketBtn(/Hidden/));
     expect(screen.getByText("Hidden by Asha, 2 Oct 2026")).toBeInTheDocument();
+  });
+
+  it("has no Low card and counts the Place unknown card from every tier", async () => {
+    const flag = (m: MatchRow): MatchRow => ({ ...m, card: { ...m.card, look: "place_unknown" } });
+    const [axis, tata, weakly, nothing] = list().matches;
+    const gone = { ...flag(row(5, "Gone", 70, "medium")), hidden: true };
+    route(list({ matches: [axis, flag(tata), flag(weakly), nothing, gone] }));
+    render(<FunderMatchView orgs={ORGS} nav={nav} />);
+    await screen.findByRole("button", { name: /Axis/ });
+    expect(within(screen.getByRole("group", { name: "Show" })).queryByRole("button", { name: /Low/ })).toBeNull();
+    expect(bucketBtn(/Place unknown/)).toHaveTextContent("2");
+    expect(bucketBtn(/Place unknown/)).toHaveTextContent("Theme fits; where they fund isn't recorded");
+    await userEvent.click(bucketBtn(/Place unknown/));
+    expect(screen.getByRole("button", { name: /Tata/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Weakly/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Axis/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Gone/ })).toBeNull();
+  });
+
+  it("says how many more funders score under 55", async () => {
+    route(list());
+    render(<FunderMatchView orgs={ORGS} nav={nav} />);
+    await screen.findByRole("button", { name: /Axis/ });
+    expect(screen.getByText("2 more funders score under 55. Search by name to see why one doesn't fit.")).toHaveClass("muted");
+  });
+
+  it("a typed search lists matching funders from every tier, including under 55", async () => {
+    route(list());
+    render(<FunderMatchView orgs={ORGS} nav={nav} />);
+    await screen.findByRole("button", { name: /Axis/ });
+    await userEvent.click(bucketBtn(/Strong/));
+    expect(screen.queryByRole("button", { name: /Weakly/ })).toBeNull();
+    await userEvent.type(screen.getByRole("searchbox"), "weakly");
+    expect(screen.getByRole("button", { name: /Weakly/ })).toBeInTheDocument();
+  });
+
+  it("a typed search leaves hidden rows out, and searches only them under Hidden", async () => {
+    route(list({ matches: [...list().matches, { ...row(5, "Gone", 70, "medium"), hidden: true }] }));
+    render(<FunderMatchView orgs={ORGS} nav={nav} />);
+    await screen.findByRole("button", { name: /Axis/ });
+    await userEvent.type(screen.getByRole("searchbox"), "gone");
+    expect(screen.queryByRole("button", { name: /Gone/ })).toBeNull();
+    await userEvent.click(bucketBtn(/Hidden/));
+    expect(screen.getByRole("button", { name: /Gone/ })).toBeInTheDocument();
+    await userEvent.clear(screen.getByRole("searchbox"));
+    await userEvent.type(screen.getByRole("searchbox"), "axis");
+    expect(screen.queryByRole("button", { name: /Axis/ })).toBeNull();
+  });
+
+  it("an empty Place unknown says every theme-fit funder has a place", async () => {
+    route(list({ run: { ...list().run!, rubric_version: "match-v5" } }));
+    render(<FunderMatchView orgs={ORGS} nav={nav} />);
+    await screen.findByRole("button", { name: /Axis/ });
+    expect(bucketBtn(/Place unknown/)).toHaveTextContent("0");
+    await userEvent.click(bucketBtn(/Place unknown/));
+    expect(screen.getByText("Every funder whose theme fits has a place recorded.")).toBeInTheDocument();
+  });
+
+  it("on a run saved before v5 an empty Place unknown asks for a rerun", async () => {
+    route(list({ run: { ...list().run!, rubric_version: "match-v4" } }));
+    render(<FunderMatchView orgs={ORGS} nav={nav} />);
+    await screen.findByRole("button", { name: /Axis/ });
+    await userEvent.click(bucketBtn(/Place unknown/));
+    expect(screen.getByText("Run the match again to see funders whose place isn't recorded.")).toBeInTheDocument();
+  });
+
+  it("a filter that hides every Place unknown funder says so, not that none exist", async () => {
+    const flagged = { ...row(3, "Weakly", 30, "weak"), card: { ...row(3, "Weakly", 30, "weak").card, look: "place_unknown" as const } };
+    route(list({ run: { ...list().run!, rubric_version: "match-v5" }, matches: [row(1, "Northwind", 82, "strong"), row(2, "Acme", 60, "medium", "private_foundation"), flagged] }));
+    render(<FunderMatchView orgs={ORGS} nav={nav} />);
+    await screen.findByRole("button", { name: /Northwind/ });
+    await userEvent.click(bucketBtn(/Place unknown/));
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Funder type" }), "Private or family foundation");
+    expect(screen.getByText("No funders match these filters for KABIL.")).toBeInTheDocument();
+  });
+
+  it("a Place unknown whose flagged funders are all hidden does not claim none exist", async () => {
+    const flagged = { ...row(3, "Weakly", 30, "weak"), hidden: true, card: { ...row(3, "Weakly", 30, "weak").card, look: "place_unknown" as const } };
+    route(list({ run: { ...list().run!, rubric_version: "match-v5" }, matches: [row(1, "Northwind", 82, "strong"), flagged] }));
+    render(<FunderMatchView orgs={ORGS} nav={nav} />);
+    await screen.findByRole("button", { name: /Northwind/ });
+    await userEvent.click(bucketBtn(/Place unknown/));
+    expect(screen.queryByText("Every funder whose theme fits has a place recorded.")).toBeNull();
   });
 
   it("caps the shortlist at 15 and pages a long bucket", async () => {

@@ -3,9 +3,6 @@ type: operations reference
 title: Environments and Env Vars
 description: How ENV=local and ENV=staging select a database for local Docker tooling, how the two docker-compose files and the Makefile fit together, a grouped reference of the env vars (model tiers, compat endpoint, funder pool worker, tracing), and how blank values and defaults resolve in Settings.
 tags: [operations, environments, env-vars, docker-compose, makefile, configuration, staging, funder-pool]
-verified:
-  - by: openwiki/0.7.2
-    at: 2026-12-04T09:10:24.969Z
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
@@ -15,6 +12,10 @@ sources:
     resource: repo://backend/app/agentkit/models.py
   - id: openwiki-source-319a08aaeaf88078bae3e2e9
     resource: repo://backend/app/ask/agent.py
+  - id: openwiki-source-cbf2d06ce414c4b575976bab
+    resource: repo://backend/app/ask/prompt.py
+  - id: openwiki-source-d55b72c3daac4208de6d9806
+    resource: repo://backend/app/ask/tools/matching_tools.py
   - id: openwiki-source-6dcfc1451bcbf8009d0484a9
     resource: repo://backend/app/core/config.py
   - id: openwiki-source-0ae4885bc7445ca44dab063d
@@ -41,7 +42,10 @@ sources:
     resource: repo://Makefile
   - id: openwiki-source-41397cbbfbde65db108b394c
     resource: repo://scripts/db-url.sh
-generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-09T09:16:22.239Z" }
+verified:
+  - by: openwiki/0.7.2
+    at: 2026-12-09T09:16:22.239Z
 ---
 
 # Environments and Env Vars
@@ -174,18 +178,25 @@ Provider keys: `ANTHROPIC_API_KEY` is the one required key and must match `MODEL
 - `SCOUT_AUTO_SAVE` (default on; `0` turns it off) and `AUTO_SAVE_FLOOR` (default `0.30`): Scout saves a new organisation itself once researched, unless fewer than that share of topics are filled, in which case it waits for Review.
 - `ASK_MODEL_CALL_LIMIT` (default 25): model calls one Ask question may make before it stops and says so. It is a cap on a runaway turn, applied through `model_call_cap` in `build_agent()` (`backend/app/ask/agent.py`). Compose forwards it, and blank means 25.
 - `FREE_QUESTIONS` (default 10): Ask questions a signed-in person outside every organisation may ask in all; `0` lifts the limit.
+- `QUICK_SCAN_DAILY_CAP` (default 200): quick scans of unheld funders or organisations that Ask may run in a day, across everyone; each is one web search and one utility-tier read. Past the cap the tool replies that today's scans are used up (`_may_search` in `backend/app/ask/tools/matching_tools.py`); with no `TAVILY_API_KEY` it replies that web search is not configured.
+- `ASK_WEB` (`native` or `off`, case-insensitive; blank means `native`): gives Ask Anthropic's own server-side `web_search` and `web_fetch` tools. See "Ask web tools" below.
 - `DB_POOL_TIMEOUT_S` (10), `DB_CONNECT_TIMEOUT_S` (5) and `DB_STATEMENT_TIMEOUT_MS` (15000): how long a request waits for a pooled connection, how long a new connection may take to open, and the per-statement timeout for REST queries run as the caller. Compose forwards all three and blank means the default.
 
 `Settings.db_gate_slots` is derived: `max(2, DB_POOL_MAX_SIZE - 3)`. The concurrency gates for SQL execution and ingest sit *under* the pool, because the LangGraph checkpointer writes on every graph step through the same pool and a gate equal to the pool size would starve it.
+
+### Ask web tools
+
+`Settings.ask_web_enabled` is derived, not a flag of its own: it is true only when `ASK_WEB=native` **and** both `MODEL` and `RESEARCH_MODEL` start with `anthropic:`. Anthropic's web tools exist only on its own API, so a `compat:` tier, or any tier off Anthropic, runs Ask without them even with `ASK_WEB` unset. When enabled, `build_agent()` appends the `web_search` (up to 8 uses) and `web_fetch` (up to 5 uses) tool definitions to Ask's tools and inserts the `NativeWeb` middleware first; `render_prompt` also strips the web section from the system prompt when it is off, so the model is not told about tools it lacks. The quick scans are separate: they use Tavily and the utility tier, and work whether or not `ASK_WEB` is on.
 
 ### Funder pool worker
 
 - `POOL_MAX_JOBS`: jobs at once in one worker process, across all categories. It is **not** a `Settings` field: `app/ingest/pool/worker.py` reads it from the process environment with `int(os.environ.get("POOL_MAX_JOBS") or 2)`, so blank means 2. `.env.example` ships `5`. A category's own `max_parallel` (default 5) and daily cap live in the database table `funder_ingest_settings`, not in env.
 - `POOL_WORKER_MEM_LIMIT`: the worker container's memory (compose `mem_limit`). One job peaked near 940 MiB, so give it about 1g per job; `.env.example` ships `6g`, the compose default is `2g`.
 - `POOL_SHUTDOWN_GRACE_SECONDS` (default 120): how long running jobs get on SIGTERM before they are put back to pending.
+- `POOL_MIN_FREE_DISK_MB` (default 2048) and `DOWNLOADS_MAX_AGE_MIN` (default 60, minimum 30 because a run is capped at 30 minutes): both are `Settings` fields, forwarded by compose, and blank means the default. On every tick the worker first deletes downloads older than `DOWNLOADS_MAX_AGE_MIN`, then claims nothing (logging "heartbeat paused: low disk") while less than `POOL_MIN_FREE_DISK_MB` is free where downloads are written, since a full disk would read as a gap in every source. `DOWNLOADS_DIR` itself is not forwarded.
 - Each job holds pooled connections too: with 5 jobs, raise `DB_POOL_MAX_SIZE` to about 15.
 
-Compose forwards `POOL_MAX_JOBS` through the backend block, which the worker inherits; `POOL_WORKER_MEM_LIMIT` is read by compose itself at the service level.
+Compose forwards `POOL_MAX_JOBS`, `POOL_MIN_FREE_DISK_MB` and `DOWNLOADS_MAX_AGE_MIN` through the backend block, which the worker inherits; `POOL_WORKER_MEM_LIMIT` is read by compose itself at the service level.
 
 ### Foreign money and FX
 
@@ -203,7 +214,7 @@ There is no FX env var. Foreign amounts are converted to INR by `app/core/fx.py`
 |---|---|---|
 | Supabase Storage (document archive, org Doc Vault) | `SUPABASE_URL` + `SUPABASE_SERVICE_KEY` (plus `STORAGE_BUCKET_SUFFIX`, `-local` in compose) | Archiving is skipped and upload routes return 503; research and promotion run unchanged |
 | Knowledge graph | `NEO4J_URI` + `OPENAI_API_KEY` (and `NEO4J_USER`, `NEO4J_PASSWORD`) | `graph_enabled` is false; `search_graph` tells the agent to use the DB tools |
-| Web search | `TAVILY_API_KEY` | The agent's web-search tool is off |
+| Web search | `TAVILY_API_KEY` | The agent's web-search tool is off, and Ask's quick scans refuse with "web search is not configured here" |
 | Langfuse tracing | `LANGFUSE_PUBLIC_KEY` + `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`, `LANGFUSE_TRACING_ENVIRONMENT`, `LANGFUSE_RELEASE`, `LANGFUSE_MASK_TOOL_RESULTS` | Tracing is off unless **both** keys are set; the SQL audit, research judge and checkpoint-size score are skipped too |
 | LangSmith tracing | `LANGSMITH_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT`, `LANGSMITH_ENDPOINT` | Off; the boot log says which of the two is missing |
 
@@ -232,7 +243,7 @@ Neo4j in the compose file is **pinned**: the backend service sets `NEO4J_URI=bol
 The rule: **`config.py` is the only place defaults are written, and a blank value means "use the default".**
 
 - Compose forwards optional variables as `${NAME:-}`, so an unset variable reaches the container as an empty string, not as a missing variable. A hand-edited `.env` line with nothing after `=` does the same.
-- `Settings._blank_means_default` is a `mode="before"` validator on `model`, `research_model`, `utility_model`, `sql_audit_model`, `source_check_judge_model`, `source_check_gap_model`, `research_judge_model`, `identity_model`, `max_parallel_research`, `research_page_limit`, `research_model_call_limit`, `ask_model_call_limit`, `free_questions`, `scout_auto_save`, `auto_save_floor`, `db_pool_max_size`, `db_pool_timeout_s`, `db_connect_timeout_s` and `db_statement_timeout_ms`. If the value is a blank string it returns the field's declared default. Without it, an empty integer made the container refuse to boot.
+- `Settings._blank_means_default` is a `mode="before"` validator on `model`, `research_model`, `utility_model`, `sql_audit_model`, `source_check_judge_model`, `source_check_gap_model`, `research_judge_model`, `identity_model`, `max_parallel_research`, `research_page_limit`, `research_model_call_limit`, `ask_model_call_limit`, `ask_web`, `free_questions`, `quick_scan_daily_cap`, `scout_auto_save`, `auto_save_floor`, `db_pool_max_size`, `db_pool_timeout_s`, `db_connect_timeout_s`, `db_statement_timeout_ms`, `pool_min_free_disk_mb` and `downloads_max_age_min`. If the value is a blank string it returns the field's declared default. Without it, an empty integer made the container refuse to boot.
 - For `research_page_limit` and `research_model_call_limit` the declared default is `None`, so blank means no limit.
 - `dev_auth` has its own validator: an empty string means `False`.
 - Other string settings (for example `SUPABASE_URL`, `NEO4J_URI`, `COMPAT_BASE_URL`) default to `""`, which is itself the "disabled" state, so blank and unset are equivalent there too.
@@ -240,7 +251,7 @@ The rule: **`config.py` is the only place defaults are written, and a blank valu
 - `SQL_AUDIT_MODEL=off` is converted to the empty string after validation, and `build_agent()` in `backend/app/ask/agent.py` only appends the `answer_audit` middleware when `settings.sql_audit_model` is truthy **and** `settings.langfuse_enabled`, so the audit is disabled. Note the order: a *blank* value gets the Haiku default (audit on, given Langfuse); only the literal `off` turns it off.
 - `Settings` reads `.env` (`env_file=".env"`, `extra="ignore"`, so unknown keys are harmless) and `get_settings()` is `lru_cache`d, so values are fixed per process.
 
-Feature switches are derived properties, not separate flags: `auth_enabled` (`SUPABASE_URL`), `graph_enabled` (`NEO4J_URI` and `OPENAI_API_KEY`), `langfuse_enabled` (both Langfuse keys), `storage_enabled` (`SUPABASE_URL` and `SUPABASE_SERVICE_KEY`).
+Feature switches are derived properties, not separate flags: `auth_enabled` (`SUPABASE_URL`), `graph_enabled` (`NEO4J_URI` and `OPENAI_API_KEY`), `langfuse_enabled` (both Langfuse keys), `storage_enabled` (`SUPABASE_URL` and `SUPABASE_SERVICE_KEY`) and `ask_web_enabled` (`ASK_WEB=native` with `MODEL` and `RESEARCH_MODEL` both on Anthropic).
 
 ### The forwarding trap
 

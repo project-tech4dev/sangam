@@ -319,7 +319,7 @@ async def pending_resolutions(limit: int = 20) -> str:
         async with pool.connection() as conn:
             rows = await (
                 await conn.execute(
-                    "SELECT id, raw_name, entity_kind, source, candidates, source_url "
+                    "SELECT id, raw_name, entity_kind, source, candidates, source_url, notes "
                     "FROM resolution_queue WHERE status = 'pending' ORDER BY created_at DESC LIMIT %s",
                     (min(limit, 100),),
                 )
@@ -331,7 +331,8 @@ async def pending_resolutions(limit: int = 20) -> str:
             cands = ", ".join(
                 f"{c['name']} [funder:{c['id']}] ({c['score']})" for c in (r["candidates"] or [])
             ) or "no candidate above the threshold"
-            out.append(f"#{r['id']} {r['raw_name']!r} from {r['source']} → {cands}\n  {r['source_url']}")
+            out.append(f"#{r['id']} {r['raw_name']!r} from {r['source']} → {cands}\n  {r['source_url']}"
+                       + (f"\n  {r['notes']}" if r["notes"] else ""))
         return "\n".join(out)
     except Exception as exc:  # noqa: BLE001
         return f"pending_resolutions failed: {exc}"
@@ -462,8 +463,8 @@ async def read_source_rows(name: str, sheet: str = "", documents: list[int] | No
     try:
         # Staff choose the files; an empty pick used to mean every workbook ever registered.
         if not documents:
-            return ("No staff files were selected for this run, so nothing was read. Record a fact that "
-                    "only a staff workbook holds as a gap with reason 'blocked', detail 'no staff file selected'.")
+            return ("No staff files were selected for this run, so nothing was read. That is the run's scope, "
+                    "not a gap: a fact only a staff workbook holds gets its gap from the web sources you read.")
         return await staff_sources.read_rows(get_pool(), name, sheet=sheet, documents=documents)
     except Exception as exc:  # noqa: BLE001 - a tool returns its failure; type only, never a value
         return f"read_source_rows failed: {type(exc).__name__}"
