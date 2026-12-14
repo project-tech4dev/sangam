@@ -95,6 +95,17 @@ class TestReadPage:
         assert "Grants" not in first
         assert second.endswith("Grants") and ids == [21]
 
+    async def test_a_page_read_or_already_read_counts_as_opened(self, monkeypatch, reading):
+        from app.ingest.reading import seen
+
+        _serve(monkeypatch, lambda r: httpx.Response(200, text="Grants", headers={"content-type": "text/plain"}))
+        token = seen.READ.set(opened := set())
+        try:
+            await fetch.read_page_text(URL, SLUG)
+        finally:
+            seen.READ.reset(token)
+        assert seen.key(URL) in opened
+
     async def test_a_changed_page_is_sent(self, monkeypatch, reading):
         _serve(monkeypatch, lambda r: httpx.Response(200, text="Grants rose", headers={"content-type": "text/plain"}))
         reading.rules = [("FROM source_snapshots s JOIN entity_research", [])]

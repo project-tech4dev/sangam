@@ -1,5 +1,6 @@
 import pytest
 
+from app.ingest.reading import seen
 from app.ingest.research import draft
 from app.ingest.research.finding_types import STORED
 from app.ingest.research.findings import EntityResearch
@@ -7,6 +8,7 @@ from app.ingest.research.source_class import own_domains
 from app.ingest.tools import catalog_tools
 from tests.cov_ingest_fakes import ScriptConn, ScriptPool, patch_catalog
 
+ME = ("Coal India Limited",)
 EVIDENCE = "The company spent Rs 6.74 crore on sports, reaching 2,400 athletes."
 
 
@@ -50,7 +52,7 @@ def test_each_finding_is_stamped_from_its_url(url, expected):
 
 
 def test_an_identity_website_restamps_what_came_before_it():
-    d = draft.Draft()
+    d = draft.Draft(subject="Coal India Limited")
     draft.record(d, [spend("https://www.coalindia.in/csr")], None, None)
     assert classes(d) == [3]
     draft.record(d, [identity("https://www.coalindia.in/")], None, None)
@@ -99,6 +101,7 @@ async def test_research_goals_gives_the_draft_its_own_domains_and_restamps(monke
                                            "site_claimed": False, "parent_claimed": False})])
     patch_catalog(monkeypatch, "get_pool", lambda: ScriptPool(conn))
     with draft.drafting() as current:
+        seen.note("https://www.coalindia.in/csr")
         draft.record(current, [spend("https://www.coalindia.in/csr")], None, None)
         await catalog_tools.research_goals.ainvoke({"name": "Coal India", "entity_kind": "funder"})
     assert current.own_domains == ["coalindia.in"] and classes(current) == [2]
@@ -148,18 +151,37 @@ class TestOnlyATrustedIdentityNamesTheOwnSite:
         from app.ingest.research.source_class import vouched_sites
 
         registry = {**identity("https://asha.org"), "source_url": "https://www.mca.gov.in/x"}
-        assert vouched_sites([identity("https://www.coalindia.in"), registry]) == ["coalindia.in", "asha.org"]
+        assert vouched_sites([identity("https://www.coalindia.in"), registry], ME) == ["coalindia.in", "asha.org"]
 
     def test_a_third_partys_website_never_vouches(self):
         from app.ingest.research.source_class import classed, vouched_sites
 
         aggregator = {**identity("https://asha-help.org"), "source_url": "https://www.finanvo.in/company/asha"}
-        assert vouched_sites([aggregator]) == []
-        legacy = classed([aggregator, spend("https://asha-help.org/csr.pdf")])
+        assert vouched_sites([aggregator], ME) == []
+        legacy = classed([aggregator, spend("https://asha-help.org/csr.pdf")], (), ME)
         assert legacy[1]["source_class"] == 3
 
     def test_a_shared_host_never_vouches_for_everyone_on_it(self):
         from app.ingest.research.source_class import vouched_sites
 
         site = {**identity("https://sites.google.com/view/asha"), "source_url": "https://sites.google.com/view/asha"}
-        assert vouched_sites([site]) == []
+        assert vouched_sites([site], ME) == []
+
+    def test_an_identity_naming_another_body_never_vouches(self):
+        from app.ingest.research.source_class import vouched_sites
+
+        other = {**identity("https://evil.org"), "name": "XYZ Foundation", "source_url": "https://evil.org/about"}
+        assert vouched_sites([other], ME) == []
+
+
+class TestOnlyAPageTheRunOpenedEarnsTrust:
+    def test_a_cited_url_no_read_tool_opened_is_third_party(self):
+        with draft.drafting() as current:
+            seen.note("https://WWW.mca.gov.in/filing/")
+            draft.record(current, [spend("https://mca.gov.in/filing#p2"), spend("https://mca.gov.in/invented")],
+                         None, None)
+        assert classes(current) == [1, 3]
+
+    def test_a_note_outside_a_researcher_is_ignored(self):
+        seen.note("https://mca.gov.in/x")
+        assert seen.READ.get() is None

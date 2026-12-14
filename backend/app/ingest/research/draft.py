@@ -13,6 +13,7 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from app.ingest.brief import fact_key
+from app.ingest.reading import seen
 from app.ingest.reading.registry import url_host
 from app.ingest.research import source_guards
 from app.ingest.research.finding_types import FINDING_MODELS, YEARLY
@@ -42,6 +43,10 @@ class Draft:
     own_domains: list[str] = field(default_factory=list)
     # From research_goals: only a funder's third-party-only facts are named in record's reply.
     entity_kind: str | None = None
+    # The name research_goals was given: only its own identity names an own site.
+    subject: str | None = None
+    # Every URL the read tools opened (seen.key); a finding citing another is class 3. None: not checked.
+    read_urls: set[str] | None = None
 
 
 # One per launched researcher; ChosenSources opens it beside snapshots.collecting().
@@ -50,11 +55,12 @@ CURRENT: ContextVar[Draft | None] = ContextVar("import_research_draft", default=
 
 @contextmanager
 def drafting() -> Iterator[Draft]:
-    draft = Draft()
-    token = CURRENT.set(draft)
+    draft = Draft(read_urls=set())
+    token, read = CURRENT.set(draft), seen.READ.set(draft.read_urls)
     try:
         yield draft
     finally:
+        seen.READ.reset(read)
         CURRENT.reset(token)
 
 
@@ -178,10 +184,12 @@ def _one(kind: str, i: int, item: Any) -> tuple[dict[str, Any] | None, list[str]
     return stored, [f"{kind}[{i}] `{k}`" for k in dropped], None
 
 
-def _learn_own_domains(draft: Draft) -> None:
-    for site in vouched_sites(draft.findings):
+def restamp(draft: Draft) -> None:
+    """Learns the subject's own sites from its identity, then classes every finding against them and what was read."""
+    for site in vouched_sites(draft.findings, [draft.subject]):
         if site not in draft.own_domains:
             draft.own_domains.append(site)
+    stamp(draft.findings, draft.own_domains, draft.read_urls)
 
 
 def record(draft: Draft, findings: Any, gaps: Any, unplaced: Any) -> str:
@@ -211,8 +219,7 @@ def record(draft: Draft, findings: Any, gaps: Any, unplaced: Any) -> str:
             accepted[kind] += 1
             if kind == "findings":
                 new.append(stored)
-    _learn_own_domains(draft)
-    stamp(draft.findings, draft.own_domains)
+    restamp(draft)
     out = [(f"Recorded {accepted['findings']} findings, {accepted['gaps']} gaps, {accepted['unplaced']} unplaced. "
             f"This run holds {len(draft.findings)} findings, {len(draft.gaps)} gaps, {len(draft.unplaced)} unplaced; "
             "nothing recorded needs sending again.")]

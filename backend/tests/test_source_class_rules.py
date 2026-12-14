@@ -99,7 +99,7 @@ class TestWrittenMarkedAtPromotion:
     def test_an_old_finding_on_the_funders_own_site_is_kept(self):
         identity = {"concept": "identity", "name": "Coal India Limited", "website": "https://www.coalindia.in",
                     "source_url": "https://www.coalindia.in/about"}
-        kept, held = source_guards.hold_at_promote(classed([identity, spend(source_url=OWN)]), "funder")
+        kept, held = source_guards.hold_at_promote(classed([identity, spend(source_url=OWN)], (), ("Coal India Limited",)), "funder")
         assert [f["concept"] for f in kept] == ["identity", "csr_spend"] and held == []
 
     def test_wikipedia_money_is_still_held(self):

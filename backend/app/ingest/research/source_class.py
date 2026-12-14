@@ -8,6 +8,8 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from app.core.untrusted import news, untrusted
+from app.ingest.catalog.matcher import same_name
+from app.ingest.reading import seen
 from app.ingest.reading.registry import normal_host, sources_on_host, url_host
 from app.ingest.research.source_guards import is_private_source
 
@@ -59,18 +61,27 @@ def _class_of(f: dict[str, Any], own: list[str]) -> int:
     return int(classify(str(f.get("source_url") or ""), own, unknown))
 
 
-def stamp(findings: list[dict[str, Any]], own_domains: Iterable[str]) -> None:
-    """Sets every finding's class, over whatever the model sent."""
+def stamp(findings: list[dict[str, Any]], own_domains: Iterable[str], read: set[str] | None = None) -> None:
+    """Sets every finding's class, over whatever the model sent; with `read`, a URL the run never opened is class 3."""
     own = list(own_domains)
     for f in findings:
         f["source_class"] = _class_of(f, own)
+        if read is not None and seen.key(str(f.get("source_url") or "")) not in read:
+            f["source_class"] = int(SourceClass.THIRD_PARTY)
 
 
-def vouched_sites(findings: Iterable[dict[str, Any]]) -> list[str]:
-    """Identity websites cited from the site itself or a trusted source, so a third party never names the own site."""
+def _names(f: dict[str, Any]) -> list[str]:
+    return [str(n) for n in [f.get("name"), *(f.get("aliases") or [])] if n]
+
+
+def vouched_sites(findings: Iterable[dict[str, Any]], subject: Iterable[str | None] = ()) -> list[str]:
+    """The researched organisation's websites, cited from the site itself or a trusted source: a page that names some
+    other body as its owner, or a third party, never makes a site the funder's own."""
+    names = [n for n in subject if n]
     out: list[str] = []
     for f in findings:
-        site = domain(f.get("website")) if f.get("concept") in ("identity", "org_identity") else ""
+        mine = any(same_name(a, b) for a in _names(f) for b in names)
+        site = domain(f.get("website")) if f.get("concept") in ("identity", "org_identity") and mine else ""
         if not site or site in out or any(site == h or site.endswith("." + h) for h in SHARED_HOSTS):
             continue
         if _class_of(f, [site]) != SourceClass.THIRD_PARTY:
@@ -78,9 +89,10 @@ def vouched_sites(findings: Iterable[dict[str, Any]]) -> list[str]:
     return out
 
 
-def classed(findings: list[dict[str, Any]], sites: Iterable[str] = ()) -> list[dict[str, Any]]:
+def classed(findings: list[dict[str, Any]], sites: Iterable[str] = (),
+            subject: Iterable[str | None] = ()) -> list[dict[str, Any]]:
     """A finding saved before classes existed gets one, as a copy, against its identity's website and the catalog's."""
-    own = vouched_sites(findings) + list(sites)
+    own = vouched_sites(findings, subject) + list(sites)
     return [f if f.get("source_class") else {**f, "source_class": _class_of(f, own)} for f in findings]
 
 

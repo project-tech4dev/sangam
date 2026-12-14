@@ -1535,8 +1535,8 @@ class TestTheReviewCardSpeaksPlainly:
     def test_an_old_row_takes_its_own_site_from_its_identity(self):
         from app.ingest.catalog import review
 
-        row = {"entity_kind": "funder",
-               "findings": [{"concept": "identity", "website": "https://www.coalindia.in",
+        row = {"entity_kind": "funder", "canonical_name": "Coal India Limited",
+               "findings": [{"concept": "identity", "name": "Coal India Limited", "website": "https://www.coalindia.in",
                              "source_url": "https://www.coalindia.in/about"},
                             {"concept": "csr_spend", "source_url": "https://coalindia.in/csr/report.pdf"},
                             {"concept": "partner", "source_url": "https://en.wikipedia.org/wiki/Coal_India"}]}
@@ -1546,9 +1546,19 @@ class TestTheReviewCardSpeaksPlainly:
     def test_a_website_only_a_third_party_names_is_not_its_own_site(self):
         from app.ingest.catalog import review
 
-        row = {"entity_kind": "funder",
-               "findings": [{"concept": "identity", "website": "https://www.coalindia.in", "source_url": self.URL},
+        row = {"entity_kind": "funder", "canonical_name": "Coal India Limited",
+               "findings": [{"concept": "identity", "name": "Coal India Limited", "website": "https://www.coalindia.in",
+                             "source_url": self.URL},
                             {"concept": "csr_spend", "source_url": "https://coalindia.in/csr/report.pdf"}]}
+        assert {a["concept"]: a["tag"] for a in review.answers(row)}["csr_spend"] == "claimed"
+
+    def test_a_page_naming_another_body_never_becomes_the_funders_site(self):
+        from app.ingest.catalog import review
+
+        row = {"entity_kind": "funder", "canonical_name": "Coal India Limited",
+               "findings": [{"concept": "identity", "name": "XYZ Foundation", "website": "https://evil.org",
+                             "source_url": "https://evil.org/about"},
+                            {"concept": "csr_spend", "source_url": "https://evil.org/csr"}]}
         assert {a["concept"]: a["tag"] for a in review.answers(row)}["csr_spend"] == "claimed"
 
     def test_identity_first_then_one_per_topic(self):
