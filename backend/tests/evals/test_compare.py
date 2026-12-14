@@ -57,6 +57,12 @@ def test_guessing_more_per_funder_is_harm_even_when_more_funders_are_named():
     assert not result["ok"] and "0.00 → 0.33" in result["detail"]
 
 
+def test_answering_other_cases_with_no_funder_is_harm_not_an_improvement():
+    silent = {f"c{i}": out(supported=0) for i in range(1, 10)}
+    result = verdict([run(c0=FAILING)] * 2, [run(**silent)] * 2, {"c0"})
+    assert result["verdict"] == "discard" and "supported claims 27 → 0" in result["checks"]["no_harm"]["detail"]
+
+
 def test_grounding_counts_cases_worse_on_every_run_and_any_new_promise():
     two = {f"c{i}": out(unsupported=3) for i in (1, 2)}
     assert verdict([run(c0=FAILING)] * 2, [run(**two)] * 2, {"c0"})["checks"]["grounding"]["ok"]

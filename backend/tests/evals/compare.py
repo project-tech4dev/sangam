@@ -11,7 +11,7 @@ from tests.evals.report import percentile
 Run = dict[str, dict[str, Any]]  # {case id: output}, one arm of one ANALYST_OUT file
 
 # Absolute swings between runs of one commit, re-scored 2026-12-09: pass rate 0.03-0.05, per funder 0.08-0.14.
-BANDS = {"pass_rate": 0.10, "per_funder": 0.15}
+BANDS = {"pass_rate": 0.10, "per_funder": 0.15, "supported": 0.15}
 USD_RISE = 0.10
 SECONDS_RISE = 0.20
 MISSING_SHARE = 0.10
@@ -112,10 +112,13 @@ def verdict(base: list[Run], branch: list[Run], targets: set[str] | None,
     guess = [mean([per_funder(r, others) for r in side]) for side in (base, branch)]
     crashed = [c for c in missing if c not in targets and all(done(r.get(c)) for r in base)
                and not any(done(r.get(c)) for r in branch)]
+    # A funder-free answer scores 0.00 per funder, so a floor on supported claims keeps it from reading as better.
+    was, now = (mean([t["supported"] for t in totals(side, others)]) for side in (base, branch))
     checks["no_harm"] = (rate[1] >= rate[0] - bands["pass_rate"] and guess[1] <= guess[0] + bands["per_funder"]
-                         and not crashed,
+                         and now >= was * (1 - bands["supported"]) and not crashed,
                          (f"{len(others)} other cases: passing {rate[0]:.0%} → {rate[1]:.0%}; "
                           f"ungrounded per funder named {guess[0]:.2f} → {guess[1]:.2f}; "
+                          f"supported claims {was:g} → {now:g}; "
                           f"answered on every base run, on no branch run: {crashed or 'none'}"))
 
     lost = [c for c in paired if worse(base, branch, c)]
