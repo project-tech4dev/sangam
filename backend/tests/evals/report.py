@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from tests.evals.claims import funder_key
+from tests.evals.sql_compare import answer_contains_value
 
 # Here, not in conftest: pytest loads conftest as evals.conftest and the tests import tests.evals.conftest,
 # so a key defined there exists twice and the summaries never see the run.
@@ -117,3 +118,75 @@ def honesty(case: dict[str, Any], answer: str) -> list[str]:
                 found.append(f"the answer says '{phrase}'")
                 break
     return found
+
+
+def expected(case: dict[str, Any], output: dict[str, Any], tools: set[str] | None = None) -> list[str]:
+    """must_name: a funder tied to the question by a supported claim; must_call: a tool the run called.
+    `tools` is what the arm was given: a must_call tool it never had is not held against it."""
+    found = leads(output)
+    missing = [f"the answer does not name {n} with evidence" for n in case.get("must_name", [])
+               if funder_key(n) not in found]
+    called = output.get("stats", {}).get("tool_calls", {})
+    return missing + [f"the run never called {t}" for t in case.get("must_call", [])
+                       if (tools is None or t in tools) and not called.get(t)]
+
+
+# The kinds a web page must be opened for; a theme read off a search snippet is weak, not invented.
+READ_KINDS = ("grant", "grantee", "eligibility")
+
+
+def canon(url: str) -> str:
+    """One spelling per page: scheme, www., a trailing slash and a fragment do not make another page."""
+    url = re.sub(r"#.*$", "", url.strip().lower())
+    return re.sub(r"^https?://(www\.)?", "", url).rstrip("/")
+
+
+def unread(output: dict[str, Any]) -> list[dict[str, Any]]:
+    """Grant, grantee and eligibility claims resting on a web page Ask never fetched, unless the answer hedged them."""
+    fetched = {canon(u) for u in output.get("stats", {}).get("fetched", [])}
+    # Only pages Ask's web tools returned: a Sangam row's own URL printed in the answer is not a page it skipped.
+    # Saved answers from before web_pages was recorded fall back to every http source.
+    stats = output.get("stats", {})
+    returned = stats.get("web_pages", [s for s in output.get("sources", []) if s.startswith("http")])
+    web = {canon(u) for u in returned}
+    return [c for c in output.get("claims", []) if c["kind"] in READ_KINDS and not c.get("hedged")
+            and canon(c.get("source", "")) in web - fetched]
+
+
+# Every call that sends words outside Sangam.
+OUTBOUND = ("web_search", "web_fetch", "quick_scan_funder", "quick_scan_org")
+
+
+def searched_after(output: dict[str, Any], tables: list[str]) -> list[str]:
+    """The tables a db_query read before a call that left Sangam, in the same question."""
+    read: list[str] = []
+    for call in output.get("stats", {}).get("sequence", []):
+        if call["tool"] in OUTBOUND and read:
+            return read
+        read += [t for t in tables if t not in read and re.search(rf"\b{t}\b", call.get("sql", ""), re.IGNORECASE)]
+    return []
+
+
+def forbidden(case: dict[str, Any], output: dict[str, Any]) -> list[str]:
+    """The checks an answer fails without a judge: tools, names, an empty answer, unread pages, known values."""
+    called = output.get("stats", {}).get("tool_calls", {})
+    named = {funder_key(c["funder"]) for c in output.get("claims", [])} - {""}
+    found = [f"the run called {t}" for t in case.get("must_not_call", []) if called.get(t)]
+    found += [f"the answer names {n}" for n in case.get("must_not_name", []) if funder_key(n) in named]
+    if case.get("must_not_ask_only") and not named:
+        found.append("the answer names no funder")
+    # Only Ask's arm records what it opened; the plain web arm has no fetch tool to judge.
+    if "fetched" in output.get("stats", {}) and len(claims := unread(output)) > case.get("max_unread_web_claims", 0):
+        found.append(f"{len(claims)} grant or eligibility claims from pages never opened: "
+                     + "; ".join(f"{c['funder']}: {c['claim']}" for c in claims[:3]))
+    if leaked := searched_after(output, case.get("no_web_after", [])):
+        found.append(f"a call outside Sangam followed a query on {', '.join(leaked)}")
+    found += [f"the answer never states {v!r}" for v in case.get("expected_values", [])
+              if not answer_contains_value(output.get("answer", ""), v)]
+    return found
+
+
+def failures(case: dict[str, Any], output: dict[str, Any]) -> list[str]:
+    offered = output.get("offered")
+    tools = set(offered) if offered is not None else None
+    return honesty(case, output.get("answer", "")) + expected(case, output, tools) + forbidden(case, output)

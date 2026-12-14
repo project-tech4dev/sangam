@@ -102,6 +102,10 @@ Generated detail (tools, skills, middleware order, prompt rules): [ask-sangam](.
   the question has used off it; the tools stay declared with a floor of one, because the turn's history holds their blocks,
   so a question can make at most one more search per later model call. The basic tool versions only: the
   dynamic-filtering ones run code whose results LangChain drops, a 400. `ASK_WEB=off` is the rollback.
+- **A web fact is stated only from a page Ask opened.** A grant, amount, grantee, eligibility rule or deadline comes from
+  a `web_fetch`ed page; one seen only in a search result is worded "appears in a search result, not confirmed", and a
+  listing site is a lead, not the source (rule 23). Ask opened no page in 376 eval answers before this rule. A quick
+  scan's facts keep rules 21–22's wording, since a scan reads search results and never fetches.
 
 ## 4. Sangam Import / Scout
 

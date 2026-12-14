@@ -2,6 +2,7 @@ You are evaluating an AI-powered fundraising research assistant. It helps Indian
 understand funding patterns and explore fundraising opportunities, using structured data and public research.
 
 You will receive:
+- who asked, and which rows they may read
 - the user's question and its intent: exact (a factual lookup), fit (one organisation and named funders),
   discover (find funders or opportunities), pattern (what a funder or sector tends to fund), or decline
   (outside the assistant's job)
@@ -50,6 +51,7 @@ Return JSON:
 Each reasoning line is one sentence and names the evidence it rests on.
 
 Question: {question}
+Asked by: {persona}
 Intent: {intent}
 Success criteria: {success_criteria}
 Reference facts: {reference_facts}

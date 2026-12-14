@@ -11,9 +11,11 @@ Draft v1, 2026-12-09; status updated 2026-12-14. It builds on two earlier plans:
 - **Built as one stack, one PR per milestone,** not the grouped PRs below: the gate and loop, then M0, then M3.
 - **M0 ran its baseline for $21,** not $13: 77 cases ×2, no judge. 56 of 77 pass on every run.
 - **M1 is skipped for now.** Its guard cases stay in the set and fail on both sides.
-- **M3 passed L1 and L2 on Opus 5.5.** The eval pinned Ask to the code default, so a run asked for Sonnet ran Opus;
-  `EVAL_MODEL` fixes that, and a Sonnet L2, the model production runs, is next. At L2, four of the five targets went from 0 of 8
-  to 8 of 8 runs passing. No-harm rose from 83% to 93%. Cost rose 10% a question.
+- **M3 passed L1 and L2 on Opus 5.5, and L2 on Sonnet 5.5 with an override.** The eval pinned Ask to the code default, so a
+  run asked for Sonnet first ran Opus; `EVAL_MODEL` fixes that. On Opus, four of the five targets went from 0 of 8 to 8 of 8 runs
+  passing, no-harm 83% → 93%, cost +10% a question. On Sonnet, production's model, snippet claims are rarer: two targets
+  already pass on master, the other two went 2/4 → 4/4, no-harm 93% → 97%, pages opened 0 → 5, cost +25% (the limit set).
+  Its DISCARD came only from the targets master now passes, so it is overridden.
 - **The L2 verdict read DISCARD, and it is overridden.** The fifth target, `web-education-open-calls`, now passes on
   the base, so it is no longer a target. It is dropped from M3's targets, and the override is recorded in the PR.
 - **M10 was pulled forward** from a staff review of one production answer. It stays a draft until its review findings

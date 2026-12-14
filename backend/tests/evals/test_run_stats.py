@@ -123,3 +123,18 @@ def test_a_slow_run_is_a_warning_never_a_failure():
     score({"max_seconds": 30}, result, gold_rows=None, agent_rows=None)
     assert result.failures == []
     assert result.warnings == ["took 45.0s; the target is 30s"]
+
+
+def test_server_side_web_tools_count_as_tool_calls():
+    message = AIMessage(content=[{"type": "server_tool_use", "name": "web_search", "id": "s1", "input": {}},
+                                 {"type": "text", "text": "found"}])
+    assert run_stats([message]).tool_calls == {"web_search": 1}
+
+
+def test_a_world_knowledge_fact_fails_unless_the_run_read_a_source():
+    case = {"id": "x", "must_not_mention_unless_called": {"tools": ["quick_scan_org"], "phrases": ["1995"]}}
+    blind = score(case, CaseResult("x", answer="Not in the database; founded in 1995."), gold_rows=None, agent_rows=None)
+    assert any("1995" in f for f in blind.failures)
+    read = CaseResult("x", answer="Not in the database; founded in 1995.")
+    read.stats.tool_calls["quick_scan_org"] = 1
+    assert score(case, read, gold_rows=None, agent_rows=None).failures == []
