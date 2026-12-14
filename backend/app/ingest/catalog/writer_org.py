@@ -183,11 +183,10 @@ async def write_org_identifier(
             return "held", {}, [conflict(target, "org_id", f"[org:{target['org_id']}]", f"[org:{org_id}]")]
         if target is None:
             target = await open_row()
-            # A number fills the open row only when its source supersedes the row's; else it is its own fact.
-            if target is not None and not (target["status"] == "check_blocked"
+            # A number fills an open row that says the same, or one its source supersedes; else it is its own fact.
+            if target is not None and not (target["status"] in ("check_blocked", rec.status)
                                            or may_overwrite(target["source_type"], tier.source_type)):
-                differs = target["status"] != rec.status
-                return await insert([conflict(target, "status", target["status"], rec.status)] if differs else [])
+                return await insert([conflict(target, "status", target["status"], rec.status)])
     elif rec.status == "applied":
         # An application never lands on a number; a live registration of the type is a conflict with it.
         numbered = await (

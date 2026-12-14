@@ -408,6 +408,19 @@ async def test_a_number_from_a_weaker_source_than_the_open_row_is_its_own_row(db
     assert (await one(db, "SELECT count(*) AS n FROM org_identifiers WHERE org_id = %s", oid))["n"] == 2
 
 
+async def test_a_number_fills_an_open_row_with_its_status_whatever_the_source(db):
+    oid = await org(db, f"Zz Blank First Org {tag()}")
+    await db.execute("INSERT INTO org_identifiers (org_id, id_type, status, valid_until, source_type, evidence) "
+                     "VALUES (%s, '12a', 'registered', '2027-03-31', 'org_document', 'claimed')", (oid,))
+    number = f"12A{tag()}"
+    status, _, found = await writer_org.write_org_identifier(
+        db, ident(id_type="12a", id_value=number, source_type="aggregator", evidence_tier="claimed"), oid, None)
+    row = await one(db, "SELECT count(*) AS n, min(id_value) AS id_value, min(source_type) AS source_type, "
+                        "min(valid_until)::text AS valid_until FROM org_identifiers WHERE org_id = %s", oid)
+    assert (status, found) == ("updated", [])
+    assert row == {"n": 1, "id_value": number, "source_type": "org_document", "valid_until": "2027-03-31"}
+
+
 async def test_a_blocked_check_confirms_nothing_and_any_finding_replaces_it(db):
     oid = await org(db, f"Zz Blocked Org {tag()}")
     await db.execute("INSERT INTO org_identifiers (org_id, id_type, status, source_type, evidence) "
