@@ -330,6 +330,14 @@ def test_unread_counts_grant_claims_from_pages_never_opened():
     assert [c["source"] for c in unread(out)] == ["https://a.org/snippet"]
 
 
+def test_unread_ignores_a_sangam_rows_url_the_answer_printed():
+    # web_pages is what Ask's web tools returned; a row's URL read back for the claim checker is not in it.
+    out = {"stats": {"fetched": [], "web_pages": ["https://a.org/snippet"]},
+           "sources": ["https://a.org/snippet", "https://nrl.co.in/row.pdf"], "claims": [
+        web_claim("grant", "https://nrl.co.in/row.pdf"), web_claim("grant", "https://a.org/snippet")]}
+    assert [c["source"] for c in unread(out)] == ["https://a.org/snippet"]
+
+
 def test_forbidden_checks_tools_names_empty_answers_and_values():
     out = {"answer": "Funded 1,250 groups.", "stats": {"tool_calls": {"web_search": 2}},
            "claims": [web_claim("theme", "tool:db_query")]}
