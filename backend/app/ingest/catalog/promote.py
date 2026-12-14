@@ -181,6 +181,17 @@ async def _reconcile_with_stored(
                 f"foundation's research usually carries its parent's. Link the parent by parent_id."
             )
             update["cin"] = None
+        elif holder is not None and holder["id"] != match.entity_id and _replaces_claim(holder, record, "cin"):
+            # A CIN only a third party put on another funder must not lock out the company an official source names.
+            if not ((gate := GATE.get()) and gate.plan):
+                await conn.execute(
+                    "UPDATE funders SET cin = NULL, claimed_fields = claimed_fields - 'cin' WHERE id = %s",
+                    (holder["id"],),
+                )
+            report["conflicts"].append(
+                f"CIN {record.cin} moves from {holder['name']!r} [funder:{holder['id']}], where only a third party "
+                f"gave it, to {record.name!r}, which a stronger source names."
+            )
         elif holder is not None and holder["id"] != match.entity_id:
             report["held"].append(
                 f"CIN {record.cin} is already recorded on {holder['name']!r} [funder:{holder['id']}], "

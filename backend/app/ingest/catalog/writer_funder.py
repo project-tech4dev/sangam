@@ -218,7 +218,7 @@ async def write_funder(
 async def cin_holder(conn: Any, cin: str) -> dict | None:
     """The funder already holding this CIN, if any. funders.cin is UNIQUE."""
     return await (
-        await conn.execute("SELECT id, name FROM funders WHERE cin = %s", (cin,))
+        await conn.execute("SELECT id, name, claimed_fields FROM funders WHERE cin = %s", (cin,))
     ).fetchone()
 
 

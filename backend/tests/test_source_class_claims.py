@@ -149,3 +149,38 @@ def test_a_third_party_never_fills_a_blank_on_a_row_a_stronger_source_wrote():
         assert by_class(row, {"source_class": 3}, changes) == ({}, False)
     kept, stronger = by_class({"source_class": 3}, {"source_class": 3}, changes)
     assert kept == changes and not stronger
+
+
+async def test_an_official_cin_moves_off_the_funder_a_third_party_gave_it_to():
+    from app.ingest.catalog.matcher import Match
+    from app.ingest.catalog.promote import _reconcile_with_stored
+    from app.ingest.catalog.rows import FunderRecord
+
+    sql: list[tuple[str, tuple]] = []
+    holder = {"id": 4, "name": "Asha Trust", "claimed_fields": {"cin": "finanvo.in"}}
+
+    class Result:
+        def __init__(self, row):
+            self.row = row
+
+        async def fetchone(self):
+            return self.row
+
+    class Conn:
+        async def execute(self, text, params=()):
+            sql.append((text, params))
+            return Result(holder if "WHERE cin" in text else None)
+
+    rec = FunderRecord(name="Asha Industries Limited", cin="L12345MH2001PLC123456", source_url="https://mca.gov.in/x",
+                       source_name="MCA", fetched_at="2026-12-01T00:00:00Z")
+    report = {"held": [], "conflicts": []}
+    out = await _reconcile_with_stored(Conn(), rec, Match("new"), report)
+    assert out.cin == rec.cin and not report["held"] and "moves from 'Asha Trust'" in report["conflicts"][0]
+    assert any(t.startswith("UPDATE funders SET cin = NULL") and p == (4,) for t, p in sql)
+
+    sql.clear()
+    holder["claimed_fields"] = {}
+    report = {"held": [], "conflicts": []}
+    out = await _reconcile_with_stored(Conn(), rec, Match("new"), report)
+    assert out.cin is None and "already recorded on 'Asha Trust'" in report["held"][0]
+    assert not any(t.startswith("UPDATE") for t, _ in sql)
