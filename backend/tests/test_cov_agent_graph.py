@@ -79,14 +79,14 @@ async def test_open_graph_builds_indices_and_sets_the_client(monkeypatch):
     assert built["driver"] == ("driver", "bolt://n", "u", "p", "home-db")
     assert (built["llm"].model, built["llm"].small_model) == ("big", "small")
 
+    await graphiti.close_graph()
+    assert g.closed and graphiti.client is None
+    await graphiti.close_graph()  # a second close is a no-op
+
 
 def test_graph_models_default_when_blank():
     s = Settings(graph_model="", graph_small_model=" ")
     assert (s.graph_model, s.graph_small_model) == ("gpt-5.5", "gpt-5.5")
-
-    await graphiti.close_graph()
-    assert g.closed and graphiti.client is None
-    await graphiti.close_graph()  # a second close is a no-op
 
 
 async def test_search_without_a_graph_says_why(monkeypatch):
