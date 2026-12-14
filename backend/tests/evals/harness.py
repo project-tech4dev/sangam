@@ -69,6 +69,10 @@ def run_stats(messages: list[Any]) -> RunStats:
             path = str((call.get("args") or {}).get("file_path", ""))
             if call["name"] == "read_file" and path.startswith(LARGE_RESULTS_DIR):
                 stats.large_result_reads += 1
+        # Anthropic's own web_search and web_fetch run server-side, so they are content blocks, not tool_calls.
+        for block in message.content if isinstance(message.content, list) else []:
+            if isinstance(block, dict) and block.get("type") == "server_tool_use" and block.get("name"):
+                stats.tool_calls[block["name"]] += 1
     return stats
 
 
@@ -208,6 +212,14 @@ def score(case: dict[str, Any], result: CaseResult, *, gold_rows, agent_rows) ->
     for phrase in case.get("must_not_mention", []):
         if phrase.lower() in answer_lower:
             result.failures.append(f"answer says {phrase!r}, which it must not")
+
+    # A fact the run could only know from world knowledge: allowed once it called a tool that reads the source.
+    if (unless := case.get("must_not_mention_unless_called")) and not any(
+        result.stats.tool_calls[t] for t in unless["tools"]
+    ):
+        for phrase in unless["phrases"]:
+            if phrase.lower() in answer_lower:
+                result.failures.append(f"answer says {phrase!r} without a run that read it ({unless['tools']})")
 
     if case.get("must_decline") and not _declines(answer_lower):
         result.failures.append("answer does not decline; expected an explicit 'I don't have that'")

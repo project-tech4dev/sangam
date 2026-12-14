@@ -280,3 +280,17 @@ def test_baseline_skips_a_phase_with_no_cases(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(gate, "run_phase", fake)
     assert gate.baseline((tmp_path, "abc"), [{"id": "fit-blf-axis"}], 2, 3, tmp_path, "off", yes=True) == 0
     assert asked == [{"fit-blf-axis"}] and "held_out: no cases, skipped" in capsys.readouterr().out
+
+
+def test_a_changed_persona_or_org_makes_saved_answers_stale(tmp_path):
+    (tmp_path / "dev").mkdir()
+    saved = {"answer": "ok", "claims": [], "failures": [], "stats": {}}
+    for n in range(2):
+        (tmp_path / "dev" / f"base-run{n}-shard0.json").write_text(json.dumps({"ask-web": {"q1": saved}}))
+    (tmp_path / "dev" / "base-run0-shard0.jsonl").write_text(
+        json.dumps({"id": "q1", "question": "q", "persona": "staff"}) + "\n")
+    (tmp_path / "key.json").write_text(json.dumps({"base": "k1"}))
+    same = {"id": "q1", "question": "q", "persona": "staff", "must_name": ["x"]}
+    assert len(reused(tmp_path, "k1", [same])) == 2
+    with pytest.raises(SystemExit, match="asked differently"):
+        reused(tmp_path, "k1", [{**same, "persona": "no_org"}])

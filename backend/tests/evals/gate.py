@@ -87,9 +87,10 @@ def reused(saved: Path, want: str, cases: list[dict]) -> list[Run]:
         raise SystemExit(f"{saved} was run with keys {keys or 'none'}, not {want}: its answers cannot be reused")
     found = load([saved], side)
     by_id = {c["id"]: c for c in cases}
-    asked = {c["id"]: c.get("question") for f in saved.glob(f"*/{side}-run*.jsonl")
-             for c in map(json.loads, f.read_text().splitlines())}
-    if changed := sorted(c for c in by_id if c in asked and asked[c] != by_id[c].get("question")):
+    asked = {c["id"]: c for f in saved.glob(f"*/{side}-run*.jsonl") for c in map(json.loads, f.read_text().splitlines())}
+    # What shapes an answer: the question and who asks it. Scoring fields may differ; saved answers are re-scored.
+    shaping = ("question", "persona", "org")
+    if changed := sorted(c for c in by_id if c in asked and any(asked[c].get(k) != by_id[c].get(k) for k in shaping)):
         raise SystemExit(f"{changed} were asked differently in {saved}: their saved answers cannot be reused")
     if short := [c for c in by_id if len(found.get(c, [])) < 2]:
         raise SystemExit(f"{saved} has fewer than two {side} answers for {short}")
@@ -225,13 +226,16 @@ def main(argv: list[str] | None = None) -> int:
         if args.baseline:
             return baseline(sides["base"], cases, args.runs or 2, args.shards, work, level["judge"], args.yes)
         phases = ("dev", "held_out") if args.level == "l3" else (args.level,)
-        for phase in phases:
-            chosen = phase_cases(cases, phase, targets) if args.level == "l3" else level_cases(
-                cases, args.level, targets, extra)
+        plan = {phase: phase_cases(cases, phase, targets) if args.level == "l3" else level_cases(
+            cases, args.level, targets, extra) for phase in phases}
+        # Every phase's reuse is checked before any is paid for, so a dir that cannot cover held-out is refused up front.
+        preloaded = {phase: reused(args.reuse, base_key, chosen) for phase, chosen in plan.items() if chosen} \
+            if args.reuse and not same else {}
+        for phase, chosen in plan.items():
             if not chosen:
                 print(f"{phase}: no cases, skipped")
                 continue
-            saved = reused(args.reuse, base_key, chosen) if args.reuse and not same else None
+            saved = preloaded.get(phase)
             running = {s: n for s, n in runs.items() if not (s == "base" and saved)}
             asked = len(chosen) * sum(running.values())
             what = f"{phase}: {len(chosen)} cases, " + ", ".join(f"{s} ×{n}" for s, n in running.items())
