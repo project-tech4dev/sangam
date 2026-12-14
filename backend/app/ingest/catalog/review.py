@@ -119,8 +119,8 @@ def tag(finding: dict[str, Any], own: tuple[str, ...] = (), entity_kind: str | N
     return "confirmed" if documented else "self_reported"
 
 
-def _own_sites(found: list[dict[str, Any]]) -> tuple[str, ...]:
-    return tuple(vouched_sites(found))
+def _own_sites(found: list[dict[str, Any]], row: dict[str, Any]) -> tuple[str, ...]:
+    return tuple(vouched_sites(found, (row.get("canonical_name"), row.get("entity_name"))))
 
 
 def answers(row: dict[str, Any]) -> list[dict[str, Any]]:
@@ -132,7 +132,7 @@ def answers(row: dict[str, Any]) -> list[dict[str, Any]]:
         c = f["concept"]
         seen[c] = seen.get(c, 0) + 1
         ranked.append((c not in ("identity", "org_identity"), seen[c], i, f))
-    own = _own_sites(found)
+    own = _own_sites(found, row)
     titles = {int(k): t for v in row.get("vault") or [] for k, t in (v.get("titles") or {}).items()}
     return [
         {"concept": f["concept"], "topic": topic(f["concept"]), "year": f.get("fiscal_year"), "facts": facts(f),

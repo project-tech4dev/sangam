@@ -26,6 +26,7 @@ from app.ingest.reading.access import canonical_url, check_url, source_banner
 from app.ingest.reading.fingerprint import bytes_hash, text_hash
 from app.ingest.reading.links import HEADING, MAX_LINKS, link_list, same_site_links
 from app.ingest.reading.registry import rule_for_url
+from app.ingest.reading.seen import note as note_read
 from app.ingest.reading.snapshots import SavedReading, known_fingerprint, remember, saved_reading
 from app.integrations import storage
 from app.integrations.storage import safe_name
@@ -269,9 +270,10 @@ async def read_page_text(url: str, subject: str | None = None) -> str:
         # A page built in JavaScript often still has its menu: the links are what the researcher needs.
         return f"No readable text could be extracted from {url}." + (f"\n\n{links}" if links else "")
     fingerprint = text_hash(text)
-    if seen := await saved_reading(url, fingerprint, subject):
-        await remember(url, "page", fingerprint, seen.archive_key)
-        return already_read(url, seen)
+    note_read(url, page.final_url)
+    if saved := await saved_reading(url, fingerprint, subject):
+        await remember(url, "page", fingerprint, saved.archive_key)
+        return already_read(url, saved)
     # Kept as read, so a fact outlives a page that changes; silent like fetch_document's archive.
     await remember(url, "page", fingerprint, await archive_page(url, text))
     # Uncut: a long page is evicted to a file the researcher pages back with read_file, so links go first.
@@ -370,6 +372,7 @@ async def fetch_document_file(url: str, filename: str | None, subject: str | Non
     if got.error or got.path is None:
         return f"ERROR: download of {url} failed ({got.error})."
     destination, name = got.path, got.path.name
+    note_read(url, got.final_url)
     # Archive it, so a fact outlives its source URL. Silent either way: the
     # model cannot act on a storage failure, and downloads_dir is still where
     # read_document_pages looks. A file too large for the bucket is still read

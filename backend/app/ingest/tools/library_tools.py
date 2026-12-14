@@ -20,6 +20,7 @@ from app.core.extract import extract_pdf_text
 from app.db.pool import get_pool
 from app.ingest.catalog.matcher import resolve_funder, resolve_org
 from app.ingest.catalog.promote_records import MERGEABLE
+from app.ingest.reading import seen
 from app.ingest.reading.vault import MAX_BYTES, MAX_CHARS
 from app.integrations import storage
 
@@ -123,6 +124,7 @@ async def read_library_document(document_id: int, start_page: int = 1, end_page:
         data = await storage.download(*parts, max_bytes=MAX_BYTES) if parts else None
         if data is None:
             return f"Document {document_id} could not be downloaded."
+        seen.note(doc["source_url"])
         return await asyncio.to_thread(archived, dict(doc), data, start_page, end_page)
     except Exception as exc:  # noqa: BLE001 - a tool returns its failure
         logger.warning("read_library_document failed for %s (%s)", document_id, type(exc).__name__)

@@ -414,7 +414,7 @@ async def _promote(conn: Any, row: dict[str, Any], asking: Gate | None = None) -
     # Classes gate funders only, so only a funder looks up the catalog's own sites.
     name = row.get("canonical_name") or row.get("entity_name") or ""
     sites = await own_domains(conn, "funder", name) if row.get("entity_kind") == "funder" else []
-    findings = classed(findings, sites)
+    findings = classed(findings, sites, (row.get("canonical_name"), row.get("entity_name")))
     stated = findings
     findings = guarded(report, findings, source_guards.hold_at_promote(findings, row.get("entity_kind")))
     # With the funder's own identity held, a parent's identity would stand in for it and take its years.

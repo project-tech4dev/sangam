@@ -31,7 +31,7 @@ from app.ingest.research.expectations import (
     recent_fiscal_years,
 )
 from app.ingest.research.finding_types import FINDING_MODELS, FindingBase
-from app.ingest.research.source_class import own_domains, stamp
+from app.ingest.research.source_class import own_domains
 from app.repositories import source_checks
 
 logger = logging.getLogger(__name__)
@@ -393,8 +393,9 @@ async def research_goals(name: str, entity_kind: str, years: str = "", top_up: s
         if (current := draft.CURRENT.get()) is not None:
             current.slug = saved.slug if saved else None
             current.entity_kind = entity_kind
+            current.subject = name
             current.own_domains = list(dict.fromkeys([*current.own_domains, *sites]))
-            stamp(current.findings, current.own_domains)
+            draft.restamp(current)
 
         out = [
             (f"Research goals for {name!r}. These are the database's columns, not a wish list — "
