@@ -95,7 +95,7 @@ make evals TAG=import               # Import canaries, only by tag: one funder, 
 make evals TAG=cost                 # cases with call budgets (Better Life Foundation, ~$0.90 a run)
 make evals K=org-count              # one case, by pytest -k
 make evals TAG=analyst ARM=web,ask-web,ask-v2  # analyst eval: arms, each claim checked against its evidence (ANALYST_CASES)
-make improve-ask-gate BRANCH=<ref> TARGETS=<id>  # an Ask fix vs its base: dev split, 2 runs a side, then held-out (~$16+$6)
+make improve-ask-gate BRANCH=<ref> LEVEL=l1|l2|l3 TARGETS=<id>  # an Ask fix vs master: L1 targets ~$2, L2 regression ~$6–10, L3 full ~$18; MODEL= picks the tier
 ```
 
 `asyncio_mode = "auto"` — async tests need no `@pytest.mark.asyncio`. **Unit tests never
