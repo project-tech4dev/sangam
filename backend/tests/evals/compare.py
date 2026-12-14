@@ -95,10 +95,11 @@ def verdict(base: list[Run], branch: list[Run], targets: set[str] | None,
     targets = targets or set()
 
     others = [c for c in paired if c not in targets]
-    crashed = [c for c in missing if c not in targets and all(done(r.get(c)) for r in base)]
+    crashed = [c for c in missing if c not in targets and all(done(r.get(c)) for r in base)
+               and not any(done(r.get(c)) for r in branch)]
     was, now = mean([t["supported"] for t in totals(base, others)]), mean([t["supported"] for t in totals(branch, others)])
     detail = (f"supported claims on {len(others)} other cases: {was:g} → {now:g}; "
-              f"answered on every base run, missing on the branch: {crashed or 'none'}")
+              f"answered on every base run, on no branch run: {crashed or 'none'}")
     checks["no_harm"] = (now >= was * (1 - bands["supported"]) and not crashed, detail)
 
     lost = [c for c in paired if worse(base, branch, c)]

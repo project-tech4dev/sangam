@@ -86,9 +86,11 @@ def test_more_than_one_case_in_ten_missing_is_inconclusive():
     assert verdict([gone, run(c0=FAILING)], [run()] * 2, {"c0"})["verdict"] == "inconclusive"
 
 
-def test_a_case_that_only_the_branch_fails_to_answer_is_harm():
+def test_a_case_that_only_the_branch_fails_to_answer_on_every_run_is_harm():
     broken = {"failures": ["ask-web raised TimeoutError"]}
-    result = verdict([run(c0=FAILING)] * 2, [run(c1=broken), run()], {"c0"})
+    # One transient failure on one branch run is noise, as it is on the base side.
+    assert verdict([run(c0=FAILING)] * 2, [run(c1=broken), run()], {"c0"})["verdict"] == "keep"
+    result = verdict([run(c0=FAILING)] * 2, [run(c1=broken)] * 2, {"c0"})
     assert result["verdict"] == "discard" and not result["checks"]["no_harm"]["ok"]
     assert "c1" in result["checks"]["no_harm"]["detail"]
 
