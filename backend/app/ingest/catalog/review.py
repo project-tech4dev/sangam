@@ -13,7 +13,7 @@ from app.ingest.reading.staff_sources import SOURCE_URL_PREFIX
 from app.ingest.research.coverage import CONCEPT_OF_WRITTEN
 from app.ingest.research.expectations import CONCEPTS
 from app.ingest.research.finding_types import to_inr
-from app.ingest.research.source_class import OFFICIAL_SUFFIXES, SourceClass, classify
+from app.ingest.research.source_class import OFFICIAL_SUFFIXES, SourceClass, classify, vouched_sites
 
 # A finding's bookkeeping, as opposed to what it says.
 _META = {"concept", "evidence", "source_url", "source_name", "confidence", "basis", "source_type",
@@ -120,7 +120,7 @@ def tag(finding: dict[str, Any], own: tuple[str, ...] = (), entity_kind: str | N
 
 
 def _own_sites(found: list[dict[str, Any]]) -> tuple[str, ...]:
-    return tuple(f["website"] for f in found if f["concept"] in ("identity", "org_identity") and f.get("website"))
+    return tuple(vouched_sites(found))
 
 
 def answers(row: dict[str, Any]) -> list[dict[str, Any]]:

@@ -17,7 +17,7 @@ from app.ingest.reading.registry import url_host
 from app.ingest.research import source_guards
 from app.ingest.research.finding_types import FINDING_MODELS, YEARLY
 from app.ingest.research.findings import Gap, Unplaced
-from app.ingest.research.source_class import domain, stamp
+from app.ingest.research.source_class import stamp, vouched_sites
 
 # Problems named per refused item, so one bad finding never buries the rest.
 LINES_PER_ITEM = 4
@@ -179,9 +179,8 @@ def _one(kind: str, i: int, item: Any) -> tuple[dict[str, Any] | None, list[str]
 
 
 def _learn_own_domains(draft: Draft) -> None:
-    for f in draft.findings:
-        site = domain(f.get("website")) if f.get("concept") in ("identity", "org_identity") else ""
-        if site and site not in draft.own_domains:
+    for site in vouched_sites(draft.findings):
+        if site not in draft.own_domains:
             draft.own_domains.append(site)
 
 
