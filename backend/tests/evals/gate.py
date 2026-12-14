@@ -15,6 +15,7 @@ from pathlib import Path
 import psycopg
 from psycopg import sql as pgsql
 
+from app.ask.tools.sql.catalog import TABLE_NAMES
 from app.core.config import Settings
 from tests.evals import gate_log
 from tests.evals.compare import Run, flips, noise, split, verdict
@@ -80,17 +81,14 @@ SHAPING_SETTINGS = ("ask_model_call_limit", "ask_web", "recursion_limit", "sql_m
 
 
 def world() -> str:
-    """The limits Ask runs under and the database it reads, which the code key does not cover."""
+    """The limits Ask runs under and the rows of the tables it can read; chats and checkpoints do not count."""
     dsn = os.environ.get("TEST_DATABASE_URL", "postgresql://sangam:sangam@localhost:5433/sangam")
     settings = Settings()
     limits = {f: getattr(settings, f) for f in SHAPING_SETTINGS}
     try:
         with psycopg.connect(dsn, connect_timeout=5) as conn:
-            tables = [r[0] for r in conn.execute(
-                "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' "
-                "AND table_type = 'BASE TABLE' ORDER BY 1")]
             rows = {t: conn.execute(pgsql.SQL("SELECT count(*) FROM {}").format(pgsql.Identifier(t))).fetchone()[0]
-                    for t in tables}
+                    for t in sorted(TABLE_NAMES) if conn.execute("SELECT to_regclass(%s)", (t,)).fetchone()[0]}
     except psycopg.Error:
         rows = "unreachable"
     return hashlib.sha256(json.dumps([limits, rows], sort_keys=True, default=str).encode()).hexdigest()[:16]

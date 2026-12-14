@@ -349,3 +349,24 @@ def test_reuse_is_refused_when_limits_or_database_rows_changed(tmp_path):
     assert len(reused(tmp_path, "k1", case, "w1")) == 2
     with pytest.raises(SystemExit, match="other limits or database rows"):
         reused(tmp_path, "k1", case, "w2")
+
+
+def test_world_counts_only_tables_ask_can_read(monkeypatch):
+    counted = []
+
+    class Conn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, query, params=None):
+            if params:
+                return type("R", (), {"fetchone": lambda s: (params[0],)})()
+            counted.append(query.as_string())
+            return type("R", (), {"fetchone": lambda s: (1,)})()
+
+    monkeypatch.setattr(gate.psycopg, "connect", lambda *a, **k: Conn())
+    gate.world()
+    assert counted and not any("checkpoint" in q or '"threads"' in q for q in counted)
