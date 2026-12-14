@@ -55,7 +55,7 @@ OLD = {
         WHERE kind = 'spend' AND amount > 0 AND {INDIA_GRANTS} AND {ONE_SOURCE}
           AND {WHERE.format(col='funder_id')}""",
 }
-TIMEOUT_MS = 120_000  # the old queries ran past 5 s; this measures them rather than stopping them
+TIMEOUT_MS = 120_000  # well past compare_fit's 5 s, so the old queries are measured rather than stopped
 RUNS = 5
 BUDGET_S = 2.5
 
@@ -125,7 +125,7 @@ async def _funders(conn, tax, sql: dict[str, str]) -> list:
 
 async def match_diff(dsn: str) -> bool:
     """Every org's rows from the old queries and the new, as make match would save them."""
-    differ = []
+    differ, failed = [], []
     conn = await psycopg.AsyncConnection.connect(dsn, row_factory=dict_row)
     async with conn, conn.transaction(force_rollback=True):
         await _reader(conn, "owner")
@@ -135,16 +135,23 @@ async def match_diff(dsn: str) -> bool:
                          await matching._rows(conn, "SELECT id, kind, name, parent_id FROM locations")])
         orgs = await (await conn.execute("SELECT id, slug FROM orgs ORDER BY id")).fetchall()
         for o in orgs:
-            org = await matching._org(conn, o["id"], tax)
-            old, new = ([json.dumps(r, sort_keys=True, default=str)
-                         for r in rows([match(org, f, places) for f in fs])] for fs in (old_f, new_f))
-            same = sorted(old) == sorted(new)
-            if not same:
-                differ.append(o["slug"])
-            print(f"{o['slug']}: {len(new)} funders, {'same' if same else 'DIFFER'}")
-    print(f"{len(orgs) - len(differ)} of {len(orgs)} orgs match the old queries exactly"
-          + (f"; differ: {', '.join(differ)}" if differ else ""))
-    return not differ
+            try:
+                org = await matching._org(conn, o["id"], tax)
+                old, new = ({r["funder_id"]: json.dumps(r, sort_keys=True, default=str)
+                             for r in rows([match(org, f, places) for f in fs])} for fs in (old_f, new_f))
+            except Exception as exc:  # noqa: BLE001 - one org failing must not hide the rest
+                failed.append(o["slug"])
+                print(f"{o['slug']}: FAILED {type(exc).__name__}: {exc}")
+                continue
+            if old == new:
+                print(f"{o['slug']}: {len(new)} funders, same")
+                continue
+            differ.append(o["slug"])
+            fid = min(k for k in old.keys() | new.keys() if old.get(k) != new.get(k))
+            print(f"{o['slug']}: DIFFER on funder {fid}\n  old {old.get(fid)}\n  new {new.get(fid)}")
+    print(f"{len(orgs) - len(differ) - len(failed)} of {len(orgs)} orgs match the old queries exactly"
+          + (f"; differ: {', '.join(differ)}" if differ else "") + (f"; failed: {', '.join(failed)}" if failed else ""))
+    return not differ and not failed
 
 
 async def main(skip_orgs: bool) -> None:

@@ -134,7 +134,7 @@ graph-seed:  ## Build the Neo4j graph from Postgres (needs OPENAI_API_KEY)
 match:  ## Save a Funder Match run for every org, or ORG=<slug>
 	$(COMPOSE) run --rm --no-deps backend python -m app.matching.run $(if $(ORG),--org $(ORG))
 
-# Read-only, so ENV=staging is safe; the old queries take minutes there, which is part of what it measures.
+# Read-only, so ENV=staging is safe. It times the old queries too, so expect a few minutes there.
 bench-match:  ## Funder Match's old vs new queries: same rows per role and org, and timings (read-only); SKIP_ORGS=1
 	$(COMPOSE) run --rm --no-deps -T -e PYTHONPATH=/srv backend python -u - $(if $(SKIP_ORGS),--skip-orgs) \
 		< scripts/bench_match_load.py
