@@ -70,3 +70,10 @@ def test_the_prompt_lists_every_table():
     assert "{{" not in SYSTEM_PROMPT
     missing = [name for name, t in CATALOG.items() if f"  {name} — {t.description}" not in SYSTEM_PROMPT]
     assert not missing, f"tables missing from the prompt's table map: {missing}"
+
+
+def test_the_news_brief_empty_reply_is_cited():
+    """The model copies this line word for word, so an uncited template means an uncited answer."""
+    skill = (TOOLS_DIR.parent / "skills" / "news-brief" / "SKILL.md").read_text(encoding="utf-8")
+    reply = re.search(r'"(Nothing on <name>.*?)"', skill, re.DOTALL)
+    assert reply and "[org:N]" in reply.group(1)
