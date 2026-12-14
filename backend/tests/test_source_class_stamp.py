@@ -141,3 +141,25 @@ async def test_research_goals_tells_the_draft_its_entity_kind(monkeypatch):
     with draft.drafting() as current:
         await catalog_tools.research_goals.ainvoke({"name": "Coal India", "entity_kind": "funder"})
     assert current.entity_kind == "funder"
+
+
+class TestOnlyATrustedIdentityNamesTheOwnSite:
+    def test_a_site_stated_on_itself_or_a_registry_vouches(self):
+        from app.ingest.research.source_class import vouched_sites
+
+        registry = {**identity("https://asha.org"), "source_url": "https://www.mca.gov.in/x"}
+        assert vouched_sites([identity("https://www.coalindia.in"), registry]) == ["coalindia.in", "asha.org"]
+
+    def test_a_third_partys_website_never_vouches(self):
+        from app.ingest.research.source_class import classed, vouched_sites
+
+        aggregator = {**identity("https://asha-help.org"), "source_url": "https://www.finanvo.in/company/asha"}
+        assert vouched_sites([aggregator]) == []
+        legacy = classed([aggregator, spend("https://asha-help.org/csr.pdf")])
+        assert legacy[1]["source_class"] == 3
+
+    def test_a_shared_host_never_vouches_for_everyone_on_it(self):
+        from app.ingest.research.source_class import vouched_sites
+
+        site = {**identity("https://sites.google.com/view/asha"), "source_url": "https://sites.google.com/view/asha"}
+        assert vouched_sites([site]) == []

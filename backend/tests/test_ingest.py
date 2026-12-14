@@ -1536,11 +1536,20 @@ class TestTheReviewCardSpeaksPlainly:
         from app.ingest.catalog import review
 
         row = {"entity_kind": "funder",
-               "findings": [{"concept": "identity", "website": "https://www.coalindia.in", "source_url": self.URL},
+               "findings": [{"concept": "identity", "website": "https://www.coalindia.in",
+                             "source_url": "https://www.coalindia.in/about"},
                             {"concept": "csr_spend", "source_url": "https://coalindia.in/csr/report.pdf"},
                             {"concept": "partner", "source_url": "https://en.wikipedia.org/wiki/Coal_India"}]}
         tags = {a["concept"]: a["tag"] for a in review.answers(row)}
         assert tags["csr_spend"] == "confirmed" and tags["partner"] == "claimed"
+
+    def test_a_website_only_a_third_party_names_is_not_its_own_site(self):
+        from app.ingest.catalog import review
+
+        row = {"entity_kind": "funder",
+               "findings": [{"concept": "identity", "website": "https://www.coalindia.in", "source_url": self.URL},
+                            {"concept": "csr_spend", "source_url": "https://coalindia.in/csr/report.pdf"}]}
+        assert {a["concept"]: a["tag"] for a in review.answers(row)}["csr_spend"] == "claimed"
 
     def test_identity_first_then_one_per_topic(self):
         from app.ingest.catalog import review

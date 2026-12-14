@@ -12,6 +12,8 @@ from app.ingest.reading.registry import normal_host, sources_on_host, url_host
 from app.ingest.research.source_guards import is_private_source
 
 OFFICIAL_SUFFIXES = (".gov.in", ".nic.in")
+# Hosts where anyone can publish a site, so one site never vouches for the whole host.
+SHARED_HOSTS = ("sites.google.com", "blogspot.com", "wordpress.com", "wixsite.com", "medium.com", "github.io")
 
 
 class SourceClass(IntEnum):
@@ -64,10 +66,21 @@ def stamp(findings: list[dict[str, Any]], own_domains: Iterable[str]) -> None:
         f["source_class"] = _class_of(f, own)
 
 
+def vouched_sites(findings: Iterable[dict[str, Any]]) -> list[str]:
+    """Identity websites cited from the site itself or a trusted source, so a third party never names the own site."""
+    out: list[str] = []
+    for f in findings:
+        site = domain(f.get("website")) if f.get("concept") in ("identity", "org_identity") else ""
+        if not site or site in out or any(site == h or site.endswith("." + h) for h in SHARED_HOSTS):
+            continue
+        if _class_of(f, [site]) != SourceClass.THIRD_PARTY:
+            out.append(site)
+    return out
+
+
 def classed(findings: list[dict[str, Any]], sites: Iterable[str] = ()) -> list[dict[str, Any]]:
     """A finding saved before classes existed gets one, as a copy, against its identity's website and the catalog's."""
-    own = [f["website"] for f in findings if f.get("concept") in ("identity", "org_identity") and f.get("website")]
-    own += list(sites)
+    own = vouched_sites(findings) + list(sites)
     return [f if f.get("source_class") else {**f, "source_class": _class_of(f, own)} for f in findings]
 
 
