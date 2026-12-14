@@ -1,4 +1,4 @@
-"""Funder Match's set-based queries return exactly what the per-line queries they replaced returned (#637)."""
+"""Funder Match's set-based queries return exactly what the per-line queries they replaced returned."""
 
 from __future__ import annotations
 
@@ -48,6 +48,8 @@ async def _edge_funders(db) -> list[int]:
     # Each line that counts or not carries a sub-theme no other line has, so a wrong call changes the tags.
     s = [r["id"] for r in await (await db.execute(
         "SELECT id FROM tags WHERE kind = 'sub_theme' AND id <> %s ORDER BY id LIMIT 5", (sub,))).fetchall()]
+    if len(s) < 5:
+        pytest.skip("taxonomy not seeded (sub-themes)")
     for fid in (plain, hidden):
         await line(fid, "FY2020-21", 7, "iati_d_portal", flow="loan")            # a loan never ranks
         await line(fid, "FY2020-21", 8, "mca_csr", sector=clause)                # so MCA is the best that year

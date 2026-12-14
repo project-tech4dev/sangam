@@ -1,5 +1,5 @@
-"""make bench-match: Funder Match's old and new queries on one database, per role and per org, read-only (#637).
-Exits 1 if any rows differ or a load is over BUDGET_S."""
+"""make bench-match: Funder Match's old and new queries on one database, per role and per org, read-only.
+Exits 1 if any rows differ, 2 if they match but a load is over BUDGET_S."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from app.matching.service import rows
 from app.repositories import matching
 from app.repositories.matching import INDIA_GRANTS, NOT_STATED, RANK, WHERE, counted_line
 
-# The queries #637 replaced, verbatim: the oracle for the parity test and this bench.
+# The per-line queries the set-based ones replaced, verbatim: the oracle for the parity test and this bench.
 ONE_SOURCE = f"""NOT EXISTS (
           SELECT 1 FROM funder_activity i WHERE i.funder_id = funder_activity.funder_id
              AND i.fiscal_year = funder_activity.fiscal_year AND i.kind = 'spend'
@@ -68,6 +68,8 @@ async def _reader(conn, who: str):
     if who == "staff":
         row = await (await conn.execute("SELECT auth_user_id FROM users WHERE is_staff AND auth_user_id IS NOT NULL "
                                         "LIMIT 1")).fetchone()
+        if row is None:
+            raise SystemExit("no staff user with a Supabase login to read as")
         auth = row["auth_user_id"]
     else:  # signed in, no organisation, not staff
         auth = uuid.uuid4()
@@ -81,8 +83,9 @@ async def _timed(conn, sql: str, ids) -> tuple[Counter, float]:
     return Counter(tuple(r.values()) for r in got), time.perf_counter() - start
 
 
-async def parity(dsn: str) -> bool:
-    ok = True
+async def parity(dsn: str) -> tuple[bool, bool]:
+    """(every query returns the old rows, every load is under BUDGET_S)."""
+    ok, fast = True, True
     async with await psycopg.AsyncConnection.connect(dsn, row_factory=dict_row) as conn:
         for who in ("owner", "staff", "no-role"):
             async with conn.transaction(force_rollback=True):
@@ -90,8 +93,9 @@ async def parity(dsn: str) -> bool:
                 one = (await (await conn.execute("SELECT funder_id FROM funder_activity WHERE kind = 'spend' "
                                                  "GROUP BY 1 ORDER BY count(*) DESC LIMIT 1")).fetchone())
                 for name, old_sql in OLD.items():
-                    old, old_s = await _timed(conn, old_sql, None)
+                    # New first, so a warm cache favours the old query, not the new.
                     new, new_s = await _timed(conn, getattr(matching, name), None)
+                    old, old_s = await _timed(conn, old_sql, None)
                     same = old == new
                     ok &= same
                     print(f"{who:8} {name:8} rows {sum(old.values()):>7} -> {sum(new.values()):>7}  "
@@ -105,10 +109,10 @@ async def parity(dsn: str) -> bool:
                         await matching._funders(conn, ids, tax)
                         times.append(time.perf_counter() - start)
                     worst = max(times)
-                    ok &= worst < BUDGET_S
+                    fast &= worst < BUDGET_S
                     print(f"{who:8} _funders {label:8} worst of {RUNS}: {worst:.2f}s "
                           f"{'ok' if worst < BUDGET_S else f'OVER {BUDGET_S}s'}")
-    return ok
+    return ok, fast
 
 
 async def _funders(conn, tax, sql: dict[str, str]) -> list:
@@ -136,7 +140,8 @@ async def match_diff(dsn: str) -> bool:
         orgs = await (await conn.execute("SELECT id, slug FROM orgs ORDER BY id")).fetchall()
         for o in orgs:
             try:
-                org = await matching._org(conn, o["id"], tax)
+                async with conn.transaction():  # a savepoint: one org's SQL error leaves the rest readable
+                    org = await matching._org(conn, o["id"], tax)
                 old, new = ({r["funder_id"]: json.dumps(r, sort_keys=True, default=str)
                              for r in rows([match(org, f, places) for f in fs])} for fs in (old_f, new_f))
             except Exception as exc:  # noqa: BLE001 - one org failing must not hide the rest
@@ -156,10 +161,10 @@ async def match_diff(dsn: str) -> bool:
 
 async def main(skip_orgs: bool) -> None:
     dsn = get_settings().database_url
-    ok = await parity(dsn)
+    same, fast = await parity(dsn)
     if not skip_orgs:
-        ok &= await match_diff(dsn)
-    raise SystemExit(0 if ok else 1)
+        same &= await match_diff(dsn)
+    raise SystemExit(1 if not same else 0 if fast else 2)
 
 
 if __name__ == "__main__":

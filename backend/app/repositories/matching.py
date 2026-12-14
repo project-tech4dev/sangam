@@ -245,7 +245,7 @@ NOT_STATED = """NOT EXISTS (SELECT 1 FROM funder_tags s WHERE s.funder_id = a.fu
 # Every funder when ids is NULL: one plan for both, so a shortlist costs the same queries as one pair.
 WHERE = "(%(ids)s::bigint[] IS NULL OR {col} = ANY(%(ids)s))"
 # The years a funder filed a complete record, found once rather than once a line as counted_line does: that timed
-# out on production (#637). Joined as `m` onto lines `a`.
+# out on production. Joined as `m` onto lines `a`.
 _COMPLETE_YEARS = f"""complete AS (
           SELECT DISTINCT funder_id, fiscal_year FROM funder_activity
           WHERE kind = 'spend' AND source_key IN ({_COMPLETE}) AND {WHERE.format(col='funder_id')})"""
