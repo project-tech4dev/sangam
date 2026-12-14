@@ -8,7 +8,7 @@ import pytest
 
 from tests.evals import gate, judge
 from tests.evals.compare import flips, noise, per_funder, split, verdict
-from tests.evals.gate import L2_SET, level_cases, merge, phase_cases, reused, shards
+from tests.evals.gate import L2_SET, level_cases, main, merge, phase_cases, reused, shards
 from tests.evals.report import expected
 
 
@@ -103,13 +103,20 @@ def test_a_claim_with_no_funder_is_not_counted_as_a_funder_named():
 
 def test_more_than_one_case_in_ten_missing_is_inconclusive():
     broken = {"failures": ["ask-web raised TimeoutError"]}
-    one = verdict([run(c0=FAILING)] * 2, [run(c1=broken), run()], {"c0"})
+    one = verdict([run(c0=FAILING, c1=broken), run(c0=FAILING)], [run(c1=broken), run()], {"c0"})
     assert one["verdict"] == "keep" and "c1" in one["checks"]["complete"]["detail"]
     two = verdict([run(c0=FAILING)] * 2, [run(c1=broken), run(c2=broken)], {"c0"})
     assert two["verdict"] == "inconclusive"
     gone = run(c0=FAILING)
     del gone["c3"], gone["c4"]
     assert verdict([gone, run(c0=FAILING)], [run()] * 2, {"c0"})["verdict"] == "inconclusive"
+
+
+def test_a_case_that_only_the_branch_fails_to_answer_is_harm():
+    broken = {"failures": ["ask-web raised TimeoutError"]}
+    result = verdict([run(c0=FAILING)] * 2, [run(c1=broken), run()], {"c0"})
+    assert result["verdict"] == "discard" and not result["checks"]["no_harm"]["ok"]
+    assert "c1" in result["checks"]["no_harm"]["detail"]
 
 
 def test_noise_is_each_figures_spread_over_its_mean():
@@ -141,6 +148,10 @@ def test_expected_checks_named_funders_and_called_tools():
     assert expected({"must_name": ["Tata Trusts"]}, output) == ["the answer does not name Tata Trusts with evidence"]
     assert expected({"must_call": ["quick_scan_funder"]}, output) == ["the run never called quick_scan_funder"]
     assert expected({}, output) == []
+    # An arm that was never given the tool is not failed for not calling it.
+    assert expected({"must_call": ["quick_scan_funder"]}, output, {"db_query"}) == []
+    assert expected({"must_call": ["quick_scan_funder"]}, output, {"quick_scan_funder"}) == [
+        "the run never called quick_scan_funder"]
 
 
 def test_the_judge_is_told_who_asked():
@@ -294,3 +305,25 @@ def test_a_changed_persona_or_org_makes_saved_answers_stale(tmp_path):
     assert len(reused(tmp_path, "k1", [same])) == 2
     with pytest.raises(SystemExit, match="asked differently"):
         reused(tmp_path, "k1", [{**same, "persona": "no_org"}])
+
+
+def _gate_args(monkeypatch, tmp_path, changed=""):
+    cases = tmp_path / "cases.jsonl"
+    cases.write_text(json.dumps({"id": "c0"}) + "\n")
+    monkeypatch.setenv("ANALYST_CASES", str(cases))
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    monkeypatch.setattr(gate, "git", lambda *a, **k: changed if a[0] == "diff" else a[-1])
+
+
+def test_the_gate_refuses_a_branch_that_changes_its_grader(monkeypatch, tmp_path, capsys):
+    _gate_args(monkeypatch, tmp_path, changed="backend/tests/conftest.py")
+    with pytest.raises(SystemExit):
+        main(["--branch", "fix", "--base", "base", "--targets", "c0", "--yes"])
+    assert "backend/tests/conftest.py" in capsys.readouterr().err
+
+
+def test_the_gate_wants_targets_before_it_spends(monkeypatch, tmp_path, capsys):
+    _gate_args(monkeypatch, tmp_path)
+    with pytest.raises(SystemExit):
+        main(["--branch", "fix", "--base", "base", "--yes"])
+    assert "--targets" in capsys.readouterr().err

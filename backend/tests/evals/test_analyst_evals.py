@@ -91,6 +91,8 @@ def _make_task(arm: str, settings: Settings, users: dict):
             "stats": run.stats,
             "usd": usd,
             "check_usd": check_usd,
+            # What the arm was given, so a rescore does not hold a missing tool against it.
+            "offered": sorted(t.name for t in TOOLS.get(arm, [])),
         }
         return {**output, "failures": failures(case, output)}
 

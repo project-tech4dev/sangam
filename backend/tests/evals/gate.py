@@ -31,6 +31,8 @@ LEVELS = {"l1": {"base": 2, "branch": 3, "judge": "off"}, "l2": {"base": 2, "bra
 KEY_PATHS = ("backend/app",)
 HARNESS_FILES = ("arms.py", "claims.py", "conftest.py", "experiment.py", "harness.py", "personas.py",
                  "test_analyst_evals.py")
+# What grades a run: a branch that changes any of it would grade itself.
+GRADER = ("backend/tests", "backend/pyproject.toml")
 
 
 def shards(cases: list[dict], n: int) -> list[list[dict]]:
@@ -114,6 +116,11 @@ def worktree(ref: str, path: Path, harness: str) -> tuple[Path, str]:
     git("worktree", "add", "--detach", str(path), sha)
     git("checkout", harness, "--", HARNESS, cwd=path)
     return path, sha
+
+
+def grader_changes(base: str, branch: str) -> str:
+    """What the branch changed in the grader since it left the base, or ''."""
+    return git("diff", "--name-only", f"{base}...{branch}", "--", *GRADER)
 
 
 def pytest_shard(tree: Path, sha: str, cases: list[dict], out: Path, judge: str = "on") -> None:
@@ -210,14 +217,26 @@ def main(argv: list[str] | None = None) -> int:
     if not args.dry and not os.environ.get("ANTHROPIC_API_KEY"):
         parser.error("ANTHROPIC_API_KEY is not set: run it through make, which loads .env")
 
+    try:
+        base_sha, branch_sha = git("rev-parse", "--short", args.base), git("rev-parse", "--short", args.branch)
+    except subprocess.CalledProcessError as exc:
+        parser.error(f"cannot resolve {args.base} or {args.branch}: {exc.stderr.strip()}")
+    same = base_sha == branch_sha
+    if not args.dry and not args.baseline and not same and not targets:
+        parser.error("--targets names the case ids the fix is aimed at; without one the verdict can never be keep")
+    if changed := grader_changes(base_sha, branch_sha):
+        parser.error(f"the branch changes what grades it, so the gate will not run it:\n{changed}")
+
     work = Path(tempfile.mkdtemp(prefix="improve-ask-gate-"))
     harness = git("rev-parse", "--short", "HEAD")
-    sides = {"base": worktree(args.base, work / "base", harness), "branch": worktree(args.branch, work / "branch", harness)}
-    same = sides["base"][1] == sides["branch"][1]
-    base_key = key(sides["base"][1], harness)
-    keys = {"base": base_key, "branch": key(sides["branch"][1], harness), "level": args.level}
-    (work / "key.json").write_text(json.dumps(keys))
+    sides: dict[str, tuple[Path, str]] = {}
+    status, ran = 0, False
     try:
+        for name, ref in (("base", args.base), ("branch", args.branch)):
+            sides[name] = worktree(ref, work / name, harness)
+        base_key = key(sides["base"][1], harness)
+        keys = {"base": base_key, "branch": key(sides["branch"][1], harness), "level": args.level}
+        (work / "key.json").write_text(json.dumps(keys))
         print(f"base {sides['base'][1]} vs branch {sides['branch'][1]}, both graded by the harness at {harness}")
         print(f"level {args.level}, base key {base_key}")
         if args.dry:
@@ -240,12 +259,15 @@ def main(argv: list[str] | None = None) -> int:
             asked = len(chosen) * sum(running.values())
             what = f"{phase}: {len(chosen)} cases, " + ", ".join(f"{s} ×{n}" for s, n in running.items())
             if not confirm(what + (" (base reused)" if saved else ""), asked, args.yes, level["judge"]):
-                return 1
+                status = 1
+                break
             result_runs = run_phase({s: sides[s] for s in running}, chosen, running, args.shards, work / phase,
                                     level["judge"])
+            ran = True
             if missing := lost(work / phase):
                 print(f"{len(missing)} shards wrote nothing; read their logs in {work / phase}: {missing}")
-                return 2
+                status = 2
+                break
             base_runs = saved or result_runs["base"]
             # Saved answers ran in another session under other load: their seconds are not comparable.
             result = verdict(base_runs, result_runs["branch"], targets if phase != "held_out" else None, bands,
@@ -259,14 +281,15 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  A/A flips, never a target: {flips(every) or 'none'}")
             if same or result["verdict"] != "keep":
                 break
-        print(f"\noutputs and logs: {work}")
-        page = gate_log.write(work, sides["base"][1], sides["branch"][1], sorted(targets), level=args.level,
-                              reused=bool(args.reuse) and not same)
-        print(f"every answer: {page}")
-        return 0
+        if ran:
+            print(f"\noutputs and logs: {work}")
+            page = gate_log.write(work, sides["base"][1], sides["branch"][1], sorted(targets), level=args.level,
+                                  reused=bool(args.reuse) and not same)
+            print(f"every answer: {page}")
+        return status
     finally:
-        for tree, _ in sides.values():
-            subprocess.run(["git", "worktree", "remove", "--force", str(tree)], cwd=REPO, check=False,
+        for name in ("base", "branch"):
+            subprocess.run(["git", "worktree", "remove", "--force", str(work / name)], cwd=REPO, check=False,
                            capture_output=True)
 
 
