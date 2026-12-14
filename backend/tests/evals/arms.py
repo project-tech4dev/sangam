@@ -270,12 +270,13 @@ async def run_ask(
     evidence = [Evidence(f"tool:{name}", text) for name, text in run.tool_results]
     seconds = round(time.monotonic() - started, 1)
     pages, uses, fetched = native_web(run.messages)
+    web_pages = sorted({e.source for e in pages if e.source})
     read = 0
     if pages:
         # As the web arm: pages the answer names but Ask never fetched are read again for the claim checker.
         pages, read = await read_named(run.answer, pages)
     stats = {**run.stats.as_dict(), "models": sorted(run.models), "seconds": seconds,
              "searches": uses["web_search"], "fetches": uses["web_fetch"], "pages_read": read,
-             "fetched": fetched, "sql": run.agent_sql, "sequence": sequence(run.messages)}
+             "fetched": fetched, "web_pages": web_pages, "sql": run.agent_sql, "sequence": sequence(run.messages)}
     evidence += pages
     return ArmRun(run.answer, evidence, stats)

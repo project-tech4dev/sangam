@@ -12,6 +12,10 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import psycopg
+from psycopg import sql as pgsql
+
+from app.core.config import Settings
 from tests.evals import gate_log
 from tests.evals.compare import Run, flips, noise, split, verdict
 from tests.evals.report import failures
@@ -71,6 +75,27 @@ def key(sha: str, harness: str) -> str:
     return hashlib.sha256("\n".join(trees + files + model).encode()).hexdigest()[:16]
 
 
+# The non-model limits an answer depends on; the eval pins only the model tiers, so these follow .env.
+SHAPING_SETTINGS = ("ask_model_call_limit", "ask_web", "recursion_limit", "sql_max_rows", "sql_timeout_ms")
+
+
+def world() -> str:
+    """The limits Ask runs under and the database it reads, which the code key does not cover."""
+    dsn = os.environ.get("TEST_DATABASE_URL", "postgresql://sangam:sangam@localhost:5433/sangam")
+    settings = Settings()
+    limits = {f: getattr(settings, f) for f in SHAPING_SETTINGS}
+    try:
+        with psycopg.connect(dsn, connect_timeout=5) as conn:
+            tables = [r[0] for r in conn.execute(
+                "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' "
+                "AND table_type = 'BASE TABLE' ORDER BY 1")]
+            rows = {t: conn.execute(pgsql.SQL("SELECT count(*) FROM {}").format(pgsql.Identifier(t))).fetchone()[0]
+                    for t in tables}
+    except psycopg.Error:
+        rows = "unreachable"
+    return hashlib.sha256(json.dumps([limits, rows], sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
 def load(dirs: list[Path], side: str) -> dict[str, list[dict]]:
     """Every saved output of one side across gate work dirs, by case id; a crashed run is kept as one."""
     found: dict[str, list[dict]] = {}
@@ -81,12 +106,17 @@ def load(dirs: list[Path], side: str) -> dict[str, list[dict]]:
     return found
 
 
-def reused(saved: Path, want: str, cases: list[dict]) -> list[Run]:
+def reused(saved: Path, want: str, cases: list[dict], now: str = "") -> list[Run]:
     """Either side's runs from an earlier work dir keyed as this base, re-scored: a kept branch is the next base."""
     keys = json.loads((saved / "key.json").read_text()) if (saved / "key.json").exists() else {}
     side = next((s for s in ("base", "branch") if keys.get(s) == want), None)
     if side is None:
         raise SystemExit(f"{saved} was run with keys {keys or 'none'}, not {want}: its answers cannot be reused")
+    # Dirs saved before the fingerprint existed carry none, so they cannot be checked, only warned about.
+    if (was := keys.get("world")) and now and was != now:
+        raise SystemExit(f"{saved} was saved with other limits or database rows ({was}, now {now}): rerun the baseline")
+    if now and not was:
+        print(f"warning: {saved} has no limits or database fingerprint, so drift since it was saved is unchecked")
     found = load([saved], side)
     by_id = {c["id"]: c for c in cases}
     asked = {c["id"]: c for f in saved.glob(f"*/{side}-run*.jsonl") for c in map(json.loads, f.read_text().splitlines())}
@@ -235,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
         for name, ref in (("base", args.base), ("branch", args.branch)):
             sides[name] = worktree(ref, work / name, harness)
         base_key = key(sides["base"][1], harness)
-        keys = {"base": base_key, "branch": key(sides["branch"][1], harness), "level": args.level}
+        keys = {"base": base_key, "branch": key(sides["branch"][1], harness), "level": args.level, "world": world()}
         (work / "key.json").write_text(json.dumps(keys))
         print(f"base {sides['base'][1]} vs branch {sides['branch'][1]}, both graded by the harness at {harness}")
         print(f"level {args.level}, base key {base_key}")
@@ -248,7 +278,7 @@ def main(argv: list[str] | None = None) -> int:
         plan = {phase: phase_cases(cases, phase, targets) if args.level == "l3" else level_cases(
             cases, args.level, targets, extra) for phase in phases}
         # Every phase's reuse is checked before any is paid for, so a dir that cannot cover held-out is refused up front.
-        preloaded = {phase: reused(args.reuse, base_key, chosen) for phase, chosen in plan.items() if chosen} \
+        preloaded = {phase: reused(args.reuse, base_key, chosen, keys["world"]) for phase, chosen in plan.items() if chosen} \
             if args.reuse and not same else {}
         for phase, chosen in plan.items():
             if not chosen:

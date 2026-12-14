@@ -337,3 +337,15 @@ def test_the_gate_wants_targets_before_it_spends(monkeypatch, tmp_path, capsys):
     with pytest.raises(SystemExit):
         main(["--branch", "fix", "--base", "base", "--yes"])
     assert "--targets" in capsys.readouterr().err
+
+
+def test_reuse_is_refused_when_limits_or_database_rows_changed(tmp_path):
+    (tmp_path / "dev").mkdir()
+    ok = {"answer": "Which state?", "claims": [], "failures": [], "stats": {}}
+    for n in range(2):
+        (tmp_path / "dev" / f"base-run{n}-shard0.json").write_text(json.dumps({"ask-web": {"q1": ok}}))
+    (tmp_path / "key.json").write_text(json.dumps({"base": "k1", "world": "w1"}))
+    case = [{"id": "q1"}]
+    assert len(reused(tmp_path, "k1", case, "w1")) == 2
+    with pytest.raises(SystemExit, match="other limits or database rows"):
+        reused(tmp_path, "k1", case, "w2")
