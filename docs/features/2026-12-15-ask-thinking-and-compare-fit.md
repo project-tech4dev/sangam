@@ -1,6 +1,6 @@
 # Ask keeps answering: a chat that never gets stuck, and a funder shortlist that always loads
 
-**Status:** Draft v2, 2026-12-15. Issues #609 (Ask fails with "thinking blocks cannot be modified") and #637
+**Status:** Approved 2026-12-15 (v3: the author's decisions below are folded in). Issues #609 (Ask fails with "thinking blocks cannot be modified") and #637
 (compare_fit times out, and Ask can't fall back to the saved Funder Match run). Replaces Draft v1 of 2026-12-14, which
 covered #637 only, plus an answer-audit fix and #616 (both moved to §9).
 
@@ -145,8 +145,8 @@ live run that must finish in time.
     `(funder_id, tag_id)` is de-duplicated before joining `tags`, and stated tags are excluded with a two-key anti join.
   - `counted_line()` stays byte-identical for `themes.py`. The set-based form is a separate helper used only by `_funders`.
   - The old predicates move into the integration test as the oracle, so R6 (no dead code) holds.
-  - Rules 4 and 16 in `instructions.md` stop saying a stored score is a `fit_scores` row. A catalog defect line says
-    `fit_scores` is empty and retired.
+  - Ask's prompt (rules 2, 4 and 16) and the `funder-shortlist-brief` skill stop naming `fit_scores` and `[score:N]`.
+    The table, its catalog entry and its route stay; removing them is the separate clean-up (§9).
   - `sql_timeout_ms` stays at 5 s, because it also guards the SQL Ask writes itself.
 - **Example:** today, an org with 4,474 candidate funders times out at 5 s. After M1 the same call returns in about
   3 s, with the same 20 funders in the same order.
@@ -225,9 +225,10 @@ live run that must finish in time.
   said "I can't see any matches".
 - **Why:** the prompt and the `funder-matching` skill allow only a live `compare_fit`, and `funder_matches` is in
   `KNOWN_EXCLUDED`.
-- **Goal:** for an org with a current saved run, `compare_fit` returns it within seconds. The reply opens "From the
-  saved run of <date>" and renders exactly as a live run. Otherwise it runs live and says why: no saved run, an import
-  since then, or an older rubric.
+- **Goal (decided 2026-12-15):** for an org with any saved run, `compare_fit` returns the latest one, whatever its age.
+  The reply opens "From the saved run of <date>" and renders exactly as a live run. It runs live only when the org has
+  no saved run, or when the person asks for an updated match (a `fresh=True` argument the prompt sets only on that ask).
+  A saved run under an older rubric version counts as no saved run, because its points mean something else.
 - **The rule:** the saved run is read as the caller, under the `funder_matches_read` policy. A saved run is computed as
   the owner and can include hidden funders, and RLS already limits it to the org's members and staff.
 - **Example:**
@@ -235,23 +236,17 @@ live run that must finish in time.
   - Ravi, with no role, is refused the saved run by RLS. He gets a live match read as himself, which needs #616.
 - **Change:**
   - a fixed query in `repositories/matching.py` for the org's latest run at the current `RUBRIC_VERSION`
-  - `compare_fit` uses it when the run is fresh (§8.1), when no `funder_ids` are given, and when the org isn't described
+  - `compare_fit` uses it unless `fresh=True`, `funder_ids` are given, or the org is described
   - one line each in the `funder-matching` skill and rule 12
 - **Exit:**
-  - unit tests for the fresh, stale, older-rubric and no-role cases
+  - unit tests for the saved-run, `fresh=True`, no-run, older-rubric and no-role cases
   - one local Ask turn per role (steward, staff, no role)
   - an L1 run of the research-quality gate on the matching cases (about $2, asked first)
 
 ## 8. Open questions
 
-1. **When is a saved run fresh enough? Needed before M3.** The pool and the foreign loads write funders every day, so
-   "no funder written since the run" may almost never hold. A read-only count of the `funder_activity` rows changed in
-   the last 24 h decides it. Options:
-   - **a. Same rubric, org unchanged, and the run is at most 7 days old (recommended).** Example: a Monday run is used on
-     Friday, and the reply says "from the saved run of 8 Dec".
-   - **b. Same rubric, org unchanged, any age, with the age shown.** Example: "31 days old; run a new match on the
-     Funder Match page".
-   - **c. Only runs from today.** Example: yesterday's run is ignored and a live run starts.
+1. **When is a saved run fresh enough?** Decided: always use the latest saved run, show its date, and run live only
+   when there is none or the person asks for an updated match.
 2. **Should a stale run be saved from chat?** The recommendation is no: chat stays read-only, as the saved-runs design
    decided.
 3. **Should we also measure the history edits that only an enforced account would reject (b, c, d in §3)?** M2's one
@@ -262,6 +257,8 @@ live run that must finish in time.
 
 ## 9. Not in this stack
 
+- **Removing `fit_scores` itself** (table, catalog entry, REST route `api/routes/scores.py`): a separate clean-up.
+  M1 only stops Ask's prompt and skills from pointing at it.
 - **The answer audit reading web evidence** (Draft v1's M1). The audit marks web-backed answers "unsupported" because it
   reads only ToolMessages. It is a real issue but not #609 or #637, so it should be filed as its own issue.
 - **#616**, people with no role running `compare_fit` (Apeksha's PR). It rebases on M1. M1's bench covers its
@@ -289,7 +286,6 @@ live run that must finish in time.
 2. **M2:** deploy any time after M1. Rollback is a revert. Stored chats are untouched; the change applies to each request.
 3. **M3:** after M1 is live. Rollback is a revert. Saved runs are only read.
 
-If M1's `make match` is skipped, M3 serves older runs, and the reply says how old they are (option b) or runs live
-(options a and c). Nothing breaks.
+If M1's `make match` is skipped, M3 serves an older run with its date shown. Nothing breaks.
 
 **Public-repo check:** no CSV, funder list, Drive link or production rows in the diffs. Trace ids and counts only.
