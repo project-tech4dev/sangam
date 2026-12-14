@@ -370,3 +370,38 @@ def test_world_counts_only_tables_ask_can_read(monkeypatch):
     monkeypatch.setattr(gate.psycopg, "connect", lambda *a, **k: Conn())
     gate.world()
     assert counted and not any("checkpoint" in q or '"threads"' in q for q in counted)
+
+
+def _shared_db_args(monkeypatch, tmp_path, **flags):
+    monkeypatch.setenv("TEST_DATABASE_URL", "postgresql://u:p@pooler.example.com:5432/postgres")
+    return gate.argparse.Namespace(**{"reuse": None, "baseline": False, "shards": 3} | flags)
+
+
+def test_a_shared_database_runs_staff_cases_alone_in_one_shard(monkeypatch, tmp_path, capsys):
+    args = _shared_db_args(monkeypatch, tmp_path)
+    cases = [{"id": "s"}, {"id": "w", "persona": "steward", "org": "x"}, {"id": "n", "persona": "no_org"}]
+    assert [c["id"] for c in gate.on_shared_db(cases, args)] == ["s"]
+    assert args.shards == 1
+    assert "['n', 'w']" in capsys.readouterr().out
+
+
+def test_a_shared_database_never_saves_or_reuses_answers(monkeypatch, tmp_path):
+    for flags in ({"reuse": tmp_path}, {"baseline": True}):
+        with pytest.raises(SystemExit, match="neither saved nor reused"):
+            gate.on_shared_db([{"id": "s"}], _shared_db_args(monkeypatch, tmp_path, **flags))
+
+
+def test_the_local_database_keeps_every_case(monkeypatch, tmp_path):
+    monkeypatch.setenv("TEST_DATABASE_URL", gate.LOCAL_DSN)
+    args = gate.argparse.Namespace(reuse=tmp_path, baseline=False, shards=3)
+    assert len(gate.on_shared_db([{"id": "s"}, {"id": "n", "persona": "no_org"}], args)) == 2
+    assert args.shards == 3
+
+
+def test_a_target_needing_a_planted_persona_is_refused_on_a_shared_database(monkeypatch, tmp_path, capsys):
+    _gate_args(monkeypatch, tmp_path)
+    (tmp_path / "cases.jsonl").write_text(json.dumps({"id": "c0", "persona": "no_org"}) + "\n")
+    monkeypatch.setenv("TEST_DATABASE_URL", "postgresql://u:p@pooler.example.com:5432/postgres")
+    with pytest.raises(SystemExit):
+        main(["--branch", "fix", "--base", "base", "--targets", "c0", "--yes"])
+    assert "planted persona" in capsys.readouterr().err

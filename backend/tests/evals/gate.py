@@ -11,6 +11,7 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import urlparse
 
 import psycopg
 from psycopg import sql as pgsql
@@ -19,6 +20,7 @@ from app.ask.tools.sql.catalog import TABLE_NAMES
 from app.core.config import Settings
 from tests.evals import gate_log
 from tests.evals.compare import Run, flips, noise, split, verdict
+from tests.evals.personas import LOCAL_HOSTS, who
 from tests.evals.report import failures
 
 ARM = "ask-web"
@@ -28,6 +30,7 @@ BANDS = Path(__file__).parent / "gate_bands.json"
 L2_SET = Path(__file__).parent / "l2_set.json"
 REPO = Path(__file__).resolve().parents[3]
 HARNESS = "backend/tests/evals"
+LOCAL_DSN = "postgresql://sangam:sangam@localhost:5433/sangam"
 # L1 is the targets alone, L2 a fixed regression set, L3 the dev split then held-out; the judge runs only at L3.
 LEVELS = {"l1": {"base": 2, "branch": 3, "judge": "off"}, "l2": {"base": 2, "branch": 2, "judge": "off"},
           "l3": {"base": 2, "branch": 2, "judge": "on"}}
@@ -82,7 +85,7 @@ SHAPING_SETTINGS = ("ask_model_call_limit", "ask_web", "recursion_limit", "sql_m
 
 def world() -> str:
     """The limits Ask runs under and the rows of the tables it can read; chats and checkpoints do not count."""
-    dsn = os.environ.get("TEST_DATABASE_URL", "postgresql://sangam:sangam@localhost:5433/sangam")
+    dsn = os.environ.get("TEST_DATABASE_URL", LOCAL_DSN)
     settings = Settings()
     limits = {f: getattr(settings, f) for f in SHAPING_SETTINGS}
     try:
@@ -92,6 +95,18 @@ def world() -> str:
     except psycopg.Error:
         rows = "unreachable"
     return hashlib.sha256(json.dumps([limits, rows], sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
+def on_shared_db(cases: list[dict], args: argparse.Namespace) -> list[dict]:
+    """On a shared database only staff cases run, one shard a side, never saved for reuse: other personas plant users."""
+    if urlparse(os.environ.get("TEST_DATABASE_URL", LOCAL_DSN)).hostname in LOCAL_HOSTS:
+        return cases
+    if args.reuse or args.baseline:
+        raise SystemExit("a shared database changes under the run, so its answers are neither saved nor reused")
+    args.shards = 1
+    if skipped := sorted(c["id"] for c in cases if who(c)[0] != "staff"):
+        print(f"shared database: {len(skipped)} cases need a planted persona and are skipped: {skipped}")
+    return [c for c in cases if who(c)[0] == "staff"]
 
 
 def load(dirs: list[Path], side: str) -> dict[str, list[dict]]:
@@ -237,6 +252,9 @@ def main(argv: list[str] | None = None) -> int:
     targets, extra = ids(args.targets), ids(args.cases)
     if unknown := (targets | extra) - {c["id"] for c in cases}:
         parser.error(f"no case with id {sorted(unknown)}")
+    cases = on_shared_db(cases, args)
+    if dropped := targets - {c["id"] for c in cases}:
+        parser.error(f"targets {sorted(dropped)} need a planted persona: run them on the local database")
     if args.level == "l1" and not targets:
         parser.error("L1 runs only the targets: name them with --targets")
     level = LEVELS[args.level]

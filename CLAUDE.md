@@ -97,6 +97,7 @@ make evals K=org-count              # one case, by pytest -k
 make evals TAG=analyst ARM=web,ask-web,ask-v2  # analyst eval: arms, each claim checked against its evidence (ANALYST_CASES)
 make improve-ask-gate BRANCH=<ref> LEVEL=l1|l2|l3 TARGETS=<id>  # an Ask fix vs master: L1 targets ~$2, L2 regression ~$6–10, L3 full ~$18;
                                     # Opus unless EVAL_MODEL=anthropic:claude-sonnet-5-5 (production's tier)
+                                    # ENV=staging reads production's data, read-only: staff cases only, nothing reused
 ```
 
 `asyncio_mode = "auto"` — async tests need no `@pytest.mark.asyncio`. **Unit tests never
