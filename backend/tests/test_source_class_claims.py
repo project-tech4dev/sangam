@@ -138,3 +138,14 @@ async def test_a_row_the_mca_load_wrote_still_asks_whatever_its_stored_class():
     finally:
         GATE.reset(token)
     assert calls == ["change ask=True"] and status == "kept"
+
+
+def test_a_third_party_never_fills_a_blank_on_a_row_a_stronger_source_wrote():
+    from app.ingest.catalog.writer import by_class
+
+    changes = {"admin_overheads": {"old": None, "new": 0.05}, "source_class": {"old": 1, "new": 3}}
+    for stored in (1, 2, None):
+        row = {"admin_overheads": None, "source_class": stored, "source_url": "https://mca.gov.in/x"}
+        assert by_class(row, {"source_class": 3}, changes) == ({}, False)
+    kept, stronger = by_class({"source_class": 3}, {"source_class": 3}, changes)
+    assert kept == changes and not stronger

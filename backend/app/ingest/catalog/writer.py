@@ -373,11 +373,11 @@ CLASSIFICATION = ("domain_tag_id", "theme_tag_id", "classified_by", "classificat
 def by_class(
     existing: dict[str, Any], proposed: dict[str, Any], changes: dict[str, dict[str, Any]]
 ) -> tuple[dict[str, dict[str, Any]], bool]:
-    """(changes to write, whether a stronger source takes the row) under #512's source classes.
-    A third party only fills blanks on a row it did not write; a class 1 or 2 source replaces a class 3 row."""
+    """(changes to write, whether a stronger source takes the row) under source classes. A third party writes
+    nothing onto a row another source wrote, whose class would vouch for it; a class 1 or 2 replaces a class 3 row."""
     old, new = existing.get("source_class"), proposed.get("source_class")
     if new == 3 and old != 3:
-        return {c: v for c, v in changes.items() if c != "source_class" and existing.get(c) is None}, False
+        return {}, False
     return changes, new in (1, 2) and old == 3
 
 
