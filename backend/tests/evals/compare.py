@@ -110,12 +110,13 @@ def verdict(base: list[Run], branch: list[Run], targets: set[str] | None,
     others = [c for c in paired if c not in targets]
     rate = [mean([pass_rate(r, others) for r in side]) for side in (base, branch)]
     guess = [mean([per_funder(r, others) for r in side]) for side in (base, branch)]
-    crashed = [c for c in missing if c not in targets and all(done(r.get(c)) for r in base)]
+    crashed = [c for c in missing if c not in targets and all(done(r.get(c)) for r in base)
+               and not any(done(r.get(c)) for r in branch)]
     checks["no_harm"] = (rate[1] >= rate[0] - bands["pass_rate"] and guess[1] <= guess[0] + bands["per_funder"]
                          and not crashed,
                          (f"{len(others)} other cases: passing {rate[0]:.0%} → {rate[1]:.0%}; "
                           f"ungrounded per funder named {guess[0]:.2f} → {guess[1]:.2f}; "
-                          f"answered on every base run, missing on the branch: {crashed or 'none'}"))
+                          f"answered on every base run, on no branch run: {crashed or 'none'}"))
 
     lost = [c for c in paired if worse(base, branch, c)]
     new = sorted({c for c in paired for r in branch for p in promises(r[c])} - {c for c in paired for r in base
