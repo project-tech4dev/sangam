@@ -64,10 +64,10 @@ def level_cases(cases: list[dict], level: str, targets: set[str], extra: set[str
 
 
 def key(sha: str, harness: str) -> str:
-    """Saved answers are reused only when this matches: same app trees, harness and model; unset MODEL keeps old keys."""
+    """Saved answers are reused only under the same app trees, harness and EVAL_MODEL; unset keeps old keys."""
     trees = [git("rev-parse", f"{sha}:{p}") for p in KEY_PATHS]
     files = [git("rev-parse", f"{harness}:{HARNESS}/{f}") for f in HARNESS_FILES]
-    model = [f"MODEL={m}"] if (m := os.environ.get("MODEL")) else []
+    model = [f"EVAL_MODEL={m}"] if (m := os.environ.get("EVAL_MODEL")) else []
     return hashlib.sha256("\n".join(trees + files + model).encode()).hexdigest()[:16]
 
 

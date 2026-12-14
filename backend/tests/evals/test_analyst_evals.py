@@ -23,8 +23,14 @@ pytestmark = pytest.mark.eval
 
 DATASET = "ask-analyst"
 PREFIX = "analyst:"
-# Ask's tiers on their code defaults, so the baseline is Opus whatever the local .env points at.
-ASK_MODEL = Settings.model_fields["model"].default.split(":", 1)[1]
+
+
+def ask_tier() -> str:
+    """Ask's model: the code default, so .env cannot move a baseline; EVAL_MODEL picks another tier on purpose."""
+    return os.environ.get("EVAL_MODEL") or Settings.model_fields["model"].default
+
+
+ASK_MODEL = ask_tier().split(":", 1)[1]
 # The summarizer answers on the utility tier; anything else means a fallback or a compat tier ran.
 ALLOWED = (ASK_MODEL, Settings.model_fields["utility_model"].default.split(":", 1)[1])
 PINNED = ("model", "research_model", "utility_model", "sql_audit_model")
@@ -63,7 +69,7 @@ def _make_task(arm: str, settings: Settings, users: dict):
                     arm_settings = settings.model_copy(update=SETTINGS.get(arm, {}))
                     run = await run_ask(case["question"], arm_settings, user=users[who(case)], tools=TOOLS[arm])
                 allowed, model = ALLOWED, ASK_MODEL
-            # A fallback or a compat tier answered: this is not the Opus baseline, and its price is wrong.
+            # A fallback or a compat tier answered: this is not the pinned model, and its price is wrong.
             # Prefix, not equality: a provider may report a dated snapshot of the same model.
             strays = [m for m in run.stats["models"] if not m.startswith(allowed)]
             if strays or not run.stats["models"]:
@@ -133,7 +139,7 @@ def rubric_scores(rubric: dict | None) -> list[Any]:
 def analyst_outputs(request, eval_settings) -> dict[str, dict[str, dict]]:
     if not os.environ.get("ANTHROPIC_API_KEY"):
         pytest.skip(f"ANTHROPIC_API_KEY is not set: {WEB_MODEL} and {CHECK_MODEL} are called directly")
-    settings = eval_settings.model_copy(update={f: Settings.model_fields[f].default for f in PINNED})
+    settings = eval_settings.model_copy(update={f: Settings.model_fields[f].default for f in PINNED} | {"model": ask_tier()})
     params = [getattr(getattr(i, "callspec", None), "params", {}) for i in request.session.items]
     chosen: dict[str, list[dict]] = {}
     for p in params:

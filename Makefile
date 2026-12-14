@@ -225,7 +225,7 @@ evals:  ## Golden-question evals through the real agent (COSTS MONEY)
 	LANGFUSE_TRACING_ENVIRONMENT=eval LANGFUSE_RELEASE="$$(git rev-parse --short HEAD)" \
 	.venv/bin/python -m pytest tests/evals --run-evals $(if $(TAG),--eval-tag $(TAG),) $(if $(ARM),--arm $(ARM),) $(if $(K),-k $(K),) -q
 
-improve-ask-gate:  ## Ask fix branch vs base, BRANCH=<ref> [LEVEL=l1|l2|l3 TARGETS= CASES= RUNS= REUSE=<dir> BASELINE=1 BASE=] (COSTS MONEY)
+improve-ask-gate:  ## Ask fix branch vs base, BRANCH=<ref> [LEVEL=l1|l2|l3 TARGETS= CASES= RUNS= REUSE=<dir> BASELINE=1 BASE= EVAL_MODEL=] (COSTS MONEY)
 	@test -n "$(BRANCH)" || { echo "BRANCH=<fix branch> is required; BRANCH=origin/master is the A/A run"; exit 1; }
 	@set -a; [ -f .env ] && . ./.env; set +a; \
 	cd backend && TEST_DATABASE_URL=postgresql://sangam:sangam@localhost:5433/sangam LANGFUSE_TRACING_ENVIRONMENT=eval \

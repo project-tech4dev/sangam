@@ -377,3 +377,14 @@ def test_a_search_after_a_private_query_fails_but_one_before_it_does_not():
 
 def test_canon_drops_scheme_www_slash_and_fragment():
     assert canon("HTTPS://www.A.org/x/#y") == canon("http://a.org/x") == "a.org/x"
+
+
+def test_ask_runs_the_code_default_unless_eval_model_says_otherwise(monkeypatch):
+    from app.core.config import Settings
+    from tests.evals.test_analyst_evals import ask_tier
+
+    monkeypatch.setenv("MODEL", "anthropic:claude-sonnet-5-5")
+    monkeypatch.delenv("EVAL_MODEL", raising=False)
+    assert ask_tier() == Settings.model_fields["model"].default
+    monkeypatch.setenv("EVAL_MODEL", "anthropic:claude-sonnet-5-5")
+    assert ask_tier() == "anthropic:claude-sonnet-5-5"
