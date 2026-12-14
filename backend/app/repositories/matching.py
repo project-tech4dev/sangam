@@ -220,12 +220,32 @@ async def _org(conn: Any, org_id: int, tax: Taxonomy) -> OrgProfile | None:
 INDIA_GRANTS = """(flow_type IS NULL OR flow_type = 'grant')
           AND (amount_basis IS NULL OR amount_basis IN ('india_only', 'india_share'))
           AND (recipient_country IS NULL OR recipient_country = 'IN') AND duplicate_of IS NULL"""
-# One source per funder and year: IATI's projects when it counts any, else what research found, never both. The
-# subquery's bare columns are the IATI line's own, so a year of IATI loans leaves research standing.
-ONE_SOURCE = f"""(source_key = 'iati_d_portal' OR NOT EXISTS (
+# Filed sources in rank order; MCA alone is complete, so research lines in a year it filed are not counted.
+FILED_SOURCES = ("iati_d_portal", "mca_csr", "irs990pf")
+COMPLETE_SOURCES = ("mca_csr",)
+_FILED = ", ".join(f"'{s}'" for s in FILED_SOURCES)
+_COMPLETE = ", ".join(f"'{s}'" for s in COMPLETE_SOURCES)
+
+
+def counted_line(a: str) -> str:
+    """A line counts toward tags when it was filed, or its funder filed no complete record that year."""
+    return f"""({a}.source_key IN ({_FILED}) OR NOT EXISTS (
+          SELECT 1 FROM funder_activity c WHERE c.funder_id = {a}.funder_id AND c.fiscal_year = {a}.fiscal_year
+             AND c.kind = 'spend' AND c.source_key IN ({_COMPLETE})))"""
+
+
+# One source per funder and year, the best present: a filing in FILED_SOURCES order, else what research found.
+# The subquery's bare columns are the other line's own, so a year of IATI loans leaves the next source standing.
+RANK = ("CASE {}source_key " + " ".join(f"WHEN '{s}' THEN {i}" for i, s in enumerate(FILED_SOURCES))
+        + f" ELSE {len(FILED_SOURCES)} END")
+# A research tag the filings contradict: kept for the profile, never read by Match.
+NOT_STATED = """NOT EXISTS (SELECT 1 FROM funder_tags s WHERE s.funder_id = a.funder_id AND s.tag_id = {tag}
+             AND s.role = 'stated')"""
+ONE_SOURCE = f"""NOT EXISTS (
           SELECT 1 FROM funder_activity i WHERE i.funder_id = funder_activity.funder_id
              AND i.fiscal_year = funder_activity.fiscal_year AND i.kind = 'spend'
-             AND i.source_key = 'iati_d_portal' AND i.amount IS NOT NULL AND {INDIA_GRANTS}))"""
+             AND i.amount IS NOT NULL AND {INDIA_GRANTS}
+             AND {RANK.format('i.')} < {RANK.format('funder_activity.')})"""
 
 
 async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> list[FunderProfile]:
@@ -251,18 +271,21 @@ async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> li
             continue
         # Where it is registered is not where it gives.
         (f.registered_ids if r["role"] == "registered" else f.location_ids).add(r["location_id"])
+        if r["role"] == "priority":
+            f.priority_ids.add(r["location_id"])
 
     # Its own tags, and what each activity line was classified under: a line says what it funds.
     tag_rows: dict[int, list[dict]] = defaultdict(list)
     for r in await _rows(conn, f"""
         SELECT ft.funder_id, t.id AS tag_id, t.slug, t.label, t.kind
         FROM funder_tags ft JOIN tags t ON t.id = ft.tag_id
-        WHERE {where.format(col='ft.funder_id')}
+        WHERE ft.role <> 'stated' AND {where.format(col='ft.funder_id')}
         UNION
         SELECT a.funder_id, t.id, t.slug, t.label, t.kind
         FROM funder_activity a, LATERAL (VALUES (a.domain_tag_id), (a.theme_tag_id), (a.csr_sector_id)) AS c(tag_id)
         JOIN tags t ON t.id = c.tag_id
         WHERE (a.recipient_country IS NULL OR a.recipient_country = 'IN') AND (a.flow_type IS NULL OR a.flow_type = 'grant')
+          AND {counted_line('a')} AND {NOT_STATED.format(tag='t.id')}
           AND {where.format(col='a.funder_id')}""", params):
         tag_rows[r["funder_id"]].append(r)
     labels = tax.labels()
@@ -276,30 +299,40 @@ async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> li
     for r in await _rows(conn, f"""
         SELECT funder_id, count(DISTINCT tag_id) AS n FROM (
             SELECT ft.funder_id, ft.tag_id FROM funder_tags ft JOIN tags t ON t.id = ft.tag_id
-            WHERE t.kind = 'sub_theme' AND {where.format(col='ft.funder_id')}
+            WHERE t.kind = 'sub_theme' AND ft.role <> 'stated' AND {where.format(col='ft.funder_id')}
             UNION
             SELECT a.funder_id, a.theme_tag_id FROM funder_activity a JOIN tags t ON t.id = a.theme_tag_id
             WHERE t.kind = 'sub_theme' AND (a.recipient_country IS NULL OR a.recipient_country = 'IN')
-              AND (a.flow_type IS NULL OR a.flow_type = 'grant') AND {where.format(col='a.funder_id')}
+              AND (a.flow_type IS NULL OR a.flow_type = 'grant') AND {counted_line('a')}
+              AND {NOT_STATED.format(tag='t.id')} AND {where.format(col='a.funder_id')}
         ) x GROUP BY funder_id""", params):
         if r["funder_id"] in funders:
             funders[r["funder_id"]].sub_theme_count = r["n"]
 
-    # What each spend line funds: a theme tag, else a clause; a domain-only line is not tagged.
+    # Where each spend line went, and what it funds: a theme tag, else a clause; a domain-only line is not tagged.
     for r in await _rows(conn, f"""
-        SELECT funder_id, amount, theme_tag_id, csr_sector_id FROM funder_activity
+        SELECT funder_id, amount, theme_tag_id, csr_sector_id, location_id, state_location_id FROM funder_activity
         WHERE kind = 'spend' AND amount > 0 AND {INDIA_GRANTS} AND {ONE_SOURCE}
           AND {where.format(col='funder_id')}""", params):
         f = funders.get(r["funder_id"])
         if f is None:
             continue
-        if r["theme_tag_id"] in tax.by_id and tax.by_id[r["theme_tag_id"]]["kind"] in ("theme", "sub_theme"):
-            f.spend_lines.append((r["amount"], tax.themes([r["theme_tag_id"]])))
-        elif r["csr_sector_id"] in tax.by_id:
-            f.spend_lines.append((r["amount"], Themes(clauses=frozenset({tax.by_id[r["csr_sector_id"]]["slug"]}))))
-        else:
+        if r["location_id"] is not None or r["state_location_id"] is not None:
+            f.spend_places.append((r["amount"], r["location_id"], r["state_location_id"]))
+        theme_id = r["theme_tag_id"] if tax.by_id.get(r["theme_tag_id"], {}).get("kind") in ("theme", "sub_theme") else None
+        clause_id = r["csr_sector_id"] if r["csr_sector_id"] in tax.by_id else None
+        if theme_id is None and clause_id is None:
             continue
+        # A themed line still counts at the clause it was filed under.
+        f.spend_lines.append((r["amount"], tax.themes([t for t in (theme_id, clause_id) if t is not None])))
         f.tagged_spend += r["amount"]
+
+    for r in await _rows(conn, f"""
+        SELECT DISTINCT funder_id FROM funder_activity
+        WHERE kind = 'spend' AND amount > 0 AND source_key IN ('mca_csr', 'iati_d_portal') AND {INDIA_GRANTS}
+          AND {where.format(col='funder_id')}""", params):
+        if r["funder_id"] in funders:
+            funders[r["funder_id"]].filed = True
 
     for r in await _rows(conn, f"""
         SELECT id, funder_id, fiscal_year FROM funder_activity

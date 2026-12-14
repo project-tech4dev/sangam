@@ -28,7 +28,7 @@ from app.repositories import proposals as repo
 logger = logging.getLogger(__name__)
 
 QUESTION = "proposal_question"  # the interrupt's type; QuestionCard.tsx shows only this one
-_CODE = re.compile(r"\s*\[(?:org|funder|activity|grant|score|news|graph|vault):[^\]]*\]|\s*⟦k\d+⟧")
+_CODE = re.compile(r"\s*\[(?:org|funder|activity|grant|score|news|graph|vault|mca):[^\]]*\]|\s*⟦k\d+⟧")
 
 
 def _words(text: str) -> str:

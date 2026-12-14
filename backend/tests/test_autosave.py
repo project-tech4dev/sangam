@@ -72,9 +72,61 @@ class TestFloor:
         monkeypatch.setattr(catalog_save, "_rows_now", rows_now)
         monkeypatch.setattr(catalog_save, "_record_save", record_save)
         monkeypatch.setattr(catalog_save, "_publish_states", publish_states)
+        monkeypatch.setattr(catalog_save, "_link_filings", _no_filings)
         with pytest.raises(catalog_save.SaveRefused, match="15% complete"):
             await catalog_save.save_to_catalog("ambuja", STAFF, floor=0.30)
         assert recorded == [] and published == []
+
+    @pytest.mark.parametrize(("spend", "pool_save"), [(True, True), (False, True), (True, False)])
+    async def test_filings_link_before_the_floor_and_lift_it_only_for_the_pool(self, monkeypatch, spend, pool_save):
+        pool = ScriptPool()
+        patch_catalog(monkeypatch, "get_pool", lambda: pool)
+        seen = []
+
+        async def research_rows(p, slug, caller, *, vault=False):
+            return [{"id": 32, "slug": "northwind", "entity_kind": "funder", "entity_name": "Northwind Foundation"}]
+
+        async def start(conn, rid, slug, user):
+            return 88
+
+        async def finish(conn, pid):
+            return True
+
+        async def promote(conn, row, *, gate):
+            return {"slug": row["slug"], "entity": {"kind": "funder", "id": 9, "name": "Northwind"}}
+
+        async def link_filings(conn, report, slug):
+            seen.append("link")
+            return spend
+
+        async def rows_now(conn, kind, entity_id):
+            seen.append("floor")
+            return thirteen(2)
+
+        async def record_save(conn, row, report):
+            seen.append("record")
+
+        async def publish_states(p, slug, states):
+            pass
+        monkeypatch.setattr(catalog_save, "research_rows", research_rows)
+        monkeypatch.setattr(catalog_save.undo, "start", start)
+        monkeypatch.setattr(catalog_save.undo, "finish", finish)
+        patch_catalog(monkeypatch, "promote", promote)
+        monkeypatch.setattr(catalog_save, "_link_filings", link_filings)
+        monkeypatch.setattr(catalog_save, "_rows_now", rows_now)
+        monkeypatch.setattr(catalog_save, "_record_save", record_save)
+        monkeypatch.setattr(catalog_save, "_publish_states", publish_states)
+        if spend and pool_save:
+            await catalog_save.save_to_catalog("northwind", STAFF, floor=0.30, filed_lifts_floor=True)
+            assert seen == ["link", "record"]
+        else:  # a chat's funder matches a filer by name only, so its spend lines never excuse a thin profile
+            with pytest.raises(catalog_save.SaveRefused, match="15% complete"):
+                await catalog_save.save_to_catalog("northwind", STAFF, floor=0.30, filed_lifts_floor=pool_save)
+            assert seen == ["link", "floor"]
+
+
+async def _no_filings(conn, report, slug):
+    return False
 
 
 @pytest.fixture
@@ -98,8 +150,8 @@ def run(monkeypatch):
         asking.items.extend({**i, "outcome": "asked"} for i in state.asked)
         return state.match
 
-    async def save_to_catalog(slug, caller, decisions, *, floor):
-        state.decisions = decisions
+    async def save_to_catalog(slug, caller, decisions, *, floor, filed_lifts_floor):
+        state.decisions, state.lifts = decisions, filed_lifts_floor
         if state.refused:
             raise catalog_save.SaveRefused(state.refused)
         return [state.saved]
@@ -139,11 +191,25 @@ class TestAutosave:
         out = await auto.autosave("ambuja", STAFF)
         assert out == auto.Outcome("saved", "saved as Ambuja Foundation.")
         assert run.recorded == [(31, out)]
+        assert run.lifts is False  # only the pool's caller lets filed spend lift the floor
+        await auto.autosave("ambuja", STAFF, filed_lifts_floor=True)
+        assert run.lifts is True
 
     async def test_a_funder_sangam_holds_waits(self, run):
         run.plan = {"entity": {"kind": "funder", "id": 12, "name": "HDFC Bank"}, "reasons": []}
         out = await auto.autosave("hdfc", STAFF)
         assert out == auto.Outcome("held", "already in Sangam as HDFC Bank [funder:12].")
+
+    async def test_the_placeholder_a_pool_row_fills_is_saved_onto(self, run):
+        run.plan = {"entity": {"kind": "funder", "id": 12, "name": "Acme Foundation"}, "reasons": []}
+        run.saved = {"entity": {"kind": "funder", "id": 12, "name": "Acme Foundation"}}
+        out = await auto.autosave("acme", STAFF, stub=12)
+        assert out == auto.Outcome("saved", "saved as Acme Foundation.") and run.decisions == {}
+
+    async def test_a_stub_never_excuses_another_funder(self, run):
+        run.plan = {"entity": {"kind": "funder", "id": 13, "name": "Zenith Trust"}, "reasons": []}
+        out = await auto.autosave("acme", STAFF, stub=12)
+        assert out == auto.Outcome("held", "already in Sangam as Zenith Trust [funder:13].")
 
     async def test_a_funder_with_no_entity_and_no_question_waits_with_the_reasons(self, run):
         run.plan = {"entity": None, "reasons": ["no identity finding to build a funder from"]}
@@ -216,10 +282,21 @@ class TestAutosave:
         assert out.outcome == "held" and out.reason.startswith("its parent might be in Sangam under another name")
         assert run.decisions is None
 
-    async def test_an_ngo_whose_parent_is_not_saved_waits(self, run):
+    async def test_an_ngo_whose_parent_is_not_in_sangam_saves_without_the_link(self, run):
         run.row, run.match, run.parent, run.parent_match = dict(NGO), Match("none"), "Arpan Network", Match("none")
+        run.saved = {"entity": {"kind": "org", "id": 41, "name": "Arpan"},
+                     "held": [("parent 'Arpan Network' of 'Arpan' is not an organisation Sangam holds, so the link "
+                               "is not stored. Research the parent and promote it first.")]}
         assert await auto.autosave("arpan", STAFF) == auto.Outcome(
-            "held", "its parent Arpan Network is not in Sangam yet; save the parent first.")
+            "saved", "saved as Arpan. Its parent is not in Sangam, so it is saved without the link.")
+        assert run.decisions == {}
+
+    async def test_an_ngo_whose_parent_resembles_a_stored_name_waits(self, run):
+        run.row, run.match, run.parent = dict(NGO), Match("none"), "Arpan Network"
+        run.parent_match = Match("trigram", None, 0.6, [{"id": 7, "name": "Arpan Networks"}])
+        out = await auto.autosave("arpan", STAFF)
+        assert out.outcome == "held" and out.reason.startswith("its parent Arpan Network might be in Sangam")
+        assert run.decisions is None
 
     async def test_a_close_name_with_no_record_to_compare_waits(self, close, monkeypatch):
         monkeypatch.setattr(auto, "funder_from", lambda row, findings: None)

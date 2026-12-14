@@ -286,7 +286,8 @@ class Tagged(BaseModel):
     themes: list[str] = Field(
         default_factory=list, max_length=MAX_THEMES, json_schema_extra=_hint(THEME_CODES),
         description="sub-theme codes, or a theme code when only the broad area is clear; at most three, "
-                    "the main work first. Only what the source describes, never what the name suggests",
+                    "the main work first. Only work the source describes, never what the name suggests; a policy's "
+                    "list of focus areas or Schedule VII clauses is not work and gets no tag",
     )
     populations: list[str] = Field(
         default_factory=list, json_schema_extra=_hint(POPULATION_CODES),

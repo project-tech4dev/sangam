@@ -16,6 +16,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 
 from app.agentkit.middleware import AgUiState
 from app.ingest.reading.access import canonical_url
+from app.ingest.reading.fetch import DISK_FULL_LEAD
 from app.ingest.reading.links import without_links
 from app.integrations.storage import safe_name
 from app.proposals import context
@@ -102,7 +103,8 @@ class PublicGuard(AgentMiddleware):
         result = await handler(request)
         if run is not None and isinstance(result, ToolMessage) and isinstance(result.content, str):
             text = result.content
-            if name in ("read_page", "fetch_document") and text.startswith(("REFUSED", "ERROR", f"{name} failed")):
+            if name in ("read_page", "fetch_document") and text.startswith(("REFUSED", "ERROR", f"{name} failed")) \
+                    and not text.startswith(DISK_FULL_LEAD):  # our disk, not their site
                 if host := urlparse(str(args.get("url") or "")).hostname:
                     run.unopened.add(host)
             elif name == "read_page":  # a link's label is not a quote from the page

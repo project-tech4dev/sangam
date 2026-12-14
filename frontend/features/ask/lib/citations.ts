@@ -1,4 +1,4 @@
-export type CitationKind = "org" | "funder" | "activity" | "grant" | "score" | "news" | "graph";
+export type CitationKind = "org" | "funder" | "activity" | "grant" | "score" | "news" | "mca" | "graph";
 
 /** Where an entity's row was read from. Optional throughout: most tables record it,
  *  some rows do not, and the rail says "no source recorded" rather than hiding the gap. */
@@ -11,7 +11,7 @@ export type RegistryIndex = {
   activities: Map<number, { href: string; title: string; short?: string } & Provenance>;
 };
 
-const CITE_RE = /\[(org|funder|activity|grant|score|news|graph):([a-zA-Z0-9]+)\]/g;
+const CITE_RE = /\[(org|funder|activity|grant|score|news|mca|graph):([a-zA-Z0-9]+)\]/g;
 
 /** Rewrite [kind:id] markers into private-scheme links, skipping code spans. */
 export function linkifyCitations(md: string): string {
@@ -22,13 +22,16 @@ export function linkifyCitations(md: string): string {
 }
 
 /** Cited rows the index does not hold yet, by the kinds a lookup can fill. */
-export function missingCitations(text: string, index: RegistryIndex): { org: number[]; score: number[]; activity: number[] } {
-  const missing = { org: [] as number[], score: [] as number[], activity: [] as number[] };
-  const maps = { org: index.orgs, score: index.scores, activity: index.activities };
+export function missingCitations(
+  text: string,
+  index: RegistryIndex,
+): { org: number[]; funder: number[]; score: number[]; activity: number[] } {
+  const missing = { org: [] as number[], funder: [] as number[], score: [] as number[], activity: [] as number[] };
+  const maps = { org: index.orgs, funder: index.funders, score: index.scores, activity: index.activities };
   for (const { kind, id } of extractCitations(text)) {
     const n = Number(id);
-    if ((kind === "org" || kind === "score" || kind === "activity") && Number.isInteger(n) && !maps[kind].has(n)) {
-      missing[kind].push(n);
+    if (kind in maps && Number.isInteger(n) && !maps[kind as keyof typeof maps].has(n)) {
+      missing[kind as keyof typeof maps].push(n);
     }
   }
   return missing;
@@ -54,6 +57,8 @@ export function chipText(kind: CitationKind, id: string, index: RegistryIndex | 
       return "Past grant";
     case "news":
       return "News";
+    case "mca":
+      return "MCA filing";
     case "graph":
       return "Sangam's links";
   }
@@ -95,7 +100,7 @@ export function citationTarget(
       };
     }
     case "activity": {
-      // The index holds partner lines only; a spend or footprint line renders unlinked under its number.
+      // Unlinked only until the cited-row lookup names the line.
       const line = index?.activities.get(numeric);
       return { href: line?.href ?? null, label: line?.title ?? `funder activity #${id}` };
     }
@@ -105,6 +110,9 @@ export function citationTarget(
     case "news":
       // No story page yet; the answer names the headline beside the marker.
       return { href: null, label: `news story #${id}` };
+    case "mca":
+      // The answer names the company and year beside the marker.
+      return { href: null, label: `MCA CSR filing line #${id}` };
     case "graph":
       return { href: null, label: `graph evidence ${id.slice(0, 8)}` };
   }

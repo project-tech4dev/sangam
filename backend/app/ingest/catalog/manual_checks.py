@@ -9,6 +9,7 @@ from uuid import UUID
 
 from pydantic import ValidationError
 
+from app.ingest.catalog.matcher import number_sql
 from app.ingest.catalog.rows import IDENTIFIER_STATUSES, NEEDS_A_NUMBER, OrgIdentifierRecord
 from app.ingest.catalog.writer import Conflict
 from app.ingest.catalog.writer_org import write_org_identifier
@@ -82,8 +83,9 @@ async def _target(conn: Any, org_id: int, id_type: str, id_value: str | None, *,
     else for a numberless check the one current row."""
     tail = " FOR UPDATE" if lock else ""
     if id_value:
+        same, key = number_sql(id_type, id_value)
         row = await (await conn.execute(
-            _ROW + "id_type = %s AND lower(id_value) = lower(%s)" + tail, (id_type, id_value),
+            _ROW + f"id_type = %s AND {same} ORDER BY org_id = %s DESC, id LIMIT 1" + tail, (id_type, key, org_id),
         )).fetchone()
         if row is not None:
             return row if row["org_id"] == org_id else None

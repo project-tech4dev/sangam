@@ -41,11 +41,21 @@ async def finish(conn: Any, promotion_id: int) -> bool:
     return bool(wrote["wrote"])
 
 
-async def _columns(conn: Any, table: str) -> list[str]:
+async def resume(conn: Any, promotion_id: int) -> bool:
+    """Log this transaction's writes under a committed promotion, so undo reverses them first. False once it is undone."""
+    row = await (await conn.execute(
+        "SELECT undone_at FROM promotions WHERE id = %s FOR SHARE", (promotion_id,))).fetchone()
+    if row is None or row["undone_at"] is not None:
+        return False
+    await conn.execute("SELECT set_config('sangam.promotion_id', %s, true)", (str(promotion_id),))
+    return True
+
+
+async def _columns(conn: Any, table: str, *, identity: bool = False) -> list[str]:
     rows = await (await conn.execute(
         "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = %s "
-        "AND is_generated = 'NEVER' AND is_identity = 'NO' ORDER BY ordinal_position",
-        (table,),
+        "AND is_generated = 'NEVER' AND (%s OR is_identity = 'NO') ORDER BY ordinal_position",
+        (table, identity),
     )).fetchall()
     return [r["column_name"] for r in rows]
 
@@ -56,6 +66,10 @@ def _same(table: str, row: dict[str, Any], write_id: int) -> tuple[sql.Composabl
     t = sql.Identifier(table)
     where = sql.SQL("to_jsonb({t}.*) = (SELECT new_row FROM catalog_writes WHERE id = %s)").format(t=t)
     params: list[Any] = [write_id]
+    if table == "funder_tags":  # a later retag may only have marked the research tag 'stated': role and note differ
+        where = sql.SQL("({w} OR ({t}.role = 'stated' AND to_jsonb({t}.*) - 'role' - 'note' = "
+                        "(SELECT new_row - 'role' - 'note' FROM catalog_writes WHERE id = %s)))").format(w=where, t=t)
+        params.append(write_id)
     if "id" in row:
         where = sql.SQL("{t}.id = %s AND ").format(t=t) + where
         params.insert(0, row["id"])
@@ -82,12 +96,31 @@ async def undo(conn: Any, promotion_id: int, user_id: Any) -> dict[str, Any]:
             if table not in LOGGED:
                 raise UndoRefused(f"{table} is not a catalog table")
             where, params = _same(table, w["new_row"], w["id"])
-            if w["action"] == "insert":
+            if w["action"] == "delete":  # the row is gone, so put it back with its id
+                cols = sql.SQL(", ").join(sql.Identifier(c) for c in await _columns(conn, table, identity=True)
+                                          if c in w["old_row"])
+                query = sql.SQL("INSERT INTO {t} ({cols}) OVERRIDING SYSTEM VALUE SELECT {cols} FROM "
+                                "jsonb_populate_record(NULL::{t}, (SELECT old_row FROM catalog_writes WHERE id = %s))"
+                                ).format(t=sql.Identifier(table), cols=cols)
+                params = [w["id"]]
+                key = "restored"
+            elif w["action"] == "insert":
                 if table == "funders":  # a pool row this save finished waits for a save again
                     await conn.execute(
                         "UPDATE funder_pool SET ingest_status = 'not_saved', funder_id = NULL, "
                         "last_error = 'the save that made its funder was undone', updated_at = now() "
                         "WHERE funder_id = %s AND ingest_status = 'done'",
+                        (w["new_row"]["id"],))
+                elif table == "orgs":
+                    await conn.execute(
+                        "UPDATE ngo_pool SET ingest_status = 'not_saved', org_id = NULL, "
+                        "last_error = 'the save that made its org was undone', updated_at = now() "
+                        "WHERE org_id = %s AND ingest_status = 'done'",
+                        (w["new_row"]["id"],))
+                    await conn.execute(  # rows linked to that org: researched again, now it is gone
+                        "UPDATE ngo_pool SET ingest_status = 'pending', org_id = NULL, "
+                        "last_error = 'the org it was linked to was undone', updated_at = now() "
+                        "WHERE org_id = %s AND ingest_status = 'skipped'",
                         (w["new_row"]["id"],))
                 if table in _RESOLVED:
                     await conn.execute(
@@ -116,6 +149,12 @@ async def undo(conn: Any, promotion_id: int, user_id: Any) -> dict[str, Any]:
         await conn.execute(  # a save that merged into an existing funder finished its pool row too
             "UPDATE funder_pool SET ingest_status = 'not_saved', funder_id = NULL, "
             "last_error = 'the save that made its funder was undone', updated_at = now() "
+            "WHERE research_slug = %s AND ingest_status = 'done' AND NOT EXISTS "
+            "(SELECT 1 FROM promotions WHERE slug = %s AND undone_at IS NULL)",
+            (promo["slug"], promo["slug"]))
+        await conn.execute(
+            "UPDATE ngo_pool SET ingest_status = 'not_saved', org_id = NULL, "
+            "last_error = 'the save that made its org was undone', updated_at = now() "
             "WHERE research_slug = %s AND ingest_status = 'done' AND NOT EXISTS "
             "(SELECT 1 FROM promotions WHERE slug = %s AND undone_at IS NULL)",
             (promo["slug"], promo["slug"]))

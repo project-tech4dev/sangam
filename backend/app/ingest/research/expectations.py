@@ -21,7 +21,7 @@ finding_types.py imports this module, so this module cannot import it back.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -281,10 +281,11 @@ def _codes(field: str) -> tuple[str, ...]:
     return tuple(f"{code} = {label}" for code, label in VOCABULARY[field].items())
 
 
+_THEMES_NOTE = ("codes from the theme taxonomy: sub-themes, or a theme when only the broad area is clear; "
+                "at most three")
 _TAGS = (
-    Expected(name="themes", type="text[]", note="codes from the theme taxonomy: sub-themes, or a theme when only "
-             "the broad area is clear; at most three, only what the source describes", values=_codes("themes"),
-             required=False),
+    Expected(name="themes", type="text[]", note=_THEMES_NOTE + ", only what the source describes",
+             values=_codes("themes"), required=False),
     Expected(name="populations", type="text[]", note="who the work is for, as the source says",
              values=_codes("populations"), required=False),
     Expected(name="lenses", type="text[]", note="cross-cutting approaches the source describes",
@@ -314,7 +315,10 @@ EXTRA: dict[str, tuple[Expected, ...]] = {
             values=(),
             required=False,
         ),
-        *_TAGS,
+        # A funder's themes rest on its work; a policy's list of focus areas is not work.
+        replace(_TAGS[0], note=_THEMES_NOTE + ", only work the source describes, "
+                "not a policy's list of focus areas"),
+        *_TAGS[1:],
     ),
     "footprint": (_DISTRICT,),
     "stated_geography": (_STATE, _DISTRICT),

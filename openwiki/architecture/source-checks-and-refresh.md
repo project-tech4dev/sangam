@@ -3,9 +3,6 @@ type: architecture
 title: Source checks, snapshots and refresh
 description: How Sangam re-checks entities it has already researched. It covers source snapshots and fingerprints, the change-check pipeline (fetch, hash, diff, evidence, judge, discovery, gap search), the decision, the delta refresh row and its supersedes semantics, the source_checks tables and routes, and the ChangeCheck screen.
 tags: [source-check, change-check, snapshots, refresh, scout, supersedes, ingest]
-verified:
-  - by: openwiki/0.7.2
-    at: 2026-12-04T09:10:24.969Z
 sources:
   - id: openwiki-source-1da3337d024735e7251b8486
     resource: repo://backend/app/api/routes/source_checks.py
@@ -49,6 +46,8 @@ sources:
     resource: repo://backend/app/ingest/tools/catalog_tools.py
   - id: openwiki-source-26e0ad89322338ab2225fe88
     resource: repo://backend/app/repositories/source_checks.py
+  - id: openwiki-source-b64deeb9a8bb0de9f927d7c1
+    resource: repo://backend/tests/test_fetch_status.py
   - id: openwiki-source-db97f9ee6663bdce6218c828
     resource: repo://db/migrations/0058_source_snapshots.sql
   - id: openwiki-source-a7998d397ed82918f1362ebf
@@ -69,7 +68,10 @@ sources:
     resource: repo://frontend/features/ingest/components/ChangeCheck.tsx
   - id: openwiki-source-4f6489eed13203fcc0433e06
     resource: repo://frontend/features/ingest/lib/changeCheck.ts
-generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-09T09:16:22.239Z" }
+verified:
+  - by: openwiki/0.7.2
+    at: 2026-12-09T09:16:22.239Z
 ---
 
 # Source checks, snapshots and refresh
@@ -233,14 +235,18 @@ Each row stores:
 
 ## Fetch status handling
 
-`fetch_status.classify` is built so a failed fetch is never mistaken for a change.
+`fetch_status.classify` is built so a failed fetch is never mistaken for a change. It tests in a fixed order, so an earlier rule wins:
 
-| Outcome | Status |
-|---|---|
-| Refusal by the access registry, over the download limit, fetch error, non-2xx other than 404/410, no readable text, or the URL now serves the other kind (page vs document) | `unverified` |
-| HTTP 404 or 410 | `dead` |
-| Redirect from a deep path to the site root (a soft 404) | `dead`, unless the content still hashes to the baseline's fingerprint |
-| Otherwise | `ok`, with text and a fingerprint |
+1. Sangam's own disk was full (`Fetched.disk_full`): `unverified` with the plain reason "Sangam's disk was full". This is checked first because the cause is Sangam's, not the source's, and the fetch layer also reports it as a refusal.
+2. Refusal by the access registry: `unverified`.
+3. HTTP 404 or 410: `dead`.
+4. Over the download limit, a fetch error, or any other non-2xx status: `unverified`.
+5. Redirect from a deep path to the site root (a soft 404): `dead`, unless the content still hashes to the baseline's fingerprint (`known`), as when the URL always landed on the home page.
+6. The URL now serves the other kind (a document where a page was expected, or an HTML page where a document was expected): `unverified`.
+7. No readable text and no downloaded file: `unverified`. A scanned document with a file but no text is still `ok`.
+8. Otherwise `ok`, with text and a fingerprint.
+
+`fetch_today` picks the fetch path by the baseline's kind. A new lead whose URL looks like a page but serves a document (such as `/download?id=42`, with no baseline hash) is re-fetched as a document. A baseline page that now serves a PDF is not: it stays `unverified` rather than being compared as a document. Each document is downloaded into its own scratch subfolder so two `annual-report.pdf` files never collide, and it is fingerprinted with the tools' `document_hash`.
 
 Unverified sources keep their own status through every later stage. They appear in the screen as "Couldn't open", and a `nothing to do` decision with unopened sources is explained in the UI, since those sources were not actually read.
 

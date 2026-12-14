@@ -84,6 +84,8 @@ sources:
     resource: repo://backend/app/ingest/research/findings.py
   - id: openwiki-source-8d058a807561f7beb9335f26
     resource: repo://backend/app/ingest/research/judge.py
+  - id: openwiki-source-1e4e3a92ebdc288389e233ac
+    resource: repo://backend/app/ingest/research/saved.py
   - id: openwiki-source-7c81dc34ef98ea2bb422d08d
     resource: repo://backend/app/ingest/research/source_guards.py
   - id: openwiki-source-ef3ef9e2c9c396a73a96c4b8
@@ -98,6 +100,8 @@ sources:
     resource: repo://backend/app/ingest/tools/vault_tools.py
   - id: openwiki-source-bbb88a9dc2dd928de209ddbb
     resource: repo://backend/app/integrations/storage.py
+  - id: openwiki-source-0c2810df96342c5efec98a57
+    resource: repo://backend/app/proposals/agent.py
   - id: openwiki-source-697868bd3a418ce8115944eb
     resource: repo://backend/app/repositories/documents.py
   - id: openwiki-source-f298183777e9f6b64bb1b60f
@@ -124,10 +128,10 @@ sources:
     resource: repo://frontend/features/ingest/components/ImportApproval.tsx
   - id: openwiki-source-9e86dbac2cec46334e85282e
     resource: repo://frontend/features/ingest/ScoutChat.tsx
-generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-09T09:16:22.239Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-12-04T09:10:24.969Z
+    at: 2026-12-09T09:16:22.239Z
 ---
 
 # Sangam Import (Scout)
@@ -175,7 +179,7 @@ Key design points:
 - **Every subagent carries its own `filesystem(...)` middleware.** An isolated subagent builds its own middleware stack, so the parent's restricted filesystem never reaches it. Left to the library, each subagent would get all eight filesystem tools, including writes against a backend whose `/skills/` route is real disk. `app/agentkit/harness.py` therefore exposes only `read_file` on subagents. The supervisor also keeps `ls`, which is how it recovers a stale skill path. `install()` also disables deepagents' `general-purpose` subagent, registered per provider. That subagent would otherwise carry the supervisor's whole tool list, including `run_import_now` and `promote_research`.
 - **The supervisor writes almost nothing.** Its only writes are `record_registry_check` (a staff member's manual registry check) and `run_import_now` (the bulk pull). `run_import_now` branches on `sources`: `tavily_news` runs a news pull for named Registry records or topic feeds and never creates a funder or organisation, `funder_calls` runs the open-calls pull for [RFP Watch](rfp-watch.md), and each of those runs alone (any other source named in the same call is refused out loud). Anything else goes through the generic adapter runner (`runner.py`). All of it is staff-only and behind an approval card. `research_goals` is deliberately left to researchers, because it requires an `entity_kind` and refuses `unknown`.
 - **Prompts are markdown beside the code.** `instructions.md` is the supervisor prompt and `prompts/*.md` are the subagent prompts. The only substitution is `{{MAX_PARALLEL_RESEARCH}}`. It is rendered from the `Settings` the graph was built with, so raising the setting changes what the model is told, and a test pins this.
-- **Tools never raise.** Failures come back as strings (`REFUSED: …`, `… failed: <ExceptionType>`). Where a failure could quote a confidential cell or file, only the exception type is returned.
+- **Tools never raise.** Failures come back as strings (`REFUSED: …`, `<tool> failed: <ExceptionType>: <message>`). Most tools in `pipeline_tools.py`, `catalog_tools.py` and `research_tools.py` include the message. Where a failure could quote a confidential cell or file, only the exception type is returned: `read_source_rows`, `read_workbook`, the three vault tools, `choose_sources`, `record_findings`, and `save_research` when the save carries a staff-spreadsheet finding.
 
 ## Middleware
 
@@ -291,7 +295,7 @@ The researcher's contract is enforced in code, not only in prose. A researcher r
 1. **Record as you go.** `record_findings` adds `findings`, `gaps` and `unplaced` items, a few at a time, to a per-run `Draft` (`research/draft.py`) held in a context variable that `ChosenSources` opens for each launched subagent. Each item is validated alone against its concept's model: valid ones are kept, only the refused ones are named in the reply, and a key that is not a field is dropped rather than refusing the item. A fact sent again from the same source replaces its earlier copy (the reply names a replacement that changed values), so nothing recorded is ever sent twice. The draft lives outside the messages, so a summarisation or clearing cannot lose it. It dies with the run: a researcher that recorded but never saved gets `saved: false` in its summary.
 2. **Typed findings.** `EntityResearch` (`research/findings.py`, with the per-concept models in `research/finding_types.py`) forbids extra fields. It rejects `complete` with no findings, `partial` or `wrong_entity` with no `stopped_reason`, `complete` or `partial` with an `unknown` kind, and gaps for concepts the kind is not researched for. It requires an NGO's programmes, metrics, contacts and partners to carry `source_type` and `evidence_tier`.
 3. **Honest source labels.** `research/source_guards.py` requires a value from an aggregator or from the team's earlier research to be saved as `claimed`. `EntityResearch` runs that check as a validator, so a mislabelled save never reaches the database. The same check re-runs at promotion, and the fact is held if its table cannot mark a value claimed.
-4. **Unanswered fields become gaps.** `contract.unanswered()` (`research/contract.py`) lists each field of the kind's concept list that has neither a finding nor a gap (a hole). Yearly concepts need one per asked fiscal year, defaulting to the most recent three. Identity fields need a value or a gap, a programme with a description and no theme needs a themes gap, and `themes` is required. A save no longer refuses on holes: it writes each as a `not_reached` gap ("Not recorded by the researcher."), downgrades `complete` to `partial`, names them in its reply, and a later top-up asks for them again.
+4. **Unanswered fields become gaps.** `contract.unanswered()` (`research/contract.py`) lists each field of the kind's concept list that has neither a finding nor a gap (a hole). Yearly concepts need one per asked fiscal year, defaulting to the most recent three. Identity fields need a value or a gap, a programme with a description and no theme needs a themes gap, and `themes` is required. A save no longer refuses on holes: it writes each as a `not_reached` gap ("Not recorded by the researcher."), downgrades `complete` to `partial`, names them in its reply, and a later top-up asks for them again. A gap whose detail says the figures are "loaded from MCA data separately" is left alone by top-ups (`loaded_from_mca`), and a hole the save itself wrote (`written_by_save`) does not by itself justify a change-check top-up (`Saved.worth_a_run`), though it still counts in `to_try`.
 5. **Pull skills.** The researcher reads `/skills/research/<kind>/SKILL.md` for the field list it must answer. Only the researcher sees them. Constraints never live in a skill, because loading a skill is the model's choice.
 
 ```mermaid
@@ -396,7 +400,7 @@ When a `Gate` is set, every funder write falls into one of five cases:
 | 4 | Close but not exact name (checked by `close_names` against `CLOSE_MATCH` tables) | Asks the person: update, new or skip. |
 | 5 | Nothing close | Inserts without asking. |
 
-A change confined to provenance columns (`NOT_FACTS`) is the same fact re-read and never a question. Question ids are hashes of the case, table and named key, excluding database ids. An answer therefore survives between the plan and the apply, even when a programme only has a real id at apply time. `Gate(plan=True)` writes nothing. `compare_with_catalog`, `coverage_report` and the review card use it for dry runs. Unanswered questions are held, not saved.
+A change confined to provenance columns (`NOT_FACTS`) is the same fact re-read and never a question. Question ids are hashes of the case, table and named key, leaving out the `funder_id` and `program_id` that a plan has not written yet. An answer therefore survives between the plan and the apply, even when a programme only has a real id at apply time. `Gate(plan=True)` writes nothing. `compare_with_catalog`, `coverage_report` and the review card use it for dry runs. Unanswered questions are held, not saved.
 
 ## The matcher
 
@@ -422,9 +426,10 @@ Five match methods resolve and merge: `MERGEABLE` in `promote_records.py` lists 
 - `undo()` replays `catalog_writes` newest first, in one transaction. It deletes inserted rows and restores updated rows from their logged `old_row`.
 - It **refuses the whole undo**, returning HTTP 409 and changing nothing, if any row differs from how the save left it, is now referenced elsewhere, or sits in a table outside `LOGGED`. `LOGGED` lists 19 tables. Rows are compared as `jsonb` in SQL because a round trip through Python would turn numerics into floats.
 - Undoing a creation unlinks `entity_research.resolved_funder_id` or `resolved_org_id` first, and clears `saved` once no live save of that research remains.
+- A save also finishes a waiting [funder pool](funder-pool.md) row: `_record_save` in `catalog/save.py` sets a `funder_pool` row with `ingest_status = 'not_saved'` and the matching `research_slug` to `done` and links its `funder_id`. Undo reverses this. Undoing the insert of a funder sets a `done` pool row for that `funder_id` back to `not_saved`, and undoing any promotion resets a `done` row for the slug once no live save of that slug remains (this covers a save that only merged into an existing funder). The pool row's `last_error` then reads "the save that made its funder was undone".
 - `delete_research` removes the `entity_research` and `vault_research` rows for a slug, but returns `None` while a save of it stands, so a save must be undone before the research is deleted.
 
-`test_import_undo.py` covers this: a logged save then its undo, refusal when a row changed since, restoring an update, amounts too precise for a float, writes outside a save not being logged, a save that wrote nothing leaving no promotion, and a save from the screen being logged and undone.
+`test_import_undo.py` (an integration test against the database) covers this: a logged save then its undo, the funder-pool row going `done` on a save and back to `not_saved` on undo (also for a save that merged into an existing funder), refusal when a row changed since, restoring an update, amounts too precise for a float, writes outside a save not being logged, a save that wrote nothing leaving no promotion, and a save from the screen being logged and undone.
 
 ## Access
 

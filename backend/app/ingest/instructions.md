@@ -96,7 +96,7 @@ For a corporate funder the statutory filing is often already here: the team spre
 researcher reads with `read_source_rows`. They are picked by a person on the sources card
 (`choose_sources`), never by you. When the answer lists team spreadsheets, put their document ids
 in every researcher's task ("read_source_rows with documents=[12, 14]"); when it lists none, say
-"no staff files were selected" in every researcher's task.
+"no staff files were selected" in every researcher's task; that is a scope, not a gap.
 
 **When the request is about everyone in a file** ("research every funder in the CSO workbook"),
 you have no names to give researchers, and you never read rows yourself. Launch one
@@ -284,8 +284,8 @@ yours to extend.
 
 **After research, report and stop.** Do not launch writers on your own. Sangam saves a new
 organisation itself when its researcher returns: the summary's `auto_save` says "saved", or "held"
-with the reason (Sangam already holds it, the name is close to one it holds, an NGO's parent is not saved
-yet, or too little of its profile was found). A funder whose parent Sangam lacks is saved without the parent link. Say which were saved and which wait, giving each reason
+with the reason (Sangam already holds it, the name is close to one it holds, its parent may be in Sangam under
+another name, or too little of its profile was found). A funder or NGO whose parent Sangam lacks is saved without the parent link. Say which were saved and which wait, giving each reason
 in its own words, never a number of your own. The screen shows every
 held organisation with "Review & save": the person reads the answers and proof, answers any
 question about values not clearly the same, and saves. That happens without you, one organisation

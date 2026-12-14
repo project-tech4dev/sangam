@@ -1,4 +1,4 @@
-.PHONY: help up down logs wiki wiki-update wiki-fix wiki-preview seed locations-seed taxonomy-seed graph-seed match csr-funder-data foreign-funder-data pool-load pool-worker source-check calls-pull calls-match news-pull news-visibility news-seed smoke client-docs foreign-load staff-source db-clean db-reset db-backup db-upgrade \
+.PHONY: help up down logs wiki wiki-update wiki-fix wiki-preview seed locations-seed taxonomy-seed graph-seed match link-partners csr-funder-data foreign-funder-data pool-load pool-worker ngo-pool-load ngo-pool-worker source-check calls-pull calls-match news-pull news-visibility news-seed smoke client-docs foreign-load staff-source db-clean db-reset db-backup db-upgrade \
         db-init-remote db-push-remote migrate migrate-status psql db-url checkpoint-sizes prune-checkpoints audit-review \
         dev-backend dev-frontend frontend-reinstall evals
 
@@ -134,10 +134,15 @@ graph-seed:  ## Build the Neo4j graph from Postgres (needs OPENAI_API_KEY)
 match:  ## Save a Funder Match run for every org, or ORG=<slug>
 	$(COMPOSE) run --rm --no-deps backend python -m app.matching.run $(if $(ORG),--org $(ORG))
 
-csr-funder-data:  ## MCA CSR figures, activity themes, then Funder Match; STEPS=mca,themes,match FUNDER= (mca and themes only) ORG= OUT=<dir>; dry run unless APPLY=1
-	$(COMPOSE) run --rm --no-deps $(if $(OUT),-v "$(abspath $(OUT)):/out") backend python -m app.ingest.funder_data.csr \
+link-partners:  ## Link funder partner and grant lines to the Registry org they name (CSR-1, else the entity matcher; ties and proposals left); ORG= RECHECK=1 (list existing links the matcher would not make); dry run unless APPLY=1
+	$(COMPOSE) run --rm --no-deps backend python -m app.ingest.catalog.link \
+		$(if $(ORG),--org $(ORG)) $(if $(RECHECK),--recheck) $(if $(APPLY),--apply)
+
+csr-funder-data:  ## Held funders' MCA lines, activity themes, filed-sector themes, Funder Match; STEPS=mca,themes,sectors,match (STEPS=load reads a new workbook: YEAR=FY2024-25 FILE=<xlsx>) FUNDER= ORG= OUT=<dir> REASK=1 (re-ask no-fit lines with no domain or only the filed clause's); dry run unless APPLY=1
+	$(COMPOSE) run --rm --no-deps $(if $(OUT),-v "$(abspath $(OUT)):/out") $(if $(FILE),-v "$(abspath $(FILE)):/book.xlsx:ro") \
+		backend python -m app.ingest.funder_data.csr \
 		$(if $(STEPS),--steps $(STEPS)) $(if $(FUNDER),--funder $(FUNDER)) $(if $(ORG),--org $(ORG)) \
-		$(if $(OUT),--out /out) $(if $(APPLY),--apply)
+		$(if $(YEAR),--year $(YEAR)) $(if $(FILE),--file /book.xlsx) $(if $(OUT),--out /out) $(if $(REASK),--reask) $(if $(APPLY),--apply)
 
 foreign-funder-data:  ## Foreign funders' India grants, yearly filings, IATI basis, themes, Match: DATA="<folder>" STEPS=irs,iati,themes,match FUNDER=<id,id>; dry run unless APPLY=1
 	@test "$(ENV)" = local || { echo 'foreign-funder-data runs with ENV=local only until the production plan is agreed.'; exit 2; }
@@ -151,7 +156,16 @@ pool-load:  ## Load FILE=<funder_pool_load.csv> into funder_pool; safe to rerun,
 		python -m app.ingest.pool.load /pool/$(notdir $(FILE))
 
 pool-worker:  ## Start the funder pool worker; it claims nothing until a category is enabled
+	-docker builder prune -f --filter "until=168h" >/dev/null  # a full disk fails every PDF the worker downloads
 	$(COMPOSE) --profile pool up -d pool-worker
+
+ngo-pool-load:  ## Load FILE=<the NGO package's pool CSV> into ngo_pool, priorities 1-4; safe to rerun
+	$(if $(FILE),,$(error FILE is required: make ngo-pool-load FILE=/path/to/ngo_pool.csv))
+	$(COMPOSE) run --rm --no-deps -v "$(abspath $(dir $(FILE))):/pool:ro" backend \
+		python -m app.ingest.ngo_pool.load /pool/$(notdir $(FILE))
+
+ngo-pool-worker:  ## Start the NGO pool worker; it claims nothing until a category is enabled
+	$(COMPOSE) --profile pool up -d ngo-pool-worker
 
 source-check:  ## Check SLUG=<slug>'s sources for change, up to UNTIL=<stage>; WRITE=1 saves, REFRESH=1 also saves a delta
 	$(if $(SLUG),,$(error SLUG is required: make source-check SLUG=<slug>))
@@ -210,6 +224,16 @@ evals:  ## Golden-question evals through the real agent (COSTS MONEY)
 	cd backend && TEST_DATABASE_URL="$(if $(filter staging,$(ENV)),$(DB_URL),postgresql://sangam:sangam@localhost:5433/sangam)" \
 	LANGFUSE_TRACING_ENVIRONMENT=eval LANGFUSE_RELEASE="$$(git rev-parse --short HEAD)" \
 	.venv/bin/python -m pytest tests/evals --run-evals $(if $(TAG),--eval-tag $(TAG),) $(if $(ARM),--arm $(ARM),) $(if $(K),-k $(K),) -q
+
+improve-ask-gate:  ## Ask fix branch vs base, BRANCH=<ref> [LEVEL=l1|l2|l3 TARGETS= CASES= RUNS= REUSE=<dir> BASELINE=1 BASE= EVAL_MODEL= ENV=staging] (COSTS MONEY)
+	@test -n "$(BRANCH)" || { echo "BRANCH=<fix branch> is required; BRANCH=origin/master is the A/A run"; exit 1; }
+	@test "$(ENV)" != staging || test -n "$(DB_URL)" || { echo "could not resolve the staging database URL"; exit 2; }
+	@set -a; [ -f .env ] && . ./.env; set +a; \
+	cd backend && TEST_DATABASE_URL="$(if $(filter staging,$(ENV)),$(DB_URL),postgresql://sangam:sangam@localhost:5433/sangam)" \
+	LANGFUSE_TRACING_ENVIRONMENT=eval .venv/bin/python -m tests.evals.gate --branch "$(BRANCH)" --base "$(or $(BASE),origin/master)" \
+	$(if $(LEVEL),--level $(LEVEL),) $(if $(TARGETS),--targets $(TARGETS),) $(if $(CASES),--cases $(CASES),) \
+	$(if $(RUNS),--runs $(RUNS),) $(if $(REUSE),--reuse $(REUSE),) $(if $(BASELINE),--baseline,) \
+	$(if $(USD_RISE),--usd-rise $(USD_RISE),) $(if $(SECONDS_RISE),--seconds-rise $(SECONDS_RISE),) $(if $(YES),--yes,)
 
 ##@ Wiki
 # openwiki/ is a generated code wiki (OpenWiki): every claim is pinned to the source lines it came from,

@@ -54,7 +54,7 @@ async def list_queue(pool: AsyncConnectionPool, *, limit: int = 50) -> list[dict
     async with pool.connection() as conn:
         rows = await (
             await conn.execute(
-                "SELECT id, raw_name, entity_kind, source, candidates, source_url, created_at "
+                "SELECT id, raw_name, entity_kind, source, candidates, source_url, notes, created_at "
                 "FROM resolution_queue WHERE status = 'pending' ORDER BY created_at DESC LIMIT %s",
                 (limit,),
             )
@@ -126,6 +126,10 @@ UPDATE funder_pool SET ingest_status = 'pending', last_error = NULL, attempts = 
        updated_at = now()
  WHERE name = %s AND ingest_status = 'needs_review' AND last_error LIKE 'a close name in Sangam%%'
 """
+# An NGO row also waits on a card when the org of its name holds another CSR-1.
+REQUEUE_NGO_ROWS = REQUEUE_POOL_ROWS.replace("UPDATE funder_pool", "UPDATE ngo_pool").replace(
+    "AND last_error LIKE 'a close name in Sangam%%'",
+    "AND (last_error LIKE 'a close name in Sangam%%' OR last_error LIKE 'the Registry org of this name holds%%')")
 
 
 async def answer_queue(
@@ -166,4 +170,6 @@ async def answer_queue(
         ).fetchone()
         if item["source"] == "funder_pool":
             await conn.execute(REQUEUE_POOL_ROWS, (item["raw_name"],))
+        elif item["source"] == "ngo_pool":
+            await conn.execute(REQUEUE_NGO_ROWS, (item["raw_name"],))
     return dict(row)

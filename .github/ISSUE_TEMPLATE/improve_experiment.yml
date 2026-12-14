@@ -1,0 +1,41 @@
+name: Improve experiment
+description: One round of Ask's improvement loop. Case ids and counts only; no question text, names or answers.
+labels: [improve-experiment]
+body:
+  - type: input
+    id: category
+    attributes:
+      label: Failure type
+      description: For example, "misses a funder whose grant row has no place".
+    validations:
+      required: true
+  - type: textarea
+    id: cause
+    attributes:
+      label: Root cause
+      description: question → what Ask queried → what the data holds → what Ask concluded. Ids and counts, not names.
+    validations:
+      required: true
+  - type: input
+    id: edit
+    attributes:
+      label: The one edit
+      description: Branch and file, e.g. "improve/partner-place, one defects line in catalog.py".
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: Target case id
+    validations:
+      required: true
+  - type: textarea
+    id: verdict
+    attributes:
+      label: Gate verdict
+      description: The dev and held-out lines the gate printed, and keep, discard or inconclusive.
+  - type: textarea
+    id: learned
+    attributes:
+      label: What we learned
+      description: After it ships, what production showed; or why it was dropped.

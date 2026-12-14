@@ -1,4 +1,4 @@
-"""match-v3: the criteria, their points and the arithmetic. rules.py judges; this only counts.
+"""match-v5: the criteria, their points and the arithmetic. rules.py judges; this only counts.
 
 Pure: no pool, no async, no settings, no pydantic.
 """
@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Literal
 
-RUBRIC_VERSION = "match-v3"
+RUBRIC_VERSION = "match-v5"
 
 Status = Literal["met", "partial", "fail", "unknown"]
 Tier = Literal["strong", "medium", "weak", "not_scored"]
@@ -46,6 +46,14 @@ GEOGRAPHY = {"district": 30, "india": 5, "region": 5}
 # A shared state: (most states the org works in, points), else GEOGRAPHY_STATE_WIDE.
 GEOGRAPHY_STATE = ((3, 24), (8, 18))
 GEOGRAPHY_STATE_WIDE = 12
+# A shared place counts by its share of the funder's placed spend, so a token project earns nothing.
+GEO_DISTRICT_SHARE = ((0.25, 30), (0.10, 18), (0.02, 9))
+GEO_STATE_SHARE = ((0.50, 1.0), (0.20, 0.6), (0.05, 0.3))
+PAN_INDIA_SHARE = 0.20
+# Stated places with no spend figures: discounted, and more so the more states they name.
+STATED_ONLY = 0.6
+STATED_BREADTH = ((3, 1.0), (8, 0.6))
+STATED_BREADTH_WIDE = 0.3
 RELATIONSHIP_UNCONFIRMED = 5
 FUNDING_STRETCH = 2  # a smallest grant up to this many times the org's income is partial
 FUNDING_PARTIAL = 8
@@ -57,15 +65,43 @@ def maximum(code: str) -> int:
     return CRITERIA[code][1]
 
 
+def pct(share: float) -> str:
+    """A share in whole percent; one above 0 that rounds to "0%" reads "under 1%"."""
+    words = f"{share:.0%}"
+    return "under 1%" if share > 0 and words == "0%" else words
+
+
+def cut_pct(cut: float) -> str:
+    """A cut-off at its own precision: 0.025 reads "2.5%"."""
+    return f"{cut * 100:g}%"
+
+
 def focus(share: float | None, sub_themes: int) -> tuple[float, str]:
     """The theme multiplier and its words: the shared share of tagged spend, or the funder's breadth without one."""
     if share is None:
         return next((m for most, m in BREADTH if sub_themes <= most), BREADTH_WIDE), f"tagged with {sub_themes} sub-themes"
-    return next((m for least, m in FOCUS if share >= least), FOCUS_LOW), f"{share:.0%} of its recorded spend"
+    return next((m for least, m in FOCUS if share >= least), FOCUS_LOW), f"{pct(share)} of its recorded spend"
 
 
 def state_points(n_states: int) -> int:
     return next((p for most, p in GEOGRAPHY_STATE if n_states <= most), GEOGRAPHY_STATE_WIDE)
+
+
+def district_share_points(share: float) -> int:
+    return next((p for least, p in GEO_DISTRICT_SHARE if share >= least), 0)
+
+
+def state_share_points(share: float, n_org_states: int) -> int:
+    mult = next((m for least, m in GEO_STATE_SHARE if share >= least), 0)
+    return round(state_points(n_org_states) * mult)
+
+
+def breadth(n_states: int) -> float:
+    return next((m for most, m in STATED_BREADTH if n_states <= most), STATED_BREADTH_WIDE)
+
+
+def stated_only(points: int, n_states: int) -> int:
+    return round(points * STATED_ONLY * breadth(n_states))
 
 
 def status_for(points: int | None, max_points: int) -> Status:

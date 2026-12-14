@@ -5,7 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.api.deps import LegacyPageParams
+from app.api.deps import Ids, LegacyPageParams
 from app.core.security import get_current_user
 from app.db.pool import PoolDep
 from app.integrations import storage
@@ -23,10 +23,11 @@ async def list_funders(
     page: LegacyPageParams = Depends(),
     tag: str | None = None,
     india_csr: bool | None = None,
+    ids: Ids = None,
     user_id: UUID = Depends(get_current_user),
 ) -> list[FunderListItem]:
     rows, _ = await repo.list_funders(
-        pool, limit=page.limit, offset=page.offset, tag=tag, india_csr=india_csr,
+        pool, limit=page.limit, offset=page.offset, tag=tag, india_csr=india_csr, ids=ids,
     )
     return [FunderListItem.model_validate(r) for r in rows]
 

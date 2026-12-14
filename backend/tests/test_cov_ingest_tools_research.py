@@ -12,9 +12,10 @@ from uuid import UUID
 
 import httpx
 import pytest
+from langchain_core.tools import ToolException
 
 from app.ingest.catalog.matcher import Match
-from app.ingest.reading import fetch, snapshots
+from app.ingest.reading import fetch, search_health, snapshots
 from app.ingest.research import draft
 from app.ingest.research.expectations import concepts_for
 from app.ingest.tools import research_tools
@@ -92,6 +93,39 @@ class TestSearch:
     async def test_a_failed_search_is_returned(self, search):
         search(RuntimeError("quota"))
         assert await research_tools.search_public_sources.ainvoke({"query": "x"}) == "search failed: RuntimeError: quota"
+
+    async def test_a_tavily_error_is_never_no_results(self, search, monkeypatch):
+        health = search_health.Health()
+        monkeypatch.setattr(research_tools, "HEALTH", health)
+        search({"error": ValueError("Error 432: plan limit")})
+        out = await research_tools.search_public_sources.ainvoke({"query": "x"})
+        assert out == "search failed: ValueError: Error 432: plan limit"
+        assert health.failed == 1 and "432" in health.last_error
+
+    async def test_a_search_that_answers_clears_the_count(self, search, monkeypatch):
+        health = search_health.Health(failed=3)
+        monkeypatch.setattr(research_tools, "HEALTH", health)
+        search({"results": []})
+        await research_tools.search_public_sources.ainvoke({"query": "x"})
+        assert health.failed == 0
+
+    @pytest.mark.parametrize("raw", [
+        "No search results found for 'x'. Suggestions: drop include_domains.",
+        ToolException("No search results found for 'x'."),
+    ])
+    async def test_an_empty_answer_is_no_results_not_a_failure(self, search, monkeypatch, raw):
+        health = search_health.Health(failed=3)
+        monkeypatch.setattr(research_tools, "HEALTH", health)
+        search(raw)
+        assert (await research_tools.search_public_sources.ainvoke({"query": "x"})).startswith("No results for 'x'")
+        assert health.failed == 0
+
+    async def test_a_bad_query_is_returned_but_not_counted(self, search, monkeypatch):
+        health = search_health.Health(failed=3)
+        monkeypatch.setattr(research_tools, "HEALTH", health)
+        search({"error": ValueError("Error 400: query is too long")})
+        out = await research_tools.search_public_sources.ainvoke({"query": "x"})
+        assert out == "search failed: ValueError: Error 400: query is too long" and health.failed == 3
 
     async def test_a_string_answer_is_not_iterated(self, search):
         search({"results": "rate limited"})
@@ -230,15 +264,17 @@ class TestFetchDocument:
         web(monkeypatch, lambda r: httpx.Response(200, content=b"%PDF-1.4 body",
                                                   headers={"content-type": "application/pdf"}))
         out = await research_tools.fetch_document.ainvoke({"url": "https://example.org/r/ar.pdf?v=2"})
-        assert out == "Saved ar.pdf (13 bytes). Read it with read_document_pages('ar.pdf')."
-        assert (downloads / "ar.pdf").read_bytes() == b"%PDF-1.4 body"
+        name = f"{fetch.url_tag('https://example.org/r/ar.pdf?v=2')}-ar.pdf"
+        assert out == f"Saved {name} (13 bytes). Read it with read_document_pages('{name}')."
+        assert [p.name for p in downloads.iterdir()] == [name] and (downloads / name).read_bytes() == b"%PDF-1.4 body"
         assert offline.uploads[0][3] == "application/pdf"
 
     async def test_a_word_file_without_its_extension_gets_one(self, monkeypatch, downloads, offline):
         web(monkeypatch, lambda r: httpx.Response(200, content=b"PK body", headers={"content-type": DOCX}))
         out = await research_tools.fetch_document.ainvoke({"url": "https://example.org/download/form"})
-        assert out == "Saved form.docx (7 bytes). Read it with read_document_pages('form.docx')."
-        assert (downloads / "form.docx").read_bytes() == b"PK body" and not (downloads / "form").exists()
+        name = f"{fetch.url_tag('https://example.org/download/form')}-form.docx"
+        assert out == f"Saved {name} (7 bytes). Read it with read_document_pages('{name}')."
+        assert [p.name for p in downloads.iterdir()] == [name] and (downloads / name).read_bytes() == b"PK body"
 
     async def test_a_refused_url(self, monkeypatch):
         async def refuse(url):

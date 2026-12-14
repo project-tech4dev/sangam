@@ -5,8 +5,8 @@ import { DomainSection, SharedSection } from "@/features/taxonomy/TaxonomySectio
 import { LENSES } from "@/features/taxonomy/data";
 import type { Domain } from "@/features/taxonomy/types";
 
-const sub = (code: string, label: string, schemes: string[] = []) => ({
-  code, label, sdgs: ["4"], csr: [{ clause: "ii", sector: "Education" }], schemes,
+const sub = (code: string, label: string, schemes: string[] = [], csr = [{ clause: "ii", sector: "Education" }]) => ({
+  code, label, sdgs: ["4"], csr, schemes,
 });
 
 const domain: Domain = {
@@ -35,6 +35,13 @@ describe("DomainSection", () => {
     expect(within(creches).getByText("(ii) Education")).toBeInTheDocument();
     expect(within(creches).getByText("ICDS · Poshan")).toBeInTheDocument();
     expect(within(screen.getByText("Pre-school").parentElement!).queryByText("Schemes")).toBeNull();
+  });
+
+  it("shows no Schedule VII row for a sub-theme with no clause", () => {
+    const open: Domain = { ...domain, themes: [{ code: "x", label: "Capacity", sub_themes: [sub("npo", "Nonprofit capacity", [], [])] }] };
+    render(<DomainSection domain={open} />);
+    expect(within(screen.getByText("Nonprofit capacity").parentElement!).queryByText("Schedule VII")).toBeNull();
+    expect(within(screen.getByText("Nonprofit capacity").parentElement!).getByText(/^SDG 4 · /)).toBeInTheDocument();
   });
 
   it("toggles a theme open and closed", async () => {

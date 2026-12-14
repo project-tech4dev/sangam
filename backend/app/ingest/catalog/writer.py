@@ -42,6 +42,17 @@ class Owner(NamedTuple):
 # Recorded on any tag we attach, because a Schedule VII clause chosen from a
 # funder's own wording is an inference and the row should say so.
 EXTRACTOR_TAGGER = "sangam-import"
+# funder_data/sectors.py's placeholder clauses: research naming the same tag takes the row over.
+FILED_SECTOR_TAGGER = "mca-filed-sector"
+# funder_data/themes.py's tags from filed lines: spend decides them, so research never takes one over.
+ACTIVITY_TAGGER = "activity-classifier"
+
+
+def keeps_classification(row: dict[str, Any], proposed: dict[str, Any]) -> bool:
+    """A confirmed classification, or one read from the line's text, is never re-inferred from a filed clause."""
+    return bool(row.get("classification_confirmed")) or (
+        row.get("domain_tag_id") is not None and row.get("classified_by") in ("project_name", "partner")
+        and proposed.get("classified_by") == "filed_sector")
 
 
 def slugify(name: str) -> str:
@@ -100,8 +111,8 @@ CLOSE_MATCH = {
 
 
 # A line a bulk file wrote holds the filing's own figure: research never rewrites it, and a close name never offers it.
-OFFICIAL_SOURCES = ("irs990pf", "iati_d_portal")
-CLOSE_MATCH_SKIP = {"funder_activity": "coalesce(source_key, '') NOT IN ('irs990pf', 'iati_d_portal')"}
+OFFICIAL_SOURCES = ("irs990pf", "iati_d_portal", "mca_csr")
+CLOSE_MATCH_SKIP = {"funder_activity": "coalesce(source_key, '') NOT IN ('irs990pf', 'iati_d_portal', 'mca_csr')"}
 
 
 CHOICES = {3: ("update", "keep"), 4: ("update", "new", "skip")}
@@ -453,7 +464,7 @@ async def _rename_into(
             f"SELECT {', '.join([*key, *updatable])}{confirmed} FROM {table} WHERE id = %s", (row_id,)
         )
     ).fetchone())
-    if existing.get("classification_confirmed"):
+    if keeps_classification(existing, proposed):
         proposed = {c: v for c, v in proposed.items() if c not in CLASSIFICATION}
     proposed = {c: v for c, v in proposed.items() if c != "source_key"}  # a row that exists keeps its source
     # A proposed NULL never erases, so the key the row ends up with keeps the row's own values there.
@@ -510,9 +521,10 @@ async def write_tags(conn: Any, column: str, subject_id: int, rec: Any,
                 continue
             cur = await conn.execute(
                 sql.SQL("INSERT INTO {t} ({c}, tag_id, role, is_inferred, tagged_by, note) "
-                        "VALUES (%s, %s, %s, true, %s, %s) ON CONFLICT DO NOTHING").format(
+                        "VALUES (%s, %s, %s, true, %s, %s) ON CONFLICT ({c}, tag_id) DO UPDATE "
+                        "SET tagged_by = excluded.tagged_by, note = excluded.note WHERE {t}.tagged_by = %s").format(
                     t=sql.Identifier(TAG_TABLES[column]), c=sql.Identifier(column)),
-                (subject_id, row["id"], role, EXTRACTOR_TAGGER, rec.tag_note),
+                (subject_id, row["id"], role, EXTRACTOR_TAGGER, rec.tag_note, FILED_SECTOR_TAGGER),
             )
             added += cur.rowcount
     return added, reasons

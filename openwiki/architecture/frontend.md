@@ -1,8 +1,8 @@
 ---
 type: architecture
 title: Frontend
-description: How the Next.js app in frontend/ is laid out, how screens live in the address bar (URL state hooks), how it reaches the backend (server-component REST versus the CopilotKit/AG-UI chat proxy and its route and thread-owner gate), how the Ask workspace (sidebar, All Chats, free-question limit, the now-empty coming-soon gate, Funder Match, RFP Watch and the five-step server-backed Proposals view), home page and navbar, Import/Scout (role-gated tasks, approval cards, staff change checks) and registry screens (server-paged list, profiles) work, and the auth, caching, testing and design rules that govern it.
-tags: [frontend, nextjs, copilotkit, ag-ui, url-state, ask-workspace, sidebar, coming-soon, funder-match, rfp-watch, home-page, proposals, scout, supabase-auth, design-system, vitest]
+description: How the Next.js app in frontend/ is laid out, how screens live in the address bar (URL state hooks), how it reaches the backend (server-component REST versus the CopilotKit/AG-UI chat proxy and its route and thread-owner gate), how the Ask workspace (sidebar, All Chats, answer citations and the cited-index lookup, Remember cards, free-question limit, the now-empty coming-soon gate, Funder Match, RFP Watch and the five-step server-backed Proposals view), home page and navbar, Import/Scout (role-gated tasks, approval cards, staff change checks) and registry screens (server-paged list, profiles) work, the Settings memory card, markdown rendering, and the auth, caching, testing and design rules that govern it.
+tags: [frontend, nextjs, copilotkit, ag-ui, url-state, ask-workspace, citations, ask-memory, markdown, sidebar, coming-soon, funder-match, rfp-watch, home-page, proposals, scout, supabase-auth, design-system, vitest]
 sources:
   - id: openwiki-source-e962a60de608d42004eac41b
     resource: repo://backend/app/api/routes/registry.py
@@ -66,14 +66,20 @@ sources:
     resource: repo://frontend/components/ui/ListPage.tsx
   - id: openwiki-source-24408c4513e55a7d3b655c58
     resource: repo://frontend/features/ask/AskWorkspace.tsx
+  - id: openwiki-source-dc12c9438de8bd128641b154
+    resource: repo://frontend/features/ask/components/AnswerCard.tsx
   - id: openwiki-source-0950e76d611a7feed075f231
     resource: repo://frontend/features/ask/components/ChatPane.tsx
   - id: openwiki-source-da7573027af58da625bc555f
     resource: repo://frontend/features/ask/components/EvidenceRail.tsx
   - id: openwiki-source-a8cb8c6501d1ca2503e5bdb0
     resource: repo://frontend/features/ask/components/FreeQuestions.tsx
+  - id: openwiki-source-1fd0bda2f8797f9076cc3a88
+    resource: repo://frontend/features/ask/components/RememberCard.tsx
   - id: openwiki-source-8a14a7e8f9ace991ee819039
     resource: repo://frontend/features/ask/components/Sidebar.tsx
+  - id: openwiki-source-5be5f93fb875f4c0d789e8cd
+    resource: repo://frontend/features/ask/lib/citations.ts
   - id: openwiki-source-5f1c5aeea988fa7c1bfcd4ea
     resource: repo://frontend/features/ask/lib/comingSoon.ts
   - id: openwiki-source-2e0a58168f5f8380d443d207
@@ -152,6 +158,8 @@ sources:
     resource: repo://frontend/features/ingest/components/SaveQuestions.tsx
   - id: openwiki-source-25626eda4197b2017e477b62
     resource: repo://frontend/features/ingest/components/ScoutRail.tsx
+  - id: openwiki-source-e44321816e21ba3359ca4d14
+    resource: repo://frontend/features/ingest/components/ScoutReply.tsx
   - id: openwiki-source-4f4832956948ce1575465560
     resource: repo://frontend/features/ingest/components/SourcesCard.tsx
   - id: openwiki-source-5a0d0bafe2640dfe88c94e90
@@ -204,6 +212,10 @@ sources:
     resource: repo://frontend/features/registry/RegistryClient.tsx
   - id: openwiki-source-02fc76822c208a99b1c0eb4f
     resource: repo://frontend/features/registry/rows.ts
+  - id: openwiki-source-13178ec4924af2d8c3a1207a
+    resource: repo://frontend/features/settings/ask-memory-api.ts
+  - id: openwiki-source-8f3df7600a61104504a81112
+    resource: repo://frontend/features/settings/AskMemoryCard.tsx
   - id: openwiki-source-6612c739414eaca5aae8b7c9
     resource: repo://frontend/features/settings/members-api.ts
   - id: openwiki-source-c006d6912585c30e3499a892
@@ -216,6 +228,8 @@ sources:
     resource: repo://frontend/lib/__tests__/copilotkit-access.test.ts
   - id: openwiki-source-ec40dba29c88d8042db4a610
     resource: repo://frontend/lib/__tests__/copilotkit-gate.test.ts
+  - id: openwiki-source-e4af856e58088d89162ea421
+    resource: repo://frontend/lib/__tests__/markdown.test.tsx
   - id: openwiki-source-a5933f65f22c3b5d1fa53c69
     resource: repo://frontend/lib/__tests__/url-hooks.test.tsx
   - id: openwiki-source-29a6b6ddc50c3eb6e06ad5c0
@@ -234,6 +248,8 @@ sources:
     resource: repo://frontend/lib/copilotkit-access.ts
   - id: openwiki-source-7eb95d6c297eb5602d7d1c77
     resource: repo://frontend/lib/devAuth.ts
+  - id: openwiki-source-1d7facbcf81e8a4db0ed86da
+    resource: repo://frontend/lib/markdown.tsx
   - id: openwiki-source-f92593a15af29a6fd1dcc83a
     resource: repo://frontend/lib/supabase/middleware.ts
   - id: openwiki-source-649393b68414683fbde5dbc8
@@ -256,10 +272,10 @@ sources:
     resource: repo://frontend/vitest.config.mts
   - id: openwiki-source-012f2c78e3b1446dfc35803f
     resource: repo://Makefile
-generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-09T09:16:22.239Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-12-04T09:10:24.969Z
+    at: 2026-12-09T09:16:22.239Z
 ---
 
 # Frontend
@@ -281,7 +297,9 @@ The frontend is a Next.js 16 / React 19 app (`frontend/`, deployed as the Vercel
 
 Routes: `/` (home), `/ask` (workspace when signed in, preview when not), `/import` (Scout) and `/import/check/[slug]` (a staff-only change check of one researched organisation; anyone else is redirected to `/import`), `/registry`, `/registry/[slug]` and its `/brief`, `/registry/funders/[slug]` and its `/brief`, `/resources/[tab]` (methodology, taxonomy), `/settings`, `/terms`, `/auth/*`, plus `/api/copilotkit/[[...slug]]`. Several legacy paths are bare redirects: `/funders` → `/registry?type=funder`, `/orgs` → `/registry?type=cso`, `/methodology` and `/resources` → `/resources/methodology`, `/taxonomy` → `/resources/taxonomy` (keeping its anchor), `/privacy` → `/terms#t-collect`. The root layout (`app/layout.tsx`) loads Public Sans through `next/font` and only renders `NavBar`, `<main>` and `Footer`; there is no global provider, so the agent provider is mounted per screen.
 
-`/settings` (`features/settings/SettingsPage.tsx`) is a server component that reads the Supabase user (`createClient().auth.getUser()`) and `/api/me` together, then shows the account, the signed-in person's memberships, an `OrgMembersCard` for each organisation they administer, and, for staff, a `StaffMembersCard` that picks any organisation and lists its members (it ignores a slow answer for an organisation that is no longer picked). Members are read and changed from the browser through `members-api.ts` (`/api/orgs/{id}/members`). Unlike `/ask`, the page does not catch a failed Supabase client, so it has no signed-out fallback of its own when the keys are missing.
+`/settings` (`features/settings/SettingsPage.tsx`) is a server component that reads the Supabase user (`createClient().auth.getUser()`) and `/api/me` together (`/api/me` only counts when there is a user). It then shows the account, a "My organisations" list of memberships for non-staff, the **"What Ask remembers" card** (see below), an `OrgMembersCard` for each organisation the person administers (non-staff admins only) and, for staff, a `StaffMembersCard` that picks any organisation and lists its members (it ignores a slow answer for an organisation that is no longer picked). Members are read and changed from the browser through `members-api.ts` (`/api/orgs/{id}/members`). Unlike `/ask`, the page does not catch a failed Supabase client, so it has no signed-out fallback of its own when the keys are missing.
+
+**Settings memory card.** For any signed-in person with a usable `/api/me`, the page also reads `GET /api/ask-memory` on the server (a failure becomes `null`, which hides the card rather than failing the page) and hands the rows to `AskMemoryCard` (`features/settings/AskMemoryCard.tsx`). Each row shows its kind (`org_profile`, `funder_status` or `preference`), who it is for (the organisation's name, or "Only you") and the save date. Only rows with `can_change` (the server's mirror of the database's update and delete policies) show Edit and Delete; an edit is a `PATCH /api/ask-memory/{id}` and a delete a `DELETE`, both from the browser through `memoryRequest` in `ask-memory-api.ts`, which maps a 404 to "gone, or you can no longer change it" and a 422 to "Write 1 to 500 characters". The card updates its local list from the answer and never re-reads. The store, its RLS and the `remember` tool behind it are in [Ask Memory](ask-memory.md).
 
 ## Screens in the address bar
 
@@ -392,9 +410,13 @@ Two profile tabs carry more than a list of facts. A funder's **Giving** tab rend
 
 `/ask` (`app/(agent)/ask/page.tsx`) checks the session server-side (`getClaims()`, or the dev cookie in dev-login mode). Signed out, it renders `AskPreview`: canned sample answers that cost no agent call; asking anything opens sign-in and parks the question in `sessionStorage` (`features/ask/lib/pendingQuestion.ts`, read-once) so the workspace prefills it, never auto-sends. `?view=import` redirects to `/import`; `?q=` (trimmed, capped at 500 characters; e.g. from a Registry "Ask Sangam about…" button) seeds a fresh chat and is stripped from the URL after mount. Signed in, the page fetches orgs, funders, scores (first 100), partner lines (first 100), stats and `/api/me` in parallel with `apiGet` and hands them to the workspace as an `IndexPayload` (rows mapped by `features/ask/lib/indexRows.ts`, which the browser reuses for later lookups); the workspace uses it to resolve citations and show provenance without another round trip, and `canScout` (from `/api/me`, failure treated as false) decides whether the sidebar offers Scout. The payload also carries `me`, which Funder Match, RFP Watch, Media and the Vault read instead of asking `/api/me` again.
 
-**Citations the page did not load.** The index is only the page's first rows, so `useCitedIndex` (`features/ask/lib/useCitedIndex.ts`) wraps it: after each finished answer `ChatPane` hands over the answers' text (`onAnswers`), `missingCitations` names the org, score and activity ids the index lacks, and the hook fetches just those from `/api/orgs?ids=`, `/api/scores?ids=` and `/api/partner-lines?ids=` (at most 100 ids a lookup, each id asked once) and merges them into the index. A failed lookup is swallowed: the citation chip simply keeps its generic label.
+**Citations in answers.** The agent marks evidence in its answer text as `[kind:id]` (kinds `org`, `funder`, `activity`, `grant`, `score`, `news`, `graph`). `features/ask/lib/citations.ts` owns the rules: `linkifyCitations` rewrites the markers into private-scheme links (`sangam://kind/id`) while skipping fenced and inline code, `extractCitations` lists each distinct marker once, `chipText` gives the label (the entity's name, or a plain word such as "Organisation's record" or "Funder Match" when the index lacks the row; never the raw code) and `citationTarget` gives the Registry link (`/registry/<slug>` or `/registry/funders/<slug>`; `activity` links to the row's own `href`; `grant` is retired, `news` and `graph` have no page, so those chips are unlinked). `AnswerCard` renders the answer with `react-markdown` and `remark-gfm`, lets only the `sangam://` scheme past `defaultUrlTransform` (which would otherwise blank it), draws each such link as a `CitationChip`, opens every other link in a new tab with `rel="noreferrer"`, and wraps tables for scrolling. A `words` prop lets a screen that must show no codes (Sangam Pitch) substitute a plain word per kind.
 
-**Free questions.** `MeOut.free_questions` (`{used, limit}`) is set only for someone outside every organisation. `ChatPane` then shows a "N of M free questions used" line under the composer, and once `used >= limit` replaces the box with a "used your free questions" notice while past chats stay readable. After every run, refused ones too, the workspace re-reads `/api/me` (`refreshFreeQuestions`), because the server's count decides.
+**Citations the page did not load.** The index is only what the page loaded, so `useCitedIndex` (`features/ask/lib/useCitedIndex.ts`) wraps it: after each finished answer (`!isRunning`) `ChatPane` hands over every answer's text (`onAnswers`), `missingCitations` names the org, funder, score and activity ids the index lacks, and the hook fetches only those through the browser `call()` from `/api/orgs`, `/api/funders`, `/api/scores` and `/api/funder-activity`, each with repeated `ids=` parameters (at most 100 ids per lookup, each id asked once per page) and merges the rows into the index (a score's funder slug is resolved from the merged funders). A failed lookup is swallowed: the citation chip simply keeps its generic label.
+
+**Memory cards in the chat.** `ChatPane` mounts `RememberCard` (`features/ask/components/RememberCard.tsx`) as soon as the agent is registered, always, so a first-question run already has its listener. It uses CopilotKit's `useInterrupt` (`renderInChat: false`) and is enabled only when the interrupt's value is made entirely of `remember` calls (`proposedMemories` accepts the payload as an object or a JSON string and returns `null` otherwise). Each proposed memory gets its own card ("Remember this for next time?") with its kind, an editable text box capped at `MAX_TEXT` = 500 characters and a line saying who will see it: "Only you" for a personal memory, or "Everyone in <org> … its stewards and admins can change it" when `org_id` is set. The person answers Save (`approve` if the text is unchanged, otherwise `edit` with `edited_action` carrying the new text), or "No, don't save" (`reject`); the run resumes with `{decisions}` only once every card has an answer, in order. While a card is open it reports `onPaused(true)`; `ChatPane` then refuses to send ("Answer Save or No above first"), because a question sent while the run waits is dropped by the server. The card says the memory can be changed or deleted in Settings; see the Settings memory card above and [Ask Memory](ask-memory.md).
+
+**Free questions.** `MeOut.free_questions` (`{used, limit}`) is set only for someone outside every organisation. `ChatPane` then shows a "N of M free questions used" line (`FreeQuestionsLine`, inside the composer card), and once `used >= limit` replaces the box with a "used your free questions" notice (`FreeQuestionsSpent`) while past chats stay readable. After every run, refused ones too (`onRunEnd` runs in a `finally`, and a refused send's error is swallowed), the workspace re-reads `/api/me` (`refreshFreeQuestions`), because the server's count decides.
 
 `WorkspaceLoader` wraps `SignedInWorkspace` in `next/dynamic`, so the workspace and the CopilotKit runtime under it download only when rendered; `SignedInWorkspace` mounts `AgentProviders` around `AskWorkspace`.
 
@@ -461,6 +483,10 @@ Proposals are **server-backed**, shared by everyone in the organisation, and dra
 - **Ticked sources.** Sources ticked before the first message are sent as AG-UI context via `useAgentContext` with the exact description `"Sources the person ticked for this Import run"`; the backend's `TickedSources` middleware matches that string, so changing it silently makes the supervisor re-ask.
 - **Mid-run questions.** While the run is going, a message is *not* sent to the agent: `askLive` POSTs `/api/ingest/threads/{id}/ask-live` with the question and the lane/tool state, and the backend answers from run state. If it classifies the text as an instruction, it is held and sent as the next message once the run has ended and no card is open (after a 300 ms settle).
 
+## Markdown rendering
+
+Agent answers, Scout replies, research briefs and funder mandates are model- or web-written markdown, so they all go through `react-markdown` with `remark-gfm` and one shared guard, `noImages` in `lib/markdown.tsx`. It replaces every `img` with its alt text (or nothing), because an `<img>` loads with no click and could carry data out in its URL. Five components render markdown today (`AnswerCard`, `ScoutReply`, `ResearchBrief`, `BriefArticle`, `FunderMandate`) and each spreads `...noImages` into its `components`. `lib/__tests__/markdown.test.tsx` pins this: it renders a planted image through `AnswerCard`, `ResearchBrief` and `ScoutReply` and expects no `<img>`, and it scans the app's `.tsx` sources so that any new `<ReactMarkdown>` without `...noImages` fails. The rest of the policy is per surface: `ScoutReply` also sets `skipHtml` and the default URL transform (no raw HTML, no `javascript:` links) and opens links with `noopener noreferrer`; `AnswerCard` additionally lets the `sangam://` citation scheme through (see Citations in answers). A new markdown renderer must use `noImages`.
+
 ## Design rules
 
 - The Claude Design project "Sangam Design System v2" (built 8 Oct 2026, replacing the first "Sangam Design System" project) is the system of record: a new token, size, colour or component look is agreed there first, and the repo never invents one the design system lacks. A PR that changes `frontend/components/` or a screen its UI kit recreates updates the design system in the same PR. `docs/DESIGN_SYSTEM.md` still states there is **no automatic sync**: `/design-sync` does not fit a repo with no compiled component package, so the sync is done by hand (repo → design system in the same PR, or design system → repo after a decision made there), and the doc gives the procedure and mapping tables. Writing to the project needs its owner's agreement.
@@ -472,7 +498,7 @@ Proposals are **server-backed**, shared by everyone in the organisation, and dra
 
 ## Tests
 
-The frontend has a Vitest suite (`npm test`; `npm run coverage` as CI runs it, gated by `codecov.yml`). `frontend/vitest.config.mts` defines two projects: `*.test.ts` run in node for pure modules (`workspaceUrl`, `filtersUrl`, `rows`, `sources`, `access`, `rest`, the proposal `steps`), and `*.test.tsx` run in jsdom with `frontend/tests/setup.ts`, which mocks `next/navigation` (a mutable `navigation.search`, so a test can set the address) and `next/link`, so a test that renders must be `.tsx`. The tests worth knowing when changing the screens: `lib/__tests__/url-hooks.test.tsx` and `back-navigation.test.ts` (the URL-state contract: push versus replace, defaults out of the address, invalid ids ignored, round trips), `features/ask/__tests__/AskWorkspace.test.tsx` (which view is up and what the sidebar and views write to the address), `features/ask/lib/__tests__/useCitedIndex.test.tsx` and `sources.test.ts`, the Funder Match (`FunderMatchView`, `MatchRow`, `MatchCard`), RFP Watch and proposal tests (`ProposalShell.test.tsx` covers advance, rename, delete, research and conflict handling), `features/ingest/__tests__` (Scout, pause cards, run-pause), `lib/__tests__/copilotkit-access.test.ts` and `copilotkit-gate.test.ts` (the proxy's route allow-list and thread-owner gate), `features/registry/__tests__` (`RegistryClient.test.tsx` mocks `fetchRegistryPage` and feeds a `RegistryPage`, so it pins that picks are asked of the server at once and counts and options come from the response; `filtersUrl.test.ts` covers the URL and query rules), `components/ui/__tests__/ListPage.test.tsx` (`usePagedList`: first page without a fetch, next offset, stale answers dropped, errors) and `features/auth/__tests__` (including a login form with no Supabase keys). Type errors surface in `npm run build`, not in `next dev`.
+The frontend has a Vitest suite (`npm test`; `npm run coverage` as CI runs it, gated by `codecov.yml`). `frontend/vitest.config.mts` defines two projects: `*.test.ts` run in node for pure modules (`workspaceUrl`, `filtersUrl`, `rows`, `sources`, `access`, `rest`, the proposal `steps`), and `*.test.tsx` run in jsdom with `frontend/tests/setup.ts`, which mocks `next/navigation` (a mutable `navigation.search`, so a test can set the address) and `next/link`, so a test that renders must be `.tsx`. The tests worth knowing when changing the screens: `lib/__tests__/url-hooks.test.tsx` and `back-navigation.test.ts` (the URL-state contract: push versus replace, defaults out of the address, invalid ids ignored, round trips), `features/ask/__tests__/AskWorkspace.test.tsx` (which view is up and what the sidebar and views write to the address), `features/ask/lib/__tests__/useCitedIndex.test.tsx` and `sources.test.ts`, `lib/__tests__/markdown.test.tsx` (images never load; every `<ReactMarkdown>` uses `noImages`), the Funder Match (`FunderMatchView`, `MatchRow`, `MatchCard`), RFP Watch and proposal tests (`ProposalShell.test.tsx` covers advance, rename, delete, research and conflict handling), `features/ingest/__tests__` (Scout, pause cards, run-pause), `lib/__tests__/copilotkit-access.test.ts` and `copilotkit-gate.test.ts` (the proxy's route allow-list and thread-owner gate), `features/registry/__tests__` (`RegistryClient.test.tsx` mocks `fetchRegistryPage` and feeds a `RegistryPage`, so it pins that picks are asked of the server at once and counts and options come from the response; `filtersUrl.test.ts` covers the URL and query rules), `components/ui/__tests__/ListPage.test.tsx` (`usePagedList`: first page without a fetch, next offset, stale answers dropped, errors) and `features/auth/__tests__` (including a login form with no Supabase keys). Type errors surface in `npm run build`, not in `next dev`.
 
 ## Planned change: dropping CopilotKit (not shipped)
 

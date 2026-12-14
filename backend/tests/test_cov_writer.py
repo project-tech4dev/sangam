@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.ingest.catalog import writer, writer_funder, writer_org
+from app.ingest.catalog import identity, manual_checks, writer, writer_funder, writer_org
 from app.ingest.catalog.matcher import Match
 from app.ingest.catalog.promote import promote
 from app.ingest.catalog.rows import FunderRecord, OrgIdentifierRecord
@@ -236,6 +236,55 @@ async def test_a_confirmed_classification_is_never_re_inferred(db):
     assert (line["domain_tag_id"], line["classified_by"]) == (tags[0]["id"], "report")
 
 
+async def _text_line(db, name: str) -> tuple[int, list[dict]]:
+    fid = await funder(db, f"{name} {tag()}")
+    tags = await rows(db, "SELECT id FROM tags WHERE kind = 'domain' ORDER BY id LIMIT 2")
+    await db.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, project_name, amount, "
+                     "domain_tag_id, classified_by) VALUES (%s, 'spend', 'FY2023-24', 'Wells', 5, %s, 'project_name')",
+                     (fid, tags[0]["id"]))
+    return fid, tags
+
+
+@pytest.mark.parametrize(("by", "kept"), [("filed_sector", True), ("report", False)])
+async def test_a_filed_clause_never_re_infers_a_domain_read_from_the_lines_text(db, by, kept):
+    fid, tags = await _text_line(db, "Zz Text Line Ltd")
+    spend = rec(activity_kind="spend", fiscal_year="FY2023-24", designation=None, project_name="Wells",
+                partner_name=None, classified_by=by, classification_note=None, implementation_mode=None,
+                partner_csr1=None, outlay=None, amount=7.0, project_count=None, is_ongoing=None)
+    status, _ = await writer_funder.write_csr_spend(db, spend, fid, program_id=None, state_id=None, district_id=None,
+                                             csr_sector_id=None, domain_id=tags[1]["id"], theme_id=None,
+                                             document_id=None)
+    line = await one(db, "SELECT amount, domain_tag_id, classified_by FROM funder_activity WHERE funder_id = %s", fid)
+    assert status == "updated" and float(line["amount"]) == 7
+    want = (tags[0]["id"], "project_name") if kept else (tags[1]["id"], by)
+    assert (line["domain_tag_id"], line["classified_by"]) == want
+
+
+async def test_a_filed_clause_fills_a_line_classified_from_its_text_with_no_domain(db):
+    fid, tags = await _text_line(db, "Zz Text Empty Ltd")
+    await db.execute("UPDATE funder_activity SET domain_tag_id = NULL WHERE funder_id = %s", (fid,))
+    spend = rec(activity_kind="spend", fiscal_year="FY2023-24", designation=None, project_name="Wells",
+                partner_name=None, classified_by="filed_sector", classification_note=None, implementation_mode=None,
+                partner_csr1=None, outlay=None, amount=7.0, project_count=None, is_ongoing=None)
+    await writer_funder.write_csr_spend(db, spend, fid, program_id=None, state_id=None, district_id=None,
+                                        csr_sector_id=None, domain_id=tags[1]["id"], theme_id=None, document_id=None)
+    line = await one(db, "SELECT domain_tag_id, classified_by FROM funder_activity WHERE funder_id = %s", fid)
+    assert (line["domain_tag_id"], line["classified_by"]) == (tags[1]["id"], "filed_sector")
+
+
+async def test_a_close_match_rename_keeps_a_domain_read_from_the_lines_text(db):
+    fid, tags = await _text_line(db, "Zz Text Rename Ltd")
+    rid = (await one(db, "SELECT id FROM funder_activity WHERE funder_id = %s", fid))["id"]
+    key = writer_funder._activity_key(fid, "spend", "FY2023-24", project_name="Wells Project")
+    proposed = {"amount": 7.0, "domain_tag_id": tags[1]["id"], "classified_by": "filed_sector"}
+    status, _ = await writer._rename_into(db, "funder_activity", rid, key, writer_funder.FUNDER_ACTIVITY_UPDATABLE,
+                                          proposed, None, Gate())
+    line = await one(db, "SELECT project_name, domain_tag_id, classified_by FROM funder_activity WHERE id = %s", rid)
+    assert status == "updated"
+    assert (line["project_name"], line["domain_tag_id"], line["classified_by"]) == (
+        "Wells Project", tags[0]["id"], "project_name")
+
+
 async def test_an_ngo_partner_line_never_overwrites_the_funders_amount(db):
     fid = await funder(db, f"Zz Guard Ltd {tag()}")
     await db.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name, amount, notes, "
@@ -360,6 +409,19 @@ async def test_a_number_from_a_weaker_source_than_the_open_row_is_its_own_row(db
     assert (await one(db, "SELECT count(*) AS n FROM org_identifiers WHERE org_id = %s", oid))["n"] == 2
 
 
+async def test_a_number_fills_an_open_row_with_its_status_whatever_the_source(db):
+    oid = await org(db, f"Zz Blank First Org {tag()}")
+    await db.execute("INSERT INTO org_identifiers (org_id, id_type, status, valid_until, source_type, evidence) "
+                     "VALUES (%s, '12a', 'registered', '2027-03-31', 'org_document', 'claimed')", (oid,))
+    number = f"12A{tag()}"
+    status, _, found = await writer_org.write_org_identifier(
+        db, ident(id_type="12a", id_value=number, source_type="aggregator", evidence_tier="claimed"), oid, None)
+    row = await one(db, "SELECT count(*) AS n, min(id_value) AS id_value, min(source_type) AS source_type, "
+                        "min(valid_until)::text AS valid_until FROM org_identifiers WHERE org_id = %s", oid)
+    assert (status, found) == ("updated", [])
+    assert row == {"n": 1, "id_value": number, "source_type": "org_document", "valid_until": "2027-03-31"}
+
+
 async def test_a_blocked_check_confirms_nothing_and_any_finding_replaces_it(db):
     oid = await org(db, f"Zz Blocked Org {tag()}")
     await db.execute("INSERT INTO org_identifiers (org_id, id_type, status, source_type, evidence) "
@@ -381,6 +443,17 @@ async def test_a_status_with_no_number_updates_the_one_current_registration(db):
         db, ident(status="not_available", id_value=None, source_type="registry"), oid, None)
     row = await one(db, "SELECT count(*) AS n, min(status) AS status FROM org_identifiers WHERE org_id = %s", oid)
     assert status == "updated" and row == {"n": 1, "status": "not_available"}
+
+
+async def test_a_status_with_no_number_adds_no_row_beside_two_numbered_ones_saying_it(db):
+    oid = await org(db, f"Zz Renewed Org {tag()}")
+    for n in ("A", "B"):
+        await db.execute("INSERT INTO org_identifiers (org_id, id_type, id_value, status, source_type, evidence) "
+                         "VALUES (%s, '12a', %s, 'registered', 'org_document', 'claimed')", (oid, f"12A{n}{tag()}"))
+    status, _, _ = await writer_org.write_org_identifier(
+        db, ident(id_type="12a", id_value=None, source_type="aggregator", evidence_tier="claimed"), oid, None)
+    row = await one(db, "SELECT count(*) AS n FROM org_identifiers WHERE org_id = %s", oid)
+    assert (status, row["n"]) == ("matched", 2)
 
 
 async def test_an_application_with_no_stronger_registration_fills_the_open_row(db):
@@ -460,3 +533,56 @@ async def test_a_conflict_resets_an_unreviewed_money_origin_and_clears_its_sourc
     row = await one(db, "SELECT money_origin, profile FROM funders WHERE id = %s", fid)
     assert status == "updated" and changes["money_origin"]["new"] == "unknown"
     assert row["money_origin"] == "unknown" and "money_origin_source" not in row["profile"]
+
+
+async def test_a_number_another_org_holds_in_another_spelling_is_held(db):
+    t = tag()
+    holder = await org(db, f"Zz Holder Org {t}")
+    newer = await org(db, f"Zz Newer Org {t}")
+    await db.execute("INSERT INTO org_identifiers (org_id, id_type, id_value, status, source_type, evidence) "
+                     "VALUES (%s, 'csr1', %s, 'registered', 'registry', 'evidenced')", (holder, f"CSR0{t}"))
+    status, _, found = await writer_org.write_org_identifier(db, ident(id_type="csr1", id_value=f"csr-0 {t}"),
+                                                             newer, None)
+    assert status == "held" and [(c.column, c.stored) for c in found] == [("org_id", f"[org:{holder}]")]
+    assert (await one(db, "SELECT count(*) AS n FROM org_identifiers WHERE org_id = %s", newer))["n"] == 0
+
+
+async def test_the_same_org_in_another_spelling_matches_its_own_row(db):
+    t = tag()
+    oid = await org(db, f"Zz Spaced Org {t}")
+    await db.execute("INSERT INTO org_identifiers (org_id, id_type, id_value, status, source_type, evidence) "
+                     "VALUES (%s, 'fcra', %s, 'registered', 'org_document', 'evidenced')", (oid, f"FC{t}"))
+    status, _, _ = await writer_org.write_org_identifier(db, ident(id_value=f"fc {t}"), oid, None)
+    assert status in ("matched", "updated")
+    assert (await one(db, "SELECT count(*) AS n FROM org_identifiers WHERE org_id = %s", oid))["n"] == 1
+
+
+async def test_a_reg_no_in_another_punctuation_is_another_number(db):
+    t = tag()
+    holder = await org(db, f"Zz Reg Holder {t}")
+    newer = await org(db, f"Zz Reg Newer {t}")
+    await db.execute("INSERT INTO org_identifiers (org_id, id_type, id_value, status, source_type, evidence) "
+                     "VALUES (%s, 'reg_no', %s, 'registered', 'registry', 'evidenced')", (holder, f"S-{t}"))
+    status, _, _ = await writer_org.write_org_identifier(db, ident(id_type="reg_no", id_value=f"S/{t}"), newer, None)
+    assert status == "added"
+
+
+async def test_a_manual_check_lands_on_the_row_the_writer_finds(db):
+    t = tag()
+    oid = await org(db, f"Zz Checked Org {t}")
+    await db.execute("INSERT INTO org_identifiers (org_id, id_type, id_value, status, source_type, evidence) "
+                     "VALUES (%s, 'fcra', %s, 'registered', 'org_document', 'evidenced')", (oid, f"FC{t}"))
+    row = await manual_checks._target(db, oid, "fcra", f"fc {t}")
+    assert row is not None and row["id_value"] == f"FC{t}"
+
+
+async def test_an_ngo_candidate_shows_every_current_public_number_and_no_other(db):
+    t = tag()
+    oid = await org(db, f"Zz Candidate Org {t}")
+    for value, public, current in ((f"A{t}", True, True), (f"B{t}", True, True), (f"OLD{t}", True, False),
+                                   (f"PRIV{t}", False, True)):
+        await db.execute("INSERT INTO org_identifiers (org_id, id_type, id_value, status, source_type, evidence, "
+                         "is_public, is_current) VALUES (%s, 'fcra', %s, 'registered', 'registry', 'evidenced', %s, %s)",
+                         (oid, value, public, current))
+    found = await one(db, identity.CANDIDATES["orgs"], [oid])
+    assert found["identifiers"] == {"fcra": f"A{t}, B{t}"}

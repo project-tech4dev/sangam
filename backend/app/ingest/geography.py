@@ -50,7 +50,7 @@ _STATES: dict[str, tuple[str, ...]] = {
                                                  "dadra and nagar haveli", "daman and diu"),
     "Delhi": ("nct of delhi", "new delhi", "national capital territory of delhi"),
     "Jammu and Kashmir": ("jammu & kashmir", "j&k"),
-    "Ladakh": (),
+    "Ladakh": ("leh and ladakh",),
     "Lakshadweep": (),
     "Puducherry": ("pondicherry",),
 }

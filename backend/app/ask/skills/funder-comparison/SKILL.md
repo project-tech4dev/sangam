@@ -28,6 +28,11 @@ organisation is for its stewards, admins and Sangam staff, and stop.
 
 ## 3a. One funder: explain it
 
+- When relationship cites a partner line, open with it in one line, before the score, in
+  the words its note gives: an active line is "already funds this organisation [activity:N];
+  on the rubric a weak fit, 54/100 …"; a concluded, dormant or unstated one is "has funded
+  it before (concluded) [activity:N]"; an unconfirmed one is "a grant is recorded but
+  unconfirmed [activity:N]". The criteria then follow in compare_fit's order, relationship included.
 - The score out of 100 and its tier, with "judged on N of 100 points" when some
   criteria were unknown, then its `summary:` line.
 - Then every criterion in the order given: points/max or "unknown", the note,
@@ -45,7 +50,8 @@ organisation is for its stewards, admins and Sangam staff, and stop.
 
 - The six criteria are rows, in the rubric's order, with score and tier on top; eligibility checks go in a line under the table, not as a row.
 - Under the table: where to start, in one or two sentences, from the scores
-  and each funder's first `to raise the score:` action.
+  and each funder's first `to raise the score:` action. A funder with a partner line is
+  named first there, whatever its score, in the same words.
 
 ## Rules that keep it honest
 
@@ -53,5 +59,5 @@ organisation is for its stewards, admins and Sangam staff, and stop.
   them. Never compute, adjust or round one yourself.
 - An `unknown` is "not recorded" and was left out of the score. Never
   "ineligible", "not met" or "poor fit".
-- A score is Sangam's own arithmetic under the match-v3 rubric over the cited
+- A score is Sangam's own arithmetic under the match-v5 rubric over the cited
   rows, with no source of its own; say so once.

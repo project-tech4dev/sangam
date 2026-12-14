@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import json
+import os
+import time
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -12,6 +16,8 @@ import pytest
 from app.ingest.catalog import identity
 from app.ingest.catalog.matcher import Match
 from app.ingest.pool import job, load, queue, worker
+from app.ingest.pool.spec import FUNDER
+from app.ingest.reading import search_health
 
 
 class _Result:
@@ -166,9 +172,111 @@ class TestProcess:
         async def research(row):
             return [{"slug": "acme"}]
 
+        async def autosave(slug, caller, *, stub=None, filed_lifts_floor=False):
+            return None
+
         monkeypatch.setattr(job, "resolve_funder", resolve)
+        monkeypatch.setattr(job, "autosave", autosave)
         status, _ = await job.process(FakePool(conn), _row(signals=signals), research if researched else self._no_research)
         assert status == ("done" if researched else "skipped")
+
+    @pytest.fixture
+    def stub(self, monkeypatch):
+        """A row loaded to fill placeholder 5, whose research Scout held as already in Sangam."""
+        conn = FakeConn({"INSERT INTO ingest_runs": [{"id": 7}], "RETURNING last_run_id": [{"last_run_id": 7}],
+                         "AS stub FROM funders": [{"stub": True}],
+                         "SELECT r.slug": [{"slug": "acme", "entity_name": "Acme Ltd", "canonical_name": None,
+                                            "status": "complete", "auto_save": {"outcome": "saved"},
+                                            "resolved_funder_id": 5, "cin": "L1"}]})
+        filled = []
+
+        async def resolve(c, name, cin=None, website=None, external_ids=None):
+            return Match("exact", entity_id=5)
+
+        async def autosave(slug, caller, *, stub=None, filed_lifts_floor=False):
+            assert filed_lifts_floor  # the pool's filer names are the filer's own
+            filled.append((slug, caller, stub))
+
+        monkeypatch.setattr(job, "resolve_funder", resolve)
+        monkeypatch.setattr(job, "autosave", autosave)
+        return SimpleNamespace(conn=conn, filled=filled)
+
+    async def test_a_placeholder_row_s_research_is_saved_onto_it(self, stub):
+        async def research(row):
+            return [{"slug": "acme", "saved": True}, {"slug": "acme-group", "saved": True}]
+
+        stub.conn.replies["SELECT r.slug"].append({"slug": "acme-group", "entity_name": "Acme Group", "canonical_name": None,
+                                                   "status": "complete", "auto_save": {}, "resolved_funder_id": None,
+                                                   "cin": "L9"})
+        assert await job.process(FakePool(stub.conn), _row(signals={"research_existing": True}), research) == ("done", None)
+        assert stub.filled == [("acme", job.WORKER, 5)]  # never the parent's research
+        assert stub.conn.ran("INSERT INTO ingest_run_items")[-1][3] == "added"
+
+    async def test_a_failed_fill_leaves_the_row_held_for_review(self, stub, monkeypatch):
+        stub.conn.replies["SELECT r.slug"][0].update(auto_save={"outcome": "held", "reason": "already in Sangam."},
+                                                     resolved_funder_id=None, cin=None)
+
+        async def autosave(slug, caller, *, stub=None, filed_lifts_floor=False):
+            raise RuntimeError("database went away")
+
+        async def research(row):
+            return [{"slug": "acme", "saved": True}]
+
+        monkeypatch.setattr(job, "autosave", autosave)
+        status, error = await job.process(FakePool(stub.conn), _row(signals={"research_existing": True}), research)
+        assert (status, error) == ("not_saved", "held for Review: already in Sangam.")
+
+    @pytest.mark.parametrize("summaries, research_status", [
+        ([{"slug": "acme", "saved": False}, {"slug": "acme-group", "saved": True}], "complete"),  # own save failed
+        ([{"slug": "acme", "saved": True}], "not_found"),                                         # funder not found
+    ])
+    async def test_no_fill_when_the_research_is_not_the_row_s_own_find(self, stub, summaries, research_status):
+        stub.conn.replies["SELECT r.slug"] = [{"slug": "acme-group", "entity_name": "Acme Group", "canonical_name": None,
+                                               "status": research_status, "auto_save": {}, "resolved_funder_id": None,
+                                               "cin": None}]
+
+        async def research(row):
+            return summaries
+
+        try:
+            await job.process(FakePool(stub.conn), _row(signals={"research_existing": True}), research)
+        except RuntimeError:
+            pass
+        assert stub.filled == []
+
+    async def test_the_placeholder_s_own_cin_is_not_a_clash(self, stub, monkeypatch):
+        stub.conn.replies["SELECT r.slug"][0].update(auto_save={"outcome": "held", "reason": "23% complete."},
+                                                     resolved_funder_id=None)
+
+        async def holder(c, cin):
+            return {"id": 5, "name": "Acme Ltd"}
+
+        async def research(row):
+            return [{"slug": "acme", "saved": True}]
+
+        monkeypatch.setattr(job, "cin_holder", holder)
+        status, error = await job.process(FakePool(stub.conn), _row(signals={"research_existing": True}), research)
+        assert (status, error) == ("not_saved", "held for Review: 23% complete.")
+
+    async def test_a_row_that_fills_no_stub_saves_nothing_itself(self, conn, monkeypatch):
+        async def resolve(c, name, cin=None, website=None, external_ids=None):
+            return Match("none")
+
+        async def no_holder(c, cin):
+            return None
+
+        async def autosave(slug, caller, *, stub=None, filed_lifts_floor=False):
+            raise AssertionError("only a placeholder row saves from the job")
+
+        async def research(row):
+            return [{"slug": "acme", "saved": True}]
+
+        monkeypatch.setattr(job, "resolve_funder", resolve)
+        monkeypatch.setattr(job, "cin_holder", no_holder)
+        monkeypatch.setattr(job, "autosave", autosave)
+        conn.replies["FROM entity_research r"] = [
+            {"slug": "acme", "entity_name": "Acme Ltd", "status": "complete", "cin": None}]
+        assert (await job.process(FakePool(conn), _row(), research))[0] == "not_saved"
 
     async def test_a_close_name_goes_to_review_not_research(self, conn, monkeypatch):
         async def resolve(c, name, cin=None, website=None, external_ids=None):
@@ -203,7 +311,9 @@ class TestProcess:
         assert conn.ran("UPDATE funder_pool SET ingest_status")[0][4] == "acme-ltd"  # a save from Review finds the row
 
     async def test_no_researcher_falls_back_to_the_earlier_research(self, conn, unmatched):
-        conn.replies["SELECT slug FROM entity_research"] = [{"slug": "acme-old"}]
+        conn.replies["SELECT slug, entity_name"] = [
+            {"slug": "acme-group", "entity_name": "Acme Group", "canonical_name": None},
+            {"slug": "acme-old", "entity_name": "ACME LIMITED", "canonical_name": None}]
         conn.replies["FROM entity_research r"] = [
             {"slug": "acme-old", "entity_name": "Acme Ltd", "status": "partial", "cin": None}]
 
@@ -212,6 +322,54 @@ class TestProcess:
 
         assert (await job.process(FakePool(conn), _row(), research))[0] == "not_saved"
         assert conn.ran("SET run_id")[0] == (7, ["acme-old"])
+        assert conn.ran("SELECT slug, entity_name")[0] == {"name": "Acme Ltd"}
+
+    async def test_earlier_research_still_finishes_a_row_during_an_outage(self, conn, unmatched, monkeypatch):
+        monkeypatch.setattr(job, "HEALTH", search_health.Health(failed=search_health.FAILS_TO_PAUSE))
+        conn.replies["SELECT slug, entity_name"] = [{"slug": "acme-old", "entity_name": "Acme Ltd"}]
+        conn.replies["FROM entity_research r"] = [
+            {"slug": "acme-old", "entity_name": "Acme Ltd", "status": "partial", "cin": None}]
+
+        async def research(row):
+            return []
+
+        assert (await job.process(FakePool(conn), _row(), research))[0] == "not_saved"
+
+    async def test_research_during_a_search_outage_goes_back_to_the_queue(self, conn, unmatched, monkeypatch):
+        health = search_health.Health(failed=search_health.FAILS_TO_PAUSE, last_error="Exception: Error 503: down")
+        monkeypatch.setattr(job, "HEALTH", health)
+
+        async def research(row):
+            return [{"slug": "acme-ltd", "saved": False}]
+
+        status, error = await job.process(FakePool(conn), _row(), research)
+        assert (status, error) == ("pending", "search outage: Exception: Error 503: down")
+        ended = conn.ran("UPDATE funder_pool SET ingest_status")[0]
+        assert ended[0] == "pending" and ended[6] == 1  # the attempt is given back
+        assert not conn.ran("SET run_id")
+
+    async def test_a_row_put_back_for_an_outage_before_is_charged_the_next_time(self, conn, unmatched, monkeypatch):
+        monkeypatch.setattr(job, "HEALTH", search_health.Health(failed=search_health.FAILS_TO_PAUSE, last_error="down"))
+        conn.replies["SELECT max_attempts"] = [{"max_attempts": 3}]
+
+        async def research(row):
+            return [{"slug": "acme-ltd", "saved": False}]
+
+        again = _row(attempts=2, last_error="search outage: earlier")
+        assert await job.process(FakePool(conn), again, research) == ("pending", "search outage: down")
+        assert conn.ran("UPDATE funder_pool SET ingest_status")[0][6] == 0  # no refund: the attempt counts
+        last = _row(attempts=3, last_error="search outage: earlier")
+        assert (await job.process(FakePool(conn), last, research))[0] == "failed"  # so a partial outage ends
+
+    async def test_research_that_saved_before_an_outage_is_not_requeued(self, conn, unmatched, monkeypatch):
+        monkeypatch.setattr(job, "HEALTH", search_health.Health(failed=search_health.FAILS_TO_PAUSE))
+
+        async def research(row):
+            return [{"slug": "acme-ltd"}]
+
+        with pytest.raises(RuntimeError, match="research saved nothing"):  # past the outage gate, to the save check
+            await job.process(FakePool(conn), _row(), research)
+        assert not [p for _, p in conn.executed if p and "pending" in map(str, p)]
 
     async def test_research_that_saved_nothing_raises(self, conn, unmatched):
         async def research(row):
@@ -306,22 +464,34 @@ class TestProcess:
     async def test_a_parent_s_cin_is_never_stored_on_the_row(self, conn, unmatched):
         conn.replies["FROM entity_research r"] = [
             {"slug": "acme-group", "entity_name": "Acme Group", "status": "complete", "cin": "L9"},
-            {"slug": "acme-limited", "entity_name": "Acme Limited", "status": "partial", "cin": None}]
+            {"slug": "acme-fdn", "entity_name": "Acme Foundation", "status": "partial", "cin": None}]
 
         async def research(row):
-            return [{"slug": "acme-group", "saved": True}, {"slug": "acme-limited", "saved": True}]
+            return [{"slug": "acme-group", "saved": True}, {"slug": "acme-fdn", "saved": True}]
 
         status, error = await job.process(FakePool(conn), _row(), research)
         assert status == "needs_review" and "none matching" in error
         assert conn.ran("UPDATE funder_pool SET ingest_status")[0][2] is None
 
     @pytest.fixture
-    def close(self, monkeypatch):
+    def names(self, monkeypatch):
+        """The name-only check's answer, None (off or failed) unless a test sets one."""
+        seen = SimpleNamespace(answer=None, asked=0)
+
+        async def name_only(name, ids, pool=None):
+            seen.asked += 1
+            return seen.answer
+
+        monkeypatch.setattr(job.identity, "name_only", name_only)
+        return seen
+
+    @pytest.fixture
+    def close(self, monkeypatch, names):
         """A close name to funders 3 and 4; returns the verdicts the model gives, by funder id."""
         answers: dict[int, str] = {}
 
         async def resolve(c, name, cin=None, website=None, external_ids=None):
-            return Match("trigram", score=0.8, candidates=[{"id": 3}, {"id": 4}])
+            return Match("trigram", score=0.8, candidates=[{"id": 3, "name": "Funder 3"}, {"id": 4, "name": "Funder 4"}])
 
         async def stored(c, table, entity_id):
             return {"name": f"Funder {entity_id}"}
@@ -337,7 +507,7 @@ class TestProcess:
     async def test_a_close_name_the_model_calls_the_same_is_skipped_with_that_funder(self, conn, close):
         close.update({3: "DIFFERENT", 4: "SAME"})
         assert await job.process(FakePool(conn), _row(cin="L1"), self._no_research) == ("skipped", None)
-        assert conn.ran("UPDATE funder_pool SET ingest_status")[0][1] == 4
+        assert conn.ran("UPDATE funder_pool SET ingest_status = %s")[0][1] == 4
         assert conn.ran("INSERT INTO resolution_queue")[0][2:4] == ("accepted", 4)
 
     async def test_a_close_name_different_from_every_candidate_is_researched(self, conn, close):
@@ -360,6 +530,52 @@ class TestProcess:
         close.update({3: "DIFFERENT", 4: "DIFFERENT"})
         status, _ = await job.process(FakePool(conn), _row(), self._no_research)
         assert status == "needs_review" and not conn.ran("resolved_funder_id, notes")
+        assert conn.ran("candidates, notes")[0][3] == "identity check: no CIN or website to compare."
+
+    async def test_a_close_name_with_a_cin_never_asks_on_names_alone(self, conn, close, names):
+        close.update({3: "DIFFERENT", 4: "UNSURE"})
+        await job.process(FakePool(conn), _row(cin="L1"), self._no_research)
+        assert names.asked == 0
+
+    async def test_names_confidently_different_reject_and_research(self, conn, close, names):
+        names.answer = identity.NameVerdict(verdict="different", confidence=0.95, reason="only 'India' shared.")
+        conn.replies["FROM entity_research r"] = [
+            {"slug": "acme-ltd", "entity_name": "Acme Ltd", "status": "complete", "cin": None}]
+
+        async def research(row):
+            return [{"slug": "acme-ltd", "saved": True}]
+
+        assert (await job.process(FakePool(conn), _row(), research))[0] == "not_saved"
+        decided = conn.ran("resolved_funder_id, notes")[0]
+        assert decided[2:4] == ("rejected", None) and decided[4].startswith("identity check: (name only) different")
+
+    async def test_a_re_judged_pending_name_refreshes_its_candidates_with_its_note(self, conn, close):
+        sql = "DO UPDATE SET notes = excluded.notes, candidates = excluded.candidates"
+        await job.process(FakePool(conn), _row(), self._no_research)
+        assert any(sql in s for s, _ in conn.executed)
+
+    async def test_a_model_decision_sends_the_other_rows_of_that_name_back_to_the_worker(self, conn, names):
+        names.answer = identity.NameVerdict(verdict="different", confidence=0.95, reason="unrelated.")
+        await job.decided_by_model(conn, _row(), "rejected", None, "identity check: x")
+        assert conn.ran("UPDATE funder_pool SET ingest_status = 'pending'") == [("Acme Ltd",)]
+
+    @pytest.mark.parametrize(("answer", "named"), [
+        (identity.NameVerdict(verdict="different", confidence=0.85, reason="probably unrelated."), None),
+        (identity.NameVerdict(verdict="same", candidate_id=4, confidence=0.99, reason="Ltd vs Limited."), "Funder 4"),
+        (identity.NameVerdict(verdict="related", candidate_id=3, confidence=0.8, reason="its foundation."), "Funder 3"),
+        (identity.NameVerdict(verdict="unsure", confidence=0.4, reason="cannot tell."), None),
+        (identity.NameVerdict(verdict="different", confidence=85, reason="read as a percentage."), None),
+        (identity.NameVerdict(verdict="same", candidate_id=99, confidence=0.9, reason="not a candidate."), None),
+    ])
+    async def test_names_alone_never_link_and_the_reason_reaches_the_reviewer(self, conn, close, names, answer, named):
+        names.answer = answer
+        status, _ = await job.process(FakePool(conn), _row(), self._no_research)
+        assert status == "needs_review" and not conn.ran("resolved_funder_id, notes")
+        notes = conn.ran("candidates, notes")[0][3]
+        assert notes.startswith(f"identity check: (name only) {answer.verdict}") and answer.reason in notes
+        assert (f"{answer.verdict} to {named}" in notes) if named else " to " not in notes
+        first = json.loads(conn.ran("candidates, notes")[0][2])[0]["name"]
+        assert first == (named or "Funder 3")  # the card asks about the named candidate
 
     async def test_a_re_run_of_a_funder_saved_earlier_still_links_it(self, conn, unmatched):
         conn.replies["FROM entity_research r"] = [
@@ -418,10 +634,10 @@ class TestProcess:
         conn.replies["FROM entity_research r"] = [
             {"slug": "acme-group", "entity_name": "Acme Group", "status": "complete", "cin": "L9",
              "auto_save": {"outcome": "saved"}, "resolved_funder_id": 9},
-            {"slug": "acme-limited", "entity_name": "Acme Limited", "status": "partial", "cin": None}]
+            {"slug": "acme-fdn", "entity_name": "Acme Foundation", "status": "partial", "cin": None}]
 
         async def research(row):
-            return [{"slug": "acme-group", "saved": True}, {"slug": "acme-limited", "saved": True}]
+            return [{"slug": "acme-group", "saved": True}, {"slug": "acme-fdn", "saved": True}]
 
         assert (await job.process(FakePool(conn), _row(), research))[0] == "needs_review"
         finished = conn.ran("UPDATE funder_pool SET ingest_status")[0]
@@ -479,7 +695,7 @@ class TestUntilDone:
 
         monkeypatch.setattr(scout, "_until_done", until_done)
         assert await scout.research(_row()) == [{"slug": "acme"}]
-        assert worker.chat_scope.get().is_staff and worker.chat_scope.get().user_id == worker.WORKER_USER_ID
+        assert worker.chat_scope.get() == job.WORKER and job.WORKER.is_staff
 
 
 class TestRunOne:
@@ -500,7 +716,7 @@ class TestRunOne:
 
         failed = []
 
-        async def fail(conn, row, error):
+        async def fail(conn, row, error, **kw):
             failed.append(error)
             return "pending"
 
@@ -526,16 +742,72 @@ class TestRunOne:
 
 
 class TestTick:
+    @pytest.fixture(autouse=True)
+    def plenty_of_disk(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(worker.fetch, "downloads_dir", lambda: tmp_path)
+        monkeypatch.setattr(worker.fetch, "free_disk_mb", lambda: 10**6)
+
+    async def test_low_disk_claims_nothing(self, monkeypatch):
+        claimed = []
+
+        async def settings(conn, **kw):
+            return [{"category": "indian_csr"}]
+
+        async def claim(conn, category, worker_id, limit=None, **kw):
+            claimed.append(category)
+            return []
+
+        monkeypatch.setattr(worker.fetch, "free_disk_mb", lambda: worker.get_settings().pool_min_free_disk_mb - 1)
+        monkeypatch.setattr(worker.queue, "enabled_settings", settings)
+        monkeypatch.setattr(worker.queue, "claim", claim)
+        await worker.tick(FakePool(FakeConn()), "w1", None, set())
+        assert claimed == []
+
+    async def test_a_search_outage_claims_nothing(self, monkeypatch):
+        claimed = []
+
+        async def claim(conn, category, worker_id, limit=None, **kw):
+            claimed.append(category)
+            return []
+
+        async def settings(conn, **kw):
+            return [{"category": "indian_csr"}]
+
+        monkeypatch.setattr(worker, "HEALTH", search_health.Health(failed=search_health.FAILS_TO_PAUSE,
+                                                                   last_error="Exception: Error 432: limit"))
+        monkeypatch.setattr(worker.queue, "enabled_settings", settings)
+        monkeypatch.setattr(worker.queue, "claim", claim)
+        await worker.tick(FakePool(FakeConn()), "w1", None, set())
+        assert claimed == []
+
+    async def test_each_tick_deletes_only_downloads_past_the_age(self, monkeypatch, tmp_path):
+        old, new = tmp_path / "old.pdf", tmp_path / "new.pdf"
+        old.write_bytes(b"x")
+        new.write_bytes(b"x")
+        stale = time.time() - (worker.get_settings().downloads_max_age_min + 1) * 60
+        os.utime(old, (stale, stale))
+
+        async def settings(conn, **kw):
+            return []
+
+        monkeypatch.setattr(worker.queue, "enabled_settings", settings)
+        await worker.tick(FakePool(FakeConn()), "w1", None, set())
+        assert not old.exists() and new.exists()
+
+    def test_a_download_age_under_a_run_is_refused(self):
+        with pytest.raises(ValueError):
+            worker.Settings(downloads_max_age_min=5)
+
     async def test_claimed_rows_start_at_once(self, monkeypatch):
         started = []
 
-        async def run_one(pool, row, research):
+        async def run_one(pool, row, research, **kw):
             started.append(row["id"])
 
-        async def settings(conn):
+        async def settings(conn, **kw):
             return [{"category": "indian_csr"}, {"category": "global"}]
 
-        async def claim(conn, category, worker_id, limit=None):
+        async def claim(conn, category, worker_id, limit=None, **kw):
             if category == "global":
                 raise RuntimeError("db blip")
             return [_row(), _row(id=2)]
@@ -550,14 +822,15 @@ class TestTick:
 
     async def test_the_process_never_runs_more_than_max_jobs(self, monkeypatch):
         limits = []
+        release = asyncio.Event()
 
-        async def run_one(pool, row, research):
-            await asyncio.sleep(0)
+        async def run_one(pool, row, research, **kw):
+            await release.wait()  # still running on the next tick
 
-        async def settings(conn):
+        async def settings(conn, **kw):
             return [{"category": "a"}, {"category": "b"}]
 
-        async def claim(conn, category, worker_id, limit=None):
+        async def claim(conn, category, worker_id, limit=None, **kw):
             limits.append(limit)
             return [_row(id=len(limits)) for _ in range(limit)]
 
@@ -571,10 +844,11 @@ class TestTick:
         limits.clear()
         await worker.tick(FakePool(FakeConn()), "w1", None, running)
         assert limits == []  # full: nothing is claimed
+        release.set()
         await asyncio.gather(*running)
 
     async def test_nothing_enabled_claims_nothing(self, monkeypatch):
-        async def settings(conn):
+        async def settings(conn, **kw):
             return []
 
         monkeypatch.setattr(worker.queue, "enabled_settings", settings)
@@ -586,13 +860,13 @@ class TestTick:
 class TestLoad:
     def _write(self, path: Path, rows: list[dict[str, str]]) -> Path:
         with path.open("w", newline="", encoding="utf-8") as f:
-            writer = csv.DictWriter(f, fieldnames=load.COLUMNS)
+            writer = csv.DictWriter(f, fieldnames=FUNDER.columns)
             writer.writeheader()
             writer.writerows(rows)
         return path
 
     def test_read_rows_reads_every_line(self, tmp_path):
-        rows = [{c: "" for c in load.COLUMNS} | {"pool_funder_id": pid, "category": "indian_csr", "name": "Acme",
+        rows = [{c: "" for c in FUNDER.columns} | {"pool_funder_id": pid, "category": "indian_csr", "name": "Acme",
                                                   "rank_in_category": "1", "export_version": "v1"}
                 for pid in ("a--indian_csr", "b--indian_csr")]
         path = self._write(tmp_path / "pool.csv", rows)
@@ -637,12 +911,20 @@ class TestLoad:
             async def close(self):
                 closed.append(True)
 
-        async def fake_load(pool, rows):
+        async def fake_load(pool, rows, spec):
             return 1, 0, [{"category": "indian_csr", "ingest_status": "pending", "n": 1}]
 
-        monkeypatch.setattr(load, "read_rows", lambda path: [()])
+        monkeypatch.setattr(load, "read_rows", lambda path, spec: [()])
         monkeypatch.setattr(load, "get_settings", lambda: SimpleNamespace(database_url="postgresql://x"))
         monkeypatch.setattr(load, "make_pool", lambda url, max_size=None: Pool())
         monkeypatch.setattr(load, "load", fake_load)
         assert await load.main(tmp_path / "pool.csv") == 0
         assert "1 inserted, 0 updated" in capsys.readouterr().out and closed
+
+
+async def test_another_pool_must_bring_its_own_process_and_ask():
+    other = replace(FUNDER, name="other_pool", table="other_pool")
+    with pytest.raises(ValueError, match="own process and ask"):
+        await worker.main(spec=other)
+    with pytest.raises(ValueError, match="own process and ask"):
+        await worker.main(spec=other, process=job.process)

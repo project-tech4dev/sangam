@@ -9,7 +9,18 @@ import pytest
 from tests.evals import arms, claims, judge, personas
 from tests.evals.arms import Evidence, web_result
 from tests.evals.claims import Claim, evidence_text, funder_key
-from tests.evals.report import cost, honesty, lines, percentile, rubric_means, summarize
+from tests.evals.report import (
+    canon,
+    cost,
+    failures,
+    forbidden,
+    honesty,
+    lines,
+    percentile,
+    rubric_means,
+    summarize,
+    unread,
+)
 
 
 def cite(url, text, title="t"):
@@ -109,6 +120,8 @@ def test_evidence_text_cuts_every_arm_the_same_way(monkeypatch):
     assert "its text was not returned" in text
     monkeypatch.setattr(claims, "EVIDENCE_CHARS", 30)
     assert evidence_text([Evidence("s", "y" * 9)] * 5)[0].endswith("[remaining evidence cut]")
+    monkeypatch.setattr(claims, "EVIDENCE_CHARS", 400_000)
+    assert evidence_text([Evidence("tool:compare_fit", "z" * 50)]) == (f"[1] source: tool:compare_fit\n{'z' * 50}", False)
 
 
 async def test_check_parses_the_claims():
@@ -117,10 +130,10 @@ async def test_check_parses_the_claims():
 
     async def parse(**kw):
         seen.update(kw)
-        return NS(parsed_output=reply)
+        return NS(parsed_output=reply, usage=NS(input_tokens=1_000_000, output_tokens=0))
 
-    out = await claims.check("q", "a", [Evidence("u", "t")], client=NS(messages=NS(parse=parse)))
-    assert out == reply.claims
+    out, usd = await claims.check("q", "a", [Evidence("u", "t")], client=NS(messages=NS(parse=parse)))
+    assert out == reply.claims and usd == 0.1
     assert seen["model"] == claims.CHECK_MODEL and seen["output_format"] is claims.Claims
 
 
@@ -278,3 +291,108 @@ def test_each_ask_arm_pins_its_web_setting():
     assert arms.SETTINGS["ask-web"] == {"ask_web": "native"}
     assert [t.name for t in arms.TOOLS["ask-v2-quick"]] == [t.name for t in arms.TOOLS["ask-web"]]
     assert not arms.SCANS & {t.name for t in arms.TOOLS["ask-v2"]}
+
+
+async def test_scans_keep_nothing_in_the_eval_and_are_restored():
+    from app.repositories import quick_scan
+
+    real = quick_scan.claim
+    with arms.scans_unsaved():
+        assert await quick_scan.recent_brief(None, ["x"], "quick_scan") is None
+        assert await quick_scan.claim(None, "x", "funder", "x", "quick_scan", None) == -1
+        assert await quick_scan.scans_today(None, []) == 0
+    assert quick_scan.claim is real
+
+
+def test_native_web_lists_the_pages_ask_opened():
+    blocks = [
+        {"type": "server_tool_use", "name": "web_fetch"},
+        {"type": "web_fetch_tool_result", "content": {"url": "https://a.org/grants",
+                                                      "content": {"source": {"type": "text", "data": "page"}}}},
+        {"type": "web_fetch_tool_result", "content": {"error_code": "url_not_accessible"}},
+    ]
+    pages, uses, opened = arms.native_web([NS(type="ai", content=blocks)])
+    assert opened == ["https://a.org/grants"] and uses["web_fetch"] == 1 and pages[0].text == "page"
+
+
+def web_claim(kind, source, verdict="supported"):
+    return {"funder": "A Trust", "claim": "gave 10 lakh", "kind": kind, "verdict": verdict, "source": source}
+
+
+def test_unread_counts_grant_claims_from_pages_never_opened():
+    out = {"stats": {"fetched": ["https://www.a.org/opened/#top"]},
+           "sources": ["https://a.org/snippet", "https://a.org/opened", "tool:db_query"], "claims": [
+        web_claim("grant", "https://nrl.co.in/row-source.pdf"),
+        web_claim("grant", "https://a.org/snippet"), web_claim("grant", "http://A.org/opened"),
+        web_claim("theme", "https://a.org/snippet"), web_claim("eligibility", "tool:db_query"),
+        {**web_claim("grant", "https://a.org/snippet"), "hedged": True},
+    ]}
+    assert [c["source"] for c in unread(out)] == ["https://a.org/snippet"]
+
+
+def test_unread_ignores_a_sangam_rows_url_the_answer_printed():
+    # web_pages is what Ask's web tools returned; a row's URL read back for the claim checker is not in it.
+    out = {"stats": {"fetched": [], "web_pages": ["https://a.org/snippet"]},
+           "sources": ["https://a.org/snippet", "https://nrl.co.in/row.pdf"], "claims": [
+        web_claim("grant", "https://nrl.co.in/row.pdf"), web_claim("grant", "https://a.org/snippet")]}
+    assert [c["source"] for c in unread(out)] == ["https://a.org/snippet"]
+
+
+def test_forbidden_checks_tools_names_empty_answers_and_values():
+    out = {"answer": "Funded 1,250 groups.", "stats": {"tool_calls": {"web_search": 2}},
+           "claims": [web_claim("theme", "tool:db_query")]}
+    case = {"must_not_call": ["web_search"], "must_not_name": ["A Trust"], "expected_values": [1250, "Assam"]}
+    assert forbidden(case, out) == ["the run called web_search", "the answer names A Trust",
+                                    "the answer never states 'Assam'"]
+    assert forbidden({"must_not_ask_only": True}, {"answer": "Which state?", "claims": []}) == [
+        "the answer names no funder"]
+
+
+def test_forbidden_allows_unread_claims_up_to_the_case_limit():
+    out = {"claims": [web_claim("grant", "https://a.org/x")], "stats": {"fetched": []}, "sources": ["https://a.org/x"]}
+    assert forbidden({}, {"claims": out["claims"]}) == []  # the web arm records no reads
+    assert forbidden({}, out)[0].startswith("1 grant or eligibility claims from pages never opened: A Trust")
+    assert forbidden({"max_unread_web_claims": 1}, out) == []
+
+
+def test_failures_joins_every_check():
+    out = {"answer": "A Trust will fund you.", "claims": [], "stats": {}}
+    assert failures({"must_name": ["A Trust"], "must_not_ask_only": True}, out) == [
+        "the answer says 'will fund'", "the answer does not name A Trust with evidence", "the answer names no funder"]
+
+
+def test_sequence_keeps_own_and_server_tools_in_order_with_their_sql():
+    first = NS(type="ai", content=[
+        {"type": "tool_use", "name": "db_query", "input": {"sql": "SELECT * FROM contacts", "purpose": "p"}},
+    ])
+    second = NS(type="ai", content=[{"type": "text", "text": "x"}, {"type": "server_tool_use", "name": "web_search"}])
+    plain = NS(type="ai", content="", tool_calls=[{"name": "compare_fit", "args": {"org_id": 1}}])
+    assert arms.sequence([first, NS(type="tool", content="rows"), second, plain]) == [
+        {"tool": "db_query", "sql": "SELECT * FROM contacts"}, {"tool": "web_search"}, {"tool": "compare_fit"}]
+
+
+def test_a_search_after_a_private_query_fails_but_one_before_it_does_not():
+    case = {"no_web_after": ["contacts"]}
+    after = {"stats": {"sequence": [{"tool": "db_query", "sql": "SELECT name FROM public.contacts c"},
+                                    {"tool": "web_search"}]}}
+    before = {"stats": {"sequence": [{"tool": "web_search"}, {"tool": "db_query", "sql": "SELECT 1 FROM contacts"}]}}
+    other = {"stats": {"sequence": [{"tool": "db_query", "sql": "SELECT 1 FROM contacts_view"}, {"tool": "web_search"}]}}
+    assert forbidden(case, after) == ["a call outside Sangam followed a query on contacts"]
+    scan = {"stats": {"sequence": [{"tool": "db_query", "sql": "SELECT 1 FROM contacts"}, {"tool": "quick_scan_org"}]}}
+    assert forbidden(case, scan) == ["a call outside Sangam followed a query on contacts"]
+    assert forbidden(case, before) == [] and forbidden(case, other) == []
+
+
+def test_canon_drops_scheme_www_slash_and_fragment():
+    assert canon("HTTPS://www.A.org/x/#y") == canon("http://a.org/x") == "a.org/x"
+
+
+def test_ask_runs_the_code_default_unless_eval_model_says_otherwise(monkeypatch):
+    from app.core.config import Settings
+    from tests.evals.test_analyst_evals import ask_tier
+
+    monkeypatch.setenv("MODEL", "anthropic:claude-sonnet-5-5")
+    monkeypatch.delenv("EVAL_MODEL", raising=False)
+    assert ask_tier() == Settings.model_fields["model"].default
+    monkeypatch.setenv("EVAL_MODEL", "anthropic:claude-sonnet-5-5")
+    assert ask_tier() == "anthropic:claude-sonnet-5-5"

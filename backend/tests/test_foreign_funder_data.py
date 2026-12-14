@@ -105,7 +105,8 @@ def test_only_a_grant_counts_as_money_in_india_and_a_year_of_iati_loans_leaves_r
 
 def test_a_funders_inferred_themes_come_from_its_grants_not_its_loans():
     from app.ingest.funder_data import themes
-    assert "(a.flow_type IS NULL OR a.flow_type = 'grant')" in themes.LINE_THEMES
+    from app.repositories.matching import INDIA_GRANTS
+    assert INDIA_GRANTS in themes.LINE_THEMES
 
 
 def test_no_india_filter_is_written_with_coalesce():

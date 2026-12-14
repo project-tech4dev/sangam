@@ -63,13 +63,20 @@ def result_sets_match(gold: list[tuple], agent: list[tuple]) -> bool:
     return True
 
 
+def indian(n: int) -> str:
+    """12,50,000: Indian grouping, which Ask writes for rupee amounts."""
+    head, tail = str(abs(n))[:-3], str(abs(n))[-3:]
+    groups = [head[max(i - 2, 0):i] for i in range(len(head), 0, -2)][::-1]
+    return ("-" if n < 0 else "") + ",".join([*groups, tail] if head else [tail])
+
+
 def answer_contains_value(answer: str, value: Any) -> bool:
     """Is a value asserted in the narrated answer?"""
     text = (answer or "").lower()
     normalized = _normalize(value)
     if isinstance(normalized, float):
         whole = int(normalized)
-        candidates = {str(normalized), f"{whole:,}", str(whole)}
+        candidates = {str(normalized), f"{whole:,}", str(whole), indian(whole)}
         if normalized != whole:
             candidates.add(f"{normalized:,.2f}")
         return any(c.lower() in text for c in candidates)
