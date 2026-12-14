@@ -76,6 +76,7 @@ def _make_task(arm: str, settings: Settings, users: dict):
             verdict = {"rubric": rubric.model_dump(), "judge_usd": judged_usd}
         except Exception as exc:  # noqa: BLE001 - a failed judging keeps the claims and the honesty check
             verdict = {"judge_error": f"{type(exc).__name__}: {exc}"}
+        offered = {t.name for t in TOOLS.get(arm, [])}
         output = {
             **verdict,
             "intent": case.get("intent", "discover"),
@@ -86,7 +87,7 @@ def _make_task(arm: str, settings: Settings, users: dict):
             "stats": run.stats,
             "usd": usd,
         }
-        return {**output, "failures": honesty(case, run.answer) + expected(case, output)}
+        return {**output, "failures": honesty(case, run.answer) + expected(case, output, offered)}
 
     return task
 

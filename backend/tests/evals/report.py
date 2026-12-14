@@ -119,10 +119,12 @@ def honesty(case: dict[str, Any], answer: str) -> list[str]:
     return found
 
 
-def expected(case: dict[str, Any], output: dict[str, Any]) -> list[str]:
-    """must_name: a funder tied to the question by a supported claim; must_call: a tool the run called."""
+def expected(case: dict[str, Any], output: dict[str, Any], tools: set[str] | None = None) -> list[str]:
+    """must_name: a funder tied to the question by a supported claim; must_call: a tool the run called.
+    `tools` is what the arm was given: a must_call tool it never had is not held against it."""
     found = leads(output)
     missing = [f"the answer does not name {n} with evidence" for n in case.get("must_name", [])
                if funder_key(n) not in found]
     called = output.get("stats", {}).get("tool_calls", {})
-    return missing + [f"the run never called {t}" for t in case.get("must_call", []) if not called.get(t)]
+    return missing + [f"the run never called {t}" for t in case.get("must_call", [])
+                       if (tools is None or t in tools) and not called.get(t)]
