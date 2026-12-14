@@ -87,6 +87,10 @@ def reused(saved: Path, want: str, cases: list[dict]) -> list[Run]:
         raise SystemExit(f"{saved} was run with keys {keys or 'none'}, not {want}: its answers cannot be reused")
     found = load([saved], side)
     by_id = {c["id"]: c for c in cases}
+    asked = {c["id"]: c.get("question") for f in saved.glob(f"*/{side}-run*.jsonl")
+             for c in map(json.loads, f.read_text().splitlines())}
+    if changed := sorted(c for c in by_id if c in asked and asked[c] != by_id[c].get("question")):
+        raise SystemExit(f"{changed} were asked differently in {saved}: their saved answers cannot be reused")
     if short := [c for c in by_id if len(found.get(c, [])) < 2]:
         raise SystemExit(f"{saved} has fewer than two {side} answers for {short}")
     # Every saved run, so a target that passes on some base runs is still a target; aligned to the shortest case.
@@ -157,6 +161,9 @@ def baseline(base: tuple[Path, str], cases: list[dict], runs: int, n_shards: int
     """Base answers for every case, saved for --reuse; held-out stays in its own folder, read only by L3."""
     for phase in ("dev", "held_out"):
         chosen = [c for c in cases if split(c["id"]) == phase]
+        if not chosen:
+            print(f"baseline {phase}: no cases, skipped")
+            continue
         if not confirm(f"baseline {phase}: {len(chosen)} cases, base ×{runs}", len(chosen) * runs, yes, judge):
             return 1
         got = run_phase({"base": base}, chosen, {"base": runs}, n_shards, work / phase, judge)["base"]
@@ -221,6 +228,9 @@ def main(argv: list[str] | None = None) -> int:
         for phase in phases:
             chosen = phase_cases(cases, phase, targets) if args.level == "l3" else level_cases(
                 cases, args.level, targets, extra)
+            if not chosen:
+                print(f"{phase}: no cases, skipped")
+                continue
             saved = reused(args.reuse, base_key, chosen) if args.reuse and not same else None
             running = {s: n for s, n in runs.items() if not (s == "base" and saved)}
             asked = len(chosen) * sum(running.values())

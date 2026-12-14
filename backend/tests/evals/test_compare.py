@@ -7,7 +7,7 @@ import json
 import pytest
 
 from tests.evals import gate, judge
-from tests.evals.compare import flips, noise, split, verdict
+from tests.evals.compare import flips, noise, per_funder, split, verdict
 from tests.evals.gate import L2_SET, level_cases, merge, phase_cases, reused, shards
 from tests.evals.report import expected
 
@@ -85,6 +85,20 @@ def test_a_cost_or_time_rise_is_discarded():
     assert not verdict([run(c0=FAILING)] * 2, [run(**dear)] * 2, {"c0"})["checks"]["cost"]["ok"]
     slow = {f"c{i}": out(seconds=40) for i in range(1, 10)}
     assert not verdict([run(c0=FAILING)] * 2, [run(**slow)] * 2, {"c0"})["checks"]["cost"]["ok"]
+
+
+def test_reused_answers_skip_the_seconds_check_even_from_zero():
+    instant = {f"c{i}": out(seconds=0) for i in range(10)}
+    result = verdict([run(c0=FAILING, **{k: v for k, v in instant.items() if k != "c0"})] * 2, [run()] * 2, {"c0"},
+                     seconds_rise=float("inf"))
+    assert result["checks"]["cost"]["ok"]
+
+
+def test_a_claim_with_no_funder_is_not_counted_as_a_funder_named():
+    nameless = {"claims": [{"funder": "", "claim": "x", "verdict": "unsupported"}] * 2
+                + [{"funder": "F0", "claim": "y", "verdict": "supported"}], "failures": [], "usd": 0.4,
+                "stats": {"seconds": 30}}
+    assert per_funder(run(1, c0=nameless), ["c0"]) == 2.0
 
 
 def test_more_than_one_case_in_ten_missing_is_inconclusive():
@@ -215,6 +229,10 @@ def test_reused_base_answers_are_rescored_and_refused_on_another_key(tmp_path):
     # A crashed saved run stays a crash, so the verdict counts it as missing.
     (tmp_path / "dev" / "branch-run1-shard0.json").write_text(json.dumps({"ask-web": {"q1": {"failures": ["boom"]}}}))
     assert reused(tmp_path, "k1", case)[1]["q1"] == {"failures": ["boom"]}
+    # An edited question makes its saved answers stale.
+    (tmp_path / "dev" / "branch-run0-shard0.jsonl").write_text(json.dumps({"id": "q1", "question": "old"}) + "\n")
+    with pytest.raises(SystemExit, match="asked differently"):
+        reused(tmp_path, "k1", [{**case[0], "question": "new"}])
 
 
 def test_the_reuse_key_follows_the_app_trees_and_the_harness(monkeypatch):
@@ -249,3 +267,16 @@ def test_baseline_runs_the_base_alone_split_by_phase(tmp_path, monkeypatch, caps
     assert [a[1] for a in asked] == [{"fit-blf-axis", "theme-climate"}, {"fit-ngos-for-tdh"}]
     assert all(a[0] == {"base"} and a[2] == {"base": 2} and a[3] == "off" for a in asked)
     assert "REUSE=" in capsys.readouterr().out
+
+
+def test_baseline_skips_a_phase_with_no_cases(tmp_path, monkeypatch, capsys):
+    asked = []
+
+    def fake(sides, chosen, runs, n_shards, work, judge):
+        asked.append({c["id"] for c in chosen})
+        work.mkdir()
+        return {"base": [{c["id"]: out() for c in chosen}] * runs["base"]}
+
+    monkeypatch.setattr(gate, "run_phase", fake)
+    assert gate.baseline((tmp_path, "abc"), [{"id": "fit-blf-axis"}], 2, 3, tmp_path, "off", yes=True) == 0
+    assert asked == [{"fit-blf-axis"}] and "held_out: no cases, skipped" in capsys.readouterr().out

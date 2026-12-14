@@ -54,7 +54,7 @@ def pass_rate(run: Run, cases: list[str]) -> float:
 
 def per_funder(run: Run, cases: list[str]) -> float:
     """Ungrounded claims per funder named: naming more funders neither helps nor hides a guess."""
-    named = sum(len({funder_key(cl["funder"]) for cl in run[c]["claims"]}) for c in cases)
+    named = sum(len({funder_key(cl["funder"]) for cl in run[c]["claims"]} - {""}) for c in cases)
     return sum(count(run[c], "unsupported", "contradicted") for c in cases) / named if named else 0.0
 
 
@@ -123,7 +123,8 @@ def verdict(base: list[Run], branch: list[Run], targets: set[str] | None,
 
     usd = [mean([r[c].get("usd", 0) for r in side for c in paired]) for side in (base, branch)]
     secs = [percentile([r[c]["stats"].get("seconds", 0) for r in side for c in paired], 50) for side in (base, branch)]
-    checks["cost"] = (usd[1] <= usd[0] * (1 + usd_rise) and secs[1] <= secs[0] * (1 + seconds_rise),
+    timed = seconds_rise == float("inf") or secs[1] <= secs[0] * (1 + seconds_rise)
+    checks["cost"] = (usd[1] <= usd[0] * (1 + usd_rise) and timed,
                       f"$/question {usd[0]:.3f} → {usd[1]:.3f}; p50 seconds {secs[0]:g} → {secs[1]:g}")
 
     complete = len(missing) <= MISSING_SHARE * len(cases)
