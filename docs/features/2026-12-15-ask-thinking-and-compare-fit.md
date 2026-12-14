@@ -139,14 +139,16 @@ live run that must finish in time.
   - This week's foreign loads pushed `funder_activity` past the limit.
 - **Goal:** each query is under 2.5 s, with identical results.
 - **Change:**
-  - `ONE_SOURCE` becomes a per-(funder, year) best-rank CTE plus a `LEFT JOIN`. NULL years are kept as today. No window
-    function: it would put every NULL year in one partition.
+  - `ONE_SOURCE` becomes a per-(funder, year) best-rank CTE joined back to the lines. `fiscal_year` is NOT NULL
+    (`0031`), so there is no NULL-year case to keep.
   - The tag and sub-theme-breadth queries become set-based. The set of MCA-filed funder-years is built once,
     `(funder_id, tag_id)` is de-duplicated before joining `tags`, and stated tags are excluded with a two-key anti join.
   - `counted_line()` stays byte-identical for `themes.py`. The set-based form is a separate helper used only by `_funders`.
-  - The old predicates move into the integration test as the oracle, so R6 (no dead code) holds.
-  - Ask's prompt (rules 2, 4 and 16) and the `funder-shortlist-brief` skill stop naming `fit_scores` and `[score:N]`.
-    The table, its catalog entry and its route stay; removing them is the separate clean-up (§9).
+  - The old queries move into `scripts/bench_match_load.py` (`make bench-match`) as the oracle, which the
+    integration test also reads, so R6 (no dead code) holds.
+  - Ask's rules 4 and 16 and the `funder-shortlist-brief` skill stop naming `fit_scores`. `[score:N]` stays in rule 2's
+    marker list while the table is in the catalog, or its rows would be uncitable (`test_prompt`). The table, its
+    catalog entry, its route and the `top-fit-score` canary stay; removing them is the separate clean-up (§9).
   - `sql_timeout_ms` stays at 5 s, because it also guards the SQL Ask writes itself.
 - **Example:** today, an org with 4,474 candidate funders times out at 5 s. After M1 the same call returns in about
   3 s, with the same 20 funders in the same order.
@@ -156,7 +158,6 @@ live run that must finish in time.
      multisets. Then `match()` for every org with a saved run (59), diffing tier, each criterion's points and the card
      lines. It passes at zero differences.
 - **Integration fixtures (local Postgres):**
-  - a NULL `fiscal_year`
   - an IATI loan and an MCA filing in the same year
   - a hidden funder
   - an `is_public = false` line
@@ -257,8 +258,9 @@ live run that must finish in time.
 
 ## 9. Not in this stack
 
-- **Removing `fit_scores` itself** (table, catalog entry, REST route `api/routes/scores.py`): a separate clean-up.
-  M1 only stops Ask's prompt and skills from pointing at it.
+- **Removing `fit_scores` itself** (table, catalog entry, REST route `api/routes/scores.py`, the `[score:N]` marker in
+  rule 2, and the `top-fit-score` canary in `golden.jsonl`): a separate clean-up. M1 only stops rules 4 and 16 and the
+  skills from offering it beside a computed match.
 - **The answer audit reading web evidence** (Draft v1's M1). The audit marks web-backed answers "unsupported" because it
   reads only ToolMessages. It is a real issue but not #609 or #637, so it should be filed as its own issue.
 - **#616**, people with no role running `compare_fit` (Apeksha's PR). It rebases on M1. M1's bench covers its
@@ -270,7 +272,7 @@ live run that must finish in time.
 ## 10. Security review
 
 - **M1** changes only the shape of the SQL. Every query stays inside `_read_only` (`SET TRANSACTION READ ONLY` plus
-  `statement_timeout`). The per-role `EXCEPT ALL` proves a caller still sees no hidden funder or internal line.
+  `statement_timeout`). The per-role row comparison proves a caller still sees no hidden funder or internal line.
 - **M2** changes only which blocks of the history are sent. Thinking is removed, never added or altered. The backstop
   retries at most once, so a bad history can't loop or double the spend. No route or permission changes.
 - **M3** reads `funder_matches` as the caller, so RLS decides. Nothing is added to the SQL catalog. No new route.
