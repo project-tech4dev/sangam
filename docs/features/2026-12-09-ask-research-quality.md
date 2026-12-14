@@ -1,10 +1,23 @@
 # Ask as a research analyst: fix what the evals found, measured cheaply
 
-Draft v1, 2026-12-09. Docs only; nothing built. It builds on two earlier plans:
+Draft v1, 2026-12-09; status updated 2026-12-14. It builds on two earlier plans:
 - `2026-12-04-ask-research-analyst.md`: shipped in 0.4.0. This plan picks up what its evals found.
 - `2026-12-08-self-improving-ask.md` (on `feat/ask-improve-loop`, not yet a PR): the Watch → Propose → Gate loop,
   its gate, ledger and `/improve-ask` skill. **This plan replaces that plan's single gate round with three cheaper
   levels (§4).** Its watching, skill and ledger stay as written.
+
+## Status, 2026-12-14
+
+- **Built as one stack, one PR per milestone,** not the grouped PRs below: the gate and loop, then M0, then M3.
+- **M0 ran its baseline for $21,** not $13: 77 cases ×2, no judge. 56 of 77 pass on every run.
+- **M1 is skipped for now.** Its guard cases stay in the set and fail on both sides.
+- **M3 passed L1 and L2 on Sonnet 5.5,** the model production runs. At L2, four of the five targets went from 0 of 8
+  to 8 of 8 runs passing. No-harm rose from 83% to 93%. Cost rose 10% a question.
+- **The L2 verdict read DISCARD, and it is overridden.** The fifth target, `web-education-open-calls`, now passes on
+  the base, so it is no longer a target. It is dropped from M3's targets, and the override is recorded in the PR.
+- **M10 was pulled forward** from a staff review of one production answer. It stays a draft until its review findings
+  are fixed and the staff reply is in.
+- **Left:** M2, M4, M5, M7, M8, M9.
 
 ## 1. Goal
 
