@@ -14,7 +14,13 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from app.agentkit.harness import SKILL_READING_TOOLS
 from app.agentkit.harness import filesystem as filesystem_tools
 from app.agentkit.harness import install as install_harness
-from app.agentkit.middleware import cheap_summarizer, clear_old_tool_results, fallback, tool_errors
+from app.agentkit.middleware import (
+    ThinkingRefusal,
+    cheap_summarizer,
+    clear_old_tool_results,
+    fallback,
+    tool_errors,
+)
 from app.agentkit.models import resolve_model
 from app.ask.memory import AskMemory
 from app.ask.middleware import CompareFitBudget, NativeWeb, answer_audit, model_call_cap, sql_retry_limiter
@@ -91,6 +97,8 @@ def build_agent(settings: Settings, checkpointer: BaseCheckpointSaver):
         clear_old_tool_results(answered_turns=True),
         # Import and Pitch already have both: the next tier when a call fails, and summaries on the cheap tier.
         *fallback(settings.model, settings.research_model),
+        # Inside fallback, so a changed-thinking 400 ends the turn rather than going to the next tier unchanged.
+        ThinkingRefusal(),
         cheap_summarizer(resolve_model(settings.utility_model), backend),
     ]
     if settings.sql_audit_model and settings.langfuse_enabled:

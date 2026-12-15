@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
+import time
 from collections import Counter
+from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from langchain_core.tools import tool
 
@@ -13,12 +17,16 @@ from app.agentkit.models import resolve_model
 from app.core.config import get_settings
 from app.core.security import chat_user_id
 from app.db.pool import agent_caller, get_pool
+from app.integrations.tracing import current_observation
 from app.matching import rubric, scan, scan_org
 from app.matching.assessment import Match
 from app.matching.match import match
 from app.matching.rubric import RUBRIC_VERSION
 from app.matching.rules import FunderProfile, OrgProfile, Places, has_places_or_themes
 from app.repositories import matching, quick_scan
+
+logger = logging.getLogger(__name__)
+IST = ZoneInfo("Asia/Kolkata")  # the date the person saw when they pressed Run
 
 
 def _entry(m: Match) -> dict:
@@ -39,6 +47,35 @@ def _entry(m: Match) -> dict:
         "not_judged": m.not_judged,
         "improve": m.improve,
     }
+
+
+def _saved_entry(row: dict, org_id: int) -> dict:
+    """_entry's shape from a saved row, so a saved run renders exactly as a live one."""
+    card, detail, score = row["card"], row["detail"], row["score"]
+    judged = card["judged"] if score is not None else None
+    return {
+        "funder": f"{row['funder_name']} [funder:{row['funder_id']}]",
+        "funder_type": row["funder_type"],
+        "score": score,
+        "tier": rubric.tier(score, judged),
+        "judged": f"{judged} of {rubric.TOTAL} points" if score is not None else None,
+        "card": [f"{'✓' if r['kind'] == 'fit' else '!'} {r['text']}" for r in card["reasons"]],
+        "summary": detail["summary"],
+        "criteria": [
+            {"criterion": c["label"], "points": f"{c['points']}/{c['max']}" if c["points"] is not None else "unknown",
+             "status": c["status"], "note": c["note"], "cites": c["cites"]}
+            for c in detail["criteria"]
+        ],
+        "checks": "; ".join(f"{c['label']} {c['state'].replace('_', ' ')} ({c['note']})" for c in detail["checks"])
+        + (f" [org:{org_id}]" if detail["checks"] else ""),
+        "not_judged": detail["not_judged"],
+        "improve": detail["improve"],
+    }
+
+
+def _unscored(row: dict) -> dict:
+    """A saved unscored funder, which a shortlist lists by name only."""
+    return {"funder": f"{row['funder_name']} [funder:{row['funder_id']}]", "score": None, "tier": "not_scored"}
 
 
 # deepagents moves any tool reply over 20k tokens to a file; the shortlist must stay well under it.
@@ -179,27 +216,72 @@ async def _described(funder_ids, places, themes, populations) -> str:
     return render_described(compare(d.org, d.funders, d.places, shortlist=shortlist), d.read_as, shortlist=shortlist)
 
 
-def compare(org: OrgProfile, funders: list[FunderProfile], places: Places, *, shortlist: bool) -> dict:
-    matches = [match(org, f, places) for f in funders]
-    has_data = {f.id: has_places_or_themes(f) for f in funders}
-    shown = [m for m in matches if m.score or not shortlist]
-    shown.sort(key=lambda m: (TIERS.index(m.tier), -(m.score["of_100"] if m.score else 0), m.funder_name.lower()))
-    unscored = [m for m in matches if m.score is None and shortlist]
+def _result(org: str, judged: list[tuple[str, dict, bool]], *, shortlist: bool, restricted: bool = False) -> dict:
+    """(funder name, entry, has a place or theme) per funder, ranked and split as compare_fit replies."""
+    shown = [(name, e) for name, e, _ in judged if e["score"] is not None or not shortlist]
+    shown.sort(key=lambda x: (TIERS.index(x[1]["tier"]), -(x[1]["score"] or 0), x[0].lower()))
+    unscored = [(e, recorded) for _, e, recorded in judged if e["score"] is None and shortlist]
     return {
-        "org": f"{org.name} [org:{org.id}]",
-        "restricted": org.restricted,
+        "org": org,
+        "restricted": restricted,
         "rubric": RUBRIC_VERSION,
-        "funders_checked": len(funders),
-        "matches": [_entry(m) for m in shown],
+        "funders_checked": len(judged),
+        "matches": [e for _, e in shown],
         "not_scored": {
             # Recorded on both sides with nothing shared: a real non-fit.
-            "nothing_in_common_recorded": [f"{m.funder_name} [funder:{m.funder_id}]"
-                                           for m in unscored if has_data[m.funder_id]],
+            "nothing_in_common_recorded": [e["funder"] for e, recorded in unscored if recorded],
             # The funder has no places or themes recorded: unknown, never a non-fit.
-            "funder_has_nothing_recorded": [f"{m.funder_name} [funder:{m.funder_id}]"
-                                            for m in unscored if not has_data[m.funder_id]],
+            "funder_has_nothing_recorded": [e["funder"] for e, recorded in unscored if not recorded],
         },
     }
+
+
+def compare(org: OrgProfile, funders: list[FunderProfile], places: Places, *, shortlist: bool) -> dict:
+    matches = [(match(org, f, places), f) for f in funders]
+    judged = [(m.funder_name, _entry(m), has_places_or_themes(f)) for m, f in matches]
+    return _result(f"{org.name} [org:{org.id}]", judged, shortlist=shortlist, restricted=org.restricted)
+
+
+def compare_saved(run: matching.SavedRun, org_id: int, *, shortlist: bool) -> dict:
+    judged = [(r["funder_name"], _saved_entry(r, org_id) if r["score"] is not None else _unscored(r),
+               r["detail"]["recorded"]) for r in run.rows]
+    return _result(f"{run.org_name} [org:{org_id}]", judged, shortlist=shortlist)
+
+
+def _saved_header(run_at: datetime) -> str:
+    return (f"From the saved Funder Match run of {run_at.astimezone(IST):%d %b %Y}: tell the person this date. "
+            "A newer run comes from the Run button on the Funder Match page.")
+
+
+async def _usable_run(org_id: int, funder_ids: list[int] | None) -> matching.SavedRun | None:
+    """The saved run to answer from, or None to judge live: no usable run, a named funder it lacks or left
+    unscored, or a read that failed."""
+    caller = agent_caller.get()
+    if caller is None or caller[0] == "anon":
+        return None
+    try:
+        run = await matching.saved_run(get_pool(), caller, org_id, RUBRIC_VERSION, funder_ids,
+                                       timeout_ms=get_settings().sql_timeout_ms)
+    except Exception:  # a live judgement still answers
+        logger.warning("compare_fit could not read the saved run for org %s", org_id, exc_info=True)
+        return None
+    if run is None or not run.rows:
+        return None
+    # A saved unscored row keeps no criteria, which a named funder's reply shows.
+    if funder_ids and (set(funder_ids) - {r["funder_id"] for r in run.rows}
+                       or any(r["score"] is None for r in run.rows)):
+        return None
+    return run
+
+
+def _trace(source: str, started: float, funders: int) -> None:
+    """Where the match came from and how long it took, on compare_fit's own span."""
+    try:
+        if (observation := current_observation()) is not None:
+            observation.update(metadata={"compare_fit": {
+                "source": source, "seconds": round(time.perf_counter() - started, 3), "funders": funders}})
+    except Exception:  # never fail the tool over telemetry
+        logger.debug("compare_fit timing not recorded", exc_info=True)
 
 
 @tool
@@ -245,6 +327,10 @@ async def compare_fit(
     line is left out and their score can differ. Outside the org, only the papers they can see are checked.
     Signed out, it returns "compare_fit refused": report that plainly, and never assemble a match from
     db_query.
+
+    Staff, stewards and admins get the organisation's latest saved Funder Match run when it has one: the
+    reply then opens "From the saved Funder Match run of <date>", and you tell the person that date. With
+    no saved run it judges live. Either way the reply has the same shape.
     """
     try:
         if problem := _profile_problem(org_id, places, themes, populations):
@@ -256,6 +342,11 @@ async def compare_fit(
             caller = agent_caller.get()
             if caller is None or caller[0] == "anon":
                 return f"compare_fit refused: running a match for organisation {org_id} needs a signed-in user."
+        started, shortlist = time.perf_counter(), funder_ids is None
+        # A saved run was judged on every record, so it answers only those who may see every record.
+        if caller is None and (run := await _usable_run(org_id, funder_ids)) is not None:
+            _trace("saved_run", started, len(run.rows))
+            return f"{_saved_header(run.run_at)}\n{render(compare_saved(run, org_id, shortlist=shortlist), shortlist=shortlist)}"
         org, funders, places = await matching.load(
             get_pool(), org_id, funder_ids, timeout_ms=get_settings().sql_timeout_ms, caller=caller
         )
@@ -263,7 +354,7 @@ async def compare_fit(
             return f"compare_fit failed: no organisation with id {org_id}"
         if funder_ids and (missing := sorted(set(funder_ids) - {f.id for f in funders})):
             return f"compare_fit failed: no funder with id {', '.join(map(str, missing))}"
-        shortlist = funder_ids is None
+        _trace("live", started, len(funders))
         return render(compare(org, funders, places, shortlist=shortlist), shortlist=shortlist,
                       as_caller=caller is not None)
     except Exception as exc:  # noqa: BLE001 - errors are return values: a raise aborts the run

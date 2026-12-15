@@ -10,10 +10,12 @@ from typing import Any, NotRequired
 from deepagents.backends.protocol import BackendProtocol
 from deepagents.middleware.summarization import DEEPAGENTS_DEFAULT_SUMMARY_PROMPT, SummarizationMiddleware
 from langchain.agents.middleware import (
+    AgentMiddleware,
     AgentState,
     ClearToolUsesEdit,
     ContextEditingMiddleware,
     ModelFallbackMiddleware,
+    ModelResponse,
     ToolErrorMiddleware,
 )
 from langchain_core.language_models import BaseChatModel
@@ -126,6 +128,37 @@ def fallback(primary: str, *candidates: str) -> list[ModelFallbackMiddleware]:
     """The first candidate that differs from `primary`, tried when its call fails; none if all match."""
     spare = next((c for c in candidates if c and c != primary), None)
     return [ModelFallbackMiddleware(resolve_model(spare))] if spare else []
+
+
+# Anthropic's 400 when a sent thinking block differs from the one it signed.
+THINKING_CHANGED = "blocks in the latest assistant message cannot be modified"
+THINKING_LOST = "Something went wrong with this answer; please ask again."
+
+
+def _thinking_refused(exc: Exception) -> bool:
+    return getattr(exc, "status_code", None) == 400 and THINKING_CHANGED in str(exc)
+
+
+class ThinkingRefusal(AgentMiddleware):
+    """Ends the turn in words on a changed-thinking 400, which a fallback would only resend to another tier."""
+
+    def wrap_model_call(self, request, handler):
+        try:
+            return handler(request)
+        except Exception as exc:
+            if not _thinking_refused(exc):
+                raise
+            logger.exception("thinking block refused; the turn ends without an answer")
+            return ModelResponse(result=[AIMessage(THINKING_LOST)])
+
+    async def awrap_model_call(self, request, handler):
+        try:
+            return await handler(request)
+        except Exception as exc:
+            if not _thinking_refused(exc):
+                raise
+            logger.exception("thinking block refused; the turn ends without an answer")
+            return ModelResponse(result=[AIMessage(THINKING_LOST)])
 
 
 class AgUiState(AgentState):

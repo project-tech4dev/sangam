@@ -143,7 +143,7 @@ async def match_diff(dsn: str) -> bool:
                 async with conn.transaction():  # a savepoint: one org's SQL error leaves the rest readable
                     org = await matching._org(conn, o["id"], tax)
                 old, new = ({r["funder_id"]: json.dumps(r, sort_keys=True, default=str)
-                             for r in rows([match(org, f, places) for f in fs])} for fs in (old_f, new_f))
+                             for r in rows([match(org, f, places) for f in fs], fs)} for fs in (old_f, new_f))
             except Exception as exc:  # noqa: BLE001 - one org failing must not hide the rest
                 failed.append(o["slug"])
                 print(f"{o['slug']}: FAILED {type(exc).__name__}: {exc}")
