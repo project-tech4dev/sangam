@@ -1,0 +1,42 @@
+"""extract.py's child, one process per PDF: PATH FIRST LAST BUDGET prints {"total", "pages"} as JSON (BUDGET 0: no
+limit); --keep N PATH writes pages 1..N as a PDF, or nothing when there are no more."""
+
+import io
+import json
+import sys
+
+import pypdfium2 as pdfium
+
+
+def text(path: str, first: int, last: int, budget: int) -> None:
+    doc = pdfium.PdfDocument(path)
+    try:
+        total, pages, used = len(doc), [], 0
+        for i in range(first - 1, min(last, total)):
+            pages.append(doc[i].get_textpage().get_text_range())
+            used += len(pages[-1])
+            if budget and used > budget:
+                break
+    finally:
+        doc.close()
+    json.dump({"total": total, "pages": pages}, sys.stdout)
+
+
+def keep(path: str, n: int) -> None:
+    doc = pdfium.PdfDocument(path)
+    try:
+        if len(doc) > n:
+            cut, out = pdfium.PdfDocument.new(), io.BytesIO()
+            cut.import_pages(doc, list(range(n)))
+            cut.save(out)
+            cut.close()
+            sys.stdout.buffer.write(out.getvalue())
+    finally:
+        doc.close()
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "--keep":
+        keep(sys.argv[3], int(sys.argv[2]))
+    else:
+        text(sys.argv[1], *(int(a) for a in sys.argv[2:5]))

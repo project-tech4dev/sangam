@@ -9,8 +9,9 @@ from pathlib import Path
 from typing import Protocol
 from urllib.parse import urlsplit
 
+from app.core.extract import PdfTooSlow
 from app.ingest.reading.fetch import GONE, Fetched, document_hash, document_text, download, fetch_page
-from app.ingest.reading.fingerprint import text_hash
+from app.ingest.reading.fingerprint import bytes_hash, text_hash
 
 OK, UNVERIFIED, DEAD = "ok", "unverified", "dead"
 # A few at once: far quicker than one by one, and still no burst for a funder's site.
@@ -44,12 +45,19 @@ async def fetch_today(source: Source, scratch: Path) -> Today:
             today = classify(got, got.text, known)
             return replace(today, fingerprint=text_hash(today.text)) if today.status == OK else today
     got = await download(source.url, None, Path(tempfile.mkdtemp(dir=scratch)))
-    text = await asyncio.to_thread(document_text, got.path) if got.path else ""
-    today = classify(got, text, known)
-    if today.status != OK or today.path is None:
-        return today
-    # The tools' own rule, page cap included, or a long report would never match its baseline.
-    return replace(today, fingerprint=await asyncio.to_thread(document_hash, today.path, text))
+    try:
+        text = await asyncio.to_thread(document_text, got.path) if got.path else ""
+        today = await asyncio.to_thread(classify, got, text, known)  # a redirect home hashes the PDF, up to PDF_SECONDS
+        if today.status != OK or today.path is None:
+            return today
+        # The tools' own rule, page cap included, or a long report would never match its baseline.
+        return replace(today, fingerprint=await asyncio.to_thread(document_hash, today.path, text))
+    except PdfTooSlow as exc:
+        # The very bytes a long report's baseline hashed are unchanged; any other bytes hash is a false change.
+        path = got.path
+        if path is not None and known and await asyncio.to_thread(lambda: bytes_hash(path.read_bytes())) == known:
+            return Today(got.url, OK, f"HTTP {got.status}", path=path, fingerprint=known)
+        return Today(got.url, UNVERIFIED, str(exc))
 
 
 async def fetch_all(sources: list[Source], scratch: Path) -> list[Today]:

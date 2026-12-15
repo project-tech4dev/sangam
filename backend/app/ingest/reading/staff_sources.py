@@ -94,7 +94,7 @@ async def register(pool: Any, path: str) -> int | str:
     if isinstance(checked, str):
         return checked
     bucket, key, source_name = checked
-    data = await storage.download(bucket, key, max_bytes=storage.STAFF_SOURCES_MAX_BYTES)
+    data = await storage.download(bucket, key)
     if data is None:
         return f"{path!r}: could not be downloaded."
     try:
@@ -283,7 +283,7 @@ async def _workbook(doc: dict[str, Any]) -> bytes | None:
         if key in _cache:
             _cache.move_to_end(key)
             return _cache[key]
-        data = await storage.download(*parts, max_bytes=storage.STAFF_SOURCES_MAX_BYTES)
+        data = await storage.download(*parts)
         if data is None:
             return None
         _remember(key, data)

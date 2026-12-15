@@ -68,8 +68,8 @@ class TestReadLibrary:
         monkeypatch.setattr(library_tools, "get_pool", lambda: ScriptPool(ScriptConn([("FROM documents", doc)])))
 
     def stored(self, monkeypatch, data):
-        async def download(bucket, key, max_bytes):
-            assert bucket == "source-archive"
+        async def download(bucket, key, **kw):
+            assert bucket == "source-archive" and not kw  # the bucket ceiling, so a 50-100 MB archive is read
             return data
         monkeypatch.setattr(library_tools.storage, "download", download)
 

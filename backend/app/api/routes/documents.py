@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import tempfile
 from pathlib import Path
@@ -117,7 +118,7 @@ async def confirm_upload(
     if not _bytes_match(data, key):
         await storage.remove(bucket, [key])
         raise HTTPException(415, "the file's contents do not match its type")
-    content_md, content_hash = _extract(data, key)
+    content_md, content_hash = await asyncio.to_thread(_extract, data, key)  # a PDF can take PDF_SECONDS
     if content_md:
         content_md = content_md.replace("\x00", "") or None  # some PDFs' text carries NULs, which Postgres refuses
 
@@ -180,7 +181,7 @@ def _extract(data: bytes, key: str) -> tuple[str | None, str]:
         handle.flush()
         try:
             text, _ = extract_pdf_text(Path(handle.name))
-        except Exception as exc:  # noqa: BLE001 - pypdf raises many types
+        except Exception as exc:  # noqa: BLE001 - a damaged or slow PDF raises many types
             logger.warning("no text from %s (%s: %s)", key, type(exc).__name__, exc)
             return None, digest
     return (text or None), digest

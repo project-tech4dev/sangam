@@ -30,7 +30,6 @@ SOURCE_ARCHIVE = "source-archive"
 ORG_VAULT = "org-vault"
 # Staff-only workbooks, uploaded by scripts/upload_staff_source.py or the dashboard; 0032 creates it at 100 MB.
 STAFF_SOURCES = "staff-sources"
-STAFF_SOURCES_MAX_BYTES = 100 * 1024 * 1024
 BUCKETS: tuple[str, ...] = (SOURCE_ARCHIVE, ORG_VAULT, STAFF_SOURCES)
 TRASH = "trash/"
 # What the Doc Vault takes, by extension, and the type it is stored as; 0055 holds org-vault to these.
@@ -48,10 +47,8 @@ VAULT_TYPES: dict[str, str] = {
     ".webp": "image/webp",
 }
 
-# The bucket's own ceiling, from 0020_storage_buckets.sql. Checked before the
-# upload so a 55 MB report fails here with a readable line rather than as an
-# opaque rejection after the bytes have gone over the wire.
-MAX_ARCHIVE_BYTES = 50 * 1024 * 1024
+# Every bucket's ceiling (0083 sets all three), checked before an upload so an oversized file fails with a readable line.
+MAX_ARCHIVE_BYTES = 100 * 1024 * 1024
 TIMEOUT_SECONDS = 120
 SIGNED_URL_TTL_SECONDS = 600
 # Supabase fixes this one: a signed upload URL is valid for two hours.
