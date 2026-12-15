@@ -89,11 +89,11 @@ def render(result: dict, *, shortlist: bool, as_caller: bool = False) -> str:
         f"scored {len(scored)}" + (f": {by_tier}" if by_tier else "") + f" · not scored {unscored}",
     ]
     if as_caller:
-        lines.append("read as you: hidden funders and Sangam-internal lines are left out, so a score can be lower "
-                     "than the organisation's stewards see")
+        lines.append("read as you: hidden funders and Sangam-internal lines are left out, so a score can differ "
+                     "from the one the organisation's stewards see")
     if result.get("restricted"):
         lines.append("papers private to the organisation's members were not checked: a credential not shown is "
-                     "unseen, not missing")
+                     "unseen, not missing, and one shown as short or unreadable is read from the visible papers only")
     unknown = Counter(c["criterion"] for m in scored for c in m["criteria"] if c["status"] == "unknown")
     if unknown:
         lines.append(f"unknown across the {len(scored)} scored: "
@@ -242,7 +242,7 @@ async def compare_fit(
 
     With org_id, any signed-in user may run it. Sangam staff and the organisation's stewards and admins get
     every record; anyone else gets a match from the records they may see, so a hidden funder or an internal
-    line is left out and their score can be lower. Outside the org, only the papers they can see are checked.
+    line is left out and their score can differ. Outside the org, only the papers they can see are checked.
     Signed out, it returns "compare_fit refused": report that plainly, and never assemble a match from
     db_query.
     """

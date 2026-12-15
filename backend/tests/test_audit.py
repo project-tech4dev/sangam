@@ -226,6 +226,19 @@ class TestWhenItRuns:
         assert audit_turn(messages, MODEL) is None
         assert model.calls == 0
 
+    def test_a_match_after_a_quick_scan_refusal_is_audited(self, fake_model):
+        model = fake_model('{"verdict":"ok"}')
+        messages = [
+            HumanMessage("How does KABIL fit Acme Trust?"),
+            ToolMessage("quick_scan_funder refused: scanning a new funder for organisation 7 is for its stewards, "
+                        "admins and Sangam staff; compare_fit still matches it to funders Sangam holds.",
+                        name="quick_scan_funder", tool_call_id="1"),
+            ToolMessage("Acme Trust · 82 strong", name="compare_fit", tool_call_id="2"),
+            AIMessage("Acme Trust is a strong fit, 82."),
+        ]
+        assert audit_turn(messages, MODEL) == Audit("ok")
+        assert model.calls == 1
+
     def test_a_budget_refusal_after_a_match_is_still_audited(self, fake_model):
         """CompareFitBudget refusing a repeat is not the caller being refused: the first match stands."""
         model = fake_model('{"verdict":"ok"}')

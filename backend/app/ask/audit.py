@@ -121,6 +121,8 @@ def _evidence(message: ToolMessage, turn: Turn) -> str | None:
     if content.startswith((f"{name} failed", f"{name} rejected", f"{name} refused", *NO_DATA)):
         return f"{name} (no data){sql}\n{_cut(content, FAILURE_CHARS)}"
     turn.has_data = True
+    if name in ("compare_fit", "quick_scan_funder"):
+        turn.refused = False  # a match that came back after a refusal is data the answer can be checked against
     label = "read_file (a large result paged back)" if name == "read_file" else name
     return f"{label}{sql}\nReturned:\n{_cut(content, COMPARE_FIT_CHARS if name in ('compare_fit', 'quick_scan_funder') else RESULT_CHARS)}"
 

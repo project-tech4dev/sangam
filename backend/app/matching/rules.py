@@ -438,10 +438,15 @@ def checks(org: OrgProfile, funder: FunderProfile, *, today: date) -> tuple[list
         states["fcra"] = _credential("fcra", org, today)
     elif funder.money_origin in (None, "unknown"):
         not_judged.append("FCRA: whether this funder's money is foreign isn't recorded.")
+    if org.restricted:
+        # Private papers can overturn what is visible: drop "not recorded", and show a shortfall as a visible-papers read.
+        found = [Check(key=k, label=ITEMS[k][0], state=state, action=None,
+                       note=note if state == "held" else f"{note} (from papers you can see; private ones may differ)")
+                 for k, (state, note) in states.items() if state != "not_recorded"]
+        return found, not_judged
     found = [Check(key=k, label=ITEMS[k][0], state=state, note=note, action=None if state == "held" else ITEMS[k][1])
              for k, (state, note) in states.items()]
-    # A paper this reader cannot see may be private: "not recorded" is unknowable for them, so it is left out.
-    return ([c for c in found if c.state != "not_recorded"] if org.restricted else found), not_judged
+    return found, not_judged
 
 
 # ---- relationship, funding size, capacity: about this funder -------------------------------------------
