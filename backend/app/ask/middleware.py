@@ -15,6 +15,7 @@ from langchain.agents.middleware import (
 from langchain_core.exceptions import ContextOverflowError
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
+from app.agentkit.middleware import THINKING_LOST
 from app.ask.audit import audit_turn
 from app.ask.prompt import without_web
 from app.ask.tools.sql.errors import (
@@ -203,7 +204,7 @@ def answer_audit(model_spec: str):
     @after_agent(name="answer_audit")
     def _audit(state, runtime):
         last = state["messages"][-1] if state["messages"] else None
-        if isinstance(last, AIMessage) and last.content in (_GIVE_UP, _CAPPED, _WEB_STOPPED, _EMPTY):
+        if isinstance(last, AIMessage) and last.content in (_GIVE_UP, _CAPPED, _WEB_STOPPED, _EMPTY, THINKING_LOST):
             return  # a canned stop, not an answer: scoring it would mix runaway turns into answer quality
         verdict = audit_turn(state["messages"], model_spec)
         if verdict is None:
@@ -240,10 +241,12 @@ def _without_web(message: SystemMessage | None) -> SystemMessage | None:
 
 
 WEB_BLOCKS = {"server_tool_use", "web_search_tool_result", "web_fetch_tool_result"}
+# Left out of an answered question, never moved: a dropped search block beside it moved it, a 400 on every later call.
+DROPPED_BLOCKS = WEB_BLOCKS | {"thinking", "redacted_thinking"}
 
 
 def _answered_without_web_blocks(messages: list[BaseMessage]) -> list[BaseMessage]:
-    """Earlier questions' fetched pages and results: the edits clear ToolMessages only, so these would be resent."""
+    """Earlier questions' fetched pages, results and thinking: the edits clear ToolMessages only, so these would be resent."""
     last = next((i for i in range(len(messages) - 1, -1, -1) if isinstance(messages[i], HumanMessage)), 0)
     out: list[BaseMessage] = []
     for i, m in enumerate(messages):
@@ -251,7 +254,7 @@ def _answered_without_web_blocks(messages: list[BaseMessage]) -> list[BaseMessag
             out.append(m)
             continue
         kept = [{k: v for k, v in b.items() if k != "citations"} if isinstance(b, dict) else b
-                for b in m.content if not (isinstance(b, dict) and b.get("type") in WEB_BLOCKS)]
+                for b in m.content if not (isinstance(b, dict) and b.get("type") in DROPPED_BLOCKS)]
         if kept or m.tool_calls:
             out.append(m.model_copy(update={"content": kept}))
     return out

@@ -8,11 +8,13 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
+from app.agentkit.middleware import THINKING_LOST
 from app.ask import middleware as mw
 from app.ask.agent import NATIVE_WEB, build_agent
 from app.ask.prompt import NO_WEB, render_prompt
 from app.core.config import get_settings
 from app.db.pool import agent_caller
+from tests.test_thinking_refusal import thinking_400
 
 NATIVE = get_settings().model_copy(update={"ask_web": "native", "model": "anthropic:claude-opus-5-5"})
 OFF = NATIVE.model_copy(update={"ask_web": "off"})
@@ -133,12 +135,39 @@ class TestAnsweredQuestionsDropTheirWebBlocks:
     FETCHED = AIMessage([{"type": "text", "text": "Let me look."}, *SEARCHED.content,
                          {"type": "text", "text": "Found it.", "citations": [{"url": "u"}]}])
 
+    # The real shape of a web answer: thinking, a search, more thinking, then text split at its citations.
+    ANSWERED = AIMessage([
+        {"type": "thinking", "thinking": "plan", "signature": "sig-a"},
+        *SEARCHED.content,
+        {"type": "thinking", "thinking": "read", "signature": "sig-b"},
+        {"type": "text", "text": "Two different organisations", "citations": [{"url": "u"}]},
+        {"type": "text", "text": ". Bottom line: no."},
+    ])
+
     def _sent(self, messages):
         return _as("authenticated", _request(messages)).messages
 
     def test_an_earlier_questions_blocks_and_citations_go(self):
-        sent = self._sent([HumanMessage("old"), self.FETCHED, HumanMessage("q")])
+        sent = self._sent([HumanMessage("old"), self.FETCHED, HumanMessage("mid"), AIMessage("ok"), HumanMessage("q")])
         assert sent[1].content == [{"type": "text", "text": "Let me look."}, {"type": "text", "text": "Found it."}]
+
+    def test_the_previous_answer_goes_as_its_text_alone(self):
+        # The #609 shape: dropping only the search blocks moved the second thinking block, a 400 on every later call.
+        sent = self._sent([HumanMessage("old"), self.ANSWERED, HumanMessage("q")])
+        assert sent[1].content == [{"type": "text", "text": "Two different organisations"},
+                                   {"type": "text", "text": ". Bottom line: no."}]
+
+    def test_any_answered_questions_thinking_is_left_out(self):
+        # A paused search splits an answer in two; the half with no web blocks must not keep its thinking.
+        resumed = AIMessage([{"type": "thinking", "thinking": "read", "signature": "sig"}, {"type": "text", "text": "Two."}])
+        sent = self._sent([HumanMessage("old"), SEARCHED, resumed, HumanMessage("q")])
+        assert [m.content for m in sent[1:-1]] == [[{"type": "text", "text": "Two."}]]
+
+    def test_this_questions_thinking_stays(self):
+        call = AIMessage([{"type": "thinking", "thinking": "plan", "signature": "sig"}],
+                         tool_calls=[{"name": "db_query", "args": {}, "id": "c1"}])
+        messages = [HumanMessage("q"), call, ToolMessage("rows", tool_call_id="c1")]
+        assert self._sent(messages) == messages
 
     def test_this_questions_blocks_stay(self):
         messages = [HumanMessage("q"), SEARCHED]
@@ -146,11 +175,11 @@ class TestAnsweredQuestionsDropTheirWebBlocks:
 
     def test_a_message_of_nothing_else_is_dropped_unless_it_calls_a_tool(self):
         call = AIMessage(SEARCHED.content, tool_calls=[{"name": "db_query", "args": {}, "id": "c1"}])
-        sent = self._sent([HumanMessage("old"), SEARCHED, call, HumanMessage("q")])
-        assert [m.content for m in sent[1:-1]] == [[]]
+        sent = self._sent([HumanMessage("old"), SEARCHED, call, AIMessage("done"), HumanMessage("q")])
+        assert [m.content for m in sent[1:-1]] == [[], "done"]
 
     def test_the_stored_messages_are_not_changed(self):
-        self._sent([HumanMessage("old"), self.FETCHED, HumanMessage("q")])
+        self._sent([HumanMessage("old"), self.FETCHED, HumanMessage("mid"), AIMessage("ok"), HumanMessage("q")])
         assert len(self.FETCHED.content) == 4
 
 
@@ -230,7 +259,7 @@ class TestAfterTheModel:
         audited = []
         monkeypatch.setattr(mw, "audit_turn", lambda *a: audited.append(a))
         audit = mw.answer_audit("anthropic:claude-haiku-5-5")
-        for text in (mw._WEB_STOPPED, mw._EMPTY):
+        for text in (mw._WEB_STOPPED, mw._EMPTY, mw.THINKING_LOST):
             audit.after_agent({"messages": [HumanMessage("q"), AIMessage(text)]}, None)
         assert audited == []
 
@@ -259,6 +288,7 @@ class TestPageTextTaintsAScan:
 
 CALLS: list[dict] = []
 PAUSE: list = []
+REFUSE: list = []
 
 
 class _Recorder(BaseChatModel):
@@ -276,6 +306,8 @@ class _Recorder(BaseChatModel):
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
         system = next((m.text for m in messages if isinstance(m, SystemMessage)), "")
         CALLS.append({"tools": self.bound, "system": system})
+        if REFUSE:
+            raise REFUSE[0]
         # With PAUSE set, the first call searches once and pauses, as a long server-side search loop does.
         reply = AIMessage(SEARCHED.content, response_metadata={"stop_reason": "pause_turn"}) \
             if PAUSE and len(CALLS) == 1 else AIMessage("done")
@@ -285,18 +317,20 @@ class _Recorder(BaseChatModel):
 class TestThroughTheRealAgent:
     """The built graph, its real ModelRequest and middleware order, with a model that records what it was sent."""
 
-    async def _ask(self, role, monkeypatch, pause=False):
+    async def _ask(self, role, monkeypatch, pause=False, refuse=None):
         CALLS.clear()
         PAUSE[:] = [True] if pause else []
+        REFUSE[:] = [refuse] if refuse else []
         monkeypatch.setattr("app.ask.agent.resolve_model", lambda spec: _Recorder())
         monkeypatch.setattr("app.ask.memory.ask_memory.for_turn", _private_and_empty)
         monkeypatch.setattr("app.ask.memory.get_pool", lambda: None)
         graph = build_agent(NATIVE.model_copy(update={"sql_audit_model": ""}), None)
         token = agent_caller.set((role, "{}"))
         try:
-            await graph.ainvoke({"messages": [HumanMessage("who funds health in Perambalur?")]})
+            self.state = await graph.ainvoke({"messages": [HumanMessage("who funds health in Perambalur?")]})
         finally:
             agent_caller.reset(token)
+            REFUSE.clear()
         return CALLS[-1]
 
     def _web(self, call):
@@ -313,6 +347,10 @@ class TestThroughTheRealAgent:
     async def test_a_paused_search_resumes_with_one_search_fewer(self, monkeypatch):
         call = await self._ask("authenticated", monkeypatch, pause=True)
         assert len(CALLS) == 2 and self._web(call) == {"web_search": 7, "web_fetch": 5}
+
+    async def test_a_thinking_refusal_is_answered_in_words_and_never_reaches_the_fallback(self, monkeypatch):
+        await self._ask("authenticated", monkeypatch, refuse=thinking_400())
+        assert len(CALLS) == 1 and self.state["messages"][-1].content == THINKING_LOST
 
 
 async def _private_and_empty(pool, caller, thread):

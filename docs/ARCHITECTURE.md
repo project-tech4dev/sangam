@@ -108,6 +108,11 @@ Generated detail (tools, skills, middleware order, prompt rules): [ask-sangam](.
   the question has used off it; the tools stay declared with a floor of one, because the turn's history holds their blocks,
   so a question can make at most one more search per later model call. The basic tool versions only: the
   dynamic-filtering ones run code whose results LangChain drops, a 400. `ASK_WEB=off` is the rollback.
+- **An answered question goes back to the API without its thinking or web blocks.** The API checks the latest
+  assistant message's thinking against what it signed: dropping a search block beside it moved it up, a 400 on every
+  later question (#609), while thinking left out is accepted, and a web answer costs ~3k tokens a call rather than ~17k.
+  `ThinkingRefusal` sits inside the fallback, which would resend the same messages to another tier: a changed-thinking
+  400 ends the turn in words and is logged.
 - **An answer's first lines must stand alone.** They carry the answer and the fact that most changes what to do next, an
   existing grant before a fit score; then the sources, and for several names what each rests on (rules 5 and 17). Staff
   read the opening and had to ask a second time for the evidence and for an existing grant.
