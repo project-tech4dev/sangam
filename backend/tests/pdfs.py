@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 
-def pdf(text: str | list[str | None] | None = "", modified: str = "D:20260101000000Z", pages: int = 1) -> bytes:
+def pdf(text: str | list[str | None] | None = "", modified: str = "D:20260101000000Z", pages: int = 1,
+        size: tuple[int, int] = (300, 200)) -> bytes:
     """One page per string (None or "" is a blank page), or `pages` blank pages; Helvetica text, ModDate set."""
     texts = [text] if isinstance(text, str) or text is None else text
     texts = texts * pages if len(texts) == 1 else texts
@@ -14,9 +15,9 @@ def pdf(text: str | list[str | None] | None = "", modified: str = "D:20260101000
     for page_text in texts:
         escaped = (page_text or "").replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
         stream = f"BT /F1 12 Tf 20 100 Td ({escaped}) Tj ET".encode() if page_text else b""
-        objects.append(b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents %d 0 R /Resources "
+        objects.append(b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] /Contents %d 0 R /Resources "
                        b"<< /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> >>"
-                       % (len(objects) + 2))
+                       % (*size, len(objects) + 2))
         objects.append(b"<< /Length %d >>\nstream\n%s\nendstream" % (len(stream), stream))
     objects.append(b"<< /ModDate (%s) >>" % modified.encode())
     out, offsets = bytearray(b"%PDF-1.4\n"), []

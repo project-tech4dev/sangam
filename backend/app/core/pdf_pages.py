@@ -1,5 +1,6 @@
 """extract.py's child, one process per PDF: PATH FIRST LAST BUDGET prints {"total", "pages"} as JSON (BUDGET 0: no
-limit); --keep N PATH writes pages 1..N as a PDF, or nothing when there are no more."""
+limit); --keep N PATH writes pages 1..N as a PDF, or nothing when there are no more; --render OUTDIR PATH PAGE...
+writes OUTDIR/<page>.jpg; --toc PATH prints [[level, page, title], ...]."""
 
 import io
 import json
@@ -35,8 +36,32 @@ def keep(path: str, n: int) -> None:
         doc.close()
 
 
+def render(outdir: str, path: str, pages: list[int]) -> None:
+    doc = pdfium.PdfDocument(path)
+    try:
+        for n in pages:
+            page = doc[n - 1]
+            scale = min(150 / 72, 2000 / max(page.get_size()))  # 150 dpi, the long side capped for the model's API
+            page.render(scale=scale, grayscale=True).to_pil().save(f"{outdir}/{n}.jpg", "JPEG", quality=85)
+    finally:
+        doc.close()
+
+
+def toc(path: str) -> None:
+    doc = pdfium.PdfDocument(path)
+    try:
+        items = [[i.level, i.page_index + 1, i.title] for i in doc.get_toc() if i.page_index is not None]
+    finally:
+        doc.close()
+    json.dump(items, sys.stdout)
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "--keep":
         keep(sys.argv[3], int(sys.argv[2]))
+    elif sys.argv[1] == "--render":
+        render(sys.argv[2], sys.argv[3], [int(a) for a in sys.argv[4:]])
+    elif sys.argv[1] == "--toc":
+        toc(sys.argv[2])
     else:
         text(sys.argv[1], *(int(a) for a in sys.argv[2:5]))

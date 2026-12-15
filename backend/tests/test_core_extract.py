@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import io
 import subprocess
 import sys
 
 import pypdfium2 as pdfium
 import pytest
+from PIL import Image
 
 from app.core import extract
 from tests.pdfs import pdf as _pdf
@@ -175,3 +177,35 @@ def test_a_word_hyphenated_across_a_line_keeps_its_hyphen():
     # PDFium marks a line-end hyphen with U+FFFE; quotes and fingerprints expect the hyphen and the break.
     assert extract._clean(["multi\ufffeyear grants", "Inter\ufffe\r\nnational"]) == (
         "multi-\nyear grants", "Inter-\nnational")
+
+
+def test_pdf_page_texts_keeps_an_empty_page_in_its_place(tmp_path):
+    path = tmp_path / "a.pdf"
+    path.write_bytes(_pdf(["first", None, "third"]))
+    total, texts = extract.pdf_page_texts(path)
+    assert total == 3 and texts[1] == "" and "third" in texts[2]
+
+
+def test_render_pages_returns_a_greyscale_jpeg_per_page(tmp_path):
+    path = tmp_path / "a.pdf"
+    path.write_bytes(_pdf([None, None]))
+    images = extract.render_pages(path, [2])
+    assert list(images) == [2] and images[2][:3] == b"\xff\xd8\xff"
+    assert Image.open(io.BytesIO(images[2])).mode == "L"
+
+
+def test_render_caps_the_long_side(tmp_path):
+    path = tmp_path / "big.pdf"
+    path.write_bytes(_pdf(None, size=(8500, 600)))
+    assert max(Image.open(io.BytesIO(extract.render_pages(path, [1])[1])).size) <= 2000
+
+
+def test_pdf_bookmarks_is_empty_without_an_outline(tmp_path):
+    path = tmp_path / "a.pdf"
+    path.write_bytes(_pdf("x"))
+    assert extract.pdf_bookmarks(path) == []
+
+
+def test_pdf_bookmarks_reads_level_page_and_title(tmp_path, monkeypatch):
+    monkeypatch.setattr(extract, "_child", lambda *a: b'[[0, 3, "Contents"], [1, 12, "Annexure II"]]')
+    assert extract.pdf_bookmarks(tmp_path / "a.pdf") == [(0, 3, "Contents"), (1, 12, "Annexure II")]
