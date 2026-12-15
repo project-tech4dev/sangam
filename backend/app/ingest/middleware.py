@@ -40,7 +40,7 @@ READING_TOOLS = frozenset({"read_page", "fetch_document", "read_document_pages"}
 
 
 def _reads(call: dict) -> bool:
-    """A find inside a document only lists page numbers, so it spends none of the reading limit."""
+    """A find spends none of the page limit; the OCR pages it transcribes count against OCR_MAX_PAGES instead."""
     finding = call["name"] == "read_document_pages" and (call.get("args") or {}).get("find")
     return call["name"] in READING_TOOLS and not finding
 

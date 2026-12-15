@@ -50,7 +50,12 @@ def render(outdir: str, path: str, pages: list[int]) -> None:
 def toc(path: str) -> None:
     doc = pdfium.PdfDocument(path)
     try:
-        items = [[i.level, i.page_index + 1, i.title] for i in doc.get_toc() if i.page_index is not None]
+        items = []
+        for mark in doc.get_toc():
+            dest = mark.get_dest()
+            index = dest.get_index() if dest else None
+            if index is not None:
+                items.append([mark.level, index + 1, mark.get_title()])
     finally:
         doc.close()
     json.dump(items, sys.stdout)

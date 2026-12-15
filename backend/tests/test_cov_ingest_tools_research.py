@@ -405,6 +405,12 @@ class TestReadDocumentPages:
         assert asked == list(range(1, 11)) and "--- page 11" not in out
         assert out.endswith("Scanned pages after page 10 were not transcribed; read on from page 11.")
 
+    async def test_a_read_cut_for_length_transcribes_nothing_past_the_cut(self, monkeypatch, downloads):
+        asked = self.scan(monkeypatch, downloads, [None])
+        monkeypatch.setattr(extract, "pdf_page_texts", lambda p, s, e: (3, ["word " * 6000, "", ""]))
+        out = await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf"})
+        assert asked == [] and out.endswith("Stopped after page 1 for length; read on from page 2.")
+
     async def test_with_ocr_off_a_scan_reads_as_before(self, monkeypatch, downloads):
         asked = self.scan(monkeypatch, downloads, [None, None])
         monkeypatch.setattr(ocr, "enabled", lambda: False)
@@ -510,6 +516,28 @@ class TestFindInAScannedDocument:
     async def test_find_transcribes_a_short_scan_then_searches_it(self, ocr_on):
         out = await self.find(ocr_on, [None, None, None])
         assert "page 2 (transcribed): Annexure II: CSR spend Rs 4 crore" in out and self.asked == [1, 2, 3]
+
+    LONG = "Statement of income and expenditure for the year"
+
+    def failing(self, monkeypatch):
+        async def read_scanned(path, numbers):
+            self.asked.extend(numbers)
+            return {n: ocr.Page(None, "timed out") for n in numbers}
+        monkeypatch.setattr(ocr, "read_scanned", read_scanned)
+
+    async def test_a_few_blank_pages_in_a_text_report_are_not_transcribed(self, ocr_on):
+        out = await self.find(ocr_on, [self.LONG, self.LONG, None, self.LONG], words="statement")
+        assert self.asked == [] and "1 of 4 pages have no text (scanned) and were not searched." in out
+
+    async def test_a_failed_transcription_keeps_the_pages_own_text_hit(self, ocr_on, monkeypatch):
+        self.failing(monkeypatch)
+        out = await self.find(ocr_on, ["Annexure", None, None])
+        assert "page 1: Annexure" in out and self.asked == [1, 2, 3]
+
+    async def test_a_scan_none_of_which_could_be_transcribed_is_a_blocked_gap(self, ocr_on, monkeypatch):
+        self.failing(monkeypatch)
+        out = await self.find(ocr_on, [None, None, None])
+        assert "'blocked'" in out and "Try other words" not in out
 
     async def test_find_in_a_long_scan_lists_bookmarks_and_asks_for_pages(self, ocr_on, monkeypatch):
         monkeypatch.setattr(extract, "pdf_bookmarks", lambda path: [(1, 2, "Contents"), (2, 90, "Annexure II")])

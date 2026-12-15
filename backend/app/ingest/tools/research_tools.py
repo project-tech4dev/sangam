@@ -164,17 +164,20 @@ BOOKMARKS_SHOWN = 40
 
 async def _scan_note(filename: str, destination: Path, terms: list[str],
                      hits: list[tuple[str, str]], total: int) -> str | None:
-    """Adds the scanned pages' hits when the run can transcribe them all; else the note listing the bookmarks."""
+    """Adds a mostly scanned file's transcribed hits when the run can afford them all; else the note with its bookmarks."""
     scanned = await asyncio.to_thread(extract.scanned_pages, destination)
-    if not scanned:
-        return None
+    if not scanned or len(scanned) * 2 < total:
+        return None  # a few photo or divider pages in a text report are not worth the budget
     if await ocr.fits(destination, scanned):
         read = await ocr.read_scanned(destination, scanned)
-        hits[:] = [h for h in hits if int(h[0]) not in read]
-        hits += [(f"{n} (transcribed)", s) for n, p in read.items()
-                 if p.text and (s := extract.snippet(p.text, terms)) is not None]
+        done = {n for n, p in read.items() if p.text}
+        hits[:] = [h for h in hits if int(h[0]) not in done]
+        hits += [(f"{n} (transcribed)", s) for n in done
+                 if (s := extract.snippet(read[n].text, terms)) is not None]
         hits.sort(key=lambda h: int(h[0].split()[0]))
-        failed = sum(1 for p in read.values() if p.text is None)
+        failed = len(read) - len(done)
+        if failed and failed == total:
+            return None  # nothing could be read: the blocked-gap line below
         return f"{failed} scanned pages could not be transcribed and were not searched." if failed else ""
     try:
         marks = await asyncio.to_thread(extract.pdf_bookmarks, destination)
@@ -239,26 +242,30 @@ async def _read_pdf(filename: str, destination: Path, start_page: int, end_page:
         return f"ERROR: {filename} could not be read as a PDF ({type(exc).__name__}: {exc})."
     pages = list(enumerate(texts, max(start_page, 1)))
     scanned = [n for n, t in pages if len("".join(t.split())) < extract.SCANNED_CHARS] if ocr.enabled() else []
-    asked, after = scanned[:OCR_PAGES_PER_READ], None
-    if len(scanned) > OCR_PAGES_PER_READ:
-        after = asked[-1]  # the reply stops there, so "read on" repeats no page
-        pages = [(n, t) for n, t in pages if n <= after]
-    read = await ocr.read_scanned(destination, asked) if asked else {}
+    read: dict[int, ocr.Page] = {}
     parts: list[str] = []
+    last, tail = None, ""
     for n, text in pages:
+        if n in scanned and n not in read:
+            if len(read) >= OCR_PAGES_PER_READ:
+                tail = f"\n\nScanned pages after page {last} were not transcribed; read on from page {n}."
+                break
+            todo = [m for m in scanned if m >= n][:min(ocr.AT_ONCE, OCR_PAGES_PER_READ - len(read))]
+            read |= await ocr.read_scanned(destination, todo)
         if n in read:
             parts.append(_transcribed(n, read[n]))
         elif text:
             parts.append(f"--- page {n} ---\n{text}")
+        last = n
         if sum(len(p) for p in parts) > extract.PDF_TEXT_CHARS * 2:
-            after = None  # cut by length, as a text read always was
+            if n < pages[-1][0]:
+                tail = f"\n\nStopped after page {n} for length; read on from page {n + 1}."
             break
     if not parts:
         return (
             f"{filename} has {total} pages but no extractable text in that range — it is "
             f"most likely scanned. Report that honestly; do not guess at the contents."
         )
-    tail = f"\n\nScanned pages after page {after} were not transcribed; read on from page {after + 1}." if after else ""
     return f"[{filename}: {total} pages]\n\n" + "\n\n".join(parts) + tail
 
 

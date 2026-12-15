@@ -68,7 +68,8 @@ class FakeModel:
         text, stop = self.replies.pop(0)
         if isinstance(text, Exception):
             raise text
-        return AIMessage(content=text, response_metadata={"stop_reason": stop},
+        meta = stop if isinstance(stop, dict) else {"stop_reason": stop}
+        return AIMessage(content=text, response_metadata=meta,
                          usage_metadata={"input_tokens": 900, "output_tokens": 12, "total_tokens": 912})
 
 
@@ -113,9 +114,51 @@ async def test_an_empty_answer_is_retried_once_then_an_error(scan):
     assert page.text is None and page.why and scan.model.calls == 2 and scan.saved == []
 
 
-async def test_a_truncated_answer_is_retried(scan):
+async def test_a_truncated_answer_is_an_error_not_retried(scan):
     scan.model.replies = [("half a pa", "max_tokens"), ("full page", "end_turn")]
-    assert (await ocr.read_scanned(scan.path, [2]))[2].text == "full page"
+    page = (await ocr.read_scanned(scan.path, [2]))[2]
+    assert page.text is None and "cut short" in page.why and scan.model.calls == 1 and scan.saved == []
+
+
+@pytest.mark.parametrize("meta", [{"finish_reason": "length"}, {"finish_reason": "MAX_TOKENS"}])
+async def test_another_providers_token_limit_is_cut_short_too(scan, meta):
+    scan.model.replies = [("half a pa", meta)]
+    page = (await ocr.read_scanned(scan.path, [2]))[2]
+    assert page.text is None and "cut short" in page.why and scan.saved == []
+
+
+@pytest.mark.parametrize("meta", [{"finish_reason": "stop"}, {"finish_reason": "STOP"}])
+async def test_another_providers_normal_stop_is_kept(scan, meta):
+    scan.model.replies = [("page two", meta)]
+    assert (await ocr.read_scanned(scan.path, [2]))[2].text == "page two"
+
+
+async def test_a_model_that_will_not_load_fails_its_pages_and_gives_them_back(scan, monkeypatch):
+    def bad(spec):
+        raise ValueError("Invalid model spec")
+    monkeypatch.setattr(ocr, "resolve_model", bad)
+    scan.max_pages = 2
+    with ocr.budget():
+        out = await ocr.read_scanned(scan.path, [1, 2])
+        assert out[1].text is None and "Invalid model spec" in out[1].why
+        assert ocr._left()[0] == 2
+
+
+async def test_pages_render_a_few_at_a_time_and_a_bad_batch_fails_only_its_pages(scan, monkeypatch):
+    batches = []
+
+    def render(p, pages):
+        batches.append(list(pages))
+        if 1 in pages:
+            raise ValueError("too slow")
+        return {n: b"jpg" for n in pages}
+    monkeypatch.setattr(ocr.extract, "render_pages", render)
+    scan.model.replies = [(f"p{n}", "end_turn") for n in range(6, 13)]
+    with ocr.budget():
+        out = await ocr.read_scanned(scan.path, list(range(1, 13)))
+        assert max(len(b) for b in batches) <= ocr.AT_ONCE
+        assert out[1].text is None and out[12].text == "p12"
+        assert ocr._left()[0] == 30 - 7  # the five unrendered pages are given back
 
 
 async def test_a_raising_model_fails_only_its_page(scan):

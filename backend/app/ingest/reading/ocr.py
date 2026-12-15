@@ -42,6 +42,9 @@ class Page(NamedTuple):
 
 
 RENDER_FAILED = "the page could not be rendered"
+NO_MODEL = "the OCR model could not be loaded"
+NOT_SENT = (RENDER_FAILED, NO_MODEL)  # a page that never reached the model costs no budget
+FINISHED = (None, "end_turn", "stop", "STOP")  # Anthropic's stop_reason, OpenAI's and Gemini's finish_reason
 
 # Pages this researcher run may still transcribe; _open_run opens one per launched subagent.
 _LEFT: ContextVar[list[int] | None] = ContextVar("ocr_pages_left", default=None)
@@ -102,8 +105,10 @@ async def keep_page(snapshot_id: int, sha256: str, page: int, record: dict) -> N
     """Never raises: a page read must not fail because keeping it did."""
     try:
         async with get_pool().connection() as conn:
-            await conn.execute(KEEP_SQL, {"id": snapshot_id, "sha": sha256, "page": page,
-                                          "record": json.dumps(record)})
+            cur = await conn.execute(KEEP_SQL, {"id": snapshot_id, "sha": sha256, "page": page,
+                                                "record": json.dumps(record)})
+            if cur.rowcount == 0:  # the row holds another version of the file
+                logger.info("OCR page %d not kept: snapshot %d holds another file", page, snapshot_id)
     except Exception:
         logger.warning("OCR page %d not kept on snapshot %d", page, snapshot_id, exc_info=True)
 
@@ -140,37 +145,40 @@ async def read_scanned(path: Path, pages: list[int]) -> dict[int, Page]:
     out.update({n: Page(None, "limit") for n in over})
     if take:
         done = await _transcribe_all(path, sha, take)
-        if all(p.why and p.why.startswith(RENDER_FAILED) for p in done.values()):
-            left[0] += len(take)  # nothing reached the model
+        left[0] += sum(1 for p in done.values() if p.why and p.why.startswith(NOT_SENT))
         out.update(done)
     return {n: out[n] for n in pages}
 
 
 async def _transcribe_all(path: Path, sha: str, pages: list[int]) -> dict[int, Page]:
-    try:
-        images = await asyncio.to_thread(extract.render_pages, path, pages)
-    except Exception as exc:  # noqa: BLE001 - a damaged or slow PDF raises many types
-        return {n: Page(None, f"{RENDER_FAILED}: {exc}") for n in pages}
     spec = get_settings().ocr_model
-    model = resolve_model(spec).bind(max_tokens=MAX_TOKENS)
-    gate = asyncio.Semaphore(AT_ONCE)
-    snapshot_id = snapshot_for(sha)
+    try:
+        model = resolve_model(spec).bind(max_tokens=MAX_TOKENS)
+    except Exception as exc:  # noqa: BLE001 - a bad OCR_MODEL fails the pages, never the read
+        return {n: Page(None, f"{NO_MODEL}: {exc}") for n in pages}
+    snapshot_id, out = snapshot_for(sha), {}
 
-    async def one(n: int) -> Page:
-        async with gate:
-            page, record = await _transcribe(model, images[n])
+    async def one(n: int, jpeg: bytes) -> Page:
+        page, record = await _transcribe(model, jpeg)
         if record is not None and snapshot_id is not None:
             await keep_page(snapshot_id, sha, n, {**record, "model": spec})
         return page
 
-    return dict(zip(pages, await asyncio.gather(*(one(n) for n in pages)), strict=True))
+    for i in range(0, len(pages), AT_ONCE):  # one render per batch, so a slow file times out a batch, not the read
+        batch = pages[i:i + AT_ONCE]
+        try:
+            images = await asyncio.to_thread(extract.render_pages, path, batch)
+        except Exception as exc:  # noqa: BLE001 - a damaged or slow PDF raises many types
+            out.update({n: Page(None, f"{RENDER_FAILED}: {exc}") for n in batch})
+            continue
+        out.update(zip(batch, await asyncio.gather(*(one(n, images[n]) for n in batch)), strict=True))
+    return out
 
 
 async def _transcribe(model, jpeg: bytes) -> tuple[Page, dict | None]:
-    """One page, retried once when the answer is empty or cut short; an error is returned, never raised."""
+    """One page, retried once when the answer is empty; an error is returned, never raised."""
     image = {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{base64.b64encode(jpeg).decode()}"}}
     message = HumanMessage(content=[{"type": "text", "text": PROMPT}, image])
-    why = "no answer"
     for _ in range(2):
         try:
             reply = await asyncio.wait_for(model.ainvoke([message]), PAGE_SECONDS)
@@ -178,11 +186,13 @@ async def _transcribe(model, jpeg: bytes) -> tuple[Page, dict | None]:
             return Page(None, f"the model took over {PAGE_SECONDS} seconds"), None
         except Exception as exc:  # noqa: BLE001 - any provider error fails only this page
             return Page(None, f"the model failed: {type(exc).__name__}: {exc}"), None
-        text, stop = reply.text.strip(), reply.response_metadata.get("stop_reason")
-        if text and stop in (None, "end_turn"):
+        meta = reply.response_metadata
+        text, stop = reply.text.strip(), meta.get("stop_reason") or meta.get("finish_reason")
+        if text and stop not in FINISHED:
+            return Page(None, "the answer was cut short"), None  # the same request would stop at the same place
+        if text:
             usage = reply.usage_metadata or {}
             return Page(text, None), {"text": text, "prompt": PROMPT_VERSION, "at": datetime.now(UTC).isoformat(),
                                       "tokens_in": usage.get("input_tokens"),
                                       "tokens_out": usage.get("output_tokens"), "check": None}
-        why = "the answer was cut short" if text else "the answer was empty"
-    return Page(None, why), None
+    return Page(None, "the answer was empty"), None

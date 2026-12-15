@@ -410,8 +410,8 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   transcription is kept in `source_snapshots.ocr` (0084) under the file's bytes hash, not its text hash, which ignores
   scanned pages, so the same file from any URL is never transcribed twice; a file with no snapshot is transcribed but
   not kept. `OCR_MAX_PAGES` (30) caps new pages per researcher run; past it a page reads "scanned, not read" and is a
-  `blocked` gap. `find` transcribes a scan only when all of it fits what the run has left, else it lists the file's
-  bookmarks. Pitch's readers share the tool, each reader run with its own `OCR_MAX_PAGES`. A page is kept only on the
+  `blocked` gap. `find` transcribes a file only when at least half of it is scanned and all of that fits what the run
+  has left, else it lists the file's bookmarks; a few blank pages in a text report are left unsearched. Pitch's readers share the tool, each reader run with its own `OCR_MAX_PAGES`. A page is kept only on the
   snapshot of its own scan, and a render that fails gives its pages back. A record keeps
   model, prompt version and tokens, and a `check` slot for a totals check that is not built.
 - **A search outage pauses the worker; it never researches blind.** Tavily's client returns an error as a result, so

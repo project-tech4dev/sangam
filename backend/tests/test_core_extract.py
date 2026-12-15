@@ -206,6 +206,12 @@ def test_pdf_bookmarks_is_empty_without_an_outline(tmp_path):
     assert extract.pdf_bookmarks(path) == []
 
 
+def test_pdf_bookmarks_reads_a_real_outline(tmp_path):
+    path = tmp_path / "a.pdf"
+    path.write_bytes(_pdf(["a", "b", "c"], outline=[("Contents", 1), ("Annexure II", 3)]))
+    assert extract.pdf_bookmarks(path) == [(0, 1, "Contents"), (0, 3, "Annexure II")]
+
+
 def test_pdf_bookmarks_reads_level_page_and_title(tmp_path, monkeypatch):
     monkeypatch.setattr(extract, "_child", lambda *a: b'[[0, 3, "Contents"], [1, 12, "Annexure II"]]')
     assert extract.pdf_bookmarks(tmp_path / "a.pdf") == [(0, 3, "Contents"), (1, 12, "Annexure II")]

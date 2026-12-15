@@ -403,7 +403,7 @@ async def fetch_document_file(url: str, filename: str | None, subject: str | Non
         except PdfTooSlow:  # by its bytes; a change check that is as slow to read it says unverified, not changed
             fingerprint = await asyncio.to_thread(lambda: bytes_hash(destination.read_bytes()))
         seen = await saved_reading(url, fingerprint, subject)
-        if snapshot_id := await remember(url, "document", fingerprint, key):
+        if (snapshot_id := await remember(url, "document", fingerprint, key)) and ocr.enabled():
             ocr.note_file(await asyncio.to_thread(lambda: bytes_hash(destination.read_bytes())), snapshot_id)
         if seen:
             return (f"Saved {name} ({got.size:,} bytes). It is the version the saved research read on "
