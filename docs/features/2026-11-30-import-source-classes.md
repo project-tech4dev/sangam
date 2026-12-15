@@ -196,18 +196,18 @@ them as confirmed.
 | Reader | Treatment |
 |---|---|
 | Funder profile | Shows the value with a "Third party · unverified" label and its source |
-| Funder Match | Counts a class 3 value as unknown, so it never raises or lowers a score |
+| Funder Match | Uses it like any other value for now, as it did before this PR; treating it differently is decided later, if needed |
 | Coverage, completeness | Counts it as "third-party only", not found, so a weak source never closes a gap |
 | Ask Sangam | `source_class` is added to the SQL catalog with a caveat: 3 means a third party states it |
 
-So #512's acceptance rule becomes: no money field is **scored or counted as found** on a class 3 source alone (it may be
-stored, marked).
+So #512's acceptance rule becomes: no money field is **counted as found** on a class 3 source alone (it may be stored,
+marked, and used by Funder Match).
 
 **Not in this step:** marking values already in the funder tables (a one-off backfill from their `source_url`, later);
 NGO tables, which already rank by `evidence_tier`.
 
 **How we will know it works:** the same 50-funder run. Funders created rises (none lost for a third-party identity);
-profile fields filled rises; scored completeness and Funder Match scores do not change from class 3 values alone.
+profile fields filled rises; scored completeness does not change from class 3 values alone.
 
 ## 9. Fixes from testing, before §8
 

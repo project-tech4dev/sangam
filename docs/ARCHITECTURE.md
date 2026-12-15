@@ -193,8 +193,11 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   finding with `source_class` from its URL: 1 a filing or official record (`.gov.in`, `.nic.in`, a registry entry
   marked 1), 2 the funder's own or its parent's site, a staff sheet or a partner's own report, 3 anything else,
   so an unknown host is never trusted. For a funder, a class 3 value is kept but answers no field, closes no gap,
-  loses to an official copy, shows as "third-party only" in coverage and "Claimed" on the review card, and is held at
-  promotion (`source_guards.claimed`). Wikipedia never supports a money field and gives an identity only its name,
+  loses to an official copy, and shows as "third-party only" in coverage and "Claimed" on the review card. Promotion
+  saves it marked (`0075`): fact rows carry `source_class`, and `funders.claimed_fields` names each field only a third
+  party gave, with its host. A class 1 or 2 source replaces a class 3 value without asking; a class 3 value never
+  writes onto a row another source wrote (`writer.by_class`), never vouches for a website as the funder's own
+  (`vouched_sites`), and a CIN it put on one funder moves to the company an official source names. Wikipedia never supports a money field and gives an identity only its name,
   founded year, parent and aliases. One deny list (`core/untrusted.py`) serves Import, Pitch and the gap search. NGO
   findings keep the `evidence_tier` path; M2 extends the classes to other funder types and bulk tables.
 - **Research again reads only what is new.** `read_page` fetches and fingerprints every page, but a version a saved

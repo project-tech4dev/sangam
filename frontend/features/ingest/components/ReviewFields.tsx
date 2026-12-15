@@ -8,7 +8,7 @@ import type { ReviewAnswer, ReviewFact, ReviewMissing } from "../lib/types";
 const STAFF_SOURCE = "https://staff-sources.sangam.invalid/";
 const NOTE = {
   self_reported: "This is what they say about themselves. There's no certificate, number or document to back it up.",
-  claimed: "Only a third party says this, such as a news site, aggregator or Wikipedia. It stays research until a filing or the funder's own report says it.",
+  claimed: "Only a third party says this, such as a news site, aggregator or Wikipedia. It is saved marked unverified, and the field stays open until a filing or the funder's own report says it.",
   not_mentioned: "Sangam didn't find this in anything it read.",
   couldnt_read: "A page that might say was a scan or blocked, so Sangam couldn't read it. Worth opening it yourself.",
   held: "From your organisation's own documents: shown to you, and not saved to Sangam.",
