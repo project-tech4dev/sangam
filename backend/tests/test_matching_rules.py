@@ -370,10 +370,14 @@ class TestChecks:
         assert states(o, money_origin="mixed")[0]["fcra"] == "held"
         assert "fcra" not in states(o, money_origin="domestic")[0]
 
-    def test_a_restricted_org_gets_no_checks_and_a_note_instead_of_not_on_record(self):
-        st, _, not_judged = states(org(restricted=True), money_origin="foreign")
-        assert st == {}
-        assert any("private to its members" in n for n in not_judged)
+    def test_a_restricted_org_leaves_out_what_is_not_recorded_and_marks_a_shortfall_as_partial(self):
+        o = org(restricted=True, identifiers={"12a": [held()], "80g": [held(valid_until=date(2020, 1, 1))]})
+        st, found, not_judged = states(o, money_origin="foreign")
+        assert st == {"12a": "held", "80g": "short"}
+        by_key = {c.key: c for c in found}
+        assert "private ones may differ" not in by_key["12a"].note
+        assert "private ones may differ" in by_key["80g"].note and by_key["80g"].action is None
+        assert not any("80G" in n or "FCRA" in n for n in not_judged)
 
     def test_unknown_money_origin_says_fcra_is_not_judged(self):
         line = "FCRA: whether this funder's money is foreign isn't recorded."
@@ -411,13 +415,6 @@ class TestChecks:
 
 
 class TestFunderSide:
-    def test_relationship_is_judged_alike_for_a_restricted_caller(self):
-        confirmed = org(restricted=True, partner_lines=[PartnerLine(41, 7, "active")])
-        unconfirmed = org(restricted=True, partner_lines=[PartnerLine(43, 7, "unconfirmed")])
-        assert points(relationship(confirmed, funder())) == (10, "met")
-        assert points(relationship(unconfirmed, funder())) == (5, "partial")
-        assert points(relationship(org(restricted=True), funder())) == (0, "fail")
-
     def test_relationship_is_per_funder(self):
         o = org(partner_lines=[PartnerLine(41, 7, "concluded"), PartnerLine(42, 8, "active")])
         assert points(relationship(o, funder())) == (10, "met")

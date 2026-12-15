@@ -416,7 +416,13 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
 - **A saved run is written by the people responsible for the org** — staff, or the org's admins and stewards — and no
   role may update or delete one.
 - **Anyone signed in may run `compare_fit` in chat.** Staff and the org's admins and stewards read as the owner; anyone
-  else reads as the caller under RLS, so their score can leave out a hidden funder or an internal partnership line, and relationship is judged exactly as for staff (nearly every partner line is public, so the scores match; a funder whose only line to the org is internal reads as no relationship). Someone outside the org also gets its credential and audit checks left unjudged, since its private papers are invisible to them.
+  else reads as the caller under RLS, so a hidden funder or an internal line (`is_public = false`, staff-only) never
+  reaches them. Their score can therefore differ from a steward's, lower or higher: a funder whose only Assam spend or only line to
+  the org is internal reads as no Assam spend, or no relationship, and a hidden line in another state raises the share
+  of the rest. Privacy wins over parity, by decision. Someone outside the org has "not recorded" credentials left out,
+  since one they cannot see may be private, and a shown shortfall is marked as read from visible papers, with no action
+  to raise it; the reply's header says both.
+  The two quick scans stay for staff, stewards and admins, since each spends Tavily and model calls.
 
 ### RFP Watch
 

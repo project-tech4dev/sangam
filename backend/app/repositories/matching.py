@@ -84,9 +84,8 @@ async def load(
     pool: AsyncConnectionPool, org_id: int, funder_ids: list[int] | None, *, timeout_ms: int = 5_000,
     caller: tuple[str, str] | None = None,
 ) -> tuple[OrgProfile | None, list[FunderProfile], Places]:
-    """The organisation, the funders (all when funder_ids is None) and the locations table; with caller, read
-    under RLS as that caller, so hidden funders and internal lines stay out;
-    a caller outside the org also leaves its checks unjudged (restricted)."""
+    """The organisation, the funders (all when funder_ids is None) and the locations table.
+    With caller, read under RLS as them: hidden funders and internal lines stay out, so scores can differ."""
     async with pool.connection() as conn, conn.transaction():
         await _read_only(conn, timeout_ms)
         if caller is not None:

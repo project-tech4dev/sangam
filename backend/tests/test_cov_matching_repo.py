@@ -238,6 +238,22 @@ async def test_a_caller_without_a_role_never_sees_a_hidden_funder_in_a_match(db)
     assert seen == {"owner": {shown, hidden}, "member": {shown}}
 
 
+async def test_an_internal_partner_line_counts_for_the_owner_and_not_for_a_member(db):
+    oid = await org(db, f"Zz Partner Org {tag()}")
+    fid = await funder(db, f"Zz Partner Funder {tag()}")
+    await db.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, partner_name, partner_org_id, "
+                     "is_public) VALUES (%s, 'partner', 'FY2023-24', 'Zz', %s, false)", (fid, oid))
+    member = await _caller(db, staff=False)
+    await db.execute("INSERT INTO org_members (org_id, user_id, role) SELECT %s, id, 'member' FROM users "
+                     "WHERE auth_user_id::text = %s", (oid, json.loads(member[1])["sub"]))
+    lines = {}
+    for who, caller in (("owner", None), ("member", member)):
+        async with db.transaction(force_rollback=True):
+            found, _, _ = await matching.load(_PoolOf(db), oid, [fid], caller=caller)
+        lines[who] = [p.funder_id for p in found.partner_lines]
+    assert lines == {"owner": [fid], "member": []}
+
+
 async def test_only_a_caller_outside_the_org_reads_it_as_restricted(db):
     oid = await org(db, f"Zz Member Org {tag()}")
     outsider, member = await _caller(db, staff=False), await _caller(db, staff=False)
