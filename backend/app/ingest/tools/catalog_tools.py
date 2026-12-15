@@ -539,11 +539,20 @@ def _top_up_task(saved: Any, items: str) -> str:
             f"top_up={saved.slug!r} of {items}")
 
 
+def _asked_top_up(saved: Any, asked: list[str], rest: str) -> str:
+    """A top-up that names the fields the person asked for, which are worth a run even after a source did not state them."""
+    if not asked:
+        return _top_up_task(saved, rest)
+    named = f"what the person asked for ({'; '.join(asked)}), even where a saved gap says not stated or blocked"
+    return _top_up_task(saved, f"{named}, and {rest}")
+
+
 def _changes_next(slug: str, verdict: str | None, changed: list[str], saved: Any, unread: int = 0,
-                  opened: int = 0) -> str:
+                  opened: int = 0, asked: list[str] = ()) -> str:
     """What the supervisor does with a free check's decision; it never waits on the person."""
     to_try = len(saved.to_try)
-    top_up = _top_up_task(saved, f"the {to_try} items research_goals will list") if saved.worth_a_run else ""
+    rest = f"the {to_try} items research_goals will list" if to_try else "what research_goals lists as open"
+    top_up = _asked_top_up(saved, list(asked), rest) if saved.worth_a_run or asked else ""
     if verdict == decision.NOTHING and unread and not opened:
         return (f"NEXT: none of its {unread} sources could be opened, so nothing was checked and it may be out of "
                 "date: research it in full as usual.")
@@ -563,7 +572,7 @@ def _changes_next(slug: str, verdict: str | None, changed: list[str], saved: Any
 
 
 @tool
-async def check_changes(name: str) -> str:
+async def check_changes(name: str, asked: list[str] | None = None) -> str:
     """Whether an organisation's saved research is still current. Call it BEFORE researching an
     organisation Sangam researched before, and follow its NEXT line.
 
@@ -573,10 +582,13 @@ async def check_changes(name: str) -> str:
 
     Args:
         name: the organisation as asked for, or its research slug.
+        asked: the fields the person named in their request that the catalog does not hold (a registration
+            number, a year's income). Each one sends a top-up even when the last run tried it and found nothing.
     """
     if refusal := staff_only("check_changes"):
         return refusal
     caller = scope()
+    asked = [a.strip() for a in asked or [] if a and a.strip()]
     try:
         pool = get_pool()
         wanted = list(recent_fiscal_years())
@@ -589,7 +601,7 @@ async def check_changes(name: str) -> str:
             run_id = await service.run(pool, slug, service.FREE, False, caller.user_id, user_email=caller.email)
         except service.NoBaseline:
             return (f"{slug}: its research does not record which versions it read, so there is nothing to compare. "
-                    f"NEXT: {_top_up_task(saved, 'what research_goals lists as open')}.")
+                    f"NEXT: {_asked_top_up(saved, asked, 'what research_goals lists as open')}.")
         except service.Busy:
             return (f"{slug}: a check of it is already running. NEXT: do not call check_changes again this turn; "
                     f"report that a check is running and its result will be at /import/check/{slug}.")
@@ -597,7 +609,7 @@ async def check_changes(name: str) -> str:
             run = await source_checks.get_run(conn, run_id)
         if run is None or run["error"]:
             return (f"{slug}: the check failed ({run and run['error']}). "
-                    f"NEXT: {_top_up_task(saved, 'what research_goals lists as open')}.")
+                    f"NEXT: {_asked_top_up(saved, asked, 'what research_goals lists as open')}.")
         checks = [c for c in run["checks"] if c["status"] != "gap"]
         counts = Counter(c["status"] for c in checks)
         changed = [f"{c['url']} ({c['status']})" for c in checks
@@ -611,7 +623,7 @@ async def check_changes(name: str) -> str:
             (f"Open: {len(saved.gaps)} gaps, of which {len(saved.to_try) - len(saved.unanswered)} were not reached; "
              f"{len(saved.unanswered)} fields unanswered."),
             _changes_next(slug, run["decision"], changed, saved, unread=counts[fetch_status.UNVERIFIED],
-                          opened=len(checks) - counts[fetch_status.UNVERIFIED]),
+                          opened=len(checks) - counts[fetch_status.UNVERIFIED], asked=asked),
         ])
     except Exception as exc:
         logger.exception("check_changes failed")

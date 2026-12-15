@@ -129,7 +129,7 @@ def goal_lines(saved: Saved | None) -> list[str]:
         return []
     out = [(f"\nSaved research for {saved.name} ({saved.slug}), last on {saved.researched_on:%d %b %Y}, holds "
             f"{saved.findings} findings. They are kept: do not look for them again, and a page that research read "
-            "answers ALREADY READ. Research ONLY these:")]
+            "answers ALREADY READ. Research ONLY these, and any field your task says the person asked for:")]
     out += [f"    not answered: {m} (record a finding or a gap)" for m in saved.unanswered]
     out += [f"    not reached: {gap_line(g)}" for g in saved.gaps if retry(g)]
     if not saved.to_try:
