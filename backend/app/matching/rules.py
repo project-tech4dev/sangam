@@ -107,7 +107,7 @@ class OrgProfile:
     partner_lines: list[PartnerLine] = field(default_factory=list)
     # Described in chat rather than recorded: what Sangam does not hold about it was never asked, not missing.
     described: bool = False
-    # Read under RLS as a non-member: its private papers and internal partner lines are missing, not absent.
+    # Read under RLS by someone outside the org: a paper it holds privately is unseen, not missing.
     restricted: bool = False
 
 
@@ -428,10 +428,6 @@ def checks(org: OrgProfile, funder: FunderProfile, *, today: date) -> tuple[list
                   for doc_id, text in funder.bars]
     if org.described:
         return [], not_judged
-    if org.restricted:
-        note = ("Credentials and audits: some of this organisation's papers are private to its members, "
-                "so they were not checked for this reader.")
-        return [], [*not_judged, note]
     states = {"12a": _credential("12a", org, today), "80g": _credential("80g", org, today), "audits": _audits(org)}
     # CSR-1 follows the money, not the type: a foreign company's foundation is typed csr_foundation too.
     if funder.india_csr:
@@ -444,7 +440,8 @@ def checks(org: OrgProfile, funder: FunderProfile, *, today: date) -> tuple[list
         not_judged.append("FCRA: whether this funder's money is foreign isn't recorded.")
     found = [Check(key=k, label=ITEMS[k][0], state=state, note=note, action=None if state == "held" else ITEMS[k][1])
              for k, (state, note) in states.items()]
-    return found, not_judged
+    # A paper this reader cannot see may be private, not missing: only what they can see as held is shown.
+    return ([c for c in found if c.state == "held"] if org.restricted else found), not_judged
 
 
 # ---- relationship, funding size, capacity: about this funder -------------------------------------------
@@ -453,7 +450,6 @@ def checks(org: OrgProfile, funder: FunderProfile, *, today: date) -> tuple[list
 def relationship(org: OrgProfile, funder: FunderProfile) -> Finding:
     if org.described:
         return _found("relationship", None, "not asked: the organisation was described, not looked up", [])
-    # Judged alike for every caller: nearly all partner lines are public, and a non-staff score must match staff's.
     lines = [p for p in org.partner_lines if p.funder_id == funder.id]
     confirmed = [p for p in lines if p.relationship_status != "unconfirmed"]
     if confirmed:

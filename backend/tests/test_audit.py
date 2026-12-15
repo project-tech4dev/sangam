@@ -219,9 +219,9 @@ class TestWhenItRuns:
         messages = [
             HumanMessage("How does KABIL fit Acme Trust?"),
             query("0 row(s).", "SELECT id FROM funders", "0"),
-            ToolMessage("quick_scan_funder refused: a fit for organisation 7 is for its stewards, admins and "
-                        "Sangam staff.", name="quick_scan_funder", tool_call_id="1"),
-            AIMessage("A fit for KABIL is for its stewards, admins and Sangam staff."),
+            ToolMessage("quick_scan_funder refused: scanning a new funder for organisation 7 is for its stewards, "
+                        "admins and Sangam staff.", name="quick_scan_funder", tool_call_id="1"),
+            AIMessage("Scanning a new funder for KABIL is for its stewards, admins and Sangam staff."),
         ]
         assert audit_turn(messages, MODEL) is None
         assert model.calls == 0

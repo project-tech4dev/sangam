@@ -88,6 +88,9 @@ def render(result: dict, *, shortlist: bool) -> str:
         f"compare_fit · {result['org']} · rubric {result['rubric']} · {result['funders_checked']} funders checked",
         f"scored {len(scored)}" + (f": {by_tier}" if by_tier else "") + f" · not scored {unscored}",
     ]
+    if result.get("restricted"):
+        lines.append("read as you: papers private to the organisation's members were not checked, "
+                     "and only those you can see as held are shown")
     unknown = Counter(c["criterion"] for m in scored for c in m["criteria"] if c["status"] == "unknown")
     if unknown:
         lines.append(f"unknown across the {len(scored)} scored: "
@@ -181,6 +184,7 @@ def compare(org: OrgProfile, funders: list[FunderProfile], places: Places, *, sh
     unscored = [m for m in matches if m.score is None and shortlist]
     return {
         "org": f"{org.name} [org:{org.id}]",
+        "restricted": org.restricted,
         "rubric": RUBRIC_VERSION,
         "funders_checked": len(funders),
         "matches": [_entry(m) for m in shown],
@@ -235,8 +239,7 @@ async def compare_fit(
 
     With org_id, any signed-in user may run it. Sangam staff and the organisation's stewards and admins get
     every record; anyone else gets a match from the records they may see, so a hidden funder or an internal
-    partnership line is left out. Relationship is judged the same way for every caller. Outside the org, credential
-    and audit checks are not judged.
+    line is left out and their score can be lower. Outside the org, only the papers they can see are checked.
     Signed out, it returns "compare_fit refused": report that plainly, and never assemble a match from
     db_query.
     """
@@ -279,8 +282,8 @@ async def _scan_org_side(pool: Any, settings: Any, user: Any, org_id: int | None
         return None, f"quick_scan_funder refused: {problem}."
     if org_id is not None:
         if not await matching.may_run(pool, user, org_id):
-            return None, (f"quick_scan_funder refused: a fit for organisation {org_id} is for its stewards, admins "
-                          "and Sangam staff.")
+            return None, (f"quick_scan_funder refused: scanning a new funder for organisation {org_id} is for its "
+                          "stewards, admins and Sangam staff; compare_fit still matches it to funders Sangam holds.")
         org, _, known = await matching.load(pool, org_id, [], timeout_ms=settings.sql_timeout_ms)
         return (None, f"quick_scan_funder failed: no organisation with id {org_id}") if org is None \
             else ((org, known, None), "")

@@ -30,7 +30,7 @@ IST = ZoneInfo("Asia/Kolkata")  # the people asking are in India
 CAVEAT_PREFIX = "\u26a0\ufe0f"
 # compare_fit's refusal for a caller who may not run a match (matching_tools.py); a test holds the two together.
 COMPARE_FIT_REFUSED = "compare_fit refused: running a match"
-QUICK_SCAN_REFUSED = "quick_scan_funder refused: a fit for organisation"  # the same caller refusal
+QUICK_SCAN_REFUSED = "quick_scan_funder refused: scanning a new funder for organisation"  # the same caller refusal
 DATA_TOOLS = {"db_query", "db_profile_column", "search_graph", "compare_fit", "quick_scan_funder"}
 NO_DATA = ("The knowledge graph is not available", "No graph facts found")  # search_graph's empty replies
 LARGE_RESULTS = "/large_tool_results/"  # where FilesystemMiddleware moves a result too big to keep inline
