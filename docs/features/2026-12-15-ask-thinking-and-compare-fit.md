@@ -1,6 +1,7 @@
 # Ask keeps answering: a chat that never gets stuck, and a funder shortlist that always loads
 
-**Status:** Approved 2026-12-15 (v3: the author's decisions below are folded in). Issues #609 (Ask fails with "thinking blocks cannot be modified") and #637
+**Status:** Draft v4, 2026-12-15, for review. M1–M3 were approved in v3; v4 adds a saved-run fallback and load timing to
+M3, and two new milestones: M4 keeps saved runs fresh, M5 sums spend in the database. Issues #609 (Ask fails with "thinking blocks cannot be modified") and #637
 (compare_fit times out, and Ask can't fall back to the saved Funder Match run). Replaces Draft v1 of 2026-12-14, which
 covered #637 only, plus an answer-audit fix and #616 (both moved to §9).
 
@@ -16,6 +17,9 @@ Success means:
 - The faster queries return the same funders, scores, tiers and card lines as today, checked for every org.
 - An org with a current saved Funder Match run gets that run in chat within seconds. It is the same shortlist the
   Funder Match page shows.
+- If a live match fails, a person whose org has a saved run still gets that run, with its date, never an error alone.
+- Every org's saved run is at most a day old, so the chat and the Funder Match page agree.
+- A full live match reads totals, not lines: the rows it fetches grow with funders and places, not with projects.
 
 ## 2. Evidence
 
@@ -26,6 +30,7 @@ Success means:
 | A full shortlist for another org took 54 s and only just finished | `7baae537` | 1 |
 | After a timeout, Ask answered "stored scores: none, 0 rows" from the empty `fit_scores` table | #637 | a false zero |
 | A follow-up "pull from earlier compare_fit?" found nothing: Ask can't read saved runs | `bc8169d8`, `590addb4` | 3 follow-ups |
+| `make bench-match ENV=staging` on M1: old and new rows identical for owner, staff and no-role, and 127 of 127 orgs' match rows identical. A full load took 16–25 s **from a laptop**, which includes pulling ~310k rows (93k tag, 219k spend) from Mumbai; one funder took 0.54 s | 15 Dec | in-database time not yet measured |
 
 Vinod's `EXPLAIN ANALYZE` on production (in #637): the spend-lines query takes 4.7 s and the tag query 3.9 s, against a
 5 s `statement_timeout`. His rewrites bring them to 1.5 s and 1.2 s.
@@ -89,15 +94,26 @@ Built by hand from `catalog.py`, the Architecture section of `CLAUDE.md`, and a 
 | Research-quality gate reuse key | 2 | hashes `ask/`, `matching/`, `agentkit/` | affected: each merge re-runs the gate's base once (~$1–2) |
 | PR #616 (Apeksha) | 1 | adds a caller path to `load()` | conflicts with M1; rebases on it |
 | Frontend | 2 | output shapes unchanged; M3 adds one opening line of chat text | unaffected |
+| `make match` (`matching/run.py`) | 1 | M4 runs it on a schedule and loads funders once per batch, not once per org | in scope (M4) |
+| AWS host (`deploy/aws/`, `docs/DEPLOY_AWS.md`) | 2 | M4 adds the nightly job; there is no scheduler in the app today (the only cron is Vercel's `/health` ping) | in scope (M4) |
+| `FunderProfile` (`matching/rules.py`) | 1 | M5 fills `spend_places`, `spend_lines` and `spend` from totals | in scope (M5): field types unchanged, so `rules.py` does not change |
+| `quick_scan_funder` (`matching/scan.py:263`) | 1 | builds a `FunderProfile` by hand, `spend` with id 0 | unaffected by M5: same field shape |
+| Langfuse traces | 2 | M3 adds load time and row counts to the `compare_fit` span | in scope (M3) |
 
 ## 5. High-level design
 
 ```
 person ── Ask (MODEL) ──┬─ db_query …
-                        ├─ compare_fit ──┬─ [M3 new] latest saved run, as the caller ── fresh? ── reply
-                        │                │                                             └ stale ┐
-                        │                └─ load() ── [M1 faster _funders] ◄─────────────────────┘
+                        ├─ compare_fit ──┬─ [M3 new] latest saved run, as the caller ──────── reply "from the run of <date>"
+                        │                │      none, or "update it" asked ┐                 ▲
+                        │                └─ load() ◄───────────────────────┘                 │
+                        │                     ├─ [M1 faster _funders]                        │
+                        │                     ├─ [M5 new] totals per funder × place / tag / year, not lines
+                        │                     ├─ [M3 new] load time + rows → Langfuse        │
+                        │                     └─ fails or times out ─ [M3 new] saved run ────┘ "a fresh match failed"
                         └─ web_search / web_fetch (inside the model call)
+
+ [M4 new] nightly on the AWS host:  make match ── load funders once ── every org ── funder_matches (a new run each)
 
  before each model call:  NativeWeb ── [M2 changed] never edits the latest assistant message
                           context edits · summarizer        (rewrites a–e, §3)
@@ -111,6 +127,10 @@ person ── Ask (MODEL) ──┬─ db_query …
   backstop alone would hide the bug. The fix alone leaves chats stuck when the next library upgrade adds another edit.
 - **Trade-off (M3):** `compare_fit` reads the saved run in fixed SQL rather than opening `funder_matches` to
   `db_query`. Rule 12 ("compare_fit judges, call it once") stays true, and no catalog decision is needed.
+- **Trade-off (M4):** refresh every org nightly rather than after each import. One schedule covers imports, foreign
+  loads and pool promotions alike, and a run costs database time only, no model call. The cost is up to a day of lag.
+- **Trade-off (M5):** sum in SQL at query time rather than store a precomputed table. Totals are read under the same
+  RLS as the lines, so a caller never sees a hidden funder's money, and there is nothing to keep in step on import.
 
 ## 6. The stack
 
@@ -122,10 +142,13 @@ One PR per milestone, each based on the one before:
 | 1 | `fix/compare-fit-sql-637` | PR 0 | M1 |
 | 2 | `fix/ask-thinking-609` | PR 1 | M2 |
 | 3 | `feat/compare-fit-saved-run-637` | PR 2 | M3 |
+| 4 | `feat/match-nightly-refresh` | PR 3 | M4 |
+| 5 | `perf/match-spend-totals` | PR 4 | M5 |
 
 M1 comes first because it is prototyped and certain. If the #609 investigation stalls, M1 can still merge. M2 and M1
 touch different files, so either can be rebased out if needed. M3 needs M1, because a stale saved run falls back to a
-live run that must finish in time.
+live run that must finish in time. M4 comes after M3 because fresh saved runs matter only once Ask reads them. M5 goes
+last: after M3 and M4 most questions never run the heavy load, and M3's timings show how much M5 is still needed.
 
 ## 7. Milestones
 
@@ -172,8 +195,9 @@ live run that must finish in time.
   - a caller with no role (#616's path)
   - one owner pair
 - **Exit:**
-  - both accuracy layers show zero differences
-  - every bench row is under 2.5 s p95
+  - both accuracy layers show zero differences (met 15 Dec: 127 of 127 orgs on production)
+  - each new query's in-database time (`EXPLAIN ANALYZE`, no rows sent) is under 2.5 s on production. The laptop bench
+    cannot show this, because its times include the download from Mumbai
   - unit and integration tests pass
   - after deploy, `make match` saves 59 of 59 orgs (55 today); the PR names the four that were missing
 
@@ -239,10 +263,67 @@ live run that must finish in time.
   - a fixed query in `repositories/matching.py` for the org's latest run at the current `RUBRIC_VERSION`
   - `compare_fit` uses it unless `fresh=True`, `funder_ids` are given, or the org is described
   - one line each in the `funder-matching` skill and rule 12
+  - **[v4] Fallback.** When a live run raises (a timeout or any SQL error) and the org has a saved run the caller may
+    read, `compare_fit` returns that run, opening "A fresh match failed; this is the saved run of <date>". With no saved
+    run it returns today's error string. This also covers `funder_ids` given: the saved run is filtered to those funders.
+  - **[v4] Timing.** `compare_fit` records the load's seconds, the rows of each query, and saved-vs-live on its Langfuse
+    span, found with `current_observation()` as the SQL retriever spans do (`integrations/tracing.py`). No new table.
+- **Example (fallback):** on a busy morning Priya asks "which funders fit KABIL?" with "update it". The live load times
+  out. Today she reads "compare_fit failed: canceling statement". After M3 she reads "A fresh match failed; this is the
+  saved run of 14 Dec", then the shortlist.
 - **Exit:**
   - unit tests for the saved-run, `fresh=True`, no-run, older-rubric and no-role cases
+  - **[v4]** unit tests: a live run that raises falls back to the saved run; with no saved run, the error string; with
+    `funder_ids`, only those funders
+  - **[v4]** one local trace shows the load seconds and row counts on the `compare_fit` span
   - one local Ask turn per role (steward, staff, no role)
   - an L1 run of the research-quality gate on the matching cases (about $2, asked first)
+
+### M4 · Every org's saved run is at most a day old
+
+- **Problem:** a saved run is as old as the last time someone clicked Run or ran `make match`. After M3, Ask quotes it.
+  KABIL's run could be from November while 40,000 pool funders are promoted since.
+- **Why:** nothing runs `make match` on a schedule. There is no scheduler in the app; on AWS the backend is one
+  long-lived container.
+- **Goal:** every org gets a new saved run each night. No model is called, so the cost is database time only.
+- **Change:**
+  - `matching/run.py` (`make match`) loads the taxonomy, funders and places **once** per batch and judges every org
+    against them, instead of calling `load()` per org. `run_and_save` gains an optional pre-loaded funder list.
+    Today a batch of 127 orgs loads all funders 127 times.
+  - A nightly job on the AWS host: a crontab line in `deploy/aws/` that runs the backend container's `make match`
+    command at 02:00 IST, logging to the host. `docs/DEPLOY_AWS.md` documents it.
+  - A run that fails for one org logs it and goes on, as `make match` already does.
+- **Example:** at 02:00 the job saves 127 runs in about N minutes (measured in this milestone). At 10:00 Priya's
+  "which funders fit KABIL?" gets "From the saved run of 16 Dec": last night's, including funders promoted yesterday.
+- **Exit:**
+  - unit test: a batch loads funders once and saves one run per org, the same rows as per-org `run_and_save`
+  - `make match` locally saves every org; its time is written in the PR
+  - after deploy, the next morning every org's `funder_matches` latest `run_at` is from that night (a read-only count)
+
+### M5 · A full live match reads totals, not 219,000 lines
+
+- **Problem:** "which funders fit KABIL?" fetches every counted spend line, about 219,000 on production, plus 93,000
+  tag rows, and adds them up in Python. The count grows with every project filed, and about 40,000 funders are pending
+  promotion.
+- **Why:** the rules need only sums: spend per place (geography), spend per theme tag (theme), and the years with spend
+  plus three line ids to cite (capacity). `rules.py` already only adds amounts up.
+- **Goal:** the same `FunderProfile`, filled from totals. Same scores, tiers and card lines for every org.
+- **Change** (all in `repositories/matching.py`; `rules.py` does not change):
+  - `SPEND_PLACES`: the M1 `SPEND` set grouped by `(funder_id, location_id, state_location_id)`, `sum(amount)`. Each
+    row becomes one `spend_places` entry.
+  - `SPEND_THEMES`: the same set grouped by `(funder_id, theme_tag_id, csr_sector_id)`, `sum(amount)`. Python keeps
+    today's check of which ids are themes or clauses, on far fewer rows.
+  - `SPEND_YEARS`: per `(funder_id, fiscal_year)`, the three lowest line ids. Capacity cites the first three ids in its
+    window in id order, and each of those is among its own year's three lowest, so the cites are unchanged.
+  - Amounts stay Postgres `numeric` summed exactly, so each share is the same `Decimal` as today.
+- **Example:** Axis Bank Foundation's ~300 lines become about 15 place rows and 10 theme rows. KABIL's geography still
+  reads "6% of its recorded spend in Assam", from one row instead of 40.
+- **Exit:**
+  - `make bench-match` compares the M1 form with the M5 form: 0 differences for every org, owner and each role. It
+    runs locally and then read-only on production
+  - the PR states the row counts before and after, and the in-database time
+  - unit tests: a funder with two lines in one place gives one place row with their sum; a line with no theme and no
+    clause counts toward places only; capacity cites are the same three ids
 
 ## 8. Open questions
 
@@ -255,6 +336,13 @@ live run that must finish in time.
 4. **The caller path may stay slow after M1.** If the no-role bench row is still over 2.5 s, the fallback is a
    narrower read for callers: only funders that share a place or a theme with the org. That changes which funders are
    scored, so it would need its own decision.
+5. **[v4] Where does the nightly job run?** Recommended: a crontab line on the AWS host, because the app has no
+   scheduler and the host already runs the containers. The other option is a GitHub Actions schedule that runs
+   `make match ENV=staging` from a runner, which needs the database secrets in GitHub.
+6. **[v4] Is M5 still needed after M3 and M4?** Recommended: build it. `make match` itself runs the full load for every
+   org each night, and the line count keeps growing. M3's timings in Langfuse decide how soon.
+7. **[v4] Should the compare_fit limit be raised meanwhile?** Its queries are fixed code, not model SQL, so a 15 s limit
+   for `load()` alone is low-risk. Recommended only if the post-M1 check still shows timeouts.
 
 ## 9. Not in this stack
 
@@ -267,7 +355,9 @@ live run that must finish in time.
   no-role read path, so it can merge right after M1 with the bench result in hand.
 - **Pruning old saved runs** (#637 part 3). Needs its own decision. `funder_matches_latest` already indexes the read M3
   makes.
-- **Precomputing a profile per funder.** Only if the catalog outgrows M1.
+- **Precomputing a profile per funder** (a stored table). M5's query-time totals come first; a stored table only if
+  they are not enough.
+- **Removing `fit_scores`**: in progress as its own PR, `chore/remove-fit-scores` off `master` (tables kept).
 
 ## 10. Security review
 
@@ -276,7 +366,12 @@ live run that must finish in time.
 - **M2** changes only which blocks of the history are sent. Thinking is removed, never added or altered. The backstop
   retries at most once, so a bad history can't loop or double the spend. No route or permission changes.
 - **M3** reads `funder_matches` as the caller, so RLS decides. Nothing is added to the SQL catalog. No new route.
-  `may_run` is unchanged.
+  `may_run` is unchanged. The fallback reads the saved run under the same rule, so a failed live run never shows a
+  caller a run RLS would refuse. Langfuse gets counts and seconds, no rows.
+- **M4** runs as the owner, as `make match` does today, with `run_by` NULL. The crontab lives on the host, and no new
+  secret or route is added.
+- **M5** changes only how rows are summed. Totals come from the same filtered set under the same role, and the per-role
+  bench proves a caller's totals include no hidden funder or internal line.
 - **Production reads** (the bench, the `EXCEPT ALL` checks, the #609 trace or checkpoint) are read-only. Each needs the
   author's OK, and the author runs it with `!`, since `.env` can't be read here.
 - No personal data, credentials or tokens are added. The PRs name trace ids and `org:N` ids, not cohort org names.
@@ -287,6 +382,9 @@ live run that must finish in time.
    as before). Rollback is a revert. No migration.
 2. **M2:** deploy any time after M1. Rollback is a revert. Stored chats are untouched; the change applies to each request.
 3. **M3:** after M1 is live. Rollback is a revert. Saved runs are only read.
+4. **M4:** deploy, then install the crontab on the host (`docs/DEPLOY_AWS.md`). Rollback: remove the crontab line.
+   If it is never installed, saved runs simply age, with their date shown.
+5. **M5:** deploy any time after M1. Rollback is a revert. No migration.
 
 If M1's `make match` is skipped, M3 serves an older run with its date shown. Nothing breaks.
 
