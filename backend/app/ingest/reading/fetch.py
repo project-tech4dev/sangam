@@ -21,6 +21,7 @@ from app.core.config import get_settings
 from app.core.egress import TRUST
 from app.core.extract import PdfTooSlow, extract_pdf_text, pdf_page_count
 from app.ingest.adapters._http import TIMEOUT_SECONDS, USER_AGENT
+from app.ingest.reading import ocr
 from app.ingest.reading.access import canonical_url, check_url, source_banner
 from app.ingest.reading.fingerprint import bytes_hash, text_hash
 from app.ingest.reading.links import HEADING, MAX_LINKS, link_list, same_site_links
@@ -402,7 +403,8 @@ async def fetch_document_file(url: str, filename: str | None, subject: str | Non
         except PdfTooSlow:  # by its bytes; a change check that is as slow to read it says unverified, not changed
             fingerprint = await asyncio.to_thread(lambda: bytes_hash(destination.read_bytes()))
         seen = await saved_reading(url, fingerprint, subject)
-        await remember(url, "document", fingerprint, key)
+        if snapshot_id := await remember(url, "document", fingerprint, key):
+            ocr.note_file(await asyncio.to_thread(lambda: bytes_hash(destination.read_bytes())), snapshot_id)
         if seen:
             return (f"Saved {name} ({got.size:,} bytes). It is the version the saved research read on "
                     f"{seen.researched_on:%d %b %Y}, so its facts are in that research: read its pages only for an "
