@@ -9,8 +9,8 @@
     "status": "concluded",
     "outcomes": { "families_reached": 24765, "families_target": 15000 },
     "notes": "4-year project; KABIL Annual Report 2022-23 lists it as concluded. Over-delivered ~65% against target.",
-    "source_name": "hand-vetting",
-    "source_url": "https://github.com/project-tech4dev/org-grant-intelligence/blob/main/ngos/KABIL/KABIL_Funder_Fit_Scores_v1.md",
+    "source_name": "Sangam vetting team",
+    "source_url": null,
     "fetched_at": "2026-09-10"
   },
   {
@@ -23,8 +23,8 @@
     "status": "active",
     "outcomes": {},
     "notes": "Active; APF evaluation visit 11-12 Feb 2026. Exact start date/duration not publicly documented.",
-    "source_name": "hand-vetting",
-    "source_url": "https://github.com/project-tech4dev/org-grant-intelligence/blob/main/hand-vetting/KABIL_Funder_AzimPremjiFoundation.md",
+    "source_name": "Sangam vetting team",
+    "source_url": null,
     "fetched_at": "2026-09-10"
   },
   {
@@ -37,8 +37,8 @@
     "status": "active",
     "outcomes": {},
     "notes": "Freshest live grant of the four: KABIL field training under SBIF-CONSERW Jaldhara documented 11 June 2026.",
-    "source_name": "hand-vetting",
-    "source_url": "https://github.com/project-tech4dev/org-grant-intelligence/blob/main/hand-vetting/KABIL_Funder_SBIFoundation.md",
+    "source_name": "Sangam vetting team",
+    "source_url": null,
     "fetched_at": "2026-09-10"
   },
   {
@@ -51,8 +51,8 @@
     "status": "unconfirmed",
     "outcomes": {},
     "notes": "Only evidence is a cached snippet from a now-404 page naming Sir Dorabji Tata Trust, dated to KABIL's 2013-14 founding year. Not confirmed currently active; treat as dormant pending direct clarification with KABIL.",
-    "source_name": "hand-vetting",
-    "source_url": "https://github.com/project-tech4dev/org-grant-intelligence/blob/main/hand-vetting/KABIL_Funder_TataTrusts.md",
+    "source_name": "Sangam vetting team",
+    "source_url": null,
     "fetched_at": "2026-09-10"
   }
 ]

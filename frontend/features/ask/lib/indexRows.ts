@@ -25,9 +25,8 @@ export const funderEntry = (f: FunderListItem): IndexPayload["funders"][number] 
 export const scoreEntry = (s: ScoreRow, funderSlug: string | undefined): IndexPayload["scores"][number] => ({
   id: s.id,
   funderSlug: funderSlug ?? String(s.funder_id),
-  orgName: s.org_name ?? `org #${s.org_id}`,
-  funderName: s.funder_name ?? `funder #${s.funder_id}`,
-  rubricVersion: s.rubric_version,
+  orgName: s.org_name ?? "an organisation",
+  funderName: s.funder_name ?? "a funder",
 });
 
 // A line's amount beside its label, so two lines of one year read apart; null is not public, so nothing.

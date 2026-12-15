@@ -5,15 +5,14 @@ import { EntityMark } from "@/components/ui/primitives";
 import type { TraceStep } from "@/lib/useAgentChat";
 import { boardOf, type BoardRow } from "../lib/board";
 import { readingFrom } from "../lib/sourcePick";
-import { humanizeTool } from "../lib/toolLabels";
+import { labelFor } from "@/lib/stepLabels";
 
 /** The step in flight, for runs with no organisations to show (a news import) or none tied yet. */
 function doing(steps: TraceStep[]): string {
   const current = steps.filter((s) => s.running).at(-1);
   if (!current) return steps.length === 0 ? "Getting started" : "Deciding what to do next";
   if (current.tool === "task") return "Researching";
-  const { label, detail } = humanizeTool(current.tool);
-  return [label, detail(current.args)].filter(Boolean).join(" ");
+  return labelFor(current.tool, current.args, current.result) ?? "Deciding what to do next";
 }
 
 const SEGMENTS = 20;

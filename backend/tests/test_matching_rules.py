@@ -343,7 +343,7 @@ class TestChecks:
                              "csr1": [held()]}, financials=[("FY2024-25", True), ("FY2023-24", True), ("FY2022-23", True)])
         st, found, _ = states(o)
         assert set(st.values()) == {"held"}
-        assert "claimed by website" in found[0].note and found[0].action is None
+        assert "claimed by another source" in found[0].note and found[0].action is None
 
     def test_a_held_12a_with_nothing_else_recorded(self):
         st, found, _ = states(org(identifiers={"12a": [held()]}))

@@ -2,7 +2,7 @@
   "version": "v2",
   "name": "Funder–NGO Fit Rubric v2 (7 criteria, 14 sub-criteria, 100 points)",
   "total_points": 100,
-  "notes": "Same 7 criteria and 100 points as v1, each split into 2–3 weighted sub-criteria anchored to cited numeric precedents (World Bank QCBS, RFP-industry weighting bands, published government grant rubrics, ~60/40 Pareto split). NOTE: v2 criterion numbering differs from v1 (2=Geography, 3=Target Population, 4=Eligibility). Source: hand-vetting/Funder_NGO_Fit_Rubric_KABIL_v2.md. v2 scores were NOT hand-vetted as of 2026-09-21.",
+  "notes": "Same 7 criteria and 100 points as v1, each split into 2–3 weighted sub-criteria anchored to cited numeric precedents (World Bank QCBS, RFP-industry weighting bands, published government grant rubrics, ~60/40 Pareto split). NOTE: v2 criterion numbering differs from v1 (2=Geography, 3=Target Population, 4=Eligibility). Source: the vetting team's v2 rubric notes. v2 scores were NOT hand-vetted as of 2026-09-21.",
   "criteria": [
     { "code": "1", "label": "Thematic/Sector Alignment", "points": 25, "parent": null,
       "guiding_question": "Does the funder's stated priority match the NGO's core and secondary work?" },

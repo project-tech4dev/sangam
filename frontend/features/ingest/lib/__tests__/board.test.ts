@@ -137,7 +137,7 @@ describe("boardOf", () => {
     expect(board.rows[0]!.pages.map((p) => [p.title, p.where, p.state, p.text])).toEqual([
       ["annual report", "a.org", "read", "Read"],
       ["scan", "", "scanned", "Scanned — no text to read"],
-      ["A document", "b.org", "blocked", "Couldn't open — the site said no"],
+      ["A document", "b.org", "blocked", "Couldn't open — the site refused"],
       ["not a url", "", "read", "Read"],
     ]);
     expect(board.pagesRead).toBe(2);

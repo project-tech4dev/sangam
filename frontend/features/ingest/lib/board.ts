@@ -1,5 +1,5 @@
 import type { TraceStep } from "@/lib/useAgentChat";
-import { fileLabel, host } from "./toolLabels";
+import { fileLabel, host } from "@/lib/stepLabels";
 import { pageOutcome, type PageOutcome } from "./words";
 
 /** One organisation's progress, as the Working step shows it; `working` until its researcher reports. */

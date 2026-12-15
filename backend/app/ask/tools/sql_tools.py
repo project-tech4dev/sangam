@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from langchain_core.tools import tool
 
+from app.agentkit.labels import label
 from app.ask.tools.sql import render
 from app.ask.tools.sql.catalog import CATALOG, COLUMNS, DEFECTS, TABLE_MAP, TABLE_NAMES
 from app.ask.tools.sql.errors import (
@@ -162,8 +163,9 @@ async def db_query(sql: str, purpose: str) -> tuple[str, dict | None]:
             allowed). No semicolons, no writes. Only the tables in your
             instructions exist. Each table's id is added for you when you do not
             select it, so plain rows come back cited.
-        purpose: one short sentence on what you are trying to learn. Recorded on
-            the trace; it does not change the query.
+        purpose: one short sentence on what you are trying to learn. Shown to the
+            person as the step's note: plain words, no table or column names. It
+            does not change the query.
 
     A row limit is applied automatically and SELECT * omits large JSONB columns.
     If the query is rejected or fails, the reply names the exact problem and the
@@ -207,3 +209,10 @@ async def db_query(sql: str, purpose: str) -> tuple[str, dict | None]:
     # Above the `columns:` line on purpose: tracing._redact_rows cuts everything below it, and
     # a source is debugging material, not a warehouse row. The SQL that ran is the artifact, not text.
     return "\n".join([*header, *([sources] if sources else []), body]), {"sql": query.sql}
+
+
+# What a person reads while each tool runs (make tool-labels).
+label(db_list_tables, 'Checking what Sangam holds')
+label(db_describe_table, 'Seeing how records are kept')
+label(db_profile_column, 'Checking how values are written')
+label(db_query, "Looking it up in Sangam's records", '{purpose}')

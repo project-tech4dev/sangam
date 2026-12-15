@@ -7,6 +7,7 @@ from typing import Any
 
 from langchain_core.tools import tool
 
+from app.agentkit.labels import label
 from app.db.pool import get_pool
 from app.proposals import context, rubric, steps
 from app.proposals import facts as fact_rules
@@ -158,3 +159,8 @@ async def advance_step() -> str:
 
 class _NotYet(Exception):
     pass
+
+
+# What a person reads while each tool runs (make tool-labels).
+label(read_proposal, 'Reading the proposal')
+label(advance_step, 'Moving to the next step')

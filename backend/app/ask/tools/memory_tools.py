@@ -7,6 +7,7 @@ from typing import Literal
 import psycopg
 from langchain_core.tools import tool
 
+from app.agentkit.labels import label
 from app.ask.memory import thread_id
 from app.db.pool import agent_caller, get_pool
 from app.repositories import ask_memory
@@ -50,3 +51,7 @@ async def remember(kind: Literal["org_profile", "funder_status", "preference"], 
         return f"remembered: memory {row['id']} ({row['kind']})"
     except Exception as exc:  # noqa: BLE001 - errors are return values: a raise aborts the run
         return f"remember failed: {exc}"
+
+
+# What a person reads while each tool runs (make tool-labels).
+label(remember, 'Asking to remember this')

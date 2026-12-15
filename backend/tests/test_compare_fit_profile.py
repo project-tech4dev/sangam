@@ -117,6 +117,7 @@ async def test_profile_mode_reads_as_the_caller_and_never_asks_may_run(monkeypat
         agent_caller.reset(token)
     assert seen == {"caller": CALLER, "places": [3], "themes": [11], "populations": []}
     assert "read as: Udalguri (district, Assam)" in reply
+    assert reply.startswith("Funder comparison · an organisation described in chat · ")
 
 
 async def test_unknown_ids_and_hidden_funders_fail_without_a_reply(monkeypatch):

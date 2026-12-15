@@ -23,7 +23,7 @@ export const metric = (over: Partial<Metric> = {}): Metric => ({
 export const identifier = (over: Partial<ProfileIdentifier> = {}): ProfileIdentifier => ({
   id: 1, id_type: "pan", status: "registered", is_current: true, number_withheld: false, id_value: "AAATK1234K",
   application_ref: null, valid_from: null, valid_until: null, check_method: null, verified: true, source_type: null,
-  evidence: null, source_url: null, notes: null, ...over,
+  source_words: null, evidence: null, source_url: null, notes: null, ...over,
 });
 
 export const partnerLine = (over: Partial<PartnerLineRow> = {}): PartnerLineRow => ({

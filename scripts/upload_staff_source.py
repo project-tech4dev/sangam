@@ -95,7 +95,8 @@ async def main(path: Path, source_key: str) -> int:
             return 1
         try:
             document_id, status = await documents_repo.upsert_source_dataset(
-                pool, title=staff_sources.title(source_key, path.name), source_key=source_key,
+                pool, title=staff_sources.title(staff_sources.source_words(source_key), path.name),
+                source_key=staff_sources.source_words(source_key),
                 storage_path=storage.qualify(storage.STAFF_SOURCES, key),
                 source_url=staff_sources.source_url(path.name), content_hash=storage.content_hash(data),
             )

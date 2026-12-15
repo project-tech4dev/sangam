@@ -248,8 +248,8 @@ export type EntityRef = { id: number; name: string; slug: string };
 export type ProfileIdentifier = {
   id: number | null; id_type: string; status: string; is_current: boolean; number_withheld: boolean;
   id_value: string | null; application_ref: string | null; valid_from: string | null; valid_until: string | null;
-  check_method: string | null; verified: boolean; source_type: string | null; evidence: string | null;
-  source_url: string | null; notes: string | null;
+  check_method: string | null; verified: boolean; source_type: string | null; source_words: string | null;
+  evidence: string | null; source_url: string | null; notes: string | null;
 };
 export type ProfileContact = {
   id: number; name: string; role: string | null; kind: string; email: string | null; phone: string | null;

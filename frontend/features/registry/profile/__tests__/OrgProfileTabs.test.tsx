@@ -51,9 +51,9 @@ describe("OrgOverview", () => {
       parent: { id: 9, name: "Parent Org", slug: "parent" }, staff_count: 40, staff_count_note: "2024 report",
       source_url: "https://ngodarpan.gov.in/x", registered_address: "Dhubri, Assam", website: "https://www.kabil.org/",
       identifiers: [
-        identifier({ id_type: "fcra", status: "applied", id_value: null, application_ref: "A-9", source_type: "org_document", evidence: "claimed" }),
+        identifier({ id_type: "fcra", status: "applied", id_value: null, application_ref: "A-9", source_type: "org_document", source_words: "the organisation's own document", evidence: "claimed" }),
         identifier({ id_type: "pan", source_type: "aggregator", id_value: "OLD", is_current: false }),
-        identifier({ id_type: "pan", source_type: "registry", evidence: "verified", source_url: "https://incometax.gov.in/p" }),
+        identifier({ id_type: "pan", source_type: "registry", source_words: "government registry", evidence: "verified", source_url: "https://incometax.gov.in/p" }),
         identifier({ id_type: "80g", status: "expired", id_value: null, number_withheld: true }),
         identifier({ id_type: "custom_id", status: "registered", id_value: "Z1" }),
       ],
@@ -70,6 +70,7 @@ describe("OrgOverview", () => {
     expect(screen.queryByText("OLD")).not.toBeInTheDocument();
     expect(screen.getByText("verified by government registry")).toBeInTheDocument();
     expect(screen.getByText("application A-9")).toBeInTheDocument();
+    expect(screen.getByText("claimed by the organisation's own document")).toBeInTheDocument();
     expect(screen.getByText("on file, not published")).toBeInTheDocument();
     expect(screen.getByText("custom_id")).toBeInTheDocument();
     expect(screen.getByText("Dhubri, Assam")).toBeInTheDocument();

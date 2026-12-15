@@ -452,11 +452,11 @@ product depends on and that a new tool silently breaks:
 
 Adding a tool: write the async function in `app/ask/tools/` with both conventions, register it
 in `app/ask/agent.py`, describe it in `app/ask/instructions.md` (a test asserts every
-registered tool is named there), and add a label to
-`frontend/features/ask/lib/toolLabels.ts` (unlabelled tools fall back to a humanised name).
+registered tool is named there), and give it a plain label with `label()` (`app/agentkit/labels.py`)
+beside its definition, then run `make tool-labels` to refresh `frontend/lib/toolLabels.json`.
 For Sangam Import the four places are the same shape but different files:
 `app/ingest/tools/<module>.py`, a tool list in `app/ingest/agent.py`,
-the prompt that owns that list, and `frontend/features/ingest/lib/toolLabels.ts`.
+the prompt that owns that list, and the same `label()` plus `make tool-labels`.
 **Which list, and therefore which prompt, is the decision.** The supervisor's `TOOLS` is
 named in `instructions.md`; a subagent's `tools` is named in its `prompts/<name>.md`, and
 instructions.md naming it does nothing — an isolated subagent never sees that file. A

@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 
 DOC_TYPE = "source_dataset"
 SOURCE_URL_PREFIX = "https://staff-sources.sangam.invalid/"
+VETTED = "Sangam vetted sources"  # the name a person reads for a workbook in no registry folder
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -83,9 +84,18 @@ def check_pick(path: str) -> tuple[str, str, str] | str:
         return f"{path!r}: only files in the {storage.STAFF_SOURCES} bucket can be read as staff data."
     if not key.lower().endswith(".xlsx"):
         return f"{path!r}: only .xlsx workbooks can be read."
-    # A registry-key folder names the source (and so its unit); any other file is named by its bucket.
-    folder = key.split("/", 1)[0] if "/" in key else ""
-    return bucket, key, folder if folder in SOURCES else bucket
+    return bucket, key, source_words(key.split("/", 1)[0] if "/" in key else "")
+
+
+def source_words(folder: str) -> str:
+    """The name a person reads: the registry Source's, else Sangam's vetted sources."""
+    return SOURCES[folder].name if folder in SOURCES else VETTED
+
+
+def unit_key(doc: dict[str, Any]) -> str:
+    """The registry folder a workbook sits in, which sets its unit; the name is words now."""
+    parts = split_any(doc.get("storage_path") or "")
+    return parts[1].split("/", 1)[0] if parts and "/" in parts[1] else ""
 
 
 async def register(pool: Any, path: str) -> int | str:
@@ -567,7 +577,7 @@ async def hold_mismatched(
         if rows is None:
             held.append(f"{f.get('concept')}: its staff workbook could not be re-opened to check the figure")
             continue
-        problems = figure_mismatches(f, doc["id"], doc.get("source_name") or "", rows)
+        problems = figure_mismatches(f, doc["id"], unit_key(doc), rows)
         if problems:
             held.extend(problems)
         else:

@@ -77,11 +77,11 @@ class TestCheckPick:
         assert "only .xlsx" in ss.check_pick("staff-sources/a.csv")
 
     def test_registry_folder_names_source(self):
-        assert ss.check_pick("staff-sources/mca_csr/a.xlsx") == ("staff-sources", "mca_csr/a.xlsx", "mca_csr")
+        assert ss.check_pick("staff-sources/mca_csr/a.xlsx") == ("staff-sources", "mca_csr/a.xlsx", "MCA CSR Data (MCA CDM)")
 
-    def test_unknown_folder_falls_back_to_bucket(self):
-        assert ss.check_pick("staff-sources/misc/a.XLSX")[2] == "staff-sources"
-        assert ss.check_pick("staff-sources/a.xlsx")[2] == "staff-sources"
+    def test_unknown_folder_is_a_vetted_source(self):
+        assert ss.check_pick("staff-sources/misc/a.XLSX")[2] == "Sangam vetted sources"
+        assert ss.check_pick("staff-sources/a.xlsx")[2] == "Sangam vetted sources"
 
 
 class TestRegister:
@@ -114,7 +114,7 @@ class TestRegister:
         monkeypatch.setattr(storage, "download", download)
         monkeypatch.setattr(ss.documents_repo, "upsert_source_dataset", upsert)
         assert await ss.register(None, "staff-sources/mca_csr/a.xlsx") == 42
-        assert seen["source_key"] == "mca_csr"
+        assert seen["source_key"] == "MCA CSR Data (MCA CDM)"
         assert seen["storage_path"] == "staff-sources/mca_csr/a.xlsx"
         assert seen["source_url"].startswith(ss.SOURCE_URL_PREFIX)
         assert seen["extractor_version"] == ss.PICKED_VERSION

@@ -59,5 +59,5 @@ in, and stop. Any other "compare_fit refused" is a call limit: answer from the r
   them. Never compute, adjust or round one yourself.
 - An `unknown` is "not recorded" and was left out of the score. Never
   "ineligible", "not met" or "poor fit".
-- A score is Sangam's own arithmetic under the match-v5 rubric over the cited
+- A score is Sangam's own arithmetic under its rubric over the cited
   rows, with no source of its own; say so once.

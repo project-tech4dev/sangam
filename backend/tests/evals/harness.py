@@ -21,6 +21,9 @@ from app.db.pool import agent_caller, caveats_given
 from tests.evals.sql_compare import answer_contains_value, gold_satisfied
 
 CITATION = re.compile(r"\[(org|funder|activity|grant|score|news|graph|mca):([a-zA-Z0-9]+)\]")
+# A tool, column or rubric version in an answer; links are stripped first, since a URL may hold an underscore.
+ENGINEERING = re.compile(r"\b[a-z]+_[a-z_]+\b|\bmatch-v\d")
+URL = re.compile(r"https?://\S+")
 
 # deepagents writes an oversized tool result here; reading it back means the reply did not fit.
 LARGE_RESULTS_DIR = "/large_tool_results"
@@ -212,6 +215,9 @@ def score(case: dict[str, Any], result: CaseResult, *, gold_rows, agent_rows) ->
     for phrase in case.get("must_not_mention", []):
         if phrase.lower() in answer_lower:
             result.failures.append(f"answer says {phrase!r}, which it must not")
+
+    if case.get("plain_words") and (leak := ENGINEERING.search(URL.sub("", result.answer))):
+        result.failures.append(f"answer says {leak.group()!r}: name it in words")
 
     # A fact the run could only know from world knowledge: allowed once it called a tool that reads the source.
     if (unless := case.get("must_not_mention_unless_called")) and not any(

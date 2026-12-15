@@ -12,6 +12,7 @@ from typing import Any
 
 from langchain_core.tools import tool
 
+from app.agentkit.labels import label
 from app.agentkit.models import resolve_model
 from app.core.config import get_settings
 from app.db.pool import get_pool
@@ -493,3 +494,14 @@ async def read_workbook(documents: list[int], sheet: str = "", start_row: int = 
         return await staff_sources.browse(get_pool(), documents, sheet=sheet, start_row=start_row, limit=limit)
     except Exception as exc:  # noqa: BLE001 - a tool returns its failure; type only, never a value
         return f"read_workbook failed: {type(exc).__name__}"
+
+
+# What a person reads while each tool runs (make tool-labels).
+label(choose_sources, 'Waiting for you: where to read from')
+label(read_source_rows, 'Reading Sangam vetted sources', '{name} · {sheet}')
+label(read_workbook, 'Reading a spreadsheet', '{sheet}')
+label(list_import_sources, 'Listing the sources Sangam can import', '{category}')
+label(plan_import, 'Planning the run', '{funders} · {years}')
+label(run_import_now, 'Importing', '{funders} · {years}')
+label(import_run_summary, 'Reading an import report')
+label(pending_resolutions, 'Checking what waits for review')

@@ -1,6 +1,5 @@
 import type { TraceStep } from "@/lib/useAgentChat";
-import { humanizeTool, stepNote } from "./toolLabels";
-import { plainReason } from "./words";
+import { stepLabel, stepNote } from "@/lib/stepLabels";
 
 const ON_THE_BOARD = ["task", "read_page", "fetch_document", "read_document_pages"];
 
@@ -24,14 +23,13 @@ export function failuresOf(steps: TraceStep[]): Failure[] {
   const grouped = new Map<string, Failure>();
   for (const step of steps) {
     if (ON_THE_BOARD.includes(step.tool)) continue;
-    const raw = stepNote(step.result);
-    if (raw === null) continue;
-    const note = plainReason(raw);
-    const { label, detail } = humanizeTool(step.tool);
-    const key = `${label}|${detail(step.args)}|${note}`;
+    const note = stepNote(step.result);
+    if (note === null) continue;
+    const { label, detail } = stepLabel(step.tool, step.args) ?? { label: "Working", detail: "" };
+    const key = `${label}|${detail}|${note}`;
     const seen = grouped.get(key);
     if (seen) seen.count += 1;
-    else grouped.set(key, { id: step.id, label, detail: detail(step.args), note, count: 1 });
+    else grouped.set(key, { id: step.id, label, detail, note, count: 1 });
   }
   return [...grouped.values()];
 }

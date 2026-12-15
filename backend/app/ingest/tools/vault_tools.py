@@ -12,6 +12,7 @@ from typing import Any
 
 from langchain_core.tools import tool
 
+from app.agentkit.labels import label
 from app.db.pool import get_pool
 from app.ingest.caller import scope
 from app.ingest.catalog.writer import slugify
@@ -154,3 +155,9 @@ async def save_vault_findings(findings: VaultResearch) -> str:
     except Exception as exc:  # noqa: BLE001 - a tool returns its failure, naming only its type
         logger.warning("save_vault_findings failed for %s (%s)", findings.entity_name, type(exc).__name__)
         return f"save_vault_findings failed: {type(exc).__name__}. Report the failure without quoting the files."
+
+
+# What a person reads while each tool runs (make tool-labels).
+label(list_vault_documents, "Looking through the organisation's documents")
+label(read_vault_document, "Reading the organisation's document")
+label(save_vault_findings, 'Saving what your documents say')

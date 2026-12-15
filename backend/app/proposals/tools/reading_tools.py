@@ -8,6 +8,7 @@ from typing import Any
 
 from langchain_core.tools import tool
 
+from app.agentkit.labels import label
 from app.db.pool import get_pool
 from app.ingest.brief import headline, record
 from app.ingest.reading import vault
@@ -234,3 +235,12 @@ async def read_files(public: bool = False, ask: str = "", focus: list[str] | Non
     except Exception as exc:
         logger.exception("read_files failed")
         return f"read_files failed: {type(exc).__name__}"
+
+
+# What a person reads while each tool runs (make tool-labels).
+label(read_files, 'Finding facts')
+label(read_brief, "Reading Sangam's research brief")
+label(list_funder_documents, "Listing the funder's documents")
+label(read_funder_document, 'Reading a funder document')
+label(read_template, "Reading the funder's form")
+label(read_org_file, 'Reading one of the ticked files')

@@ -12,8 +12,8 @@
       "funding_trend": "CSR spend ~₹91 cr (FY20-21) → ~₹427 cr (FY24-25), ~4.7x in four years",
       "kabil_grant_status": "Concluded (2018–22); delivered 24,765 families against a 15,000 target"
     },
-    "source_name": "hand-vetting",
-    "source_url": "https://github.com/project-tech4dev/org-grant-intelligence/blob/main/hand-vetting/KABIL_Funder_AxisBankFoundation.md"
+    "source_name": "Sangam vetting team",
+    "source_url": null
   },
   {
     "slug": "azim-premji-foundation",
@@ -29,8 +29,8 @@
       "grant_terms": "1–10 year grants (most 3–4 years), few lakh to tens of crores; makes corpus/core grants",
       "kabil_grant_status": "Active (evaluation visit Feb 2026, Mazbat Block, Udalguri)"
     },
-    "source_name": "hand-vetting",
-    "source_url": "https://github.com/project-tech4dev/org-grant-intelligence/blob/main/hand-vetting/KABIL_Funder_AzimPremjiFoundation.md"
+    "source_name": "Sangam vetting team",
+    "source_url": null
   },
   {
     "slug": "sbi-foundation",
@@ -47,8 +47,8 @@
       "leadership_note": "MD & CEO transition: Swapan Dhar took over 1 Jan 2026, succeeding Sanjay Prakash",
       "kabil_grant_status": "Active (field training under SBIF-CONSERW Jaldhara documented 11 June 2026)"
     },
-    "source_name": "hand-vetting",
-    "source_url": "https://github.com/project-tech4dev/org-grant-intelligence/blob/main/hand-vetting/KABIL_Funder_SBIFoundation.md"
+    "source_name": "Sangam vetting team",
+    "source_url": null
   },
   {
     "slug": "tata-trusts",
@@ -65,7 +65,7 @@
       "governance_note": "Chairmanship transition (Oct 2024), reported trustee disputes, Maharashtra Charity Commissioner inquiry into Sir Ratan Tata Trust board composition",
       "kabil_grant_status": "Unconfirmed / likely dormant (only a legacy 2013-14 link via Sir Dorabji Tata Trust; source page now 404)"
     },
-    "source_name": "hand-vetting",
-    "source_url": "https://github.com/project-tech4dev/org-grant-intelligence/blob/main/hand-vetting/KABIL_Funder_TataTrusts.md"
+    "source_name": "Sangam vetting team",
+    "source_url": null
   }
 ]

@@ -11,6 +11,7 @@ from langchain_core.tools import tool
 from langgraph.errors import GraphBubbleUp
 from langgraph.types import interrupt
 
+from app.agentkit.labels import label
 from app.agentkit.models import resolve_model
 from app.core.config import get_settings
 from app.db.pool import get_pool
@@ -218,3 +219,8 @@ def _saved(section: rubric.Section, text: str, graded: grade.Graded | None) -> s
     if gaps:
         out.append(f"{gaps} gap{'s' if gaps != 1 else ''} marked [Add: …]: ask about them one at a time.")
     return " ".join(out)
+
+
+# What a person reads while each tool runs (make tool-labels).
+label(write_section, 'Writing a part', 'every figure checked against its source')
+label(suggest_edit, 'Suggesting a better wording', 'you choose whether to use it')

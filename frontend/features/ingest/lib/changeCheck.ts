@@ -1,4 +1,5 @@
 import { call } from "@/lib/api/rest";
+import { siteReason } from "@/lib/stepLabels";
 
 export type BaselineSource = {
   url: string;
@@ -141,7 +142,7 @@ export function stepsOf(c: SourceCheck, depth: "free" | "full", facts: number): 
   const steps: Step[] = [];
   steps.push(
     c.status === "unverified"
-      ? { name: "Fetch today's version", state: "failed", text: `Couldn't open it (${c.detail ?? "no answer"}). Not counted as a change.` }
+      ? { name: "Fetch today's version", state: "failed", text: `Couldn't open it (${(c.detail && siteReason(c.detail)) ?? c.detail ?? "no answer"}). Not counted as a change.` }
       : c.status === "dead"
         ? { name: "Fetch today's version", state: "flag", text: `The page is gone (${c.detail ?? "404"}).` }
         : c.status === "new"
