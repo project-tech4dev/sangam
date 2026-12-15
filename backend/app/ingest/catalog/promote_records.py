@@ -287,7 +287,7 @@ _IDENTITY_LISTS = ("aliases", *TAG_KINDS)
 
 
 _IDENTITY_META = frozenset({"concept", "evidence", "source_url", "source_name", "confidence", "basis", "page",
-                            "source_type", "evidence_tier", "tag_note"})
+                            "source_type", "evidence_tier", "tag_note", "source_class"})
 
 
 def _source_rank(f: dict[str, Any]) -> tuple[int, bool]:
@@ -298,6 +298,36 @@ def _source_rank(f: dict[str, Any]) -> tuple[int, bool]:
 def _keys(f: dict[str, Any]) -> set[str]:
     """Every spelling a finding goes by: its name and aliases, with '&' read as 'and'."""
     return {name_key(str(n).replace("&", " and ")) for n in [f.get("name"), *(f.get("aliases") or [])] if n}
+
+
+def subject_identity(findings: list[dict[str, Any]], subject: tuple[str | None, ...]) -> list[dict[str, Any]]:
+    """The identity findings of the researched name itself, as merged_identity picks them."""
+    ranked = [f for f in findings if f.get("concept") == "identity"]
+    names = [name_key(n.replace("&", " and ")) for n in subject if n]
+    chosen = next((k for k in names if any(k in _keys(f) for f in ranked)), None)
+    return [f for f in ranked if chosen in _keys(f)]
+
+
+def linked_identities(findings: list[dict[str, Any]], subject: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The identity findings above `subject` (its parents) or below it (its arms) by parent_name, at any depth."""
+    def parent(f: dict[str, Any]) -> str | None:
+        return name_key(str(f["parent_name"]).replace("&", " and ")) if f.get("parent_name") else None
+
+    others = [f for f in findings if f.get("concept") == "identity" and all(f is not m for m in subject)]
+
+    def reach(linked: Any) -> list[dict[str, Any]]:
+        found: list[dict[str, Any]] = []
+        todo = list(subject)
+        while todo:
+            f = todo.pop()
+            new = [g for g in others if all(g is not x for x in found) and linked(f, g)]
+            found += new
+            todo += new
+        return found
+
+    up = reach(lambda f, g: parent(f) is not None and parent(f) not in _keys(f) and parent(f) in _keys(g))
+    down = reach(lambda f, g: parent(g) is not None and parent(g) not in _keys(g) and parent(g) in _keys(f))
+    return up + [f for f in down if all(f is not x for x in up)]
 
 
 def merged_identity(

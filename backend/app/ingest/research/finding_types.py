@@ -192,6 +192,9 @@ class FindingBase(BaseModel):
         default=None, max_length=80,
         description="where in the source: 'p.33', 'pp.33-35', 'Annexure 4', 'CSR page, Programmes tab'",
     )
+    source_class: Literal[1, 2, 3] | None = Field(
+        default=None, description="set by Sangam from source_url; anything sent is replaced",
+    )
 
     _nulls = model_validator(mode="before")(classmethod(drop_null_extras))
 

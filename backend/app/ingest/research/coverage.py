@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.ingest.reading.registry import url_host
 from app.ingest.research.expectations import (
     CONCEPTS,
     concepts_for,
@@ -17,12 +18,13 @@ from app.ingest.research.expectations import (
     recent_fiscal_years,
 )
 from app.ingest.research.finding_types import YEARLY
+from app.ingest.research.source_guards import claimed
 
 _FY = re.compile(r"FY\d{4}-\d{2}")
 
-REASONS = ("not_attempted", "not_stated", "blocked", "not_written")
+REASONS = ("not_attempted", "not_stated", "blocked", "not_written", "claimed")
 LABELS = {"not_attempted": "not attempted", "not_stated": "not stated", "blocked": "blocked",
-          "not_written": "found, not written"}
+          "not_written": "found, not written", "claimed": "third-party only"}
 
 
 @dataclass
@@ -91,6 +93,9 @@ def compute(row: dict[str, Any], years: list[str] | None = None,
         cells: list[Cell] = []
         for year in (years if concept in YEARLY else [None]):
             hits = [f for f in mine if year is None or f.get("fiscal_year") == year]
+            if hits and all(claimed(f, kind) for f in hits):
+                cells.append(Cell(concept, year, "claimed", url_host(str(hits[0].get("source_url") or ""))))
+                continue
             if hits:
                 status = "not_written" if concept in skipped else "found"
                 cells.append(Cell(concept, year, status, "no catalog writer" if status == "not_written" else ""))

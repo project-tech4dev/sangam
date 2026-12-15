@@ -251,6 +251,13 @@ class TestApply:
         assert [f["evidence"] for f in out.findings] == [NEW_SENTENCE, CALL_SENTENCE]
         assert out.supersedes == [brief.superseded(OLD, updated=True)]
 
+    def test_each_fact_it_writes_is_stamped_with_its_source_class(self):
+        new = json.dumps({**OLD, "email": "grants@funder.example", "evidence": NEW_SENTENCE, "source_class": 1})
+        proposed = answer(keep=["f2", "f3"], update=[Update(id="f1", finding=new)])
+        assert [f["source_class"] for f in delta.apply(proposed, srcs()).findings] == [3]
+        own = delta.apply(proposed, srcs(), own_domains=("funder.example",))
+        assert [f["source_class"] for f in own.findings] == [2]
+
     def test_a_fact_whose_sentence_is_gone_may_be_removed(self):
         out = delta.apply(answer(keep=["f2", "f3"], remove=[Removal(id="f1", why="the mailbox is gone")]), srcs())
         assert (out.removed, out.supersedes, out.refused) == (1, [brief.superseded(OLD)], [])
