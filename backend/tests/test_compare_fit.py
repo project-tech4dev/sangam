@@ -52,7 +52,7 @@ def funders(monkeypatch):
     return use
 
 
-ORG = SimpleNamespace(id=8, name="Better Life Foundation")
+ORG = SimpleNamespace(id=8, name="Better Life Foundation", restricted=False)
 
 
 def _reply(funder_list, *, shortlist):
@@ -127,3 +127,13 @@ def test_a_held_back_medium_ranks_after_a_strong_with_a_lower_score(monkeypatch,
     entries = matching_tools.compare(ORG, ids, None, shortlist=False)["matches"]
     assert [(e["tier"], e["score"]) for e in entries] == [("strong", 77), ("medium", 100)]
     assert entries[1]["judged"] == "45 of 100 points"
+
+
+def test_a_reader_outside_the_org_is_told_once_that_private_papers_were_not_checked(funders):
+    outsider = SimpleNamespace(id=8, name="Better Life Foundation", restricted=True)
+    result = matching_tools.compare(outsider, funders({3: 1.0, 4: 1.0}), None, shortlist=False)
+    reply = matching_tools.render(result, shortlist=False, as_caller=True)
+    assert reply.count("papers private to the organisation's members") == 1
+    assert reply.count("read as you:") == 1
+    plain = _reply(funders({3: 1.0}), shortlist=False)
+    assert "papers private" not in plain and "read as you" not in plain

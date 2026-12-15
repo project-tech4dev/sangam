@@ -107,6 +107,8 @@ class OrgProfile:
     partner_lines: list[PartnerLine] = field(default_factory=list)
     # Described in chat rather than recorded: what Sangam does not hold about it was never asked, not missing.
     described: bool = False
+    # Read under RLS by someone outside the org: a paper it holds privately is unseen, not missing.
+    restricted: bool = False
 
 
 @dataclass
@@ -436,6 +438,12 @@ def checks(org: OrgProfile, funder: FunderProfile, *, today: date) -> tuple[list
         states["fcra"] = _credential("fcra", org, today)
     elif funder.money_origin in (None, "unknown"):
         not_judged.append("FCRA: whether this funder's money is foreign isn't recorded.")
+    if org.restricted:
+        # Private papers can overturn what is visible: drop "not recorded", and show a shortfall as a visible-papers read.
+        found = [Check(key=k, label=ITEMS[k][0], state=state, action=None,
+                       note=note if state == "held" else f"{note} (from papers you can see; private ones may differ)")
+                 for k, (state, note) in states.items() if state != "not_recorded"]
+        return found, not_judged
     found = [Check(key=k, label=ITEMS[k][0], state=state, note=note, action=None if state == "held" else ITEMS[k][1])
              for k, (state, note) in states.items()]
     return found, not_judged
