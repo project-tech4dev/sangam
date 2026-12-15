@@ -133,6 +133,11 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 - **`money_origin` is researched only from a cited source.** Never inferred from the funder's or its parent's country; no
   source means a gap, and a gap never turns a known value back to `unknown`. Cited sources that disagree reset an
   unreviewed value to `unknown`, so a `foreign` finding never loses to a `domestic` one ([FCRA](FCRA.md)).
+- **A robots.txt we cannot read has no rules.** A 5xx, timeout or failed handshake reads like a 4xx (`reading/access.py`),
+  against RFC 9309's "5xx means disallow all": the hosts that answered 503 were bot shields, and the portals that 503
+  outside India are in the source registry, which decides first. A served Disallow is obeyed, a path-scoped source still
+  fails closed, and a robots.txt the egress guard refuses closes the host. Chosen 2026-12-16: 803 gaps in 30 days were
+  this refusal. Pitch's and Ask's brief readers share the rule through `check_url`.
 - **The choice starts ticked, except the Doc Vault.** A run starts from `DEFAULT_SOURCES` (websites and library), and
   staff also get every listed team spreadsheet, ticked once per chat by the choice's owner (`ScoutChat`, `SourcesCard`)
   so an untick survives a task switch. An org's private files are always a deliberate tick; unticking everything blocks Send.

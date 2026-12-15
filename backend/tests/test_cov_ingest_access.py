@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 
 import httpx
 import pytest
 
+from app.core.egress import EgressRefused
 from app.ingest.reading import access
 from app.ingest.reading.registry import AccessRule
 from tests.cov_ingest_fakes import BrokenPool, ScriptConn, ScriptPool
@@ -30,6 +32,7 @@ def offline(monkeypatch):
     noted.calls = []
     monkeypatch.setattr(access, "private_address_refusal", public)
     monkeypatch.setattr(access, "_ROBOTS", {})
+    monkeypatch.setattr(access, "_LOADING", {})
     monkeypatch.setattr(access, "_note_proposal", noted)
     monkeypatch.setattr(access, "rule_for_url", lambda url: None)
     serve(monkeypatch, lambda request: pytest.fail(f"network: {request.url}"))
@@ -83,9 +86,10 @@ class TestCheckUrl:
         robots(False, monkeypatch)
         assert "disallows this path" in await access.check_url("https://example.org/private")
 
-    async def test_unreadable_robots_on_an_unknown_host_is_not_permission(self, monkeypatch):
+    async def test_unreadable_robots_on_an_unknown_host_reads_and_is_noted(self, monkeypatch, offline):
         robots(None, monkeypatch)
-        assert "An unknown rule is not permission" in await access.check_url("https://example.org/")
+        assert await access.check_url("https://example.org/report.pdf") is None
+        assert offline.calls == [("example.org", "https://example.org/report.pdf", "unreadable")]
 
     async def test_unreadable_robots_on_a_checked_host_reads(self, monkeypatch):
         robots(None, monkeypatch)
@@ -139,6 +143,67 @@ class TestRobots:
         await access._robots_allows("https", "f.org", "https://f.org/1")
         await access._robots_allows("https", "f.org", "https://f.org/2")
         assert seen == ["https://f.org/robots.txt"]
+
+    async def test_an_unreadable_file_is_asked_again_once_it_expires(self, monkeypatch):
+        seen, clock = [], [1000.0]
+
+        def handler(request):
+            seen.append(str(request.url))
+            return httpx.Response(503) if len(seen) <= 2 else httpx.Response(200, text="User-agent: *\nDisallow: /x\n")
+        serve(monkeypatch, handler)
+        monkeypatch.setattr(access.time, "monotonic", lambda: clock[0])
+        assert await access._robots_allows("https", "g.org", "https://g.org/x") is None
+        assert await access._robots_allows("https", "g.org", "https://g.org/x") is None
+        clock[0] += access.UNREADABLE_RETRY_S
+        assert await access._robots_allows("https", "g.org", "https://g.org/x") is False
+        assert len(seen) == 3
+
+    async def test_parallel_checks_on_one_host_fetch_once(self, monkeypatch):
+        seen = []
+
+        async def handler(request):
+            seen.append(1)
+            await asyncio.sleep(0.01)  # the other checks arrive while this fetch is in flight
+            return httpx.Response(200, text="User-agent: *\nDisallow: /x\n")
+        serve(monkeypatch, handler)
+        await asyncio.gather(*(access._robots_allows("https", "i.org", f"https://i.org/{n}") for n in range(5)))
+        assert len(seen) == 1
+
+    async def test_a_refusal_that_clears_on_the_retry_is_obeyed(self, monkeypatch):
+        replies = iter([EgressRefused("REFUSED: does not resolve"), httpx.Response(404)])
+
+        def handler(request):
+            reply = next(replies)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+        serve(monkeypatch, handler)
+        assert await access._robots_allows("https", "m.org", "https://m.org/x") is True
+
+    async def test_a_redirect_to_a_private_address_closes_the_host(self, monkeypatch):
+        def refused(request):
+            raise EgressRefused("REFUSED: private address")
+        serve(monkeypatch, refused)
+        assert await access._robots_allows("https", "j.org", "https://j.org/x") is False
+
+    async def test_a_closed_host_is_asked_again_once_it_expires(self, monkeypatch):
+        clock, replies = [1000.0], iter([EgressRefused("REFUSED: does not resolve")] * 2 + [httpx.Response(404)])
+
+        def handler(request):
+            reply = next(replies)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+        serve(monkeypatch, handler)
+        monkeypatch.setattr(access.time, "monotonic", lambda: clock[0])
+        assert await access._robots_allows("https", "k.org", "https://k.org/x") is False
+        clock[0] += access.UNREADABLE_RETRY_S
+        assert await access._robots_allows("https", "k.org", "https://k.org/x") is True
+
+    async def test_a_failure_that_clears_on_the_retry_is_obeyed(self, monkeypatch):
+        replies = iter([httpx.Response(503), httpx.Response(200, text="User-agent: *\nDisallow: /x\n")])
+        serve(monkeypatch, lambda r: next(replies))
+        assert await access._robots_allows("https", "h.org", "https://h.org/x") is False
 
 
 class TestNoteProposal:

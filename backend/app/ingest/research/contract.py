@@ -17,6 +17,8 @@ from app.ingest.research.source_guards import claimed, is_private_source
 _IDENTITY = {"identity", "org_identity"}
 # An Indian funder has no foreign registry number, so its absence is not a hole.
 _NOT_ASKED = {"as_of", "tag_note", "staff_count_note", "external_ids"}
+# Most NGOs state no lens and matching reads none, so its absence is not a hole.
+_NOT_ASKED_OF = {"org": {"lenses"}}
 # A comma counts only between digits, so "In 2023, across" reads the year alone.
 _NUMBER = re.compile(r"(?<![\w.])\d(?:\d|,(?=\d))*(?:\.\d+)?")
 _FISCAL = re.compile(r"\d{4}\s*[-–]\s*\d{2,4}")
@@ -78,6 +80,11 @@ class Hole:
                 for year in (self.years or (self.fiscal_year,))]
 
 
+def no_longer_asked(entity_kind: str, gap: dict[str, Any]) -> bool:
+    """A saved gap for a field the contract stopped asking this kind for, so a top-up does not chase it."""
+    return gap.get("concept") in _IDENTITY and gap.get("field") in _NOT_ASKED_OF.get(entity_kind, set())
+
+
 def written_by_save(gap: dict[str, Any]) -> bool:
     """A gap the save wrote for a field the researcher never looked at, not one a researcher recorded."""
     return gap.get("reason") == "not_reached" and str(gap.get("detail") or "").endswith(UNRECORDED)
@@ -120,7 +127,8 @@ def holes(entity_kind: str, years: list[str], findings: list[Any], gaps: list[An
                 if not any(f.fiscal_year == year for f in found) and not any(g.fiscal_year == year for g in gapped):
                     missing.append(Hole(f"{concept} {year}: no finding and no gap", concept, fiscal_year=year))
         if concept in _IDENTITY and found:
-            fields = [e.name for e in expected_fields(concept) if e.name not in _NOT_ASKED] + ["themes"]
+            skip = _NOT_ASKED | _NOT_ASKED_OF.get(entity_kind, set())
+            fields = [e.name for e in expected_fields(concept) if e.name not in skip] + ["themes"]
             for name in fields:
                 if not any(filled(getattr(f, name, None)) for f in found) and not any(g.field == name for g in gapped):
                     missing.append(Hole(f"{concept}.{name}: no value and no gap", concept, field=name))

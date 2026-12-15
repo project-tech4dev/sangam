@@ -189,6 +189,13 @@ class TestGoals:
         lines = saved_research.goal_lines(current)
         assert current.to_try == [] and any(line.strip().startswith("Nothing.") for line in lines)
 
+    async def test_a_saved_gap_for_a_field_no_longer_asked_is_not_a_goal(self):
+        lens = _gap("org_identity", field="lenses", reason="not_reached", detail="Not recorded by the researcher.")
+        ngo = saved_research.Saved("x", "X", "org", date(2026, 12, 15), 3, [lens], [])
+        assert ngo.to_try == [] and ngo.worth_a_run == []
+        funder = saved_research.Saved("x", "X", "funder", date(2026, 12, 15), 3, [{**lens, "concept": "identity"}], [])
+        assert funder.to_try
+
     async def test_our_own_failure_is_retried_not_settled(self):
         disk = _gap("rfp", detail=DISK)
         top_up = saved_research.Saved("x", "X", "funder", date(2026, 11, 20), 3, [disk], [])
