@@ -178,6 +178,25 @@ class TestAnsweredQuestionsDropTheirWebBlocks:
         sent = self._sent([HumanMessage("old"), SEARCHED, call, AIMessage("done"), HumanMessage("q")])
         assert [m.content for m in sent[1:-1]] == [[], "done"]
 
+    def test_a_latest_message_that_called_a_tool_goes_back_whole(self):
+        call = AIMessage([{"type": "thinking", "thinking": "plan", "signature": "sig"}, {"type": "text", "text": "Checking."}],
+                         tool_calls=[{"name": "db_query", "args": {}, "id": "c1"}])
+        messages = [HumanMessage("old"), call, ToolMessage("rows", tool_call_id="c1"), HumanMessage("q")]
+        assert self._sent(messages) == messages
+
+    def test_a_tool_call_left_last_by_a_thinking_only_close_goes_back_whole(self):
+        call = AIMessage([{"type": "thinking", "thinking": "plan", "signature": "sig"}, {"type": "text", "text": "Checking."}],
+                         tool_calls=[{"name": "db_query", "args": {}, "id": "c1"}])
+        close = AIMessage([{"type": "thinking", "thinking": "done", "signature": "sig-2"}])
+        sent = self._sent([HumanMessage("old"), call, ToolMessage("rows", tool_call_id="c1"), close, HumanMessage("q")])
+        assert sent[1] is call and close not in sent
+
+    def test_an_older_tool_call_still_loses_its_thinking(self):
+        call = AIMessage([{"type": "thinking", "thinking": "plan", "signature": "sig"}, {"type": "text", "text": "Checking."}],
+                         tool_calls=[{"name": "db_query", "args": {}, "id": "c1"}])
+        sent = self._sent([HumanMessage("old"), call, ToolMessage("rows", tool_call_id="c1"), AIMessage("done"), HumanMessage("q")])
+        assert sent[1].content == [{"type": "text", "text": "Checking."}]
+
     def test_the_stored_messages_are_not_changed(self):
         self._sent([HumanMessage("old"), self.FETCHED, HumanMessage("mid"), AIMessage("ok"), HumanMessage("q")])
         assert len(self.FETCHED.content) == 4

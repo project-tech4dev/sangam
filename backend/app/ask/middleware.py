@@ -248,13 +248,21 @@ DROPPED_BLOCKS = WEB_BLOCKS | {"thinking", "redacted_thinking"}
 def _answered_without_web_blocks(messages: list[BaseMessage]) -> list[BaseMessage]:
     """Earlier questions' fetched pages, results and thinking: the edits clear ToolMessages only, so these would be resent."""
     last = next((i for i in range(len(messages) - 1, -1, -1) if isinstance(messages[i], HumanMessage)), 0)
+
+    def kept_of(m: AIMessage) -> list:
+        return [{k: v for k, v in b.items() if k != "citations"} if isinstance(b, dict) else b
+                for b in m.content if not (isinstance(b, dict) and b.get("type") in DROPPED_BLOCKS)]
+
+    answered = [i for i in range(last) if isinstance(messages[i], AIMessage)
+                and (not isinstance(messages[i].content, list) or kept_of(messages[i]) or messages[i].tool_calls)]
+    # The last assistant message left on the wire, if it called a tool, goes back whole: its tool_use needs its thinking.
+    whole = answered[-1] if answered and messages[answered[-1]].tool_calls else -1
     out: list[BaseMessage] = []
     for i, m in enumerate(messages):
-        if i >= last or not isinstance(m, AIMessage) or not isinstance(m.content, list):
+        if i >= last or i == whole or not isinstance(m, AIMessage) or not isinstance(m.content, list):
             out.append(m)
             continue
-        kept = [{k: v for k, v in b.items() if k != "citations"} if isinstance(b, dict) else b
-                for b in m.content if not (isinstance(b, dict) and b.get("type") in DROPPED_BLOCKS)]
+        kept = kept_of(m)
         if kept or m.tool_calls:
             out.append(m.model_copy(update={"content": kept}))
     return out
