@@ -1,6 +1,7 @@
 # Self-improving Ask v2: the loop fixes the agent, and hands everything else to a person
 
-Draft v1, 2026-12-15. Revises `docs/features/2026-12-08-self-improving-ask.md` (v1.2).
+Draft v1.1, 2026-12-15. v1.1 adds patterns before edits, a word budget, closing a hand-off with a trial, and a trend
+table, from a review the same day. Revises `docs/features/2026-12-08-self-improving-ask.md` (v1.2).
 
 **Which plan is live:**
 - **v1.2 stays live for:** the Langfuse watching, the eval changes and the verdict rule (§5.1–5.3).
@@ -120,7 +121,11 @@ The rules at the top stay as they are. The steps become:
 
 1. **Read what was tried**: `gh issue list --label improve-experiment --state all`. Count outcomes by label and print
    the tally (§5.4).
-2. **Pick one failing case.** Prefer one that failed on every saved run (`rescore.py` over the gate logs is free).
+2. **Pick one failure pattern, not one answer.** Group the failing cases by what went wrong ("misreads a scan's
+   places", "filters on the registered office only"), using `rescore.py` over every saved gate log (free). An agent
+   edit needs the pattern in at least 2 cases or traces; a pattern seen once is noted on the ledger and waits for a
+   second. A hand-off needs only one: a code bug is a bug however often it shows.
+   *Example:* Udalguri's miss and a Kandhamal miss with the same cause make one pattern and one edit, not two rules.
 3. **Run the trial** (§5.2), after saying its cost (~$0.40). It is **noise** only when all three runs pass **and**
    the case has a tool-output check, or each run's tool output was read and was correct. Then close it and go back
    to step 2.
@@ -129,10 +134,14 @@ The rules at the top stay as they are. The steps become:
 4. **Write the chain** from the trial's saved tool output: question → each tool call → what it returned → what the
    database holds (read-only, local) → what Ask said. Mark the first wrong link.
 5. **Triage** by the first wrong link (§4 table). Open the ledger issue now, with its outcome set.
-6. **Agent:** make the one edit on `improve/<cause>`, add a case whose check fails today (a tool-output check when the
+6. **Agent:** make the one edit on `improve/<cause>`. The edit may add, **replace or remove** a rule; when a new rule
+   overlaps an old one, rewrite the old one instead of adding a second. Then add a case whose check fails today (a tool-output check when the
    fault was in how Ask used a tool's output), run the gate, post the verdict. Keep → PR for a person.
 7. **Anything else:** fill the hand-off fields (§5.3), add the label, and stop. A data gap with a caveat line does
    both 6 and 7.
+8. **Close a hand-off with a trial.** When a person's fix merges, rerun `make improve-ask-trial` on its case. The
+   issue closes only when the case passes 3 of 3; the result goes on the issue. This is how the agent checks the new
+   capability actually reaches its answers.
 
 ### 5.2 The trial and the tool-output checks (`backend/tests/evals/`)
 
@@ -183,21 +192,45 @@ research it in Scout from there.
 | `backend/app/ask/instructions.md` | anything |
 | `backend/app/ask/skills/*/SKILL.md` | anything |
 | `backend/app/ask/tools/sql/catalog.py` | lines inside a `defects` list |
-| `backend/app/ask/tools/*.py` | a `@tool` docstring, if open question 1 is yes |
+| `backend/app/ask/tools/*.py` | a `@tool` docstring (agreed 15 Dec) |
 
 The gate compares the branch with its base and refuses to run ("this is a hand-off, not an agent edit") when:
 - any other file changed;
 - in `catalog.py`, anything changed other than string items inside a `defects` list: the check blanks those strings
   in both versions' syntax trees and requires the rest to be equal;
-- in a tool file, anything changed other than a `@tool` function's docstring: the same compare, blanking docstrings.
+- in a tool file, anything changed other than a `@tool` function's docstring: the same compare, blanking docstrings;
+- the edit breaks the word budget below.
 
-### 5.4 The tally
+**The word budget.** Today `instructions.md` is 23 rules and 2,809 words; the four skills are 2,128 words together.
+- One round may add at most 80 words, net, across all the editable files. A replacing or removing edit may shrink them
+  by any amount.
+- `instructions.md` has a ceiling of 3,200 words (+14%). At the ceiling, only an edit that is word-neutral or smaller
+  passes; that forces a merge or a removal.
+- Every fifth round is a **consolidation round**: the edit merges overlapping rules or removes one the eval no longer
+  needs, and the gate must show no harm.
+
+> **The rule:** the prompt may not only grow.
+> **Example:** a round adds "check every district a scan lists" beside rule 10's "read every place column". The skill
+> rewrites rule 10 to cover both, and the round adds 15 words instead of 40.
+> **Why it matters:** in the Terminal-Bench study an optimiser grew a prompt from 5 lines to 195 and did worse on new
+> tasks.
+
+### 5.4 The tally and the trend
 
 Step 1 of the skill prints, from GitHub labels:
 
 ```
 rounds 7 · agent kept 2, discarded 1 · hand-offs: code 2, data 1, infra 0, eval 0 · noise 1 · open hand-offs 2
 ```
+
+A **trend table** in this document gets one row per round that ran the gate, copied from the gate's printout:
+
+| Round | Outcome | Held-out supported claims | Ungrounded | $/question | p50 s | `instructions.md` words |
+|---|---|---|---|---|---|---|
+| control (#587) | agent kept | 357.5 → 400 | — | — | — | 2,809 |
+
+It shows accuracy, cost, speed and prompt size moving together, round after round, and the tally adds the share of
+rounds the agent resolved itself.
 
 After about 10 rounds the tally answers whether the loop pays for itself. If most rounds are hand-offs, its value is
 diagnosis, and the plan says so rather than widening what the loop may edit.
@@ -249,7 +282,8 @@ Paid runs, each asked first: the trial ~$0.40 a case; the gate ~$23 a round.
 - **Problem:** the scan round found a code bug, and the skill had no way to end the round except "write it up for a
   person". It sat in memory notes for a week.
 - **Change:** the skill's new steps (§5.1); the template's outcome and hand-off fields (§5.3); the five labels.
-- **Key tasks:** [ ] skill [ ] template [ ] labels (person) [ ] back-file the two past rounds: #587 as agent kept +
+- **Key tasks:** [ ] skill, with patterns, replace-or-remove and closing a hand-off (§5.1) [ ] template
+  [ ] labels (person) [ ] trend table (§5.4) [ ] back-file the two past rounds: #587 as agent kept +
   `handoff:data`; the scan round as `handoff:code`, linked to the `fix/scan-search-error` PR.
 - **Acceptance:** `gh issue list --label improve-experiment --state all` shows both rounds with outcomes, and the skill's
   tally prints `rounds 2 · agent kept 1 · hand-offs: code 1, data 1`.
@@ -257,29 +291,33 @@ Paid runs, each asked first: the trial ~$0.40 a case; the gate ~$23 a round.
 #### M3: The gate refuses anything but an agent edit ($0)
 - **Problem:** "one edit of the narrowest kind" is a sentence in the skill. Nothing stops a branch that edits
   `scan.py` from going through the gate and being called a loop result.
-- **Change:** `gate.py` checks the branch's diff against the allowed list (§5.3) before spending anything.
-- **Acceptance:** unit tests for each row of the list; `make improve-ask-gate BRANCH=fix/scan-search-error` refuses at
+- **Change:** `gate.py` checks the branch's diff against the allowed list and the word budget (§5.3) before spending
+  anything, and prints the word change.
+- **Acceptance:** unit tests for each row of the list and for the budget (+81 words refuses, a removal passes);
+  `make improve-ask-gate BRANCH=fix/scan-search-error` refuses at
   once with "this is a hand-off".
 
 #### M4: Three rounds under the new flow (~$1 of trials, ~$23 per gate)
 - **Problem:** after one control and one real round, we do not know how often the loop can fix Ask itself.
-- **Change:** no code. Rescore every saved gate log with the M2 checks (free); pick the cases that fail on every run;
+- **Before it starts:** the 30 staff ratings of the judge, open since v1.2 M1 (~2 hours of staff time). Until the
+  judge agrees with staff, "understood the question" and "useful answer" are scores we read, not checks that gate.
+- **Change:** no code. Rescore every saved gate log with the M1 checks (free); group the failures into patterns;
   run three rounds through the skill.
-- **Acceptance:** three ledger issues closed or handed off with an outcome; the tally printed; a note in this document
+- **Acceptance:** three ledger issues closed or handed off with an outcome; the tally and trend rows filled; the
+  judge's agreement with staff printed; a note in this document
   on what the split looks like so far.
 
 #### M5, M6: Langfuse watching and the Action (v1.2 M3, M4, unchanged except their output)
 - The weekly digest becomes a list of cases for step 2.
 - The Action opens a ledger issue with the outcome set: a draft PR when it is an agent edit, a hand-off issue
   otherwise. It never runs the gate, which stays on the Mac with a person's yes.
-- Not started until M4's tally shows the loop finds agent edits often enough to automate.
+- Not started until 5–10 rounds by hand, and the tally shows the loop finds agent edits often enough to automate.
 
 ## 9. Open questions and risks
 
-1. **Are tool descriptions part of the agent?** Recommended: yes, docstring text only, checked by M3's AST compare.
-   - *Yes:* "Ask called `compare_fit` with an org id when the organisation was only described" can be fixed in
-     `compare_fit`'s docstring, where the model reads it.
-   - *No:* the same fix goes in `instructions.md` as a rule, further from the tool it is about.
+1. **Tool descriptions are part of the agent (settled 15 Dec).** Docstring text only, checked by M3's syntax compare.
+   *Example:* "Ask called `compare_fit` with an org id when the organisation was only described" is fixed in
+   `compare_fit`'s docstring, where the model reads it.
 2. **Triage is a judgement.** "Ask misused correct output" and "the tool's output was misleading" can blur. When the
    chain is unclear, the round files a hand-off; the gate never sees a guess.
 3. **Most rounds may be hand-offs.** That is a result, not a failure (§5.4). If it happens, the loop's value is a
@@ -291,6 +329,10 @@ Paid runs, each asked first: the trial ~$0.40 a case; the gate ~$23 a round.
    M1 renames such ids in the private file to neutral ones (`scan-org-1`), so the public issues stay clean.
 6. **The trial is three runs.** A case that fails 1 in 5 may pass three times and be called noise. That is accepted:
    such a case is also too weak a target for the gate.
+7. **Two cases per pattern slows the loop.** With 55 cases, a real pattern may show in only one. Accepted: the
+   pattern waits for a production trace or a new case, and a code fault still hands off at once.
+8. **The word budget is a guess.** 80 words a round and a 3,200 ceiling come from today's size, not evidence. The trend
+   table shows whether cost and p50 rise with words; the numbers move if they do not.
 
 ## Sources
 
