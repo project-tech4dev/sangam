@@ -18,6 +18,7 @@ from pathlib import Path
 
 SHEET_ROWS = 200  # an upload's text keeps this many rows a sheet; the vault reader pages the rest
 PDF_TEXT_CHARS = 12_000
+SCANNED_CHARS = 30  # a page with less text than this is read as a scan
 PDF_SECONDS = 60  # one PDF's text, all pages; a file that hangs the reader is given up, not waited on
 _PDF_CHILD = Path(__file__).with_name("pdf_pages.py")
 LINE_MAX = 2_000  # a text file's line longer than this is split, so one minified line cannot fill a read
@@ -233,6 +234,12 @@ def find_in_pdf(source: Path, terms: list[str]) -> tuple[list[tuple[int, str]], 
     pages = _pdf_pages(str(source), stat.st_mtime_ns, stat.st_size)
     hits = [(n, s) for n, t in enumerate(pages, 1) if t and (s := snippet(t, terms)) is not None]
     return hits, len(pages), sum(1 for t in pages if not t)
+
+
+def scanned_pages(source: Path) -> list[int]:
+    stat = source.stat()
+    pages = _pdf_pages(str(source), stat.st_mtime_ns, stat.st_size)
+    return [n for n, t in enumerate(pages, 1) if len("".join(t.split())) < SCANNED_CHARS]
 
 
 def find_in_docx(data: bytes, terms: list[str]) -> tuple[list[tuple[int, str]], int]:

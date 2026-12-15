@@ -107,13 +107,27 @@ def _file_hash(path: str, mtime_ns: int, size: int) -> str:
     return bytes_hash(Path(path).read_bytes())
 
 
+async def _sha(path: Path) -> str:
+    stat = path.stat()
+    return await asyncio.to_thread(_file_hash, str(path), stat.st_mtime_ns, stat.st_size)
+
+
+def _left() -> list[int]:
+    return _LEFT.get() or [get_settings().ocr_max_pages]  # no run open (Pitch): the cap is per call
+
+
+async def fits(path: Path, pages: list[int]) -> bool:
+    """Whether the pages not yet kept fit what this run may still transcribe."""
+    kept = await kept_pages(await _sha(path))
+    return sum(1 for n in pages if n not in kept) <= _left()[0]
+
+
 async def read_scanned(path: Path, pages: list[int]) -> dict[int, Page]:
     """Each page's transcription: kept ones first, then new ones up to this run's budget. Never raises."""
-    stat = path.stat()
-    sha = await asyncio.to_thread(_file_hash, str(path), stat.st_mtime_ns, stat.st_size)
+    sha = await _sha(path)
     kept = await kept_pages(sha)
     out = {n: Page(kept[n], None) for n in pages if n in kept}
-    left = _LEFT.get() or [get_settings().ocr_max_pages]  # no run open (Pitch): the cap is per call
+    left = _left()
     todo = [n for n in pages if n not in kept]
     take, over = todo[:max(left[0], 0)], todo[max(left[0], 0):]
     left[0] -= len(take)

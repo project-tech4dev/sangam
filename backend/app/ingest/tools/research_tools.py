@@ -159,7 +159,37 @@ async def fetch_document(url: str, filename: str | None = None) -> str:
 FIND_MAX_HITS = 30
 
 
-def _find_pages(filename: str, destination: Path, find: str) -> str:
+BOOKMARKS_SHOWN = 40
+
+
+async def _scan_note(filename: str, destination: Path, terms: list[str],
+                     hits: list[tuple[str, str]], total: int) -> str | None:
+    """Adds the scanned pages' hits when the run can transcribe them all; else the note listing the bookmarks."""
+    scanned = await asyncio.to_thread(extract.scanned_pages, destination)
+    if not scanned:
+        return None
+    if await ocr.fits(destination, scanned):
+        read = await ocr.read_scanned(destination, scanned)
+        hits[:] = [h for h in hits if int(h[0]) not in read]
+        hits += [(f"{n} (transcribed)", s) for n, p in read.items()
+                 if p.text and (s := extract.snippet(p.text, terms)) is not None]
+        hits.sort(key=lambda h: int(h[0].split()[0]))
+        failed = sum(1 for p in read.values() if p.text is None)
+        return f"{failed} scanned pages could not be transcribed and were not searched." if failed else ""
+    try:
+        marks = await asyncio.to_thread(extract.pdf_bookmarks, destination)
+    except Exception:  # noqa: BLE001 - the bookmarks are a hint; a file that has none says so
+        marks = []
+    head = (f"{len(scanned)} of {total} pages are scanned, more than this run can transcribe to search, "
+            f"so they were not searched.")
+    if not marks:
+        return (f"{head} {filename} has no bookmarks: read the pages likely to hold it (the contents near the "
+                f"front, annexures near the back) with start_page and end_page.")
+    lines = "\n".join(f"page {page}: {title}" for _, page, title in marks[:BOOKMARKS_SHOWN])
+    return f"{head} Its bookmarks:\n{lines}\nRead the pages you need with start_page and end_page."
+
+
+async def _find_pages(filename: str, destination: Path, find: str) -> str:
     """Pages (or Word paragraphs) naming any of the |-separated terms, one line each, so a report is read where it says it."""
     terms = [t for t in (" ".join(t.split()).lower() for t in find.split("|")) if t]
     if not terms:
@@ -167,16 +197,21 @@ def _find_pages(filename: str, destination: Path, find: str) -> str:
     word = destination.suffix.lower() == ".docx"
     try:
         if word:
-            (hits, total), blank, unit = extract.find_in_docx(destination.read_bytes(), terms), 0, "paragraph"
+            (found, total), blank, unit = await asyncio.to_thread(
+                lambda: extract.find_in_docx(destination.read_bytes(), terms)), 0, "paragraph"
         else:
-            hits, total, blank = extract.find_in_pdf(destination, terms)
+            found, total, blank = await asyncio.to_thread(extract.find_in_pdf, destination, terms)
             unit = "page"
+        hits = [(str(n), s) for n, s in found]
+        note = None if word or not ocr.enabled() else await _scan_note(filename, destination, terms, hits, total)
     except Exception as exc:  # noqa: BLE001 - a damaged file raises many types
         return f"ERROR: {filename} could not be searched ({type(exc).__name__}: {exc})."
-    if total and blank == total:
+    if note is None and total and blank == total:
         return (f"{filename} has {total} pages and none has text: it is scanned and cannot be searched. "
                 f"Save a gap with reason 'blocked' (scanned PDF); do not report the figure as not stated.")
-    scanned = f"\n{blank} of {total} pages have no text (scanned) and were not searched." if blank else ""
+    if note is None:
+        note = f"{blank} of {total} pages have no text (scanned) and were not searched." if blank else ""
+    scanned = f"\n{note}" if note else ""
     if not hits:
         return f"No {unit} of {filename} ({total} {unit}s) mentions {find!r}. Try other words.{scanned}"
     lines = [f"{unit} {n}: {snippet}" for n, snippet in hits[:FIND_MAX_HITS]]
@@ -186,7 +221,6 @@ def _find_pages(filename: str, destination: Path, find: str) -> str:
             + f"\nRead the {unit}s you need with start_page and end_page; a snippet is not a quote.{scanned}")
 
 
-SCANNED_CHARS = 30  # a page with less text than this is read as a scan
 OCR_PAGES_PER_READ = 10
 
 
@@ -204,7 +238,7 @@ async def _read_pdf(filename: str, destination: Path, start_page: int, end_page:
     except Exception as exc:  # noqa: BLE001 - a damaged or slow PDF raises many types
         return f"ERROR: {filename} could not be read as a PDF ({type(exc).__name__}: {exc})."
     pages = list(enumerate(texts, max(start_page, 1)))
-    scanned = [n for n, t in pages if len("".join(t.split())) < SCANNED_CHARS] if ocr.enabled() else []
+    scanned = [n for n, t in pages if len("".join(t.split())) < extract.SCANNED_CHARS] if ocr.enabled() else []
     asked, after = scanned[:OCR_PAGES_PER_READ], None
     if len(scanned) > OCR_PAGES_PER_READ:
         after = asked[-1]  # the reply stops there, so "read on" repeats no page
@@ -249,7 +283,7 @@ async def read_document_pages(
         available = ", ".join(sorted(p.name for p in downloads_dir().iterdir() if p.suffix != ".part")) or "(none)"
         return f"ERROR: {filename} is not in the downloads folder. Available: {available}"
     if find is not None:
-        return await asyncio.to_thread(_find_pages, filename, destination, find)
+        return await _find_pages(filename, destination, find)
     if destination.suffix.lower() != ".docx":
         return await _read_pdf(filename, destination, start_page, end_page)
     try:

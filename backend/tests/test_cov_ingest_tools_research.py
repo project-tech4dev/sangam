@@ -420,6 +420,7 @@ class TestFindInADocument:
     @pytest.fixture(autouse=True)
     def downloads(self, monkeypatch, tmp_path):
         monkeypatch.setattr(research_tools, "downloads_dir", lambda: tmp_path)
+        monkeypatch.setattr(ocr, "enabled", lambda: False)
         (tmp_path / "ar.pdf").write_bytes(b"%PDF")
         return tmp_path
 
@@ -481,6 +482,44 @@ class TestFindInADocument:
         (downloads / "form.docx").write_bytes(docx_bytes(["1. Problem statement", "2. Budget in INR"]))
         out = await research_tools.read_document_pages.ainvoke({"filename": "form.docx", "find": "budget"})
         assert out.splitlines()[:2] == ["[form.docx: 2 paragraphs, 1 mention 'budget']", "paragraph 2: 2. Budget in INR"]
+
+
+class TestFindInAScannedDocument:
+    """With OCR on, a scan small enough for the run's budget is transcribed and searched; a bigger one shows its bookmarks."""
+
+    @pytest.fixture(autouse=True)
+    def ocr_on(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(research_tools, "downloads_dir", lambda: tmp_path)
+        monkeypatch.setattr(ocr, "enabled", lambda: True)
+
+        async def nothing_kept(sha):
+            return {}
+        monkeypatch.setattr(ocr, "kept_pages", nothing_kept)
+        self.asked = []
+
+        async def read_scanned(path, numbers):
+            self.asked.extend(numbers)
+            return {n: ocr.Page("Annexure II: CSR spend Rs 4 crore" if n == 2 else "Notes", None) for n in numbers}
+        monkeypatch.setattr(ocr, "read_scanned", read_scanned)
+        return tmp_path
+
+    async def find(self, tmp_path, pages, words="annexure"):
+        (tmp_path / "s.pdf").write_bytes(pdf(pages))
+        return await research_tools.read_document_pages.ainvoke({"filename": "s.pdf", "find": words})
+
+    async def test_find_transcribes_a_short_scan_then_searches_it(self, ocr_on):
+        out = await self.find(ocr_on, [None, None, None])
+        assert "page 2 (transcribed): Annexure II: CSR spend Rs 4 crore" in out and self.asked == [1, 2, 3]
+
+    async def test_find_in_a_long_scan_lists_bookmarks_and_asks_for_pages(self, ocr_on, monkeypatch):
+        monkeypatch.setattr(extract, "pdf_bookmarks", lambda path: [(1, 2, "Contents"), (2, 90, "Annexure II")])
+        out = await self.find(ocr_on, [None] * 120)
+        assert "page 2: Contents" in out and "page 90: Annexure II" in out and "start_page" in out
+        assert self.asked == []
+
+    async def test_find_in_a_long_scan_without_bookmarks_says_so(self, ocr_on):
+        out = await self.find(ocr_on, [None] * 120)
+        assert "no bookmarks" in out and "blocked" not in out and self.asked == []
 
 
 def spend(**over) -> dict:
