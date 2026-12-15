@@ -130,6 +130,18 @@ def test_the_child_keeps_pythonpath(monkeypatch, tmp_path):
         extract.pdf_page_count(path)
 
 
+def test_the_child_sees_the_parents_import_path(monkeypatch, tmp_path):
+    # Vercel adds packages to sys.path at run time; the child must find them there too.
+    (fake := tmp_path / "site" / "pypdfium2").mkdir(parents=True)
+    (fake / "__init__.py").write_text("raise ImportError('read from the parent sys.path')")
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+    monkeypatch.syspath_prepend(str(tmp_path / "site"))
+    path = tmp_path / "p.pdf"
+    path.write_bytes(_pdf("Annual report 2026", "D:20260101000000Z"))
+    with pytest.raises(ValueError, match="read from the parent sys.path"):
+        extract.pdf_page_count(path)
+
+
 def test_first_pages_keeps_only_the_first_n():
     cut = extract.first_pages(_pdf(["one", "two", "three"]), 2)
     assert cut is not None and cut.startswith(b"%PDF")

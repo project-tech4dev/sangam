@@ -66,8 +66,8 @@ async def main(path: Path, source_key: str) -> int:
     except OSError:
         print("the file could not be found or read.")
         return 2
-    if size > storage.STAFF_SOURCES_MAX_BYTES:
-        print(f"{size / 1024 / 1024:.1f} MB is over the 100 MB staff-sources limit.")
+    if size > storage.MAX_ARCHIVE_BYTES:
+        print(f"{size / 1024 / 1024:.1f} MB is over the {storage.MAX_ARCHIVE_BYTES // 1024 // 1024} MB staff-sources limit.")
         return 2
     try:
         data = path.read_bytes()
@@ -89,8 +89,7 @@ async def main(path: Path, source_key: str) -> int:
         print(f"the database is unreachable ({type(exc).__name__}); nothing stored.")
         return 1
     try:
-        stored = await storage.upload(storage.STAFF_SOURCES, key, data, staff_sources.XLSX, replace=True,
-                                      max_bytes=storage.STAFF_SOURCES_MAX_BYTES)
+        stored = await storage.upload(storage.STAFF_SOURCES, key, data, staff_sources.XLSX, replace=True)
         if stored is None:
             print("the upload failed - check that the bucket exists, its size limit and the service key.")
             return 1

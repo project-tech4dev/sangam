@@ -173,9 +173,12 @@ _TIMED_OUT: set[tuple] = set()  # a file version and range that hit PDF_SECONDS,
 def _child(*args: str) -> bytes:
     """The child's stdout; PdfTooSlow past PDF_SECONDS, ValueError with its last stderr line when it fails."""
     try:
-        # -P keeps the script's folder (app/core, with its logging.py) off sys.path but honours PYTHONPATH.
+        # -P keeps the script's folder (app/core, with its logging.py) off sys.path; PYTHONPATH carries ours,
+        # since a host such as Vercel adds packages to sys.path at run time rather than to the interpreter.
+        paths = [os.environ.get("PYTHONPATH", ""), *sys.path]
+        env = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in paths if p)}
         done = subprocess.run([sys.executable, "-P", str(_PDF_CHILD), *args],
-                              capture_output=True, timeout=PDF_SECONDS, check=False)
+                              capture_output=True, timeout=PDF_SECONDS, check=False, env=env)
     except subprocess.TimeoutExpired:
         raise PdfTooSlow(f"reading the PDF took over {PDF_SECONDS} seconds") from None
     if done.returncode:

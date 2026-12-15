@@ -849,3 +849,17 @@ class _PoolOf:
             yield conn
 
         return held()
+
+
+def test_every_storage_name_used_outside_the_package_exists():
+    # A renamed or removed constant fails here, not when staff run a script.
+    import ast
+    from pathlib import Path
+
+    repo = Path(__file__).parents[2]
+    dirs = [repo / d for d in ("backend/app", "seed", "scripts")]
+    assert all(d.is_dir() for d in dirs)
+    files = [p for d in dirs for p in d.rglob("*.py")]
+    used = {n.attr for p in files for n in ast.walk(ast.parse(p.read_text(encoding="utf-8")))
+            if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "storage"}
+    assert used and not {n for n in used if not hasattr(storage, n)}
