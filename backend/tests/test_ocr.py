@@ -161,6 +161,19 @@ async def test_pages_render_a_few_at_a_time_and_a_bad_batch_fails_only_its_pages
         assert ocr._left()[0] == 30 - 7  # the five unrendered pages are given back
 
 
+async def test_a_render_that_times_out_stops_the_rest_of_the_file(scan, monkeypatch):
+    batches = []
+
+    def render(p, pages):
+        batches.append(list(pages))
+        raise ocr.extract.PdfTooSlow("reading the PDF took over 60 seconds")
+    monkeypatch.setattr(ocr.extract, "render_pages", render)
+    with ocr.budget():
+        out = await ocr.read_scanned(scan.path, list(range(1, 13)))
+        assert len(batches) == 1 and all(p.why.startswith(ocr.SLOW) for p in out.values())
+        assert ocr._left()[0] == 30 and scan.model.calls == 0
+
+
 async def test_a_raising_model_fails_only_its_page(scan):
     scan.model.replies = [(RuntimeError("overloaded"), None), ("page four", "end_turn")]
     out = await ocr.read_scanned(scan.path, [3, 4])

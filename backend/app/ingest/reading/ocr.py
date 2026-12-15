@@ -43,7 +43,8 @@ class Page(NamedTuple):
 
 RENDER_FAILED = "the page could not be rendered"
 NO_MODEL = "the OCR model could not be loaded"
-NOT_SENT = (RENDER_FAILED, NO_MODEL)  # a page that never reached the model costs no budget
+SLOW = "the file is too slow to render"
+NOT_SENT = (RENDER_FAILED, NO_MODEL, SLOW)  # a page that never reached the model costs no budget
 FINISHED = (None, "end_turn", "stop", "STOP")  # Anthropic's stop_reason, OpenAI's and Gemini's finish_reason
 
 # Pages this researcher run may still transcribe; _open_run opens one per launched subagent.
@@ -168,6 +169,9 @@ async def _transcribe_all(path: Path, sha: str, pages: list[int]) -> dict[int, P
         batch = pages[i:i + AT_ONCE]
         try:
             images = await asyncio.to_thread(extract.render_pages, path, batch)
+        except extract.PdfTooSlow as exc:  # the rest of the file would time out too: one wait, not one per batch
+            out.update({n: Page(None, f"{SLOW}: {exc}") for n in pages[i:]})
+            break
         except Exception as exc:  # noqa: BLE001 - a damaged or slow PDF raises many types
             out.update({n: Page(None, f"{RENDER_FAILED}: {exc}") for n in batch})
             continue

@@ -258,8 +258,11 @@ async def _read_pdf(filename: str, destination: Path, start_page: int, end_page:
             if left <= 0:
                 tail = f"\n\nScanned pages after page {last} were not transcribed; read on from page {n}."
                 break
-            todo = [m for m in scanned if m >= n][:min(ocr.AT_ONCE, left)]
-            read |= await ocr.read_scanned(destination, todo)
+            slow = next((p for p in read.values() if p.why and p.why.startswith(ocr.SLOW)), None)
+            if slow:
+                read[n] = slow
+            else:
+                read |= await ocr.read_scanned(destination, [m for m in scanned if m >= n][:min(ocr.AT_ONCE, left)])
         if n in read:
             parts.append(_transcribed(n, read[n]))
         if text.strip() and (n not in read or read[n].text is None):

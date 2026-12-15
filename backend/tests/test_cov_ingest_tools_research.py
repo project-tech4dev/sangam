@@ -422,6 +422,13 @@ class TestReadDocumentPages:
         out = await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf"})
         assert "--- page 13 ---" in out and "read on" not in out
 
+    async def test_a_file_too_slow_to_render_is_waited_on_once(self, monkeypatch, downloads):
+        slow = ocr.Page(None, f"{ocr.SLOW}: reading the PDF took over 60 seconds")
+        asked = self.scan(monkeypatch, downloads, [None] * 30, read={n: slow for n in range(1, 31)})
+        out = await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf"})
+        assert asked == [1, 2, 3, 4, 5]
+        assert f"--- page 30: could not be transcribed ({slow.why}); record it as a blocked gap" in out
+
     async def test_with_ocr_off_a_scan_reads_as_before(self, monkeypatch, downloads):
         asked = self.scan(monkeypatch, downloads, [None, None])
         monkeypatch.setattr(ocr, "enabled", lambda: False)
