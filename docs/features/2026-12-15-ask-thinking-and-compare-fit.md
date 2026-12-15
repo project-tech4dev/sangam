@@ -1,7 +1,7 @@
 # Ask keeps answering: a chat that never gets stuck, and a funder shortlist that always loads
 
-**Status:** Draft v4, 2026-12-15, for review. M1–M3 were approved in v3; v4 adds a saved-run fallback and load timing to
-M3, and two new milestones: M4 keeps saved runs fresh, M5 sums spend in the database. Issues #609 (Ask fails with "thinking blocks cannot be modified") and #637
+**Status:** Draft v4, 2026-12-15, for review. M1–M3 were approved in v3; v4 drops chat's "fresh match" option, adds load timing
+to M3, and two new milestones: M4 keeps saved runs fresh, M5 sums spend in the database. Issues #609 (Ask fails with "thinking blocks cannot be modified") and #637
 (compare_fit times out, and Ask can't fall back to the saved Funder Match run). Replaces Draft v1 of 2026-12-14, which
 covered #637 only, plus an answer-audit fix and #616 (both moved to §9).
 
@@ -17,7 +17,7 @@ Success means:
 - The faster queries return the same funders, scores, tiers and card lines as today, checked for every org.
 - An org with a current saved Funder Match run gets that run in chat within seconds. It is the same shortlist the
   Funder Match page shows.
-- If a live match fails, a person whose org has a saved run still gets that run, with its date, never an error alone.
+- A live match runs only for an org with no saved run, or one described in chat.
 - Every org's saved run is at most a day old, so the chat and the Funder Match page agree.
 - A full live match reads totals, not lines: the rows it fetches grow with funders and places, not with projects.
 
@@ -104,13 +104,12 @@ Built by hand from `catalog.py`, the Architecture section of `CLAUDE.md`, and a 
 
 ```
 person ── Ask (MODEL) ──┬─ db_query …
-                        ├─ compare_fit ──┬─ [M3 new] latest saved run, as the caller ──────── reply "from the run of <date>"
-                        │                │      none, or "update it" asked ┐                 ▲
-                        │                └─ load() ◄───────────────────────┘                 │
-                        │                     ├─ [M1 faster _funders]                        │
+                        ├─ compare_fit ──┬─ [M3 new] latest saved run, as the caller ── reply "from the run of <date>"
+                        │                │      none, or org described in chat ┐
+                        │                └─ load() ◄───────────────────────────┘
+                        │                     ├─ [M1 faster _funders]
                         │                     ├─ [M5 new] totals per funder × place / tag / year, not lines
-                        │                     ├─ [M3 new] load time + rows → Langfuse        │
-                        │                     └─ fails or times out ─ [M3 new] saved run ────┘ "a fresh match failed"
+                        │                     └─ [M3 new] load time + rows → Langfuse
                         └─ web_search / web_fetch (inside the model call)
 
  [M4 new] nightly on the AWS host:  make match ── load funders once ── every org ── funder_matches (a new run each)
@@ -250,10 +249,11 @@ last: after M3 and M4 most questions never run the heavy load, and M3's timings 
   said "I can't see any matches".
 - **Why:** the prompt and the `funder-matching` skill allow only a live `compare_fit`, and `funder_matches` is in
   `KNOWN_EXCLUDED`.
-- **Goal (decided 2026-12-15):** for an org with any saved run, `compare_fit` returns the latest one, whatever its age.
+- **Goal (decided 2026-12-15, simplified in v4):** for an org with a saved run, `compare_fit` returns the latest one.
   The reply opens "From the saved run of <date>" and renders exactly as a live run. It runs live only when the org has
-  no saved run, or when the person asks for an updated match (a `fresh=True` argument the prompt sets only on that ask).
-  A saved run under an older rubric version counts as no saved run, because its points mean something else.
+  no saved run, or the org is described in chat. There is no "fresh" option in chat: M4 makes every run at most a day
+  old, and a person who wants a new run now clicks Run on the Funder Match page, which also saves it. Chat stays
+  read-only. A saved run under an older rubric version counts as no saved run, because its points mean something else.
 - **The rule:** the saved run is read as the caller, under the `funder_matches_read` policy. A saved run is computed as
   the owner and can include hidden funders, and RLS already limits it to the org's members and staff.
 - **Example:**
@@ -261,20 +261,18 @@ last: after M3 and M4 most questions never run the heavy load, and M3's timings 
   - Ravi, with no role, is refused the saved run by RLS. He gets a live match read as himself, which needs #616.
 - **Change:**
   - a fixed query in `repositories/matching.py` for the org's latest run at the current `RUBRIC_VERSION`
-  - `compare_fit` uses it unless `fresh=True`, `funder_ids` are given, or the org is described
+  - `compare_fit` uses it unless the org has none or is described
   - one line each in the `funder-matching` skill and rule 12
-  - **[v4] Fallback.** When a live run raises (a timeout or any SQL error) and the org has a saved run the caller may
-    read, `compare_fit` returns that run, opening "A fresh match failed; this is the saved run of <date>". With no saved
-    run it returns today's error string. This also covers `funder_ids` given: the saved run is filtered to those funders.
+  - **[v4] Named funders.** With `funder_ids`, the saved run's rows for those funders. A funder added since the run
+    (no row) is judged live on its own, about 0.5 s.
   - **[v4] Timing.** `compare_fit` records the load's seconds, the rows of each query, and saved-vs-live on its Langfuse
     span, found with `current_observation()` as the SQL retriever spans do (`integrations/tracing.py`). No new table.
-- **Example (fallback):** on a busy morning Priya asks "which funders fit KABIL?" with "update it". The live load times
-  out. Today she reads "compare_fit failed: canceling statement". After M3 she reads "A fresh match failed; this is the
-  saved run of 14 Dec", then the shortlist.
+- **Example (named funder):** Priya asks "how does KABIL fit Axis Bank Foundation and Rohini Nilekani
+  Philanthropies?" Axis is in last night's run; Rohini Nilekani was promoted this morning. Axis comes from the run,
+  Rohini Nilekani is judged live, and the reply dates each.
 - **Exit:**
-  - unit tests for the saved-run, `fresh=True`, no-run, older-rubric and no-role cases
-  - **[v4]** unit tests: a live run that raises falls back to the saved run; with no saved run, the error string; with
-    `funder_ids`, only those funders
+  - unit tests for the saved-run, no-run, older-rubric and no-role cases
+  - **[v4]** unit test: named funders come from the saved run, and one missing from it is judged live
   - **[v4]** one local trace shows the load seconds and row counts on the `compare_fit` span
   - one local Ask turn per role (steward, staff, no role)
   - an L1 run of the research-quality gate on the matching cases (about $2, asked first)
@@ -327,8 +325,8 @@ last: after M3 and M4 most questions never run the heavy load, and M3's timings 
 
 ## 8. Open questions
 
-1. **When is a saved run fresh enough?** Decided: always use the latest saved run, show its date, and run live only
-   when there is none or the person asks for an updated match.
+1. **When is a saved run fresh enough?** Decided: always use the latest saved run and show its date; run live only
+   when there is none. M4 keeps runs at most a day old, and the Funder Match page's Run button is the way to refresh now.
 2. **Should a stale run be saved from chat?** The recommendation is no: chat stays read-only, as the saved-runs design
    decided.
 3. **Should we also measure the history edits that only an enforced account would reject (b, c, d in §3)?** M2's one
@@ -366,8 +364,7 @@ last: after M3 and M4 most questions never run the heavy load, and M3's timings 
 - **M2** changes only which blocks of the history are sent. Thinking is removed, never added or altered. The backstop
   retries at most once, so a bad history can't loop or double the spend. No route or permission changes.
 - **M3** reads `funder_matches` as the caller, so RLS decides. Nothing is added to the SQL catalog. No new route.
-  `may_run` is unchanged. The fallback reads the saved run under the same rule, so a failed live run never shows a
-  caller a run RLS would refuse. Langfuse gets counts and seconds, no rows.
+  `may_run` is unchanged. Langfuse gets counts and seconds, no rows.
 - **M4** runs as the owner, as `make match` does today, with `run_by` NULL. The crontab lives on the host, and no new
   secret or route is added.
 - **M5** changes only how rows are summed. Totals come from the same filtered set under the same role, and the per-role
