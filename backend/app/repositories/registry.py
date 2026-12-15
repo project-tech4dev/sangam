@@ -257,13 +257,17 @@ _NUMERIC = {"sdg"}
 
 
 def _over_all(sql: str, table: str) -> str:
-    """A per-entity query above, over every row of `table` the caller sees rather than %(ids)s."""
-    return sql.replace("%(ids)s", f"ARRAY(SELECT id FROM {table})")
+    """A per-entity query above, over every row of `table` the caller sees; IN, not ANY(ARRAY(...)), so the planner
+    knows how many rows to expect."""
+    out = sql.replace("= ANY(%(ids)s)", f"IN (SELECT id FROM {table})")
+    if "%(ids)s" in out:
+        raise ValueError("a per-entity query must filter on `= ANY(%(ids)s)`")
+    return out
 
 
-# One lean row per entity with only what the filters, the sort and the search read: the same pieces as
+# One row per (entity, value), read only when a filter, the dropdowns or the search needs it; the same pieces as
 # _rows, so a row cannot say something its filters do not read.
-_INDEX = f"""
+_PLACES = f"""
 places AS MATERIALIZED (
   SELECT 'org' AS kind, p.id, p.role, p.district, p.state FROM ({_over_all(_ORG_PLACES, "orgs")}) p
   UNION ALL
@@ -275,38 +279,24 @@ worked AS (
         FROM places) p
   WHERE state <> '' AND (role IS DISTINCT FROM 'registered' OR NOT any_worked)
   GROUP BY 1, 2, 3
+)"""
+
+_TAGS = f"""
+tagged AS (
+  SELECT 'org' AS kind, t.id, t.kind AS tkind, t.label, t.domain
+  FROM ({_over_all(entity_tag_domains("org_id", "org_tags"), "orgs")}) t
+  UNION ALL
+  SELECT 'funder', t.id, t.kind, t.label, t.domain
+  FROM ({_over_all(entity_tag_domains("funder_id", "funder_tags"), "funders")}) t
 ),
-st AS (SELECT kind, id, array_agg(state ORDER BY n DESC, state COLLATE "C") AS states FROM worked GROUP BY 1, 2),
-ds AS (
-  SELECT kind, id, array_agg(DISTINCT (district COLLATE "C") ORDER BY (district COLLATE "C")) AS districts
-  FROM places WHERE district <> '' GROUP BY 1, 2
-),
-tg AS (
-  SELECT kind, id, array_agg(domain) FILTER (WHERE tkind IN ('theme', 'sub_theme')) AS domains,
-         array_agg(label) FILTER (WHERE tkind = 'population') AS populations
-  FROM (SELECT 'org' AS kind, t.id, t.kind AS tkind, t.label, t.domain
-        FROM ({_over_all(entity_tag_domains("org_id", "org_tags"), "orgs")}) t
-        UNION ALL
-        SELECT 'funder', t.id, t.kind, t.label, t.domain
-        FROM ({_over_all(entity_tag_domains("funder_id", "funder_tags"), "funders")}) t) x
-  GROUP BY 1, 2
-),
-sd AS (
-  SELECT kind, id, array_agg(code) AS sdgs
-  FROM (SELECT 'org' AS kind, s.id, s.code FROM ({_over_all(entity_sdgs("org_id", "org_tags"), "orgs")}) s
-        UNION ALL
-        SELECT 'funder', s.id, s.code FROM ({_over_all(entity_sdgs("funder_id", "funder_tags"), "funders")}) s) x
-  GROUP BY 1, 2
-),
-names AS (
-  SELECT 'org' AS kind, p.id, p.names AS progs, NULL AS partners
-  FROM ({_over_all(_PROGRAMS.format(owner="org_id"), "orgs")}) p
-  UNION ALL SELECT 'funder', p.id, p.names, NULL FROM ({_over_all(_PROGRAMS.format(owner="funder_id"), "funders")}) p
-  UNION ALL SELECT 'org', p.id, NULL, p.names FROM ({_over_all(_ORG_FUNDERS, "orgs")}) p
-  UNION ALL SELECT 'funder', p.id, NULL, p.names FROM ({_over_all(_FUNDER_PARTNERS, "funders")}) p
-),
-nm AS (SELECT kind, id, max(progs) AS progs, max(partners) AS partners FROM names GROUP BY 1, 2),
-ent AS (
+sdgs AS (
+  SELECT 'org' AS kind, s.id, s.code FROM ({_over_all(entity_sdgs("org_id", "org_tags"), "orgs")}) s
+  UNION ALL
+  SELECT 'funder', s.id, s.code FROM ({_over_all(entity_sdgs("funder_id", "funder_tags"), "funders")}) s
+)"""
+
+_ENT = f"""
+ent AS NOT MATERIALIZED (
   SELECT 'org' AS kind, o.id, o.slug, o.name, o.aliases, dl.name AS district, sl.name AS state,
          NULL::text AS funder_type, NULL::text AS intake_mode, false AS open_call
   FROM orgs o
@@ -316,76 +306,96 @@ ent AS (
   SELECT 'funder', f.id, f.slug, f.name, f.aliases, NULL, NULL, f.funder_type::text, f.intake_mode::text,
          f.id IN (SELECT oc.id FROM ({_over_all(_OPEN_CALLS, "funders")}) oc)
   FROM funders f
-),
-idx AS MATERIALIZED (
-  SELECT e.*, coalesce(st.states, '{{}}') AS states, coalesce(tg.domains, '{{}}') AS domains,
-         coalesce(tg.populations, '{{}}') AS populations, coalesce(sd.sdgs, '{{}}') AS sdgs,
-         lower(array_to_string(array_remove(
-           ARRAY[e.name] || coalesce(e.aliases, '{{}}') || coalesce(ds.districts, '{{}}')
-           || coalesce(st.states, '{{}}') || ARRAY[nm.progs, nm.partners], ''), ' ')) AS search
-  FROM ent e
-  LEFT JOIN st USING (kind, id) LEFT JOIN ds USING (kind, id) LEFT JOIN tg USING (kind, id)
-  LEFT JOIN sd USING (kind, id) LEFT JOIN nm USING (kind, id)
 )"""
 
+# The text a search reads, in the order its parts are joined; built only when someone searches.
+_SEARCH = f"""
+st AS (SELECT kind, id, array_agg(state ORDER BY n DESC, state COLLATE "C") AS states FROM worked GROUP BY 1, 2),
+ds AS (
+  SELECT kind, id, array_agg(DISTINCT (district COLLATE "C") ORDER BY (district COLLATE "C")) AS districts
+  FROM places WHERE district <> '' GROUP BY 1, 2
+),
+names AS (
+  SELECT 'org' AS kind, p.id, p.names AS progs, NULL AS partners
+  FROM ({_over_all(_PROGRAMS.format(owner="org_id"), "orgs")}) p
+  UNION ALL SELECT 'funder', p.id, p.names, NULL FROM ({_over_all(_PROGRAMS.format(owner="funder_id"), "funders")}) p
+  UNION ALL SELECT 'org', p.id, NULL, p.names FROM ({_over_all(_ORG_FUNDERS, "orgs")}) p
+  UNION ALL SELECT 'funder', p.id, NULL, p.names FROM ({_over_all(_FUNDER_PARTNERS, "funders")}) p
+),
+nm AS (SELECT kind, id, max(progs) AS progs, max(partners) AS partners FROM names GROUP BY 1, 2),
+search AS (
+  SELECT e.kind, e.id, lower(array_to_string(array_remove(
+           ARRAY[e.name] || coalesce(e.aliases, '{{}}') || coalesce(ds.districts, '{{}}')
+           || coalesce(st.states, '{{}}') || ARRAY[nm.progs, nm.partners], ''), ' ')) AS text
+  FROM ent e LEFT JOIN st USING (kind, id) LEFT JOIN ds USING (kind, id) LEFT JOIN nm USING (kind, id)
+)"""
+
+# Over the whole Registry the caller sees, whatever the filters: one row per entity and value, then counted.
 _FACETS = """
-SELECT 'kind' AS facet, kind AS value, count(*) AS n FROM idx GROUP BY 2
-UNION ALL SELECT 'theme', v, count(DISTINCT (kind, id)) FROM idx, unnest(domains) v WHERE v <> '' GROUP BY 2
-UNION ALL SELECT 'population', v, count(DISTINCT (kind, id)) FROM idx, unnest(populations) v WHERE v <> '' GROUP BY 2
-UNION ALL SELECT 'sdg', v, count(DISTINCT (kind, id)) FROM idx, unnest(sdgs) v WHERE v <> '' GROUP BY 2
-UNION ALL SELECT 'where', v, count(DISTINCT (kind, id)) FROM idx, unnest(states) v WHERE v <> '' GROUP BY 2
-UNION ALL SELECT 'ftype', funder_type, count(*) FROM idx WHERE kind = 'funder' AND funder_type <> '' GROUP BY 2
-UNION ALL SELECT 'approach', 'open', count(*) FROM idx WHERE open_call HAVING count(*) > 0
-UNION ALL SELECT 'approach', 'invites', count(*) FROM idx WHERE intake_mode = 'invitation_only' HAVING count(*) > 0
+SELECT 'kind' AS facet, kind AS value, count(*) AS n FROM ent GROUP BY 2
+UNION ALL SELECT 'theme', v, count(*) FROM (SELECT DISTINCT kind, id, domain AS v FROM tagged
+  WHERE tkind IN ('theme', 'sub_theme') AND domain <> '') x GROUP BY 2
+UNION ALL SELECT 'population', v, count(*) FROM (SELECT DISTINCT kind, id, label AS v FROM tagged
+  WHERE tkind = 'population' AND label <> '') x GROUP BY 2
+UNION ALL SELECT 'sdg', v, count(*) FROM (SELECT DISTINCT kind, id, code AS v FROM sdgs WHERE code <> '') x GROUP BY 2
+UNION ALL SELECT 'where', state, count(*) FROM worked GROUP BY 2
+UNION ALL SELECT 'ftype', funder_type, count(*) FROM ent WHERE kind = 'funder' AND funder_type <> '' GROUP BY 2
+UNION ALL SELECT 'approach', 'open', count(*) FROM ent WHERE open_call HAVING count(*) > 0
+UNION ALL SELECT 'approach', 'invites', count(*) FROM ent WHERE intake_mode = 'invitation_only' HAVING count(*) > 0
 """
 
 # The registrations each Registrations option needs on file.
 _REG_NEEDS = {"csr1": ["csr1"], "12a80g": ["12a", "80g"], "fcra": ["fcra"]}
 
 
-def _where(f: Filters, reg_ids: list[int] | None) -> tuple[str, dict]:
-    """The filters and the search, as a WHERE clause over idx."""
-    conds = ["true"]
+def _where(f: Filters, reg_ids: list[int] | None) -> tuple[str, list[str], dict]:
+    """The filters on ent e, and the entities each part-filter and the search keep; those are intersected before ent
+    reads them, since filters joined one after another were planned as a loop (13–46 s on production)."""
+    conds, parts = ["true"], []
     q = f.q.strip().lower()
     params = {"kind": f.kind, "theme": f.theme, "population": f.population, "sdg": f.sdg, "where": f.where,
               "ftype": f.ftype, "q": q, "ne": list(NORTH_EAST)}
     if f.kind != "all":
-        conds.append("kind = %(kind)s")
+        conds.append("e.kind = %(kind)s")
     if f.theme != "all":
-        conds.append("%(theme)s = ANY(domains)")
+        parts.append("SELECT kind, id FROM tagged WHERE tkind IN ('theme', 'sub_theme') AND domain = %(theme)s")
     if f.population != "all":
-        conds.append("%(population)s = ANY(populations)")
+        parts.append("SELECT kind, id FROM tagged WHERE tkind = 'population' AND label = %(population)s")
     if f.sdg != "all":
-        conds.append("%(sdg)s = ANY(sdgs)")
+        parts.append("SELECT kind, id FROM sdgs WHERE code = %(sdg)s")
     if f.where == "ne":
-        conds.append("states && %(ne)s::text[]")
+        parts.append("SELECT kind, id FROM worked WHERE state = ANY(%(ne)s::text[])")
     elif f.where == "out":
-        conds.append("EXISTS (SELECT 1 FROM unnest(states) s WHERE s <> ALL(%(ne)s::text[]))")
+        parts.append("SELECT kind, id FROM worked WHERE state <> ALL(%(ne)s::text[])")
     elif f.where != "any":
-        conds.append("%(where)s = ANY(states)")
+        parts.append("SELECT kind, id FROM worked WHERE state = %(where)s")
     if reg_ids is not None:
-        conds.append("id = ANY(%(reg_ids)s::bigint[])")
+        conds.append("e.id = ANY(%(reg_ids)s::bigint[])")
         params["reg_ids"] = reg_ids
     if f.kind == "funder":
         if f.ftype != "all":
-            conds.append("funder_type = %(ftype)s")
+            conds.append("e.funder_type = %(ftype)s")
         if f.approach == "open":
-            conds.append("open_call")
+            conds.append("e.open_call")
         elif f.approach == "invites":
-            conds.append("intake_mode = 'invitation_only'")
+            conds.append("e.intake_mode = 'invitation_only'")
     if q:
-        conds.append("strpos(search, %(q)s) > 0")
-    return " AND ".join(conds), params
+        parts.append("SELECT kind, id FROM search WHERE strpos(text, %(q)s) > 0")
+    if parts:
+        conds.append("(e.kind, e.id) IN (SELECT kind, id FROM hits)")
+    return " AND ".join(conds), parts, params
 
 
-async def registry_page_sql(pool: Any, owner: Any, f: Filters, *, limit: int, offset: int) -> dict:
-    """One page of what `f` keeps (CSOs first, then funders, each A→Z), its total, and on the first page only the
-    cards' counts and the dropdowns, which change with the filters and not with scrolling."""
-    reg_ids = await _registered(owner, _REG_NEEDS[f.reg]) if f.kind == "org" and f.reg in _REG_NEEDS else None
-    where, params = _where(f, reg_ids)
+def registry_sql(f: Filters, reg_ids: list[int] | None) -> tuple[str, dict]:
+    """The page, its total and the dropdowns in one statement; `make bench-registry` holds it against the old one."""
+    where, hits, params = _where(f, reg_ids)
+    searched = bool(params["q"])
+    parts = [_PLACES, _TAGS, _ENT] + ([_SEARCH] if searched else [])
+    if hits:
+        parts.append(f"hits AS ({' INTERSECT '.join(hits)})")
     sql = f"""
-WITH {_INDEX.lstrip()},
-kept AS (SELECT * FROM idx WHERE {where}),
+WITH {",".join(p.strip() for p in parts)},
+kept AS MATERIALIZED (SELECT e.* FROM ent e WHERE {where}),
 page AS (
   SELECT kind, id, slug, name, aliases, district, state, funder_type, intake_mode,
          kind <> 'org' AS k1, lower(name) COLLATE "C" AS k2
@@ -395,6 +405,14 @@ facets AS (SELECT * FROM ({_FACETS}) f WHERE %(with_facets)s)
 SELECT (SELECT count(*) FROM kept) AS total,
        (SELECT coalesce(json_agg(page ORDER BY k1, k2, id), '[]') FROM page) AS page,
        (SELECT coalesce(json_agg(facets), '[]') FROM facets) AS facets"""
+    return sql, params
+
+
+async def registry_page_sql(pool: Any, owner: Any, f: Filters, *, limit: int, offset: int) -> dict:
+    """One page of what `f` keeps (CSOs first, then funders, each A→Z), its total, and on the first page only the
+    cards' counts and the dropdowns, which change with the filters and not with scrolling."""
+    reg_ids = await _registered(owner, _REG_NEEDS[f.reg]) if f.kind == "org" and f.reg in _REG_NEEDS else None
+    sql, params = registry_sql(f, reg_ids)
     query = {**params, "limit": limit, "offset": offset, "with_facets": offset == 0}
     async with pool.connection() as conn:
         res = await (await conn.execute(sql, query)).fetchone()

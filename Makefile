@@ -1,4 +1,4 @@
-.PHONY: help up down logs wiki wiki-update wiki-fix wiki-preview seed locations-seed taxonomy-seed graph-seed match link-partners csr-funder-data foreign-funder-data pool-load pool-worker ngo-pool-load ngo-pool-worker source-check calls-pull calls-match news-pull news-visibility news-seed smoke client-docs foreign-load staff-source db-clean db-reset db-backup db-upgrade \
+.PHONY: help up down logs bench-registry wiki wiki-update wiki-fix wiki-preview seed locations-seed taxonomy-seed graph-seed match link-partners csr-funder-data foreign-funder-data pool-load pool-worker ngo-pool-load ngo-pool-worker source-check calls-pull calls-match news-pull news-visibility news-seed smoke client-docs foreign-load staff-source db-clean db-reset db-backup db-upgrade \
         db-init-remote db-push-remote migrate migrate-status psql db-url checkpoint-sizes prune-checkpoints audit-review \
         dev-backend dev-frontend frontend-reinstall evals
 
@@ -138,6 +138,9 @@ match:  ## Save a Funder Match run for every org, or ORG=<slug>
 bench-match:  ## Funder Match's old vs new queries: same rows per role and org, and timings (read-only); SKIP_ORGS=1
 	$(COMPOSE) run --rm --no-deps -T -e PYTHONPATH=/srv backend python -u - $(if $(SKIP_ORGS),--skip-orgs) \
 		< scripts/bench_match_load.py
+
+bench-registry:  ## The Registry's old vs new query: same page, total and dropdowns per role and filter, and timings (read-only)
+	$(COMPOSE) run --rm --no-deps -T -e PYTHONPATH=/srv backend python -u - < scripts/bench_registry.py
 
 link-partners:  ## Link funder partner and grant lines to the Registry org they name (CSR-1, else the entity matcher; ties and proposals left); ORG= RECHECK=1 (list existing links the matcher would not make); dry run unless APPLY=1
 	$(COMPOSE) run --rm --no-deps backend python -m app.ingest.catalog.link \

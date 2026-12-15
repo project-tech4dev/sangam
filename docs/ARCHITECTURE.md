@@ -56,6 +56,12 @@ Generated map: [platform](../openwiki/architecture/platform.md).
 - **A paged list goes through `repositories/paging.py::fetch_page`, and its SQL ends in `ORDER BY …, <table>.id`**, the
   listed table's own id: without a unique last key, tied rows (two contacts named "Asha") swap between page queries.
   `fetch_page` refuses SQL not ending in an id, but cannot tell a joined table's id from the row's own.
+- **The Registry list reads each filter's own part, never a whole index.** `registry_sql` takes the entities each
+  part-filter and the search keep (places, tags, SDGs, search text) and `INTERSECT`s them before reading orgs and
+  funders: chained `EXISTS` were planned as a loop, 13–46 s on production for a theme in the north-east. Dropdowns count
+  those rows on the first page only, the search text is built only for a search, and only the page's 30 are enriched.
+  A whole-table subquery is `IN (SELECT id …)`, never `= ANY(ARRAY(SELECT …))`, which Postgres estimates at a few rows
+  (76 for 24,181). `make bench-registry` holds it against the old query, per role and filter, with timings.
 - **Boot raises when the SQL catalog and the live schema disagree**, on purpose: a catalog that is wrong produces
   confidently wrong answers.
 
