@@ -41,6 +41,8 @@ class Page(NamedTuple):
     why: str | None  # set exactly when text is None; "limit" when this run's OCR budget is spent
 
 
+RENDER_FAILED = "the page could not be rendered"
+
 # Pages this researcher run may still transcribe; _open_run opens one per launched subagent.
 _LEFT: ContextVar[list[int] | None] = ContextVar("ocr_pages_left", default=None)
 
@@ -62,7 +64,7 @@ KEEP_SQL = """
     UPDATE source_snapshots
     SET ocr = jsonb_set(COALESCE(ocr, jsonb_build_object('sha256', %(sha)s::text, 'pages', '{}'::jsonb)),
                         ARRAY['pages', %(page)s::text], %(record)s::jsonb)
-    WHERE id = %(id)s
+    WHERE id = %(id)s AND (ocr IS NULL OR ocr->>'sha256' = %(sha)s)  -- one snapshot row can hold two scans
 """
 KEPT_SQL = """
     SELECT p.key AS page, p.value->>'text' AS text
@@ -133,7 +135,10 @@ async def read_scanned(path: Path, pages: list[int]) -> dict[int, Page]:
     left[0] -= len(take)
     out.update({n: Page(None, "limit") for n in over})
     if take:
-        out.update(await _transcribe_all(path, sha, take))
+        done = await _transcribe_all(path, sha, take)
+        if all(p.why and p.why.startswith(RENDER_FAILED) for p in done.values()):
+            left[0] += len(take)  # nothing reached the model
+        out.update(done)
     return {n: out[n] for n in pages}
 
 
@@ -141,7 +146,7 @@ async def _transcribe_all(path: Path, sha: str, pages: list[int]) -> dict[int, P
     try:
         images = await asyncio.to_thread(extract.render_pages, path, pages)
     except Exception as exc:  # noqa: BLE001 - a damaged or slow PDF raises many types
-        return {n: Page(None, f"the page could not be rendered: {exc}") for n in pages}
+        return {n: Page(None, f"{RENDER_FAILED}: {exc}") for n in pages}
     spec = get_settings().ocr_model
     model = resolve_model(spec).bind(max_tokens=MAX_TOKENS)
     gate = asyncio.Semaphore(AT_ONCE)

@@ -26,7 +26,7 @@ from app.agentkit.models import resolve_model
 from app.core.config import Settings
 from app.db.pool import get_pool
 from app.ingest.middleware import RunSources
-from app.ingest.reading import run_sources
+from app.ingest.reading import ocr, run_sources
 from app.integrations.tracing import propagate_caller, trace_config
 from app.proposals import brief, context, research, steps
 from app.proposals import facts as fact_rules
@@ -359,7 +359,7 @@ async def _one(p: context.Current, key: str, title: str, gate: asyncio.Semaphore
                 run.task = task
                 run.report = lambda: _progress(p.id, run, by)
             writing = brief.write(brief_task(p, *inputs, ask=focus), BUILT.brief) if inputs is not None else _no_brief()
-            with propagate_caller(BUILT.trace):
+            with propagate_caller(BUILT.trace), ocr.budget():
                 result, written = await asyncio.gather(graph.ainvoke({"messages": [HumanMessage(task)]}, config=BUILT.trace),
                                                        writing, return_exceptions=True)
             if isinstance(result, BaseException):

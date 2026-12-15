@@ -223,3 +223,26 @@ async def test_two_ocr_pages_kept_at_once_both_survive():
             assert {int(r["page"]): r["text"] for r in rows} == {3: "three", 4: "four"}
         finally:
             await a.execute("DELETE FROM source_snapshots WHERE id = %s", (sid,))
+
+
+async def test_an_ocr_page_from_another_version_of_the_file_is_not_kept():
+    import json
+
+    from app.ingest.reading import ocr
+
+    old, new = "1a" * 32, "2b" * 32
+    try:
+        a = await psycopg.AsyncConnection.connect(DSN, connect_timeout=3, row_factory=dict_row, autocommit=True)
+    except psycopg.OperationalError:
+        pytest.skip("compose Postgres not reachable on localhost:5433")
+    async with a:
+        sid = (await (await a.execute(
+            "INSERT INTO source_snapshots (url, kind, text_hash) VALUES ('https://example.org/ocr-v.pdf', "
+            "'document', %s) RETURNING id", (old,))).fetchone())["id"]
+        try:
+            for sha, text in ((old, "old"), (new, "new")):
+                await a.execute(ocr.KEEP_SQL, {"id": sid, "sha": sha, "page": 2, "record": json.dumps({"text": text})})
+            rows = await (await a.execute(ocr.KEPT_SQL, (old,))).fetchall()
+            assert {int(r["page"]): r["text"] for r in rows} == {2: "old"}
+        finally:
+            await a.execute("DELETE FROM source_snapshots WHERE id = %s", (sid,))

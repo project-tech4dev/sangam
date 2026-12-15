@@ -124,6 +124,18 @@ async def test_a_page_that_will_not_render_is_an_error_not_a_raise(scan, monkeyp
     assert out[1].text is None and "damaged" in out[1].why and scan.model.calls == 0
 
 
+async def test_a_failed_render_gives_its_pages_back_to_the_budget(scan, monkeypatch):
+    def broken(p, pages):
+        raise ValueError("too slow")
+    scan.max_pages = 2
+    scan.model.replies = [("one", "end_turn"), ("two", "end_turn")]
+    with ocr.budget():
+        monkeypatch.setattr(ocr.extract, "render_pages", broken)
+        await ocr.read_scanned(scan.path, [1, 2])
+        monkeypatch.undo()
+        assert await ocr.fits(scan.path, [1, 2])
+
+
 async def test_the_budget_counts_new_pages_only(scan):
     scan.max_pages, scan.kept = 2, {1: "kept"}
     scan.model.replies = [("two", "end_turn"), ("three", "end_turn")]

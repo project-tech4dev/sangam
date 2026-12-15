@@ -10,7 +10,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
 from app.core.security import CallerScope
-from app.ingest.reading import run_sources
+from app.ingest.reading import ocr, run_sources
 from app.proposals import context, readers
 from app.proposals.middleware import PUBLIC_RUN
 from app.repositories import profile_facts
@@ -94,6 +94,19 @@ class TestRead:
         assert sources.vault_docs == frozenset({41}) and public is None
         assert graphs.funder.asked[0][0].startswith("Read what Sangam holds on ABF")
         assert run_sources.CURRENT.get() is None  # each reader's sources are reset
+
+    async def test_a_reader_runs_inside_an_ocr_budget(self, run, monkeypatch):
+        _, setup = run
+        graphs = setup({"sources": [41]}, rows=[{"id": 41, "title": "W", "link": False}])
+        seen = []
+        ainvoke = graphs.evidence.ainvoke
+
+        async def watch(state, config=None):
+            seen.append(ocr._LEFT.get())
+            return await ainvoke(state, config)
+        monkeypatch.setattr(graphs.evidence, "ainvoke", watch)
+        await readers.read(proposal({"sources": [41]}))
+        assert seen and seen[0] is not None and ocr._LEFT.get() is None
 
     async def test_an_unreadable_file_fails_with_one_short_reason(self, run):
         store, setup = run
