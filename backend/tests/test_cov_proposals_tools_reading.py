@@ -192,7 +192,7 @@ class TestFunderDocuments:
         opened(proposal(), [("FROM documents", [{"id": 12, "title": "x", "source_url": "u",
                                                  "storage_path": f"{storage.SOURCE_ARCHIVE}/a/b.PDF"}])])
 
-        async def download(bucket, key, max_bytes):
+        async def download(bucket, key, **kw):
             return None
 
         monkeypatch.setattr(storage, "download", download)
@@ -203,7 +203,8 @@ class TestFunderDocuments:
                                                  "storage_path": f"{storage.SOURCE_ARCHIVE}/a/b.pdf"}])])
         seen = {}
 
-        async def download(bucket, key, max_bytes):
+        async def download(bucket, key, **kw):
+            assert not kw  # the bucket ceiling, so a 50-100 MB archive is read
             seen["where"] = (bucket, key)
             return b"%PDF"
 
@@ -223,7 +224,7 @@ class TestFunderDocuments:
         opened(proposal(), [("FROM documents", [{"id": 12, "title": "Call", "source_url": "u",
                                                  "storage_path": f"{storage.SOURCE_ARCHIVE}/a/call.docx"}])])
 
-        async def download(bucket, key, max_bytes):
+        async def download(bucket, key, **kw):
             return docx_bytes(["Who may apply", "Registered NGOs with 12A"])
 
         monkeypatch.setattr(storage, "download", download)
@@ -255,7 +256,7 @@ class TestReadOrgFile:
         pool = opened(proposal(), [("FROM documents", [self.PAGE])])
         self.no_vault(monkeypatch)
 
-        async def download(bucket, key, max_bytes):
+        async def download(bucket, key, **kw):
             assert (bucket, key) == (storage.SOURCE_ARCHIVE, "orgs/satra/a.md")
             return b"# SATRA\n\nSATRA works with 1,240 households in Jhalawar.\n"
 

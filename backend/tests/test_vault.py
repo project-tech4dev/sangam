@@ -7,6 +7,7 @@ refusal to record a document that is not actually in storage.
 
 from __future__ import annotations
 
+import threading
 from contextlib import asynccontextmanager
 from uuid import UUID
 
@@ -158,6 +159,19 @@ class TestRecordingAnUpload:
             response = await client.post("/api/documents", json=self.confirm())
         assert response.status_code == 201
         assert captured["content_md"] == "Section 1"
+
+    async def test_the_text_is_extracted_off_the_event_loop(self, client_for, monkeypatch, storage_on):
+        """A PDF can take up to PDF_SECONDS; read on the loop, it stalls every other request."""
+        member(monkeypatch, 3)
+        monkeypatch.setattr(f"{ROUTE}.storage.stat", lambda b, k: _async({"name": "x"}))
+        monkeypatch.setattr(f"{ROUTE}.storage.download", lambda b, k, max_bytes=0: _async(b"%PDF-"))
+        loop_thread, ran_on = threading.get_ident(), []
+        monkeypatch.setattr(f"{ROUTE}._extract", lambda d, k: ran_on.append(threading.get_ident()) or ("t", "h" * 64))
+        monkeypatch.setattr(f"{ROUTE}.repo.insert_upload", lambda pool, **kw: _async(ROW))
+        async with client_for(documents_api.router) as client:
+            response = await client.post("/api/documents", json=self.confirm())
+        assert response.status_code == 201
+        assert ran_on and ran_on[0] != loop_thread
 
     async def test_refuses_a_key_in_another_orgs_folder(self, client_for, monkeypatch, storage_on):
         """The signed URL was minted for org 3; a row must not claim org 9's file."""

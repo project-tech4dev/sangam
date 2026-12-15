@@ -5,16 +5,21 @@ Pure: file in, text out."""
 from __future__ import annotations
 
 import io
+import json
+import os
 import posixpath
 import re
+import subprocess
+import sys
+import tempfile
 import zipfile
 from functools import lru_cache
 from pathlib import Path
 
-from pypdf import PdfReader
-
 SHEET_ROWS = 200  # an upload's text keeps this many rows a sheet; the vault reader pages the rest
 PDF_TEXT_CHARS = 12_000
+PDF_SECONDS = 60  # one PDF's text, all pages; a file that hangs the reader is given up, not waited on
+_PDF_CHILD = Path(__file__).with_name("pdf_pages.py")
 LINE_MAX = 2_000  # a text file's line longer than this is split, so one minified line cannot fill a read
 PART_MAX_BYTES = 20 * 1024 * 1024  # one slide's XML, unpacked; a zip can claim far more than it holds
 
@@ -158,11 +163,65 @@ def _snippet(text: str, terms: list[str], width: int = 80) -> str | None:
     return ("…" if start else "") + flat[start:end].strip() + ("…" if end < len(flat) else "")
 
 
+class PdfTooSlow(Exception):
+    """The PDF's text took longer than PDF_SECONDS to read."""
+
+
+_TIMED_OUT: set[tuple] = set()  # a file version and range that hit PDF_SECONDS, so a repeat fails at once
+
+
+def _child(*args: str) -> bytes:
+    """The child's stdout; PdfTooSlow past PDF_SECONDS, ValueError with its last stderr line when it fails."""
+    try:
+        # -P keeps the script's folder (app/core, with its logging.py) off sys.path but honours PYTHONPATH.
+        done = subprocess.run([sys.executable, "-P", str(_PDF_CHILD), *args],
+                              capture_output=True, timeout=PDF_SECONDS, check=False)
+    except subprocess.TimeoutExpired:
+        raise PdfTooSlow(f"reading the PDF took over {PDF_SECONDS} seconds") from None
+    if done.returncode:
+        lines = done.stderr.decode(errors="replace").strip().splitlines()
+        raise ValueError(lines[-1] if lines else "the PDF could not be read")
+    return done.stdout
+
+
+def _read_pages(path: str, first: int = 1, last: int = sys.maxsize, budget: int = 0) -> tuple[int, list[str]]:
+    """(page count, raw text of pages first..last), stopping once the text passes budget characters (0: no limit)."""
+    stat = os.stat(path)
+    key = (path, stat.st_mtime_ns, stat.st_size, first, last, budget)
+    if key in _TIMED_OUT:
+        raise PdfTooSlow(f"reading the PDF took over {PDF_SECONDS} seconds")
+    try:
+        out = json.loads(_child(path, str(first), str(last), str(budget)))
+    except PdfTooSlow:
+        _TIMED_OUT.add(key)
+        raise
+    return out["total"], out["pages"]
+
+
+def first_pages(data: bytes, keep: int) -> bytes | None:
+    """The PDF cut to its first `keep` pages, or None when it has no more than that."""
+    with tempfile.NamedTemporaryFile(suffix=".pdf") as handle:
+        handle.write(data)
+        handle.flush()
+        return _child("--keep", str(keep), handle.name) or None
+
+
+def pdf_page_count(path: Path) -> int:
+    """Opens the file but reads no page's text."""
+    return _read_pages(str(path), 1, 0)[0]
+
+
+def _clean(texts: list[str]) -> tuple[str, ...]:
+    # PDFium writes a line-end hyphen as U+FFFE; put back the hyphen and the break that quotes and fingerprints expect.
+    pages = (t.replace("\r\n", "\n").replace("\r", "\n").replace("\ufffe\n", "\ufffe").replace("\ufffe", "-\n").strip()
+             for t in texts)
+    return tuple("\n".join(_normalize_line(l) for l in t.splitlines()) for t in pages)
+
+
 @lru_cache(maxsize=4)
 def _pdf_pages(path: str, mtime_ns: int, size: int) -> tuple[str, ...]:
     """Every page's text, kept per file version, so a second find in the same report extracts nothing again."""
-    pages = (((p.extract_text() or "").strip()) for p in PdfReader(path).pages)
-    return tuple("\n".join(_normalize_line(l) for l in t.splitlines()) for t in pages)
+    return _clean(_read_pages(path)[1])
 
 
 def find_in_pdf(source: Path, terms: list[str]) -> tuple[list[tuple[int, str]], int, int]:
@@ -183,16 +242,13 @@ def extract_pdf_text(source: Path, start_page: int = 1, end_page: int | None = N
                      max_chars: int | None = PDF_TEXT_CHARS * 2) -> tuple[str, int]:
     """Return (extracted_text, total_pages) for a PDF file. Text may be empty
     if the PDF has no embedded text layer (scanned/image-only documents); max_chars=None reads every page."""
-    reader = PdfReader(str(source))
-    total = len(reader.pages)
     start = max(start_page, 1)
-    end = min(end_page or total, total)
+    # The child stops at twice the cap, which cleaning seldom halves; text that cleans down to less ends short.
+    total, texts = _read_pages(str(source), start, end_page or sys.maxsize, 2 * max_chars if max_chars else 0)
     parts: list[str] = []
-    for index in range(start - 1, end):
-        page_text = (reader.pages[index].extract_text() or "").strip()
-        if page_text:
-            page_text = "\n".join(_normalize_line(l) for l in page_text.splitlines())
-            parts.append(f"--- page {index + 1} ---\n{page_text}")
+    for number, page in enumerate(_clean(texts), start):
+        if page:
+            parts.append(f"--- page {number} ---\n{page}")
         if max_chars is not None and sum(len(p) for p in parts) > max_chars:
             break
     return "\n\n".join(parts), total

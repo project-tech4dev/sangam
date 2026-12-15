@@ -488,7 +488,7 @@ class TestFetchDocumentArchives:
         )
         archived: list[tuple] = []
 
-        async def fake_upload(bucket, key, data, content_type):
+        async def fake_upload(bucket, key, data, content_type, **_):
             archived.append((bucket, key, data, content_type))
             return key
 

@@ -21,7 +21,6 @@ from app.ingest.research.source_guards import PRIVATE_SOURCE_DOMAIN
 from app.integrations import storage
 
 URL_PREFIX = f"https://org-vault.{PRIVATE_SOURCE_DOMAIN}/"
-MAX_BYTES = 50 * 1024 * 1024
 # Bounded so a read never needs evicting to a file a web-reading agent could open.
 MAX_CHARS = 24_000
 PDF, XLSX, DOCX, PPTX = ".pdf", ".xlsx", ".docx", ".pptx"
@@ -177,7 +176,7 @@ async def read(doc: dict[str, Any], *, start_page: int = 1, end_page: int | None
     if not name.endswith((PDF, XLSX, DOCX, PPTX, *TEXT, *IMAGES)):
         return (f"document {doc['id']} is not a PDF, Word file, .xlsx workbook, PowerPoint, CSV, text file or "
                 f"image, so it cannot be read here.")
-    data = await storage.download(*parts, max_bytes=MAX_BYTES)
+    data = await storage.download(*parts)
     if data is None:
         return f"document {doc['id']} could not be downloaded."
     if name.endswith(PDF):

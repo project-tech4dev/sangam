@@ -3,23 +3,24 @@
 from __future__ import annotations
 
 import asyncio
-import io
+import threading
 from datetime import date
 from pathlib import Path
 
 import httpx
 import pytest
-from pypdf import PdfWriter
-from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
+from app.core.extract import PdfTooSlow
 from app.ingest.reading import fetch
 from app.ingest.reading.fetch import Fetched
-from app.ingest.reading.fingerprint import text_hash
+from app.ingest.reading.fingerprint import bytes_hash, text_hash
 from app.ingest.refresh import compare, fetch_status
 from app.ingest.refresh.baseline import Baseline
 from app.ingest.refresh.discover import Lead
 from app.ingest.refresh.fetch_status import DEAD, OK, UNVERIFIED, classify
+from app.integrations import storage
 from app.integrations.storage import safe_name
+from tests.pdfs import pdf as _pdf
 
 URL = "https://funder.example/about"
 REAL_CLIENT = fetch._client
@@ -140,6 +141,19 @@ class TestFetchToday:
         assert today.fingerprint == "tools:Annual report"
 
 
+    async def test_a_document_sent_home_is_fingerprinted_off_the_event_loop(self, monkeypatch, tmp_path):
+        loop_thread = threading.get_ident()
+        hashed_on = []
+
+        async def download(url, filename, directory):
+            (directory / "ar.pdf").write_bytes(b"%PDF")
+            return Fetched(url, final_url="https://funder.example/", status=200, path=directory / "ar.pdf")
+        monkeypatch.setattr(fetch_status, "download", download)
+        monkeypatch.setattr(fetch_status, "document_text", lambda path: "Annual report")
+        monkeypatch.setattr(fetch_status, "document_hash", lambda path, text: hashed_on.append(threading.get_ident()))
+        await fetch_status.fetch_today(source(kind="document"), tmp_path)
+        assert hashed_on and loop_thread not in hashed_on  # a PDF read can take PDF_SECONDS
+
     async def test_a_pdf_archived_as_pdf_but_fetched_without_a_suffix_is_unchanged(self, monkeypatch, tmp_path):
         pdf = _pdf("Annual report 2026")
         archived = tmp_path / "annual-report.pdf"
@@ -184,21 +198,6 @@ class TestFetchToday:
         assert [t.url for t in today] == urls
         assert peak == fetch_status.FETCH_AT_ONCE
 
-def _pdf(text: str) -> bytes:
-    writer = PdfWriter()
-    page = writer.add_blank_page(300, 200)
-    font = DictionaryObject({NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
-                             NameObject("/BaseFont"): NameObject("/Helvetica")})
-    page[NameObject("/Resources")] = DictionaryObject(
-        {NameObject("/Font"): DictionaryObject({NameObject("/F1"): writer._add_object(font)})})
-    content = DecodedStreamObject()
-    content.set_data(f"BT /F1 12 Tf 20 100 Td ({text}) Tj ET".encode())
-    page[NameObject("/Contents")] = writer._add_object(content)
-    out = io.BytesIO()
-    writer.write(out)
-    return out.getvalue()
-
-
 class TestFetchingWritesNothing:
     @pytest.fixture(autouse=True)
     def no_writes(self, monkeypatch):
@@ -241,6 +240,131 @@ class TestFetchingWritesNothing:
     async def test_a_gone_document_keeps_its_status(self, monkeypatch, tmp_path):
         self.serve(monkeypatch, lambda r: httpx.Response(410))
         assert (await fetch.download("https://funder.example/ar.pdf", None, tmp_path)).status == 410
+
+    async def test_a_document_declaring_a_size_over_the_limit_is_not_read(self, monkeypatch, tmp_path):
+        async def body():
+            pytest.fail("the body must not be read")
+            yield b""
+        monkeypatch.setattr(fetch, "MAX_DOWNLOAD_MB", 1)
+        self.serve(monkeypatch, lambda r: httpx.Response(200, content=body(), headers={
+            "content-type": "application/pdf", "content-length": str(2 * 1024 * 1024)}))
+        got = await fetch.download("https://funder.example/ar.pdf", None, tmp_path)
+        assert got.too_large and list(tmp_path.iterdir()) == []
+
+    async def test_a_malformed_content_length_is_ignored(self, monkeypatch, tmp_path):
+        self.serve(monkeypatch, lambda r: httpx.Response(200, content=b"%PDF-1.4", headers={
+            "content-type": "application/pdf", "content-length": "8, 8"}))
+        got = await fetch.download("https://funder.example/ar.pdf", None, tmp_path)
+        assert got.path is not None and got.path.read_bytes() == b"%PDF-1.4"
+
+    async def test_a_download_below_the_minimum_speed_is_an_error_not_a_slow_host(self, monkeypatch, tmp_path):
+        async def body():
+            while True:
+                await asyncio.sleep(0.01)
+                yield b"x"
+        monkeypatch.setattr(fetch, "DOWNLOAD_SECONDS", 0.1)
+        self.serve(monkeypatch, lambda r: httpx.Response(200, content=body(),
+                                                         headers={"content-type": "application/pdf"}))
+        got = await fetch.download("https://funder.example/ar.pdf", None, tmp_path)
+        assert not got.timed_out and f"slower than {fetch.MIN_KB_PER_SECOND} KB/s" in got.error
+        assert got.path is None and list(tmp_path.iterdir()) == []
+
+    async def test_a_download_above_the_minimum_speed_runs_past_download_seconds(self, monkeypatch, tmp_path):
+        async def body():
+            for _ in range(10):
+                await asyncio.sleep(0.01)
+                yield b"x" * 1024
+        monkeypatch.setattr(fetch, "DOWNLOAD_SECONDS", 0.02)
+        monkeypatch.setattr(fetch, "MIN_KB_PER_SECOND", 1)
+        self.serve(monkeypatch, lambda r: httpx.Response(200, content=body(),
+                                                         headers={"content-type": "application/pdf"}))
+        got = await fetch.download("https://funder.example/ar.pdf", None, tmp_path)
+        assert got.error is None and got.size == 10 * 1024
+
+
+    async def test_a_download_past_download_longest_gives_up_as_too_long(self, monkeypatch, tmp_path):
+        async def body():
+            while True:
+                await asyncio.sleep(0.01)
+                yield b"x" * 1024
+        monkeypatch.setattr(fetch, "DOWNLOAD_SECONDS", 60)
+        monkeypatch.setattr(fetch, "DOWNLOAD_LONGEST", 0.1)
+        self.serve(monkeypatch, lambda r: httpx.Response(200, content=body(),
+                                                         headers={"content-type": "application/pdf"}))
+        got = await fetch.download("https://funder.example/ar.pdf", None, tmp_path)
+        assert not got.timed_out and got.error == fetch._TOO_LONG
+
+
+def test_the_download_limit_is_100_mb():
+    assert fetch.MAX_DOWNLOAD_MB == 100
+
+
+def test_a_steady_modest_host_finishes_a_mid_sized_report():
+    # 10 MB at 100 KB/s: above the floor after DOWNLOAD_SECONDS, and done well inside DOWNLOAD_LONGEST.
+    assert 100 > fetch.MIN_KB_PER_SECOND and 10 * 1024 / 100 < fetch.DOWNLOAD_LONGEST
+
+
+def test_one_limit_for_downloads_and_every_bucket():
+    from pathlib import Path
+    assert fetch.MAX_DOWNLOAD_MB * 1024 * 1024 == storage.MAX_ARCHIVE_BYTES
+    sql = (Path(__file__).parents[2] / "db/migrations/0083_storage_buckets_100mb.sql").read_text()
+    assert f"file_size_limit = {storage.MAX_ARCHIVE_BYTES}" in sql
+    assert all(f"'{b}'" in sql and f"'{b}-local'" in sql for b in storage.BUCKETS)
+
+
+async def test_a_document_over_the_old_50_mb_cap_is_archived(monkeypatch, tmp_path):
+    seen = {}
+
+    async def upload(bucket, key, data, content_type, *, max_bytes=storage.MAX_ARCHIVE_BYTES, **_):
+        seen["max_bytes"] = max_bytes
+        return key
+    monkeypatch.setattr(storage, "upload", upload)
+    path = tmp_path / "ar.pdf"
+    path.write_bytes(b"%PDF")
+    assert await fetch.archive_document("https://funder.example/ar.pdf", path, "application/pdf")
+    assert seen["max_bytes"] == storage.MAX_ARCHIVE_BYTES == 100 * 1024 * 1024
+
+
+async def test_a_pdf_too_slow_to_read_is_unverified_not_rehashed_by_its_bytes(monkeypatch, tmp_path):
+    async def download(url, filename, directory):
+        (directory / "ar.pdf").write_bytes(b"%PDF")
+        return Fetched(url, final_url=url, status=200, path=directory / "ar.pdf")
+
+    def too_slow(*args):
+        raise PdfTooSlow("reading the PDF took over 60 seconds")
+    monkeypatch.setattr(fetch_status, "download", download)
+    monkeypatch.setattr(fetch_status, "document_text", too_slow)
+    today = await fetch_status.fetch_today(source(kind="document"), tmp_path)
+    assert (today.status, today.reason, today.fingerprint) == (UNVERIFIED, "reading the PDF took over 60 seconds", None)
+
+
+async def test_a_slow_pdf_whose_bytes_match_its_baseline_is_unchanged(monkeypatch, tmp_path):
+    # A report over MAX_HASHED_PAGES is fingerprinted by its bytes, so the same bytes need no text.
+    async def download(url, filename, directory):
+        (directory / "ar.pdf").write_bytes(b"%PDF long report")
+        return Fetched(url, final_url=url, status=200, path=directory / "ar.pdf")
+
+    def too_slow(*args):
+        raise PdfTooSlow("reading the PDF took over 60 seconds")
+    monkeypatch.setattr(fetch_status, "download", download)
+    monkeypatch.setattr(fetch_status, "document_text", too_slow)
+    baseline = Baseline(URL, 7, "document", bytes_hash(b"%PDF long report"), "k", 31, date(2026, 11, 14))
+    today = await fetch_status.fetch_today(baseline, tmp_path)
+    assert (today.status, today.fingerprint) == (OK, bytes_hash(b"%PDF long report"))
+    [c] = compare.compare([baseline], [today])
+    assert c.status == compare.UNCHANGED
+
+
+def test_document_text_and_hash_let_a_slow_read_through(monkeypatch, tmp_path):
+    def too_slow(*args, **kwargs):
+        raise PdfTooSlow("too slow")
+    (tmp_path / "a.pdf").write_bytes(b"%PDF-1.4")
+    monkeypatch.setattr(fetch, "extract_pdf_text", too_slow)
+    with pytest.raises(PdfTooSlow):
+        fetch.document_text(tmp_path / "a.pdf")
+    monkeypatch.setattr(fetch, "pdf_page_count", too_slow)
+    with pytest.raises(PdfTooSlow):
+        fetch.document_hash(tmp_path / "a.pdf")
 
 
 def test_describe_counts_and_explains_the_failures():

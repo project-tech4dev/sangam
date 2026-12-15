@@ -20,7 +20,7 @@ from app.core.extract import extract_pdf_text
 from app.db.pool import get_pool
 from app.ingest.catalog.matcher import resolve_funder, resolve_org
 from app.ingest.catalog.promote_records import MERGEABLE
-from app.ingest.reading.vault import MAX_BYTES, MAX_CHARS
+from app.ingest.reading.vault import MAX_CHARS
 from app.integrations import storage
 
 logger = logging.getLogger(__name__)
@@ -120,7 +120,7 @@ async def read_library_document(document_id: int, start_page: int = 1, end_page:
         if doc is None or not doc["storage_path"].lower().endswith(READABLE):
             return f"Document {document_id} has no archived copy in Sangam's library."
         parts = storage.split(doc["storage_path"])
-        data = await storage.download(*parts, max_bytes=MAX_BYTES) if parts else None
+        data = await storage.download(*parts) if parts else None
         if data is None:
             return f"Document {document_id} could not be downloaded."
         return await asyncio.to_thread(archived, dict(doc), data, start_page, end_page)

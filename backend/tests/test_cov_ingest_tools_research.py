@@ -39,7 +39,7 @@ def offline(monkeypatch):
     async def allowed(url):
         return None
 
-    async def upload(bucket, key, data, content_type):
+    async def upload(bucket, key, data, content_type, **_):
         offline.uploads.append((bucket, key, data, content_type))
         return key
 
@@ -368,8 +368,7 @@ class TestFindInADocument:
     def pages(self, monkeypatch, texts):
         from app.core import extract
 
-        fake = SimpleNamespace(pages=[SimpleNamespace(extract_text=lambda t=t: t) for t in texts])
-        monkeypatch.setattr(extract, "PdfReader", lambda path: fake)
+        monkeypatch.setattr(extract, "_read_pages", lambda path, *a: (len(texts), list(texts)))
         extract._pdf_pages.cache_clear()
 
     def find(self, words, **args):
@@ -407,8 +406,7 @@ class TestFindInADocument:
         from app.core import extract
 
         opened = []
-        fake = SimpleNamespace(pages=[SimpleNamespace(extract_text=lambda: "CSR obligation")])
-        monkeypatch.setattr(extract, "PdfReader", lambda path: opened.append(path) or fake)
+        monkeypatch.setattr(extract, "_read_pages", lambda path, *a: opened.append(path) or (1, ["CSR obligation"]))
         extract._pdf_pages.cache_clear()
         assert self.find("csr").startswith("[ar.pdf: 1 pages, 1 mention")
         assert self.find("obligation").startswith("[ar.pdf: 1 pages, 1 mention") and len(opened) == 1

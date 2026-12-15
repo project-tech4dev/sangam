@@ -6,11 +6,12 @@ from datetime import date
 
 import pytest
 
+from app.core.extract import PdfTooSlow
 from app.ingest.refresh import diff, evidence
 from app.ingest.refresh.baseline import Baseline
 from app.ingest.refresh.compare import CHANGED, DIFFERS, MINOR, UNCHANGED, Check
 from app.ingest.refresh.evidence import BROKEN, INTACT, UNANCHORED
-from app.ingest.refresh.fetch_status import OK, Today
+from app.ingest.refresh.fetch_status import OK, UNVERIFIED, Today
 from tests.cov_ingest_fakes import ScriptConn
 
 URL = "https://funder.example/about"
@@ -49,15 +50,15 @@ class TestOldText:
         assert await diff.old_text(check(key=None).baseline) is None
 
     async def test_a_failed_read_is_none(self, monkeypatch):
-        monkeypatch.setattr(diff.storage, "download", lambda bucket, key: _value(None))
+        monkeypatch.setattr(diff.storage, "download", lambda bucket, key, **_: _value(None))
         assert await diff.old_text(check().baseline) is None
 
     async def test_a_page_is_its_archived_text(self, monkeypatch):
-        monkeypatch.setattr(diff.storage, "download", lambda bucket, key: _value(OLD.encode()))
+        monkeypatch.setattr(diff.storage, "download", lambda bucket, key, **_: _value(OLD.encode()))
         assert await diff.old_text(check().baseline) == OLD
 
     async def test_a_document_is_its_extracted_text(self, monkeypatch):
-        monkeypatch.setattr(diff.storage, "download", lambda bucket, key: _value(b"%PDF-1.4"))
+        monkeypatch.setattr(diff.storage, "download", lambda bucket, key, **_: _value(b"%PDF-1.4"))
         monkeypatch.setattr(diff, "document_text", lambda path: f"text of {path.name}")
         source = check(key=f"77c2d0e4b1aa/{'5' * 64}-annual.pdf", kind="document").baseline
         assert await diff.old_text(source) == "text of annual.pdf"
@@ -88,6 +89,13 @@ class TestRun:
     async def test_a_scan_with_no_text_either_side_is_changed(self, archive):
         archive["old"] = ""
         assert (await diff.run([check(new="", kind="document")]))[0].status == CHANGED
+
+    async def test_an_archived_pdf_too_slow_to_read_is_unverified(self, monkeypatch):
+        async def old_text(source):
+            raise PdfTooSlow("reading the PDF took over 60 seconds")
+        monkeypatch.setattr(diff, "old_text", old_text)
+        [c] = await diff.run([check(kind="document")])
+        assert (c.status, c.reason) == (UNVERIFIED, "the archived copy: reading the PDF took over 60 seconds")
 
     async def test_other_sources_are_left_alone(self, archive):
         same = check(status=UNCHANGED)
