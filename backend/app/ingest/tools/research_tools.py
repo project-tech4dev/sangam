@@ -160,6 +160,7 @@ FIND_MAX_HITS = 30
 
 
 BOOKMARKS_SHOWN = 40
+BLOCKED = "a figure not found there is a blocked gap (scanned PDF), not 'not stated'"
 
 
 async def _scan_note(filename: str, destination: Path, terms: list[str],
@@ -178,13 +179,13 @@ async def _scan_note(filename: str, destination: Path, terms: list[str],
         failed = len(read) - len(done)
         if failed and failed == total:
             return None  # nothing could be read: the blocked-gap line below
-        return f"{failed} scanned pages could not be transcribed and were not searched." if failed else ""
+        return f"{failed} scanned pages could not be transcribed and were not searched; {BLOCKED}." if failed else ""
     try:
         marks = await asyncio.to_thread(extract.pdf_bookmarks, destination)
     except Exception:  # noqa: BLE001 - the bookmarks are a hint; a file that has none says so
         marks = []
     head = (f"{len(scanned)} of {total} pages are scanned, more than this run can transcribe to search, "
-            f"so they were not searched.")
+            f"so they were not searched; until you read them, {BLOCKED}.")
     if not marks:
         return (f"{head} {filename} has no bookmarks: read the pages likely to hold it (the contents near the "
                 f"front, annexures near the back) with start_page and end_page.")
@@ -231,8 +232,14 @@ def _transcribed(n: int, page: ocr.Page) -> str:
     if page.text is not None:
         return f"--- page {n} (transcribed by OCR) ---\n{page.text}"
     if page.why == "limit":
-        return f"--- page {n}: scanned, not read: this run's OCR limit of {get_settings().ocr_max_pages} pages is spent ---"
+        return (f"--- page {n}: scanned, not read: this run's OCR limit of {get_settings().ocr_max_pages} pages is "
+                f"spent; record it as a blocked gap if you need it ---")
     return f"--- page {n}: could not be transcribed ({page.why}); record it as a blocked gap if you need it ---"
+
+
+def _sent(page: ocr.Page) -> bool:
+    """A page the model read or tried to; a refused or unrendered one does not count toward a read's ten."""
+    return page.text is not None or not (page.why == "limit" or page.why.startswith(ocr.NOT_SENT))
 
 
 async def _read_pdf(filename: str, destination: Path, start_page: int, end_page: int | None) -> str:
@@ -247,14 +254,15 @@ async def _read_pdf(filename: str, destination: Path, start_page: int, end_page:
     last, tail = None, ""
     for n, text in pages:
         if n in scanned and n not in read:
-            if len(read) >= OCR_PAGES_PER_READ:
+            left = OCR_PAGES_PER_READ - sum(1 for p in read.values() if _sent(p))
+            if left <= 0:
                 tail = f"\n\nScanned pages after page {last} were not transcribed; read on from page {n}."
                 break
-            todo = [m for m in scanned if m >= n][:min(ocr.AT_ONCE, OCR_PAGES_PER_READ - len(read))]
+            todo = [m for m in scanned if m >= n][:min(ocr.AT_ONCE, left)]
             read |= await ocr.read_scanned(destination, todo)
         if n in read:
             parts.append(_transcribed(n, read[n]))
-        elif text:
+        if text.strip() and (n not in read or read[n].text is None):
             parts.append(f"--- page {n} ---\n{text}")
         last = n
         if sum(len(p) for p in parts) > extract.PDF_TEXT_CHARS * 2:

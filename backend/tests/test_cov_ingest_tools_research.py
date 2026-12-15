@@ -397,7 +397,7 @@ class TestReadDocumentPages:
     async def test_past_the_limit_a_page_is_scanned_not_read(self, monkeypatch, downloads):
         self.scan(monkeypatch, downloads, [self.LONG, None], read={2: ocr.Page(None, "limit")})
         out = await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf"})
-        assert "--- page 2: scanned, not read: this run's OCR limit of 30 pages is spent ---" in out
+        assert "--- page 2: scanned, not read: this run's OCR limit of 30 pages is spent;" in out
 
     async def test_one_read_transcribes_at_most_ten_pages(self, monkeypatch, downloads):
         asked = self.scan(monkeypatch, downloads, [None] * 14)
@@ -410,6 +410,17 @@ class TestReadDocumentPages:
         monkeypatch.setattr(extract, "pdf_page_texts", lambda p, s, e: (3, ["word " * 6000, "", ""]))
         out = await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf"})
         assert asked == [] and out.endswith("Stopped after page 1 for length; read on from page 2.")
+
+    async def test_past_the_limit_a_page_is_a_blocked_gap_and_keeps_its_own_text(self, monkeypatch, downloads):
+        self.scan(monkeypatch, downloads, [self.LONG, "Annexure II"], read={2: ocr.Page(None, "limit")})
+        out = await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf"})
+        assert "OCR limit of 30 pages is spent; record it as a blocked gap" in out and "Annexure II" in out
+
+    async def test_pages_that_never_reached_the_model_do_not_stop_the_read(self, monkeypatch, downloads):
+        self.scan(monkeypatch, downloads, [None] * 12 + [self.LONG],
+                  read={n: ocr.Page(None, "limit") for n in range(1, 13)})
+        out = await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf"})
+        assert "--- page 13 ---" in out and "read on" not in out
 
     async def test_with_ocr_off_a_scan_reads_as_before(self, monkeypatch, downloads):
         asked = self.scan(monkeypatch, downloads, [None, None])
@@ -545,9 +556,19 @@ class TestFindInAScannedDocument:
         assert "page 2: Contents" in out and "page 90: Annexure II" in out and "start_page" in out
         assert self.asked == []
 
-    async def test_find_in_a_long_scan_without_bookmarks_says_so(self, ocr_on):
+    async def test_find_past_the_budget_says_a_miss_is_a_blocked_gap(self, ocr_on):
         out = await self.find(ocr_on, [None] * 120)
-        assert "no bookmarks" in out and "blocked" not in out and self.asked == []
+        assert "blocked" in out and "not stated" in out
+
+    async def test_failed_transcriptions_in_a_find_are_a_blocked_gap(self, ocr_on, monkeypatch):
+        self.failing(monkeypatch)
+        out = await self.find(ocr_on, [None, None, self.LONG], words="annexure")
+        assert "could not be transcribed" in out and "blocked" in out
+
+    async def test_find_in_a_long_scan_without_bookmarks_says_so(self, ocr_on):
+
+        out = await self.find(ocr_on, [None] * 120)
+        assert "no bookmarks" in out and self.asked == []
 
 
 def spend(**over) -> dict:

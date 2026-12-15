@@ -73,6 +73,8 @@ services:
       # Scout's research quality scores in Langfuse; off = disabled.
       RESEARCH_JUDGE_MODEL: ${RESEARCH_JUDGE_MODEL:-}
       IDENTITY_MODEL: ${IDENTITY_MODEL:-}
+      OCR_MODEL: ${OCR_MODEL:-}
+      OCR_MAX_PAGES: ${OCR_MAX_PAGES:-}
       # Research fan-out and the pool it is bounded by. Raise them together.
       MAX_PARALLEL_RESEARCH: ${MAX_PARALLEL_RESEARCH:-}
       DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-}
