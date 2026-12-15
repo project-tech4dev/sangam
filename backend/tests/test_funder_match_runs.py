@@ -36,7 +36,7 @@ MEMBER = CurrentUser(id=uuid4(), is_staff=False, auth_user_id=uuid4())
 
 class TestRows:
     def test_a_scored_row_carries_the_score_card_and_all_six_criteria(self):
-        [row] = service.rows([match(ORG, SHARED, PLACES)])
+        [row] = service.rows([match(ORG, SHARED, PLACES)], [SHARED])
         assert row["score"] == row["detail"]["score"]["of_100"]
         assert [c["code"] for c in row["detail"]["criteria"]][:2] == ["theme", "geography"]
         assert len(row["detail"]["criteria"]) == 6
@@ -46,21 +46,26 @@ class TestRows:
         assert row["detail"]["checks"][0]["label"] == "12A"
 
     def test_an_unscored_row_has_one_card_line_and_no_criteria(self):
-        [row] = service.rows([match(ORG, NOTHING, PLACES)])
+        [row] = service.rows([match(ORG, NOTHING, PLACES)], [NOTHING])
         assert row["score"] is None
         assert row["card"]["reasons"] == [{"kind": "gap", "criterion": "overlap",
                                            "text": "No shared place or theme earns points"}]
         assert row["card"]["judged"] is None
         assert row["detail"]["criteria"] == [] and row["detail"]["improve"] == []
 
+    def test_a_row_notes_whether_the_funder_has_any_place_or_theme(self):
+        bare = FunderProfile(id=11, name="Bare Trust", funder_type=None, india_csr=False)
+        rows = service.rows([match(ORG, NOTHING, PLACES), match(ORG, bare, PLACES)], [NOTHING, bare])
+        assert [r["detail"]["recorded"] for r in rows] == [True, False]
+
     def test_the_place_unknown_flag_is_saved_on_the_card(self):
         flagged = match(ORG, SHARED, PLACES)
         flagged.look = "place_unknown"
-        assert service.rows([flagged])[0]["card"]["look"] == "place_unknown"
-        assert service.rows([match(ORG, SHARED, PLACES)])[0]["card"]["look"] is None
+        assert service.rows([flagged], [SHARED])[0]["card"]["look"] == "place_unknown"
+        assert service.rows([match(ORG, SHARED, PLACES)], [SHARED])[0]["card"]["look"] is None
 
     def test_the_rows_are_json(self):
-        json.dumps(service.rows([match(ORG, SHARED, PLACES), match(ORG, NOTHING, PLACES)]))
+        json.dumps(service.rows([match(ORG, SHARED, PLACES), match(ORG, NOTHING, PLACES)], [SHARED, NOTHING]))
 
 
 async def _post(monkeypatch, found, principal=None):

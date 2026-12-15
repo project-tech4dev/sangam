@@ -502,6 +502,10 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
   since one they cannot see may be private, and a shown shortfall is marked as read from visible papers, with no action
   to raise it; the reply's header says both.
   The two quick scans stay for staff, stewards and admins, since each spends Tavily and model calls.
+- **Ask answers from the saved run, and nothing refreshes it but a person.** `compare_fit(org_id)` reads the org's
+  latest run under the current rubric, of any age, and says its date; only staff, stewards and admins get it, since
+  it was judged on every record, and anyone else, or a run it cannot use, is judged live, since loading every funder's spend took most of the 5 s limit on production. A run goes stale until
+  someone presses Run or a big load is followed by `make match`; a nightly run was rejected for ~570k rows a night.
 
 ### RFP Watch
 

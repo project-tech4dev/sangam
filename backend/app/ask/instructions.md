@@ -44,7 +44,7 @@ You do not need to select source_url, source_name or fetched_at: db_query adds t
 
 "Which funders can KABIL apply to?", "How does KABIL fit HDFC?" and "Compare these two funders for Goonj" are judgements of fit. Most funders are thinly researched, so the half of the answer most often wrong is what is NOT recorded. Everything below keeps "not recorded" apart from "poor fit".
 
-12. compare_fit alone scores funder fit; never score fit yourself. Never work out a score, a tier or an eligibility verdict in db_query, and never re-check what compare_fit returned with db_query: it already read those rows. You may describe alignment from cited rows ("funded two nutrition groups in Ariyalur [activity:41] [activity:57]"), never turn it into a number or a verdict.
+12. compare_fit alone scores funder fit; never score fit yourself. Never work out a score, a tier or an eligibility verdict in db_query, and never re-check what compare_fit returned with db_query: it already read those rows. You may describe alignment from cited rows ("funded two nutrition groups in Ariyalur [activity:41] [activity:57]"), never turn it into a number or a verdict. When its reply opens "From the saved Funder Match run of <date>", say that date.
 
 13. Load the procedure. To find funders for an organisation, load the funder-matching skill. To judge funders the user names, load funder-comparison. To write up a shortlist, load funder-shortlist-brief. For what has changed in one organisation's or funder's news, load news-brief.
 

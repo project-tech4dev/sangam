@@ -10,7 +10,7 @@ from psycopg.errors import InsufficientPrivilege
 from psycopg.rows import dict_row
 
 from app.matching.rubric import RUBRIC_VERSION
-from app.repositories import funder_matches
+from app.repositories import funder_matches, matching
 from app.repositories.funder_matches import insert_run
 from tests.conftest import DSN
 
@@ -126,3 +126,45 @@ async def test_a_run_bigger_than_one_batch_keeps_every_detail_with_its_row(world
             WHERE m.run_id = %s ORDER BY m.funder_id""", (run_id,))).fetchall()
     assert [(r["funder_id"], int(r["detail_for"])) for r in saved] == [(f, f) for f in funders]
     assert len({r["run_at"] for r in saved}) == 1
+
+
+def _recorded(rows):
+    return [r | {"detail": r["detail"] | {"recorded": False}} for r in rows]
+
+
+async def test_a_run_saved_before_rows_noted_recorded_is_not_read(world):
+    conn, org, people, funders = world
+    await insert_run(_OwnerPool(conn), org, uuid4(), None, RUBRIC_VERSION, _rows(funders))
+    member = "authenticated", json.dumps({"sub": people["member"]["sub"], "role": "authenticated"})
+    assert await matching.saved_run(_OwnerPool(conn), member, org, RUBRIC_VERSION, None) is None
+
+
+async def test_the_saved_run_is_the_latest_under_this_rubric_and_read_as_the_caller(world):
+    conn, org, people, funders = world
+    owner = _OwnerPool(conn)
+    runs = {name: uuid4() for name in ("old", "new", "other_rubric")}
+    await insert_run(owner, org, runs["old"], None, RUBRIC_VERSION, _recorded(_rows(funders[:2])))
+    await insert_run(owner, org, runs["new"], None, RUBRIC_VERSION,
+                     _recorded(_rows(funders)))
+    await insert_run(owner, org, runs["other_rubric"], None, "match-v0", _recorded(_rows(funders)))
+    for name, shift in (("old", "-1 day"), ("other_rubric", "1 day")):
+        await conn.execute("UPDATE funder_matches SET run_at = run_at + %s::interval WHERE run_id = %s",
+                           (shift, runs[name]))
+    stranger = uuid4()
+    await conn.execute("INSERT INTO users (email, auth_user_id) VALUES (%s, %s)", (f"s-{stranger.hex[:8]}@fm.test", stranger))
+
+    def caller(sub):
+        return "authenticated", json.dumps({"sub": str(sub), "role": "authenticated"})
+
+    pool, member = _OwnerPool(conn), caller(people["member"]["sub"])
+    run = await matching.saved_run(pool, member, org, RUBRIC_VERSION, None)
+    by_id = {r["funder_id"]: r for r in run.rows}
+    assert run.org_name == "O" and sorted(by_id) == sorted(funders)
+    assert by_id[funders[0]]["card"] == {"n": 0}
+    assert by_id[funders[0]]["detail"] == {"funder": funders[0], "recorded": False}
+    # Unscored: only the flag comes back.
+    assert by_id[funders[2]]["card"] is None and by_id[funders[2]]["detail"] == {"recorded": False}
+    named = await matching.saved_run(pool, member, org, RUBRIC_VERSION, [funders[1]])
+    assert [r["funder_id"] for r in named.rows] == [funders[1]]
+    assert await matching.saved_run(pool, member, org, "match-v9", None) is None
+    assert await matching.saved_run(pool, caller(stranger), org, RUBRIC_VERSION, None) is None

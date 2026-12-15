@@ -29,7 +29,8 @@ catalog and replies in text:
 
 | in the reply | meaning |
 |---|---|
-| `N funders checked` | every funder in the catalog |
+| `From the saved Funder Match run of <date>` | answered from the organisation's last saved run: say that date; with no such line it was judged just now |
+| `N funders checked` | every funder in the catalog (on the run's date, for a saved run) |
 | `scored N: …` | how many share a place or a theme, per tier: strong (75 or more), medium (55–74), weak (under 55) |
 | `unknown across the N scored: …` | each criterion, and how many scored funders it was unknown for |
 | numbered entries | the top strong and medium fits (up to 10), in full, ranked highest first |
