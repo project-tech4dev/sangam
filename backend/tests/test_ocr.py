@@ -32,6 +32,14 @@ def test_ocr_max_pages_defaults_to_30():
     assert Settings(ocr_max_pages="", _env_file=None).ocr_max_pages == 30
 
 
+def test_the_snapshot_map_keeps_only_the_latest_files(monkeypatch):
+    monkeypatch.setattr(ocr, "_SNAPSHOTS", {})
+    for n in range(ocr.SNAPSHOTS_KEPT + 1):
+        ocr.note_file(f"{n:064x}", n)
+    assert len(ocr._SNAPSHOTS) == ocr.SNAPSHOTS_KEPT
+    assert ocr.snapshot_for(f"{0:064x}") is None and ocr.snapshot_for(f"{ocr.SNAPSHOTS_KEPT:064x}") == ocr.SNAPSHOTS_KEPT
+
+
 def test_note_file_maps_bytes_to_a_snapshot():
     ocr.note_file("ab" * 32, 7)
     assert ocr.snapshot_for("ab" * 32) == 7 and ocr.snapshot_for("cd" * 32) is None

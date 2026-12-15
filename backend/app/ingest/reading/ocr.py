@@ -72,11 +72,15 @@ KEPT_SQL = """
     WHERE s.ocr->>'sha256' = %s
 """
 
+SNAPSHOTS_KEPT = 1000  # a file is read soon after its download, so older entries are never asked for
 _SNAPSHOTS: dict[str, int] = {}  # a downloaded file's bytes hash -> its snapshot id, set by fetch_document_file
 
 
 def note_file(sha256: str, snapshot_id: int) -> None:
+    _SNAPSHOTS.pop(sha256, None)
     _SNAPSHOTS[sha256] = snapshot_id
+    if len(_SNAPSHOTS) > SNAPSHOTS_KEPT:
+        del _SNAPSHOTS[next(iter(_SNAPSHOTS))]  # the oldest; a dict keeps insertion order
 
 
 def snapshot_for(sha256: str) -> int | None:
