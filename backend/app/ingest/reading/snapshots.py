@@ -40,15 +40,16 @@ def collecting() -> Iterator[list[int]]:
         COLLECTED.reset(token)
 
 
-async def remember(url: str, kind: str, fingerprint: str, archive_key: str | None) -> None:
-    """Record what a tool just archived and add it to this researcher's list.
+async def remember(url: str, kind: str, fingerprint: str, archive_key: str | None) -> int | None:
+    """Record what a tool just archived, add it to this researcher's list, and return its id.
     Nothing without an archived copy (file first, then row), and nothing private."""
     if not archive_key or staff_sources.is_staff_source_url(url) or vault.is_vault_url(url):
-        return
+        return None
     snapshot_id = await record_snapshot(url, kind, fingerprint, archive_key)
     ids = COLLECTED.get()
     if snapshot_id is not None and ids is not None and snapshot_id not in ids:
         ids.append(snapshot_id)
+    return snapshot_id
 
 
 @dataclass(frozen=True)

@@ -197,3 +197,29 @@ async def test_thread_bytes_counts_one_thread_in_every_namespace(db):
         )
     assert await thread_bytes(db, "size-test") == 2000
     assert await thread_bytes(db, "no-such-thread") == 0
+
+
+async def test_two_ocr_pages_kept_at_once_both_survive():
+    import asyncio
+    import json
+
+    from app.ingest.reading import ocr
+
+    sha = "0f" * 32
+    try:
+        a = await psycopg.AsyncConnection.connect(DSN, connect_timeout=3, row_factory=dict_row, autocommit=True)
+        b = await psycopg.AsyncConnection.connect(DSN, connect_timeout=3, row_factory=dict_row, autocommit=True)
+    except psycopg.OperationalError:
+        pytest.skip("compose Postgres not reachable on localhost:5433")
+    async with a, b:
+        sid = (await (await a.execute(
+            "INSERT INTO source_snapshots (url, kind, text_hash) VALUES ('https://example.org/ocr-test.pdf', "
+            "'document', %s) RETURNING id", (sha,))).fetchone())["id"]
+        try:
+            await asyncio.gather(*(c.execute(ocr.KEEP_SQL, {"id": sid, "sha": sha, "page": n,
+                                                           "record": json.dumps({"text": t})})
+                                   for c, n, t in ((a, 3, "three"), (b, 4, "four"))))
+            rows = await (await a.execute(ocr.KEPT_SQL, (sha,))).fetchall()
+            assert {int(r["page"]): r["text"] for r in rows} == {3: "three", 4: "four"}
+        finally:
+            await a.execute("DELETE FROM source_snapshots WHERE id = %s", (sid,))
