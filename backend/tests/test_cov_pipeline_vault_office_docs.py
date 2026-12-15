@@ -173,7 +173,7 @@ class TestVaultRead:
     def download(self, monkeypatch):
         box = {}
 
-        async def dl(bucket, key, max_bytes):
+        async def dl(bucket, key, **_):
             return box.get("data")
         monkeypatch.setattr(storage, "download", dl)
         return box

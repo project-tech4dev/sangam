@@ -1,12 +1,15 @@
-"""The PDF reader in core/extract.py, with a fake pypdf reader."""
+"""The PDF reader in core/extract.py: a fake page list for the paging rules, real PDFs for pdfium."""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
+import subprocess
+import sys
 
+import pypdfium2 as pdfium
 import pytest
 
 from app.core import extract
+from tests.pdfs import pdf as _pdf
 
 
 @pytest.mark.parametrize("line, expected", [
@@ -17,32 +20,158 @@ def test_letter_spaced_lines_are_collapsed(line, expected):
     assert extract._normalize_line(line) == expected
 
 
-class _Page:
-    def __init__(self, text):
-        self.text = text
-
-    def extract_text(self):
-        return self.text
-
-
-def _fake_reader(monkeypatch, pages):
-    monkeypatch.setattr(extract, "PdfReader", lambda path: SimpleNamespace(pages=[_Page(t) for t in pages]))
+def _fake_reader(monkeypatch, tmp_path, pages, asked=None):
+    def read(path, first=1, last=sys.maxsize, budget=0):
+        if asked is not None:
+            asked.append((first, last))
+        return len(pages), [t or "" for t in pages[first - 1:last]]
+    monkeypatch.setattr(extract, "_read_pages", read)
+    extract._pdf_pages.cache_clear()
+    (path := tmp_path / "x.pdf").write_bytes(b"%PDF-")
+    return path
 
 
 def test_extract_reads_the_range_and_normalises(monkeypatch, tmp_path):
-    _fake_reader(monkeypatch, ["one", None, "H E L L O  T H E R E", "four"])
-    text, total = extract.extract_pdf_text(tmp_path / "x.pdf", 0, 3)
+    path = _fake_reader(monkeypatch, tmp_path, ["one", None, "H E L L O  T H E R E", "four"])
+    text, total = extract.extract_pdf_text(path, 0, 3)
     assert total == 4
     assert text == "--- page 1 ---\none\n\n--- page 3 ---\nHELLO THERE"
 
 
 def test_extract_stops_early_on_a_long_document(monkeypatch, tmp_path):
-    _fake_reader(monkeypatch, ["x" * (extract.PDF_TEXT_CHARS * 3), "never read"])
-    text, _ = extract.extract_pdf_text(tmp_path / "x.pdf")
+    path = _fake_reader(monkeypatch, tmp_path, ["x" * (extract.PDF_TEXT_CHARS * 3), "never read"])
+    text, _ = extract.extract_pdf_text(path)
     assert "never read" not in text
 
 
 def test_extract_without_a_cap_reads_every_page(monkeypatch, tmp_path):
-    _fake_reader(monkeypatch, ["x" * (extract.PDF_TEXT_CHARS * 3), "the last page"])
-    text, _ = extract.extract_pdf_text(tmp_path / "x.pdf", max_chars=None)
+    path = _fake_reader(monkeypatch, tmp_path, ["x" * (extract.PDF_TEXT_CHARS * 3), "the last page"])
+    text, _ = extract.extract_pdf_text(path, max_chars=None)
     assert "the last page" in text
+
+
+def test_a_real_pdf_is_read_by_pdfium(tmp_path):
+    path = tmp_path / "r.pdf"
+    path.write_bytes(_pdf(["Annual report 2026", "", "Grants in Assam"], "D:20260101000000Z"))
+    text, total = extract.extract_pdf_text(path)
+    assert total == 3
+    assert text == "--- page 1 ---\nAnnual report 2026\n\n--- page 3 ---\nGrants in Assam"
+    assert extract.pdf_page_count(path) == 3
+
+
+def test_find_reads_a_real_pdf(tmp_path):
+    path = tmp_path / "f.pdf"
+    path.write_bytes(_pdf(["nothing here", "", "CSR obligation met"], "D:20260101000000Z"))
+    assert extract.find_in_pdf(path, ["csr obligation"]) == ([(3, "CSR obligation met")], 3, 1)
+
+
+def test_windows_line_ends_are_made_plain(monkeypatch, tmp_path):
+    path = _fake_reader(monkeypatch, tmp_path, ["one\r\ntwo"])
+    assert extract.extract_pdf_text(path)[0] == "--- page 1 ---\none\ntwo"
+
+
+def test_a_pdf_that_takes_too_long_is_given_up(monkeypatch, tmp_path):
+    path = tmp_path / "slow.pdf"
+    path.write_bytes(_pdf("Annual report 2026", "D:20260101000000Z"))
+    monkeypatch.setattr(extract, "PDF_SECONDS", 0.001)
+    extract._pdf_pages.cache_clear()
+    with pytest.raises(extract.PdfTooSlow, match="took over"):
+        extract.extract_pdf_text(path)
+
+
+def test_a_damaged_pdf_raises(tmp_path):
+    path = tmp_path / "bad.pdf"
+    path.write_bytes(b"%PDF-1.4 not really")
+    with pytest.raises(ValueError):
+        extract.extract_pdf_text(path)
+
+
+def test_text_running_past_the_page_edge_is_kept(tmp_path):
+    path = tmp_path / "wide.pdf"
+    path.write_bytes(_pdf("grants in Assam " * 30 + "LASTWORD", "D:20260101000000Z"))
+    assert extract.extract_pdf_text(path)[0].endswith("LASTWORD")
+
+
+def test_a_page_range_reads_only_those_pages(monkeypatch, tmp_path):
+    asked: list = []
+    path = _fake_reader(monkeypatch, tmp_path, [f"page {n}" for n in range(1, 1501)], asked)
+    text, total = extract.extract_pdf_text(path, 10, 12)
+    assert total == 1500 and asked == [(10, 12)]
+    assert text == "--- page 10 ---\npage 10\n\n--- page 11 ---\npage 11\n\n--- page 12 ---\npage 12"
+    assert extract._pdf_pages.cache_info().currsize == 0
+
+
+def test_the_child_reads_a_range_and_stops_past_its_budget(tmp_path):
+    path = tmp_path / "r.pdf"
+    path.write_bytes(_pdf(["first page", "second page", "third page"], "D:20260101000000Z"))
+    total, pages = extract._read_pages(str(path), 2, 3)
+    assert total == 3 and [p.strip() for p in pages] == ["second page", "third page"]
+    assert len(extract._read_pages(str(path), 1, sys.maxsize, 5)[1]) == 1
+
+
+def test_a_pdf_that_timed_out_fails_fast_the_second_time(monkeypatch, tmp_path):
+    path = tmp_path / "slow.pdf"
+    path.write_bytes(_pdf("Annual report 2026", "D:20260101000000Z"))
+    monkeypatch.setattr(extract, "PDF_SECONDS", 0.001)
+    with pytest.raises(extract.PdfTooSlow):
+        extract.extract_pdf_text(path)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: pytest.fail("a timed-out read must not run again"))
+    with pytest.raises(extract.PdfTooSlow):
+        extract.extract_pdf_text(path)
+
+
+def test_the_child_keeps_pythonpath(monkeypatch, tmp_path):
+    (fake := tmp_path / "site" / "pypdfium2").mkdir(parents=True)
+    (fake / "__init__.py").write_text("raise ImportError('read from PYTHONPATH')")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path / "site"))
+    path = tmp_path / "p.pdf"
+    path.write_bytes(_pdf("Annual report 2026", "D:20260101000000Z"))
+    with pytest.raises(ValueError, match="read from PYTHONPATH"):
+        extract.pdf_page_count(path)
+
+
+def test_the_child_sees_the_parents_import_path(monkeypatch, tmp_path):
+    # Vercel adds packages to sys.path at run time; the child must find them there too.
+    (fake := tmp_path / "site" / "pypdfium2").mkdir(parents=True)
+    (fake / "__init__.py").write_text("raise ImportError('read from the parent sys.path')")
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+    monkeypatch.syspath_prepend(str(tmp_path / "site"))
+    path = tmp_path / "p.pdf"
+    path.write_bytes(_pdf("Annual report 2026", "D:20260101000000Z"))
+    with pytest.raises(ValueError, match="read from the parent sys.path"):
+        extract.pdf_page_count(path)
+
+
+def test_first_pages_keeps_only_the_first_n():
+    cut = extract.first_pages(_pdf(["one", "two", "three"]), 2)
+    assert cut is not None and cut.startswith(b"%PDF")
+    assert [p for p in _pages_of(cut)] == ["one", "two"]
+
+
+def test_first_pages_is_none_when_nothing_needs_cutting():
+    assert extract.first_pages(_pdf(["one", "two"]), 2) is None
+
+
+def test_a_slow_cut_is_too_slow(monkeypatch):
+    def hang(*a, **kw):
+        raise subprocess.TimeoutExpired(a[0], extract.PDF_SECONDS)
+
+    monkeypatch.setattr(extract.subprocess, "run", hang)
+    with pytest.raises(extract.PdfTooSlow):
+        extract.first_pages(_pdf("one"), 1)
+
+
+def test_a_damaged_pdf_cannot_be_cut():
+    with pytest.raises(ValueError):
+        extract.first_pages(b"%PDF-1.4 not really", 1)
+
+
+def _pages_of(data: bytes) -> list[str]:
+    doc = pdfium.PdfDocument(data)
+    return [doc[i].get_textpage().get_text_range() for i in range(len(doc))]
+
+
+def test_a_word_hyphenated_across_a_line_keeps_its_hyphen():
+    # PDFium marks a line-end hyphen with U+FFFE; quotes and fingerprints expect the hyphen and the break.
+    assert extract._clean(["multi\ufffeyear grants", "Inter\ufffe\r\nnational"]) == (
+        "multi-\nyear grants", "Inter-\nnational")

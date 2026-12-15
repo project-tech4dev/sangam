@@ -8,10 +8,12 @@ from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
+from app.core.extract import PdfTooSlow
 from app.ingest.reading.fetch import document_text
 from app.ingest.reading.fingerprint import normalise
 from app.ingest.refresh.baseline import Baseline
 from app.ingest.refresh.compare import CHANGED, DIFFERS, MINOR, Check, counts
+from app.ingest.refresh.fetch_status import UNVERIFIED
 from app.integrations import storage
 
 SHOWN = 8  # paragraphs printed per side; the rest are counted
@@ -58,7 +60,10 @@ async def run(checks: list[Check]) -> list[Check]:
 
 
 async def _diff_one(check: Check) -> Check:
-    old = await old_text(check.baseline)
+    try:
+        old = await old_text(check.baseline)
+    except PdfTooSlow as exc:
+        return replace(check, status=UNVERIFIED, reason=f"the archived copy: {exc}")
     if old is None:
         return replace(check, status=CHANGED, reason="no archived copy to compare with, so assumed changed")
     if not old.strip() and not check.today.text.strip():

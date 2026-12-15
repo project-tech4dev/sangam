@@ -377,6 +377,22 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   8 hex of its URL's hash and is written aside then renamed in, so two sources' `report.pdf` stay apart and a run
   reading the same URL never sees half a file; the archive drops the prefix and keeps the publisher's name. Only the
   worker prunes: the backend's own downloads wait for #513.
+- **A PDF is read in a child process, with a deadline.** `core/extract.py` runs `core/pdf_pages.py` (pypdfium2) as
+  a subprocess for each file, since PDFium is not thread-safe and a file that hangs it must be killable: past
+  `PDF_SECONDS` (60) it raises `PdfTooSlow` and the reader replies with an error instead of holding the run; the same
+  file version and page range is not tried again. A change check turns `PdfTooSlow` into "unverified", never a
+  fingerprint of the bytes, which would never match a text baseline, unless the bytes are the very ones a long report's
+  baseline hashed, which is unchanged; a research save records it by its bytes, which a
+  check equally slow to read it calls unverified. A research save hashes every document afresh rather than reusing the
+  hash stored for the same archive key, so a hash from an older PDF engine moves on. A page-range read extracts only those pages, so a long report's pages 10–12 stay cheap.
+  Pitch cuts a funder's form to its first 100 pages through the same child (`first_pages`), so pypdfium2 is the
+  only PDF library and is never loaded in the server's own process.
+  A download stops at `MAX_DOWNLOAD_MB` (100, refused up front by `Content-Length` when the server sends one). It is
+  `storage.MAX_ARCHIVE_BYTES`, the one limit every bucket holds (0083) and every upload and download takes by default,
+  so whatever is read is archived and its facts can be re-checked, and no reader caps a bucket below what it holds.
+  Past `DOWNLOAD_SECONDS` (90) only a trickle under `MIN_KB_PER_SECOND` (20) gives up, and every download ends by
+  `DOWNLOAD_LONGEST` (600 s), so a slow but steady government site still delivers a 10 MB report. Both are errors, not
+  timeouts: a big file from a working host must not count toward `SLOW_AFTER` and block the host for `SLOW_FOR`.
 - **A search outage pauses the worker; it never researches blind.** Tavily's client returns an error as a result, so
   `search_public_sources` reports `search failed: …` and counts it in `reading/search_health.py`, shared by every run in
   the process. After 10 failures in a row (an empty answer or a bad query, any other 4xx, is not one) the worker claims nothing: an outage is re-tested at 5 min, 15 min, then hourly;

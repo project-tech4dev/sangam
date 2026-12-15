@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import io
 import re
 from datetime import UTC, datetime
 from pathlib import Path
@@ -71,20 +70,6 @@ def check(outline: Outline) -> list[dict[str, Any]]:
     return out
 
 
-def _first_pages(data: bytes) -> tuple[bytes, bool]:
-    from pypdf import PdfReader, PdfWriter
-
-    reader = PdfReader(io.BytesIO(data))
-    if len(reader.pages) <= MAX_PAGES:
-        return data, False
-    writer = PdfWriter()
-    for page in reader.pages[:MAX_PAGES]:
-        writer.add_page(page)
-    buffer = io.BytesIO()
-    writer.write(buffer)
-    return buffer.getvalue(), True
-
-
 def content(title: str, suffix: str, data: bytes) -> list[dict[str, Any]]:
     """The message holding the form: a PDF as a document, so pages that are only images are read too."""
     intro = {"type": "text", "text": f"The funder's form, {title}:"}
@@ -108,7 +93,11 @@ async def read(pool: Any, template: dict[str, Any], org_id: int, model: Any) -> 
         raise Unreadable("The funder's form could not be downloaded. Try again.")
     cut = False
     if suffix == ".pdf":
-        data, cut = await asyncio.to_thread(_first_pages, data)
+        try:
+            cut_data = await asyncio.to_thread(extract.first_pages, data, MAX_PAGES)
+        except (extract.PdfTooSlow, ValueError):
+            raise Unreadable("The funder's form could not be read as a PDF. Upload it again in step 2.") from None
+        data, cut = cut_data or data, cut_data is not None
     title = doc.get("title") or "the funder's form"
     found = await model.with_structured_output(Outline).ainvoke(
         [SystemMessage(PROMPT), HumanMessage(content(title, suffix, data))])
