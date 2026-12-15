@@ -440,8 +440,8 @@ def checks(org: OrgProfile, funder: FunderProfile, *, today: date) -> tuple[list
         not_judged.append("FCRA: whether this funder's money is foreign isn't recorded.")
     found = [Check(key=k, label=ITEMS[k][0], state=state, note=note, action=None if state == "held" else ITEMS[k][1])
              for k, (state, note) in states.items()]
-    # A paper this reader cannot see may be private, not missing: only what they can see as held is shown.
-    return ([c for c in found if c.state == "held"] if org.restricted else found), not_judged
+    # A paper this reader cannot see may be private: "not recorded" is unknowable for them, so it is left out.
+    return ([c for c in found if c.state != "not_recorded"] if org.restricted else found), not_judged
 
 
 # ---- relationship, funding size, capacity: about this funder -------------------------------------------

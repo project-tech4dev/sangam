@@ -75,7 +75,7 @@ def _full(n: int, entry: dict, *, summary: bool) -> list[str]:
     return lines
 
 
-def render(result: dict, *, shortlist: bool) -> str:
+def render(result: dict, *, shortlist: bool, as_caller: bool = False) -> str:
     """compare()'s result as text, one fact per line, so an oversized reply still pages."""
     matches = result["matches"]
     # Named funders with nothing shared stay in matches with a null score; the header counts them as not scored.
@@ -88,9 +88,12 @@ def render(result: dict, *, shortlist: bool) -> str:
         f"compare_fit · {result['org']} · rubric {result['rubric']} · {result['funders_checked']} funders checked",
         f"scored {len(scored)}" + (f": {by_tier}" if by_tier else "") + f" · not scored {unscored}",
     ]
+    if as_caller:
+        lines.append("read as you: hidden funders and Sangam-internal lines are left out, so a score can be lower "
+                     "than the organisation's stewards see")
     if result.get("restricted"):
-        lines.append("read as you: papers private to the organisation's members were not checked, "
-                     "and only those you can see as held are shown")
+        lines.append("papers private to the organisation's members were not checked: a credential not shown is "
+                     "unseen, not missing")
     unknown = Counter(c["criterion"] for m in scored for c in m["criteria"] if c["status"] == "unknown")
     if unknown:
         lines.append(f"unknown across the {len(scored)} scored: "
@@ -261,7 +264,8 @@ async def compare_fit(
         if funder_ids and (missing := sorted(set(funder_ids) - {f.id for f in funders})):
             return f"compare_fit failed: no funder with id {', '.join(map(str, missing))}"
         shortlist = funder_ids is None
-        return render(compare(org, funders, places, shortlist=shortlist), shortlist=shortlist)
+        return render(compare(org, funders, places, shortlist=shortlist), shortlist=shortlist,
+                      as_caller=caller is not None)
     except Exception as exc:  # noqa: BLE001 - errors are return values: a raise aborts the run
         return f"compare_fit failed: {exc}"
 

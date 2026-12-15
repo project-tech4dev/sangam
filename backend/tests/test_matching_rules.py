@@ -370,10 +370,10 @@ class TestChecks:
         assert states(o, money_origin="mixed")[0]["fcra"] == "held"
         assert "fcra" not in states(o, money_origin="domestic")[0]
 
-    def test_a_restricted_org_shows_only_the_papers_it_can_see_as_held(self):
-        o = org(restricted=True, identifiers={"12a": [held()]})
+    def test_a_restricted_org_leaves_out_only_what_is_not_recorded(self):
+        o = org(restricted=True, identifiers={"12a": [held()], "80g": [held(valid_until=date(2020, 1, 1))]})
         st, _, not_judged = states(o, money_origin="foreign")
-        assert st == {"12a": "held"}
+        assert st == {"12a": "held", "80g": "short"}
         assert not any("80G" in n or "FCRA" in n for n in not_judged)
 
     def test_unknown_money_origin_says_fcra_is_not_judged(self):

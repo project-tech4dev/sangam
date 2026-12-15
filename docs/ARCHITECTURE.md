@@ -419,7 +419,7 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
   else reads as the caller under RLS, so a hidden funder or an internal line (`is_public = false`, staff-only) never
   reaches them. Their score can therefore be lower than a steward's: a funder whose only Assam spend or only line to the
   org is internal reads as no Assam spend, or no relationship. Privacy wins over parity, by decision. Someone outside the
-  org sees only the credentials they can read as held; one they cannot see is not checked, never "missing".
+  org has "not recorded" credentials left out, since one they cannot see may be private; the reply's header says both.
   The two quick scans stay for staff, stewards and admins, since each spends Tavily and model calls.
 
 ### RFP Watch
