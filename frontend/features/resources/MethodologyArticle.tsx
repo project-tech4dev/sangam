@@ -113,14 +113,13 @@ export function MethodologyArticle() {
 
       <ArticleSection id="fit-scores" title="How a fit score is made">
         <p className="measure m-0">
-          A versioned rubric is applied to each organisation and funder pair. The current one, v3,
-          has six criteria worth 100 points: theme 35, geography 30, funding size 15, relationship
-          10, target population 5 and funder capacity 5. A criterion with nothing recorded is left
-          out rather than scored as zero, so a score reads &ldquo;judged on N of 100&rdquo;. Strong needs a score
-          of 75 or more on at least 65 judged points. Eligibility is a check that earns nothing and
-          is never a verdict. Every criterion score carries a written justification, and any manual
-          correction is kept as an adjustment with its reason, so the audit trail ships with the
-          score.
+          The current rubric, applied to each organisation and funder pair, is judged by fixed rules
+          in code, not by a model. It has six criteria: theme 35, geography 30, funding size 15,
+          relationship 10, target population 5 and funder capacity 5, for 100 points in all. Theme
+          scores the finest level of the theme tree both sides share; geography scores a shared place by how much of the funder&apos;s spend went there. A
+          criterion with nothing recorded is left out rather than scored as zero, so a score reads
+          &ldquo;judged on N of 100&rdquo;. Strong needs 75 or more on at least 65 judged points.
+          Eligibility checks earn nothing and are never a verdict. Every line cites its source rows.
         </p>
       </ArticleSection>
 
