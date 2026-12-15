@@ -107,6 +107,8 @@ class Source:
     """Path-scoped only: the query keys allowed, each with its one required value or None for any."""
     governs_paths: tuple[str, ...] = ()
     """A refusing entry that governs only these paths on its host (any case, any ref after '/' or '@')."""
+    source_class: int | None = None
+    """How far a fact read here can be trusted (#492): 1 official, 2 own publication, 3 third party."""
 
     @property
     def dispatchable(self) -> bool:
@@ -216,6 +218,7 @@ def _load() -> tuple[Source, ...]:
                     allowed_paths=tuple(entry.get("allowed_paths", ())),
                     allowed_query=tuple(entry.get("allowed_query", {}).items()),
                     governs_paths=tuple(entry.get("governs_paths", ())),
+                    source_class=entry.get("source_class"),
                 )
             )
     return tuple(out)
@@ -284,6 +287,10 @@ def _self_check() -> None:
             raise ValueError(f"{source.key}: unknown yield kinds {unknown}")
         if source.host and (" " in source.host or "/" in source.host):
             raise ValueError(f"{source.key}: {source.host!r} is not a bare host")
+        if source.host and source.source_class is None:
+            raise ValueError(f"{source.key}: names a host but has no source_class")
+        if source.source_class not in (None, 1, 2, 3):
+            raise ValueError(f"{source.key}: source_class must be 1, 2 or 3, not {source.source_class!r}")
         # A dispatchable source is one a crawler will actually visit, so it must
         # name a host and carry the date someone checked its rules.
         if source.dispatchable and not source.host:

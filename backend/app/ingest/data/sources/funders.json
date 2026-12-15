@@ -15,7 +15,8 @@
         "funder_csr_year"
       ],
       "basis": "robots.txt disallows only /wp-admin/ and publishes a sitemap; read through the site's own WordPress REST API rather than by parsing pages.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 3
     },
     {
       "key": "nse_brsr",
@@ -29,7 +30,8 @@
         "funder_csr_year"
       ],
       "basis": "robots.txt allows all but one test path. NSE blocks heavy bot traffic in practice and its terms were not read, so keep request rates low.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 1
     },
     {
       "key": "nec_portals",
@@ -44,7 +46,8 @@
         "funder"
       ],
       "basis": "robots.txt limits only core asset paths in the part read. Read the full file before a crawler runs against it.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 1
     },
     {
       "key": "assam_csr_policy",
@@ -58,7 +61,8 @@
         "funder"
       ],
       "basis": "No robots.txt is served (404), so no crawl rules are declared, and the CSR policy documents are published for public use.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 1
     },
     {
       "key": "samhita",
@@ -73,7 +77,8 @@
         "funder"
       ],
       "basis": "robots.txt allows everything except /admin/, /private/ and /api/. Terms of use were not read, so check them before production use.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 3
     },
     {
       "key": "dasra",
@@ -88,7 +93,8 @@
         "funder"
       ],
       "basis": "robots.txt allows all paths. Used for landscape reports rather than entity records; terms of use were not read.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 3
     },
     {
       "key": "india_philanthropy_report",
@@ -102,7 +108,8 @@
         "funder"
       ],
       "basis": "robots.txt blocks only noindex, alumni, secure and mailing paths. The report itself is published for public download.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 3
     },
     {
       "key": "funder_websites",
@@ -117,7 +124,8 @@
         "funder_csr_year"
       ],
       "basis": "A class of sites, not one host: each funder's robots.txt and terms must be read before that host is crawled. Sites cleared this way get their own entry.",
-      "robots_checked_at": null
+      "robots_checked_at": null,
+      "source_class": null
     },
     {
       "key": "csr_annual_report_annexure",
@@ -131,7 +139,8 @@
         "funder_csr_year"
       ],
       "basis": "A public statutory filing published on each company's own site, so the rule is that company's robots.txt. Download politely, one host at a time.",
-      "robots_checked_at": null
+      "robots_checked_at": null,
+      "source_class": null
     },
     {
       "key": "csr_annual_action_plan",
@@ -145,7 +154,8 @@
         "funder_csr_year"
       ],
       "basis": "A public board document published on each company's own site; the governing rule is that host's robots.txt, checked per site.",
-      "robots_checked_at": null
+      "robots_checked_at": null,
+      "source_class": null
     },
     {
       "key": "csr_impact_assessment",
@@ -159,7 +169,8 @@
         "funder"
       ],
       "basis": "Published by funders on their own sites, so each host's robots.txt governs. These carry outcomes, baselines, geographies and partners.",
-      "robots_checked_at": null
+      "robots_checked_at": null,
+      "source_class": null
     },
     {
       "key": "company_annual_reports",
@@ -173,7 +184,8 @@
         "funder_csr_year"
       ],
       "basis": "Public statutory filings on each company's investor pages; the rule is that host's robots.txt. Carries the CSR chapter and the BRSR link.",
-      "robots_checked_at": null
+      "robots_checked_at": null,
+      "source_class": null
     },
     {
       "key": "mca_csr",
@@ -188,7 +200,8 @@
         "funder_csr_year"
       ],
       "basis": "robots.txt disallows automated access; the site also answers 503 outside India. Manual export from an Indian network, or Dataful's licensed mirror.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 1
     },
     {
       "key": "mca_dynamic_csr_report",
@@ -202,7 +215,8 @@
         "funder_csr_year"
       ],
       "basis": "Same host rule as MCA CSR Data: robots.txt disallows automated access. The Assam extract already held was scraped and should be re-pulled by manual export.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 1
     },
     {
       "key": "mca_csr_mis",
@@ -216,7 +230,8 @@
         "funder_csr_year"
       ],
       "basis": "Same host rule as MCA CSR Data: robots.txt disallows automated access, and the portal answers 503 to requests from outside India.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 1
     },
     {
       "key": "give",
@@ -231,7 +246,8 @@
         "funder"
       ],
       "basis": "Give's terms bar data mining and limit content to non-commercial use. Manual entry with a source link stays allowed; a crawler needs Give's written permission. One exception, under give_do: the public /discover/<profile>/ pages are read as an aggregator's claims; every other Give path stays under this rule.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 3
     },
     {
       "key": "dataful_csr_insights",
@@ -245,7 +261,8 @@
         "funder_csr_year"
       ],
       "basis": "robots.txt redirects rather than serving rules, so automated reading is not established. Treat it as a manual query surface over National CSR Portal data.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 3
     },
     {
       "key": "csr_gov_portal",
@@ -259,7 +276,8 @@
         "funder_csr_year"
       ],
       "basis": "The portal answers HTTP 403 to requests from outside India, including for robots.txt, so its rules are unknown from here. Manual lookup from an Indian network is allowed.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 1
     },
     {
       "key": "csr2_project_data",
@@ -273,7 +291,8 @@
         "funder_csr_year"
       ],
       "basis": "Reached through the National CSR Portal, which answers 403 outside India. Carries project spend, implementing agency and CSR-1 number when accessible.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 1
     },
     {
       "key": "prime_infobase",
@@ -287,7 +306,8 @@
         "funder"
       ],
       "basis": "A commercial subscription product. Any use in Sangam needs a paid plan, and republishing its data in the open layer needs a written licence.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 3
     },
     {
       "key": "dataful_csr",
@@ -301,7 +321,8 @@
         "funder_csr_year"
       ],
       "basis": "robots.txt allows /datasets, but downloads need a login and a paid plan, and republishing in the open layer needs a licence agreed with Dataful.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 3
     },
     {
       "key": "csrbox",
@@ -317,7 +338,8 @@
         "funder"
       ],
       "basis": "No robots.txt is served and no scraping clause was found, but the listings are the operator's curated product. Ask for permission or a feed before crawling.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 3
     },
     {
       "key": "free_resource_hub",
@@ -331,7 +353,8 @@
         "funder_csr_year"
       ],
       "basis": "robots.txt blocks /api/ and /wp-content/, and the site states its contact data was scraped from elsewhere, so provenance is unclear. Cross-check only.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 3
     },
     {
       "key": "ffrh_funder_datasets",
@@ -345,7 +368,8 @@
         "funder"
       ],
       "basis": "Shared by FFRH for this project through Drive. Use follows the FFRH agreement; FFRH has cleared its figures, funder-CSO links and grant amounts included, for display. The files stay in the staff-only bucket; facts promoted from them are public.",
-      "robots_checked_at": null
+      "robots_checked_at": null,
+      "source_class": null
     },
     {
       "key": "scale_funder_dataset",
@@ -359,7 +383,8 @@
         "funder"
       ],
       "basis": "Partner data from the SCALE collaboration, shared on request. Use only as the SCALE agreement allows; it carries funder data gathered from interviews.",
-      "robots_checked_at": null
+      "robots_checked_at": null,
+      "source_class": null
     },
     {
       "key": "india_csr_navigator",
@@ -373,7 +398,8 @@
         "funder"
       ],
       "basis": "Terms were not read and its data comes partly from Prime Infobase under licence, so Sangam reads it to learn shape rather than taking data from it.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 3
     },
     {
       "key": "undp_india",
@@ -387,7 +413,8 @@
         "funder"
       ],
       "basis": "Neither robots.txt nor terms of use have been read for this publisher. Manual reading is fine; check before anything automated touches it.",
-      "robots_checked_at": null
+      "robots_checked_at": null,
+      "source_class": null
     },
     {
       "key": "bse_brsr",
@@ -401,7 +428,8 @@
         "funder_csr_year"
       ],
       "basis": "robots.txt returned no readable rules when checked, so whether it permits automated access is unknown. Carries the same filings as the NSE route.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 1
     },
     {
       "key": "niti_aspirational_districts",
@@ -415,7 +443,8 @@
         "funder"
       ],
       "basis": "robots.txt redirected rather than serving rules, so automated access is unestablished. The district list itself is published and can be downloaded by hand.",
-      "robots_checked_at": "2026-09-28"
+      "robots_checked_at": "2026-09-28",
+      "source_class": 1
     },
     {
       "key": "irs_exempt_orgs",
@@ -429,7 +458,8 @@
         "funder"
       ],
       "basis": "robots.txt disallows only search, admin and login paths. https://www.irs.gov/about-irs/use-of-content-from-irsgov: content by federal employees \"is not subject to copyright and may be freely copied\". Class 1 for US foundations (#492).",
-      "robots_checked_at": "2026-12-01"
+      "robots_checked_at": "2026-12-01",
+    "source_class": 1
     },
     {
       "key": "uk_charity_commission",
@@ -443,7 +473,8 @@
         "funder"
       ],
       "basis": "robots.txt is an empty Disallow (every page allowed). The register footer: \"All content is available under the Open Government Licence v3.0\". Class 1 for UK charities (#492).",
-      "robots_checked_at": "2026-12-01"
+      "robots_checked_at": "2026-12-01",
+    "source_class": 1
     },
     {
       "key": "oscr",
@@ -457,7 +488,8 @@
         "funder"
       ],
       "basis": "robots.txt disallows two PDFs only. https://www.oscr.org.uk/crown-copyright: parts of the Register may be downloaded under the Open Government Licence; unusually high daily access may be denied, so read single pages. Class 1 (#492).",
-      "robots_checked_at": "2026-12-01"
+      "robots_checked_at": "2026-12-01",
+    "source_class": 1
     },
     {
       "key": "iati_standard",
@@ -471,7 +503,8 @@
         "funder"
       ],
       "basis": "robots.txt disallows only /cms/. IATI Web Terms: \"IATI data is open data\" under each publisher's attribution-only licence; no unreasonable load from automated requests. Class 2: a funder's own published data (#492).",
-      "robots_checked_at": "2026-12-01"
+      "robots_checked_at": "2026-12-01",
+    "source_class": 2
     },
     {
       "key": "iati_d_portal",
@@ -485,7 +518,8 @@
         "funder"
       ],
       "basis": "Covered by the IATI Web Terms (web-terms.iatistandard.org, websites list includes *.d-portal.org): open data, no load that affects availability for others. robots.txt redirects with no rules. Class 2 (#492).",
-      "robots_checked_at": "2026-12-01"
+      "robots_checked_at": "2026-12-01",
+    "source_class": 2
     },
     {
       "key": "fcdo_devtracker",
@@ -499,7 +533,8 @@
         "funder"
       ],
       "basis": "No robots.txt (404). Every page's footer: \"All content is available under the Open Government Licence v3.0\". The agency's own project data, class 2 for a bilateral donor (#492).",
-      "robots_checked_at": "2026-12-01"
+      "robots_checked_at": "2026-12-01",
+    "source_class": 2
     },
     {
       "key": "candid",
@@ -513,7 +548,8 @@
         "funder"
       ],
       "basis": "Terms of service 1.7(8) forbid \"robots, spider, similar data gathering and extraction methods\", expressly for AI use; robots.txt disallows ClaudeBot and anthropic-ai; full profiles need a paid plan. A lead only (#492 class 3).",
-      "robots_checked_at": "2026-12-01"
+      "robots_checked_at": "2026-12-01",
+    "source_class": 3
     },
     {
       "key": "guidestar",
@@ -527,7 +563,8 @@
         "funder"
       ],
       "basis": "A Candid product: the Candid terms of service entry above forbid scraping it, expressly for AI use. A lead only (#492 class 3).",
-      "robots_checked_at": "2026-12-01"
+      "robots_checked_at": "2026-12-01",
+    "source_class": 3
     },
     {
       "key": "foundation_directory",
@@ -541,7 +578,8 @@
         "funder"
       ],
       "basis": "A Candid product: the Candid terms of service entry above forbid scraping it, expressly for AI use. A lead only (#492 class 3).",
-      "robots_checked_at": "2026-12-01"
+      "robots_checked_at": "2026-12-01",
+    "source_class": 3
     },
     {
       "key": "kindora",
@@ -555,7 +593,8 @@
         "funder"
       ],
       "basis": "https://www.kindora.co/en/terms section 6: users agree not to \"Scrape, harvest, or systematically extract data from the Services\"; the database is Kindora's property and needs an account. A lead only (#492 class 3).",
-      "robots_checked_at": "2026-12-01"
+      "robots_checked_at": "2026-12-01",
+    "source_class": 3
     }
   ]
 }

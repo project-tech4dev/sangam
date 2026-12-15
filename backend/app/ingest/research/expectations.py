@@ -183,6 +183,7 @@ INTERNAL = frozenset({
     "slug", "registry_status", "cohort", "is_current", "verified", "is_public",
     "created_at", "uploaded_by", "is_ai_generated", "storage_path", "content_md",
     "profile", "sections", "contact", "details", "outcomes", "valid_from", "valid_to",
+    "source_class", "claimed_fields",
 })
 
 

@@ -303,6 +303,9 @@ def _merged(head: dict[str, Any], current: draft.Draft, prior: dict[str, Any] | 
             earlier: list[dict[str, Any]] = ()) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """This run's draft over the row saved today, so a second save adds to the first and never shrinks it; and the
     refresh's carried findings, kept beside it unchecked; a first save today starts from the last day's open gaps."""
+    def gaps(prior_gaps: list[dict[str, Any]], findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return _fitting(draft.merged_gaps(prior_gaps, current.gaps, findings, head["entity_kind"]), head)
+
     if head["status"] == "wrong_entity":
         return {**head, "findings": current.findings, "gaps": _fitting(current.gaps, head),
                 "unplaced": current.unplaced}, []
@@ -310,7 +313,7 @@ def _merged(head: dict[str, Any], current: draft.Draft, prior: dict[str, Any] | 
         # A wrong_entity row is another organisation: nothing of it is carried into the right one.
         if not earlier:
             return {**head, "findings": current.findings, "unplaced": current.unplaced,
-                    "gaps": _fitting(draft.merged_gaps([], current.gaps, current.findings), head)}, []
+                    "gaps": gaps([], current.findings)}, []
         head = _kept_label(head, earlier[0], bool(current.findings) or any(_json(r["findings"]) for r in earlier))
         if head["status"] == "complete" and not current.findings:
             # 'complete' needs findings of its own; the saved ones stay in the brief.
@@ -324,7 +327,7 @@ def _merged(head: dict[str, Any], current: draft.Draft, prior: dict[str, Any] | 
         carried = [{**f, CARRIED: True} for f in _json(earlier[0]["findings"])
                    if is_private_source(f.get("source_url")) and fact_key(f) not in found]
         return {**head, "findings": current.findings, "unplaced": current.unplaced,
-                "gaps": _fitting(draft.merged_gaps(open_gaps, current.gaps, current.findings), head)}, carried
+                "gaps": gaps(open_gaps, current.findings)}, carried
     before = _json(prior["findings"])
     findings = merge_findings([{"findings": before}, {"findings": current.findings}])
     kept = {fact_key(f) for f in findings}
@@ -333,7 +336,7 @@ def _merged(head: dict[str, Any], current: draft.Draft, prior: dict[str, Any] | 
     return {
         **head,
         "findings": findings,
-        "gaps": _fitting(draft.merged_gaps(_json(prior["gaps"]), current.gaps, findings), head),
+        "gaps": gaps(_json(prior["gaps"]), findings),
         "sources_read": list(dict.fromkeys([*(prior["sources_read"] or []), *head["sources_read"]])),
         "unplaced": current.unplaced,
     }, carried

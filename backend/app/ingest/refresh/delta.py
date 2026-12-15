@@ -21,6 +21,7 @@ from app.ingest.refresh.judge import DIFF_CHARS, Context, OpenGap, gap_name
 from app.ingest.research import source_guards
 from app.ingest.research.finding_types import SCHEMA_VERSION, YEARLY, Finding
 from app.ingest.research.findings import untiered_org_fact
+from app.ingest.research.source_class import stamp
 from app.ingest.research.source_guards import is_private_source
 
 logger = logging.getLogger(__name__)
@@ -300,7 +301,7 @@ def _fills(finding: dict[str, Any], concept: str, field: str | None, fiscal_year
 
 
 def apply(delta: Delta, srcs: list[Source], open_gaps: tuple[OpenGap, ...] = (), kind: str | None = None,
-          held: frozenset[tuple] = frozenset()) -> Applied:
+          held: frozenset[tuple] = frozenset(), own_domains: tuple[str, ...] = ()) -> Applied:
     """The delta as findings and the facts they replace; anything citing a sentence not on its source, or that a
     research save would refuse for this kind of organisation, is refused."""
     facts = {f.id: f for s in srcs for f in s.facts}
@@ -346,7 +347,9 @@ def apply(delta: Delta, srcs: list[Source], open_gaps: tuple[OpenGap, ...] = (),
         if wrong:
             out.refused.append(f"{verb}: {'; '.join(wrong)[:200]}")
             return None
-        return FINDING.dump_python(finding, mode="json")
+        dumped = FINDING.dump_python(finding, mode="json")
+        stamp([dumped], own_domains)
+        return dumped
 
     def quoted(finding: dict[str, Any], verb: str) -> bool:
         url = canonical_url(finding["source_url"])

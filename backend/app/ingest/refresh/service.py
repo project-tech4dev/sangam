@@ -31,6 +31,7 @@ from app.ingest.refresh import (
     judge,
     save,
 )
+from app.ingest.research import source_class
 from app.integrations.tracing import GENERATION_NAME, configure_langfuse, flush_traces, traced_job
 
 logger = logging.getLogger(__name__)
@@ -302,6 +303,8 @@ async def _refresh(pool: Any, run_id: UUID, slug: str, checks: list[compare.Chec
     async with pool.connection() as conn:
         entity, rows = await delta.load(conn, slug)
         today = entity is not None and await delta.researched_today(conn, slug)
+        sites = await source_class.own_domains(conn, entity.get("entity_kind"),
+                                               entity["canonical_name"] or entity["entity_name"]) if entity else []
     if entity is None:
         return None, f"{slug}: no refresh: no research row to carry forward"
     if today:
@@ -327,7 +330,8 @@ async def _refresh(pool: Any, run_id: UUID, slug: str, checks: list[compare.Chec
             await conn.execute(MARK_READ_SQL, (READ_BY_UPDATE, run_id, gap_pages))
     facts = delta.facts_by_url(rows)
     held = frozenset(brief.fact_key(f) for fs in facts.values() for f in fs)
-    applied = delta.apply(proposed, srcs, context.open_gaps, kind, held)
+    own = tuple(dict.fromkeys(d for d in (*sites, source_class.domain(entity.get("website"))) if d))
+    applied = delta.apply(proposed, srcs, context.open_gaps, kind, held, own)
     read = [s.url for s in srcs if s.status != "dead" and s.url not in applied.stale]
     # A gap page joins the sources read, not the baseline: rechecked as an ordinary page, it could change own facts.
     tracked = [u for u in read if u not in {s.url for s in srcs if s.status == discover.GAP}]

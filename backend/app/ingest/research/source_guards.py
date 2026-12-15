@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import Any, Literal
 from urllib.parse import unquote, urlsplit
 
+from app.core.untrusted import is_wikipedia
 from app.ingest.reading.registry import (
     SOURCES,
     AccessRule,
@@ -14,9 +15,35 @@ from app.ingest.reading.registry import (
     sources_on_host,
     url_host,
 )
-from app.ingest.research.finding_types import FINDING_MODELS
+from app.ingest.research.finding_types import FINDING_MODELS, FindingBase
 
 TIER_FIELDS: frozenset[str] = frozenset({"source_type", "evidence_tier"})
+MONEY_CONCEPTS: frozenset[str] = frozenset(
+    {"csr_year", "csr_spend", "programme_spend", "partner", "eligibility_guideline"}
+)
+# Where primary sources are thin; anything else an identity finding sets needs its own source.
+WIKIPEDIA_IDENTITY: frozenset[str] = frozenset({"name", "founded_year", "parent_name", "aliases"})
+BOOKKEEPING: frozenset[str] = frozenset(FindingBase.model_fields) | {"concept"}
+
+
+def claimed(finding: dict[str, Any], entity_kind: str | None) -> bool:
+    """A funder's finding only a third party states: written marked, but it answers no field (#512)."""
+    return entity_kind == "funder" and finding.get("source_class") == 3
+
+
+def _wikipedia(concept: str, finding: dict[str, Any]) -> list[str]:
+    if not is_wikipedia(str(finding.get("source_url") or "")):
+        return []
+    if concept in MONEY_CONCEPTS:
+        return [(f"{concept} from Wikipedia: Wikipedia never supports a money field; cite the report or filing "
+                 f"it draws on.")]
+    if concept == "identity":
+        extra = sorted(k for k in FINDING_MODELS["identity"].model_fields
+                       if k not in WIKIPEDIA_IDENTITY | BOOKKEEPING and finding.get(k) not in (None, "", [], {}))
+        if extra:
+            return [(f"identity from Wikipedia: it may give only the name, founded year, parent and aliases; "
+                     f"drop {', '.join(extra)} or cite their own source.")]
+    return []
 # The org concepts whose tables carry source_type and evidence (0033); anything else cannot be marked claimed.
 TIERED_ORG_CONCEPTS: frozenset[str] = frozenset(
     {"org_identity", "org_identifier", "org_financials", "org_location", "program", "metric", "contact"}
@@ -71,6 +98,8 @@ def problems(
     *, at: Literal["save", "promote"],
 ) -> list[str]:
     """Why this finding may not be saved (at='save') or promoted (at='promote'); empty when it may."""
+    if wiki := _wikipedia(concept, finding):
+        return wiki
     label = labelled_by(str(finding.get("source_url") or ""))
     if label is None:
         if finding.get("source_type") == "prior_research":
@@ -82,7 +111,9 @@ def problems(
                                   or finding.get("evidence_tier") != "claimed"):
         return [(f"{concept} from {name}: set source_type='{source_type}' and evidence_tier='claimed'. A value "
                  f"from {name} is claimed until its own source is re-read and saved as its own finding.")]
-    if at == "promote" and not (entity_kind == "org" and concept in TIERED_ORG_CONCEPTS):
+    # A funder's table marks a third party's value with its class , so it is written, marked.
+    if at == "promote" and not claimed(finding, entity_kind) \
+            and not (entity_kind == "org" and concept in TIERED_ORG_CONCEPTS):
         return [(f"{concept} from {name}: its table cannot mark a value claimed, so it stays research until "
                  f"a primary source states it.")]
     return []

@@ -14,6 +14,7 @@ from collections.abc import Iterable
 from pathlib import PurePath
 from typing import Any
 
+from app.ingest.reading import seen
 from app.ingest.reading.registry import SOURCES
 from app.integrations import storage
 from app.repositories import documents as documents_repo
@@ -329,6 +330,7 @@ async def read_rows(pool: Any, name: str, *, sheet: str = "", documents: list[in
             problems.append(f"document {doc['id']} ({doc['source_name']}) could not be read ({type(exc).__name__}).")
             continue
         if sheets:
+            seen.note(doc["source_url"])
             parts.append(render(doc, sheets))
     logger.info("read_source_rows: %d of %d datasets matched", len(parts), len(datasets))
     if len(problems) == len(datasets):

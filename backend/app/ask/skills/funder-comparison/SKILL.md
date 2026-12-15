@@ -23,8 +23,8 @@ It scores exactly those, even one with nothing in common (score null, tier
 not_scored), and gives each in full, highest score first: card lines, a
 `summary:` line, every criterion, `not judged:` and `to raise the score:` lines. If it
 returns "compare_fit failed", report the error and never judge the funders
-yourself. If it returns "compare_fit refused", say running a match for this
-organisation is for its stewards, admins and Sangam staff, and stop.
+yourself. If it returns "compare_fit refused: running a match", say running a match needs them to sign
+in, and stop. Any other "compare_fit refused" is a call limit: answer from the results already returned.
 
 ## 3a. One funder: explain it
 

@@ -162,7 +162,8 @@ class TestPieces:
         assert gap_search.chosen(Context((), (), (themes, APPLY))) == [APPLY]
 
     @pytest.mark.parametrize(("url", "ok"), [
-        ("https://csr.gov.in/x", True), (f"https://www.{SITE}/x", False), ("https://in.linkedin.com/x", False)])
+        ("https://csr.gov.in/x", True), (f"https://www.{SITE}/x", False), ("https://in.linkedin.com/x", False),
+        ("https://www.zaubacorp.com/x", False), ("https://economictimes.indiatimes.com/x", False)])
     def test_citable(self, monkeypatch, url, ok):
         monkeypatch.setattr(gap_search, "rule_for_url", lambda u: None)
         assert gap_search.citable(url, SITE) is ok

@@ -43,7 +43,7 @@ async def write_documents(
     )).fetchone())["slug"]
 
     async def document(url: str, title: str | None, source_name: str | None, as_of: str | None,
-                       doc_type: str | None) -> tuple[int, str]:
+                       doc_type: str | None, source_class: int | None) -> tuple[int, str]:
         # The version this run read; Storage's newest copy only for a row saved before snapshots.
         key = await snapshots.read_key(conn, row.get("snapshot_ids"), url) \
             or await storage.archived_key(storage.SOURCE_ARCHIVE, url)
@@ -53,7 +53,8 @@ async def write_documents(
         if digest:
             key = await _shelve(key, slug, as_of, digest, prefix=table)
         shim = type("Doc", (), {"source_url": url, "title": title, "source_name": source_name or "research",
-                                "fetched_at": row["researched_at"], "as_of": as_of})()
+                                "fetched_at": row["researched_at"], "as_of": as_of,
+                                "source_class": source_class})()
         document_id, status = await ensure_document(
             conn, shim, owner=owner, doc_type=doc_type,
             storage_path=storage.qualify(storage.SOURCE_ARCHIVE, key) if key else None, content_hash=digest,
@@ -70,14 +71,15 @@ async def write_documents(
             report["held"].append("document: skipped: private document already on file")
             mark.settle(f, "skipped")
             continue
-        document_id, status = await document(f.source_url, f.title, f.source_name, f.as_of, f.doc_type)
+        document_id, status = await document(f.source_url, f.title, f.source_name, f.as_of, f.doc_type,
+                                             getattr(f, "source_class", None))
         by_url[f.source_url] = document_id
         mark.settle(f, status, f"[documents:{document_id}]")
     for f in findings:
         url = f.get("source_url")
         if f.get("concept") and url and url not in by_url and not _private(url):
             by_url[url], _ = await document(url, cited_title(url, f.get("source_name")), f.get("source_name"),
-                                            None, None)
+                                            None, None, f.get("source_class"))
     by_url.update(await _staff_datasets(conn, findings))
     by_url.update(await vault.document_rows(conn, findings))
     return by_url

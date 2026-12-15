@@ -189,6 +189,17 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   `ResearchJudge` scores correctness, completeness, relevance, consistency and source quality to Langfuse, from public
   findings only, and never retries. It reads the row as saved, merged with today's earlier one, and runs in the
   background, so the researcher's return never waits on it; the hook's Langfuse run is taken before, since it has ended by then.
+- **A funder's source is classed in code, not by the researcher (#512).** `research/source_class.py` stamps every
+  finding with `source_class` from its URL: 1 a filing or official record (`.gov.in`, `.nic.in`, a registry entry
+  marked 1), 2 the funder's own or its parent's site, a staff sheet or a partner's own report, 3 anything else,
+  so an unknown host is never trusted. For a funder, a class 3 value is kept but answers no field, closes no gap,
+  loses to an official copy, and shows as "third-party only" in coverage and "Claimed" on the review card. Promotion
+  saves it marked (`0075`): fact rows carry `source_class`, and `funders.claimed_fields` names each field only a third
+  party gave, with its host. A class 1 or 2 source replaces a class 3 value without asking; a class 3 value never
+  writes onto a row another source wrote (`writer.by_class`), never vouches for a website as the funder's own
+  (`vouched_sites`), and a CIN it put on one funder moves to the company an official source names. Wikipedia never supports a money field and gives an identity only its name,
+  founded year, parent and aliases. One deny list (`core/untrusted.py`) serves Import, Pitch and the gap search. NGO
+  findings keep the `evidence_tier` path; M2 extends the classes to other funder types and bulk tables.
 - **Research again reads only what is new.** `read_page` fetches and fingerprints every page, but a version a saved
   research row of the same entity already read (`source_snapshots` joined to `entity_research.snapshot_ids`, on the
   slug `research_goals` matched) answers `ALREADY READ` with the date, not its text; a second `read_page` in the same
@@ -462,6 +473,14 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
   ([FCRA](FCRA.md)).
 - **A saved run is written by the people responsible for the org** — staff, or the org's admins and stewards — and no
   role may update or delete one.
+- **Anyone signed in may run `compare_fit` in chat.** Staff and the org's admins and stewards read as the owner; anyone
+  else reads as the caller under RLS, so a hidden funder or an internal line (`is_public = false`, staff-only) never
+  reaches them. Their score can therefore differ from a steward's, lower or higher: a funder whose only Assam spend or only line to
+  the org is internal reads as no Assam spend, or no relationship, and a hidden line in another state raises the share
+  of the rest. Privacy wins over parity, by decision. Someone outside the org has "not recorded" credentials left out,
+  since one they cannot see may be private, and a shown shortfall is marked as read from visible papers, with no action
+  to raise it; the reply's header says both.
+  The two quick scans stay for staff, stewards and admins, since each spends Tavily and model calls.
 
 ### RFP Watch
 
@@ -551,7 +570,7 @@ Generated detail: [auth-roles-rls](../openwiki/architecture/auth-roles-rls.md).
 
 - **Two pools.** REST runs as the caller (`CallerPool` sets the role and JWT claims per transaction, so RLS applies).
   Agent tools, Import, the matching reader and seeds run on the **owner** pool, a superuser, and check access themselves.
-  The exception is `compare_fit` for a described organisation, which reads funders as the caller (§5).
+  The exception is `compare_fit` for a described organisation, or for an `org_id` run by a signed-in user without a role, which reads as the caller (§5).
 - **RLS is on for every table** (`0027`); a new table needs its policies in the same migration.
 - **A `documents.storage_path` is trusted only inside the row's own folder.** The service key can sign any object,
   so an `org-vault/` key's first segment must be the row's `org_id` and a `staff-sources/` file must sit on a private,
