@@ -1,6 +1,6 @@
 .PHONY: help up down logs bench-registry wiki wiki-update wiki-fix wiki-preview seed locations-seed taxonomy-seed graph-seed match link-partners csr-funder-data foreign-funder-data pool-load pool-worker ngo-pool-load ngo-pool-worker source-check calls-pull calls-match news-pull news-visibility news-seed smoke client-docs brief-refresh foreign-load staff-source db-clean db-reset db-backup db-upgrade \
         db-init-remote db-push-remote migrate migrate-status psql db-url checkpoint-sizes prune-checkpoints audit-review \
-        dev-backend dev-frontend frontend-reinstall evals
+        dev-backend dev-frontend frontend-reinstall evals improve-sample
 
 SHELL := /bin/bash
 
@@ -239,6 +239,11 @@ evals:  ## Golden-question evals through the real agent (COSTS MONEY)
 	cd backend && TEST_DATABASE_URL="$(if $(filter staging,$(ENV)),$(DB_URL),postgresql://sangam:sangam@localhost:5433/sangam)" \
 	LANGFUSE_TRACING_ENVIRONMENT=eval LANGFUSE_RELEASE="$$(git rev-parse --short HEAD)" \
 	.venv/bin/python -m pytest tests/evals --run-evals $(if $(TAG),--eval-tag $(TAG),) $(if $(ARM),--arm $(ARM),) $(if $(K),-k $(K),) -q
+
+improve-sample:  ## Pick up to N=100 production traces of AGENT=ask to read [WEEKS=6 SEED=0]; YES=1 queues them in Langfuse
+	@set -a; [ -f .env ] && . ./.env; set +a; \
+	cd backend && .venv/bin/python -m improve.sample --agent $(or $(AGENT),ask) --weeks $(or $(WEEKS),6) \
+	--n $(or $(N),100) --seed $(or $(SEED),0) $(if $(YES),--yes,)
 
 improve-ask-gate:  ## Ask fix branch vs base, BRANCH=<ref> [LEVEL=l1|l2|l3 TARGETS= CASES= RUNS= REUSE=<dir> BASELINE=1 BASE= EVAL_MODEL= ENV=staging] (COSTS MONEY)
 	@test -n "$(BRANCH)" || { echo "BRANCH=<fix branch> is required; BRANCH=origin/master is the A/A run"; exit 1; }

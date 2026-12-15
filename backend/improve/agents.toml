@@ -1,0 +1,8 @@
+# One block per agent the improvement loop reads (docs/features/2026-12-15-agent-improvement-loop.md).
+# Only Ask until a second agent joins; each block gains fields when a milestone needs them.
+
+[ask]
+trace = "sangam_ask"
+audit_score = "answer_audit"
+# "unsupported" is left out: it flags every web answer, whose results are encrypted in the trace (#637).
+audit_checks = ["grain", "filters", "false_zero", "numbers"]
