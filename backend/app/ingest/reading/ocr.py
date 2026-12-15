@@ -2,14 +2,60 @@
 
 from __future__ import annotations
 
+import asyncio
+import base64
 import json
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from datetime import UTC, datetime
+from functools import lru_cache
+from pathlib import Path
+from typing import NamedTuple
 
+from langchain_core.messages import HumanMessage
+
+from app.agentkit.models import resolve_model
+from app.core import extract
+from app.core.config import get_settings
 from app.db.pool import get_pool
+from app.ingest.reading.fingerprint import bytes_hash
 
 logger = logging.getLogger(__name__)
 
 PROMPT_VERSION = "v1"
+PROMPT = (
+    "Transcribe this scanned page exactly. Write it as Markdown: headings as headings, every table as a Markdown table "
+    "with its row and column labels. Copy every number exactly as printed, keeping its commas, brackets, minus signs "
+    "and units (Indian grouping such as 1,23,45,678 stays as printed). Do not summarise, correct, translate or add "
+    "anything. Mark a word you cannot read as [illegible]. If the page has no text, answer exactly: [blank page]"
+)
+AT_ONCE = 5
+PAGE_SECONDS = 90
+MAX_TOKENS = 6000
+
+
+class Page(NamedTuple):
+    text: str | None
+    why: str | None  # set exactly when text is None; "limit" when this run's OCR budget is spent
+
+
+# Pages this researcher run may still transcribe; _open_run opens one per launched subagent.
+_LEFT: ContextVar[list[int] | None] = ContextVar("ocr_pages_left", default=None)
+
+
+@contextmanager
+def budget() -> Iterator[None]:
+    token = _LEFT.set([get_settings().ocr_max_pages])
+    try:
+        yield
+    finally:
+        _LEFT.reset(token)
+
+
+def enabled() -> bool:
+    return bool(get_settings().ocr_model)
 
 # One statement, so two readers keeping different pages of one file merge rather than overwrite.
 KEEP_SQL = """
@@ -54,3 +100,66 @@ async def keep_page(snapshot_id: int, sha256: str, page: int, record: dict) -> N
                                           "record": json.dumps(record)})
     except Exception:
         logger.warning("OCR page %d not kept on snapshot %d", page, snapshot_id, exc_info=True)
+
+
+@lru_cache(maxsize=16)
+def _file_hash(path: str, mtime_ns: int, size: int) -> str:
+    return bytes_hash(Path(path).read_bytes())
+
+
+async def read_scanned(path: Path, pages: list[int]) -> dict[int, Page]:
+    """Each page's transcription: kept ones first, then new ones up to this run's budget. Never raises."""
+    stat = path.stat()
+    sha = await asyncio.to_thread(_file_hash, str(path), stat.st_mtime_ns, stat.st_size)
+    kept = await kept_pages(sha)
+    out = {n: Page(kept[n], None) for n in pages if n in kept}
+    left = _LEFT.get() or [get_settings().ocr_max_pages]  # no run open (Pitch): the cap is per call
+    todo = [n for n in pages if n not in kept]
+    take, over = todo[:max(left[0], 0)], todo[max(left[0], 0):]
+    left[0] -= len(take)
+    out.update({n: Page(None, "limit") for n in over})
+    if take:
+        out.update(await _transcribe_all(path, sha, take))
+    return {n: out[n] for n in pages}
+
+
+async def _transcribe_all(path: Path, sha: str, pages: list[int]) -> dict[int, Page]:
+    try:
+        images = await asyncio.to_thread(extract.render_pages, path, pages)
+    except Exception as exc:  # noqa: BLE001 - a damaged or slow PDF raises many types
+        return {n: Page(None, f"the page could not be rendered: {exc}") for n in pages}
+    spec = get_settings().ocr_model
+    model = resolve_model(spec).bind(max_tokens=MAX_TOKENS)
+    gate = asyncio.Semaphore(AT_ONCE)
+    snapshot_id = snapshot_for(sha)
+
+    async def one(n: int) -> Page:
+        async with gate:
+            page, record = await _transcribe(model, images[n])
+        if record is not None and snapshot_id is not None:
+            await keep_page(snapshot_id, sha, n, {**record, "model": spec})
+        return page
+
+    return dict(zip(pages, await asyncio.gather(*(one(n) for n in pages)), strict=True))
+
+
+async def _transcribe(model, jpeg: bytes) -> tuple[Page, dict | None]:
+    """One page, retried once when the answer is empty or cut short; an error is returned, never raised."""
+    image = {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{base64.b64encode(jpeg).decode()}"}}
+    message = HumanMessage(content=[{"type": "text", "text": PROMPT}, image])
+    why = "no answer"
+    for _ in range(2):
+        try:
+            reply = await asyncio.wait_for(model.ainvoke([message]), PAGE_SECONDS)
+        except TimeoutError:
+            return Page(None, f"the model took over {PAGE_SECONDS} seconds"), None
+        except Exception as exc:  # noqa: BLE001 - any provider error fails only this page
+            return Page(None, f"the model failed: {type(exc).__name__}: {exc}"), None
+        text, stop = reply.text.strip(), reply.response_metadata.get("stop_reason")
+        if text and stop in (None, "end_turn"):
+            usage = reply.usage_metadata or {}
+            return Page(text, None), {"text": text, "prompt": PROMPT_VERSION, "at": datetime.now(UTC).isoformat(),
+                                      "tokens_in": usage.get("input_tokens"),
+                                      "tokens_out": usage.get("output_tokens"), "check": None}
+        why = "the answer was cut short" if text else "the answer was empty"
+    return Page(None, why), None

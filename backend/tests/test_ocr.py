@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import base64
+import json
+from types import SimpleNamespace
+
 import pytest
+from langchain_core.messages import AIMessage
 
 from app.core.config import Settings
 from app.ingest.reading import ocr
+from app.ingest.reading.fingerprint import bytes_hash
 
 ALL_COMPAT = {"model": "compat:m", "research_model": "compat:m", "utility_model": "compat:m",
               "sql_audit_model": "off", "research_judge_model": "off", "identity_model": "off",
@@ -37,3 +43,118 @@ async def test_kept_pages_never_raises(monkeypatch):
     monkeypatch.setattr(ocr, "get_pool", broken)
     assert await ocr.kept_pages("ab" * 32) == {}
     await ocr.keep_page(1, "ab" * 32, 2, {"text": "x"})
+
+
+class FakeModel:
+    """Answers each page from a list of (text, stop_reason), or raises when the text is an exception."""
+
+    def __init__(self, replies):
+        self.replies, self.calls, self.messages = list(replies), 0, []
+
+    def bind(self, **kwargs):
+        return self
+
+    async def ainvoke(self, messages, *args, **kwargs):
+        self.calls += 1
+        self.messages.append(messages)
+        text, stop = self.replies.pop(0)
+        if isinstance(text, Exception):
+            raise text
+        return AIMessage(content=text, response_metadata={"stop_reason": stop},
+                         usage_metadata={"input_tokens": 900, "output_tokens": 12, "total_tokens": 912})
+
+
+@pytest.fixture
+def scan(monkeypatch, tmp_path):
+    """A one-file setup: path, the fake model to fill, kept pages, and what keep_page saved."""
+    path = tmp_path / "scan.pdf"
+    path.write_bytes(b"%PDF fake")
+    state = SimpleNamespace(path=path, model=FakeModel([]), kept={}, saved=[], max_pages=30)
+    monkeypatch.setattr(ocr, "get_settings", lambda: SimpleNamespace(ocr_model="anthropic:m",
+                                                                     ocr_max_pages=state.max_pages))
+    monkeypatch.setattr(ocr, "resolve_model", lambda spec: state.model)
+    monkeypatch.setattr(ocr.extract, "render_pages", lambda p, pages: {n: b"jpg" for n in pages})
+
+    async def kept(sha):
+        return dict(state.kept)
+
+    async def keep(sid, sha, page, record):
+        state.saved.append((sid, sha, page, record))
+    monkeypatch.setattr(ocr, "kept_pages", kept)
+    monkeypatch.setattr(ocr, "keep_page", keep)
+    ocr.note_file(bytes_hash(path.read_bytes()), 11)
+    return state
+
+
+async def test_a_kept_page_is_not_transcribed_again(scan):
+    scan.kept = {4: "old"}
+    assert await ocr.read_scanned(scan.path, [4]) == {4: ocr.Page("old", None)} and scan.model.calls == 0
+
+
+async def test_a_new_page_is_kept_with_its_model_and_tokens(scan):
+    scan.model.replies = [("page five", "end_turn")]
+    assert (await ocr.read_scanned(scan.path, [5]))[5] == ocr.Page("page five", None)
+    sid, _, page, record = scan.saved[0]
+    assert (sid, page) == (11, 5) and record["prompt"] == "v1" and record["tokens_out"] == 12
+    assert record["model"] == "anthropic:m" and record["check"] is None and record["text"] == "page five"
+
+
+async def test_an_empty_answer_is_retried_once_then_an_error(scan):
+    scan.model.replies = [("", "end_turn"), ("  ", "end_turn")]
+    page = (await ocr.read_scanned(scan.path, [2]))[2]
+    assert page.text is None and page.why and scan.model.calls == 2 and scan.saved == []
+
+
+async def test_a_truncated_answer_is_retried(scan):
+    scan.model.replies = [("half a pa", "max_tokens"), ("full page", "end_turn")]
+    assert (await ocr.read_scanned(scan.path, [2]))[2].text == "full page"
+
+
+async def test_a_raising_model_fails_only_its_page(scan):
+    scan.model.replies = [(RuntimeError("overloaded"), None), ("page four", "end_turn")]
+    out = await ocr.read_scanned(scan.path, [3, 4])
+    assert out[3].text is None and "overloaded" in out[3].why and out[4].text == "page four"
+
+
+async def test_a_page_that_will_not_render_is_an_error_not_a_raise(scan, monkeypatch):
+    def broken(p, pages):
+        raise ValueError("damaged")
+    monkeypatch.setattr(ocr.extract, "render_pages", broken)
+    out = await ocr.read_scanned(scan.path, [1])
+    assert out[1].text is None and "damaged" in out[1].why and scan.model.calls == 0
+
+
+async def test_the_budget_counts_new_pages_only(scan):
+    scan.max_pages, scan.kept = 2, {1: "kept"}
+    scan.model.replies = [("two", "end_turn"), ("three", "end_turn")]
+    with ocr.budget():
+        out = await ocr.read_scanned(scan.path, [1, 2, 3, 4])
+        assert out[4] == ocr.Page(None, "limit") and scan.model.calls == 2
+        assert (await ocr.read_scanned(scan.path, [5]))[5] == ocr.Page(None, "limit")
+
+
+async def test_without_a_budget_the_cap_applies_to_the_one_call(scan):
+    scan.max_pages = 1
+    scan.model.replies = [("one", "end_turn"), ("two", "end_turn")]
+    assert (await ocr.read_scanned(scan.path, [1, 2]))[2] == ocr.Page(None, "limit")
+    assert (await ocr.read_scanned(scan.path, [2]))[2].text == "two"
+
+
+async def test_without_a_snapshot_the_page_is_read_but_not_kept(scan, tmp_path):
+    other = tmp_path / "other.pdf"
+    other.write_bytes(b"%PDF unarchived")
+    scan.model.replies = [("text", "end_turn")]
+    assert (await ocr.read_scanned(other, [1]))[1].text == "text" and scan.saved == []
+
+
+async def test_the_image_reaches_the_model_as_a_jpeg(scan):
+    scan.model.replies = [("x", "end_turn")]
+    await ocr.read_scanned(scan.path, [1])
+    content = scan.model.messages[0][0].content
+    assert "data:image/jpeg;base64," + base64.b64encode(b"jpg").decode() in json.dumps(content)
+    assert "Indian grouping" in json.dumps(content)
+
+
+def test_enabled_follows_the_setting(monkeypatch):
+    monkeypatch.setattr(ocr, "get_settings", lambda: SimpleNamespace(ocr_model=""))
+    assert not ocr.enabled()
