@@ -70,7 +70,7 @@ def reading(monkeypatch, tmp_path):
     async def allowed(url):
         return None
 
-    async def upload(bucket, key, data, content_type):
+    async def upload(bucket, key, data, content_type, **_):
         return "aa/new.md"
 
     async def record(url, kind, fingerprint, archive_key):
@@ -138,7 +138,7 @@ class TestReadPage:
 
     async def test_a_document_saved_research_read_says_so(self, monkeypatch, reading):
         _serve(monkeypatch, lambda r: httpx.Response(200, content=b"PK word"))
-        monkeypatch.setattr(fetch, "known_fingerprint", lambda key: _value(text_hash("Grants")))
+        monkeypatch.setattr(fetch, "document_hash", lambda path: text_hash("Grants"))
         with snapshots.collecting() as ids:
             reply = await fetch.fetch_document_file(URL, "report.docx", SLUG)
         assert "the version the saved research read on 26 Nov 2026" in reply and ids == [21]

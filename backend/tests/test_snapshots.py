@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
+from app.core.extract import PdfTooSlow
 from app.ingest.catalog import promote_documents
 from app.ingest.middleware import ChosenSources
 from app.ingest.reading import fetch, snapshots, staff_sources
@@ -37,18 +38,6 @@ async def test_a_database_error_is_none_not_an_exception(monkeypatch, caplog):
     with caplog.at_level(logging.WARNING):
         assert await snapshots.record_snapshot(URL, "page", text_hash("Grants"), None) is None
     assert "record_snapshot failed" in caplog.text
-
-
-async def test_a_known_fingerprint_is_read_by_archive_key(monkeypatch):
-    conn = ScriptConn([("FROM source_snapshots", {"text_hash": "h1"})])
-    monkeypatch.setattr(snapshots, "get_pool", lambda: ScriptPool(conn))
-    assert await snapshots.known_fingerprint("archive/key.pdf") == "h1"
-    assert conn.sql("FROM source_snapshots")[0][1] == ("archive/key.pdf",)
-
-
-async def test_a_failed_fingerprint_lookup_is_none(monkeypatch):
-    monkeypatch.setattr(snapshots, "get_pool", lambda: BrokenPool())
-    assert await snapshots.known_fingerprint("archive/key.pdf") is None
 
 
 async def test_promotion_reads_the_version_the_run_read(monkeypatch):
@@ -133,7 +122,6 @@ class TestTheToolsRecord:
             return None
 
         monkeypatch.setattr(fetch, "remember", remember)
-        monkeypatch.setattr(fetch, "known_fingerprint", lambda key: _value(None))
         monkeypatch.setattr(fetch, "check_url", allowed)
         monkeypatch.setattr(fetch, "downloads_dir", lambda: tmp_path)
         return calls
@@ -144,7 +132,7 @@ class TestTheToolsRecord:
         monkeypatch.setattr(fetch, "_client", lambda original, **kw: real(
             original, transport=httpx.MockTransport(lambda r: response), **kw))
 
-        async def upload(bucket, k, data, content_type):
+        async def upload(bucket, k, data, content_type, **_):
             return key
 
         monkeypatch.setattr(fetch.storage, "upload", upload)
@@ -166,12 +154,23 @@ class TestTheToolsRecord:
         await fetch.fetch_document_file(URL, "report.docx")
         assert remembered == [(URL, "document", bytes_hash(b"PK word"), "archive/report.docx")]
 
-    async def test_an_unchanged_document_reuses_its_hash(self, monkeypatch, remembered):
+    async def test_a_re_fetched_document_is_hashed_again(self, monkeypatch, remembered):
+        # A hash stored by an older PDF engine would otherwise never move to the current one.
         self.serve(monkeypatch, httpx.Response(200, content=b"%PDF- big report"), "archive/report.pdf")
-        monkeypatch.setattr(fetch, "known_fingerprint", lambda key: _value("known-hash"))
-        monkeypatch.setattr(fetch, "document_hash", lambda path: pytest.fail("parsed again"))
+        monkeypatch.setattr(fetch, "document_hash", lambda path: "current-hash")
+        stored = ScriptConn([("FROM source_snapshots WHERE archive_key", {"text_hash": "older-engine-hash"})])
+        monkeypatch.setattr(snapshots, "get_pool", lambda: ScriptPool(stored))
         await fetch.fetch_document_file(URL, "report.pdf")
-        assert remembered == [(URL, "document", "known-hash", "archive/report.pdf")]
+        assert remembered == [(URL, "document", "current-hash", "archive/report.pdf")]
+
+    async def test_a_document_too_slow_to_fingerprint_is_recorded_by_its_bytes(self, monkeypatch, remembered):
+        def too_slow(path):
+            raise PdfTooSlow("too slow")
+        self.serve(monkeypatch, httpx.Response(200, content=b"%PDF- big report"), "archive/report.pdf")
+        monkeypatch.setattr(fetch, "document_hash", too_slow)
+        reply = await fetch.fetch_document_file(URL, "report.pdf")
+        assert reply.startswith("Saved ") and "read_document_pages" in reply
+        assert remembered == [(URL, "document", bytes_hash(b"%PDF- big report"), "archive/report.pdf")]
 
     async def test_a_document_whose_upload_failed_is_not_hashed(self, monkeypatch, remembered):
         self.serve(monkeypatch, httpx.Response(200, content=b"PK word"), None)

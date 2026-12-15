@@ -51,18 +51,6 @@ async def remember(url: str, kind: str, fingerprint: str, archive_key: str | Non
         ids.append(snapshot_id)
 
 
-async def known_fingerprint(archive_key: str) -> str | None:
-    """The fingerprint already recorded for these exact bytes; None when there is none or the lookup failed."""
-    try:
-        async with get_pool().connection() as conn:
-            row = await (await conn.execute(
-                "SELECT text_hash FROM source_snapshots WHERE archive_key = %s LIMIT 1", (archive_key,))).fetchone()
-        return row["text_hash"] if row else None
-    except Exception:
-        logger.warning("snapshot lookup failed for %s", archive_key, exc_info=True)
-        return None
-
-
 @dataclass(frozen=True)
 class SavedReading:
     archive_key: str

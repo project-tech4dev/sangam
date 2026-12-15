@@ -216,7 +216,7 @@ def read_document_pages(
         return f"[{filename}: {total} paragraphs]\n\n{text}" if text.strip() else f"{filename} has no text in that range."
     try:
         text, total_pages = extract_pdf_text(destination, start_page, end_page)
-    except Exception as exc:  # noqa: BLE001 - pypdf raises many types on malformed files
+    except Exception as exc:  # noqa: BLE001 - a damaged or slow PDF raises many types
         return f"ERROR: {filename} could not be read as a PDF ({type(exc).__name__}: {exc})."
     if not text.strip():
         return (

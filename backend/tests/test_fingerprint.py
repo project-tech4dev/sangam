@@ -1,16 +1,14 @@
 """Fingerprints: the same page or report, spaced, encoded or re-exported differently, hashes the same."""
 
 import hashlib
-import io
 import zlib
 
 import pytest
-from pypdf import PdfWriter
-from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from app.core.extract import PDF_TEXT_CHARS
 from app.ingest.reading.fetch import document_hash
 from app.ingest.reading.fingerprint import bytes_hash, normalise, text_hash
+from tests.pdfs import pdf as _pdf
 
 ZERO_WIDTH, SOFT_HYPHEN, BOM, NBSP = chr(0x200B), chr(0x00AD), chr(0xFEFF), chr(0x00A0)
 E_ACUTE, COMBINING_ACUTE = chr(0x00E9), chr(0x0301)
@@ -48,23 +46,6 @@ class TestTextHash:
 
     def test_it_is_sha256_of_the_normalised_text(self):
         assert text_hash(" a  b ") == hashlib.sha256(b"a b").hexdigest()
-
-
-def _pdf(text: str | list[str], modified: str) -> bytes:
-    writer = PdfWriter()
-    font = DictionaryObject({NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
-                             NameObject("/BaseFont"): NameObject("/Helvetica")})
-    fonts = DictionaryObject({NameObject("/F1"): writer._add_object(font)})
-    for page_text in [text] if isinstance(text, str) else text:
-        page = writer.add_blank_page(300, 200)
-        page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): fonts})
-        content = DecodedStreamObject()
-        content.set_data(f"BT /F1 12 Tf 20 100 Td ({page_text}) Tj ET".encode() if page_text else b"")
-        page[NameObject("/Contents")] = writer._add_object(content)
-    writer.add_metadata({"/ModDate": modified})
-    out = io.BytesIO()
-    writer.write(out)
-    return out.getvalue()
 
 
 class TestDocumentHash:
@@ -108,7 +89,7 @@ class TestDocumentHash:
 
     @pytest.mark.parametrize("error", [KeyError("/Root"), ValueError("bad xref"), zlib.error("bad stream"),
                                        RecursionError("deep object tree")])
-    def test_any_pypdf_failure_hashes_its_bytes(self, tmp_path, monkeypatch, error):
+    def test_any_pdf_failure_hashes_its_bytes(self, tmp_path, monkeypatch, error):
         def explode(*_args, **_kwargs):
             raise error
 

@@ -16,18 +16,17 @@ from urllib.parse import urlsplit
 
 import httpx
 import trafilatura
-from pypdf import PdfReader
 
 from app.core.config import get_settings
 from app.core.egress import TRUST
-from app.core.extract import extract_pdf_text
+from app.core.extract import PdfTooSlow, extract_pdf_text, pdf_page_count
 from app.ingest.adapters._http import TIMEOUT_SECONDS, USER_AGENT
 from app.ingest.reading.access import canonical_url, check_url, source_banner
 from app.ingest.reading.fingerprint import bytes_hash, text_hash
 from app.ingest.reading.links import HEADING, MAX_LINKS, link_list, same_site_links
 from app.ingest.reading.registry import rule_for_url
 from app.ingest.reading.seen import note as note_read
-from app.ingest.reading.snapshots import SavedReading, known_fingerprint, remember, saved_reading
+from app.ingest.reading.snapshots import SavedReading, remember, saved_reading
 from app.integrations import storage
 from app.integrations.storage import safe_name
 
@@ -65,9 +64,13 @@ DISK_FULL = (DISK_FULL_LEAD + " while saving {url}. The source is fine: "
              "do not record this as a gap in it. Move on without this document.")
 
 
-MAX_DOWNLOAD_MB = 60
-# Between bytes, not in total: a large report still downloads, a stalled one gives up (NSE held 9 reads for 8 min).
+MAX_DOWNLOAD_MB = storage.MAX_ARCHIVE_BYTES // (1024 * 1024)  # whatever is read can be archived
+# Between bytes: a stalled download gives up (NSE held 9 reads for 8 min).
 DOCUMENT_TIMEOUT = 30
+# Past DOWNLOAD_SECONDS only a trickle under MIN_KB_PER_SECOND gives up; a slow, steady host finishes within DOWNLOAD_LONGEST.
+DOWNLOAD_SECONDS = 90
+MIN_KB_PER_SECOND = 20
+DOWNLOAD_LONGEST = 600
 # A host that timed out this often in SLOW_FOR seconds is not asked again; in memory, so a restart forgets it.
 SLOW_AFTER = 2
 SLOW_FOR = 3600  # shared by every run on the instance, so a short outage costs an hour, not a day
@@ -318,10 +321,15 @@ async def download(url: str, filename: str | None, directory: Path | None = None
         return Fetched(url, refused=f"REFUSED: {refusal}")
     limit = MAX_DOWNLOAD_MB * 1024 * 1024
     part: Path | None = None
+    loop = asyncio.get_running_loop()
     try:
-        async with _client(url, timeout=DOCUMENT_TIMEOUT, headers=PAGE_HEADERS) as client, \
+        async with asyncio.timeout(DOWNLOAD_LONGEST), \
+                _client(url, timeout=DOCUMENT_TIMEOUT, headers=PAGE_HEADERS) as client, \
                 client.stream("GET", url) as response:
             response.raise_for_status()
+            declared = response.headers.get("content-length", "")
+            if declared.isdigit() and int(declared) > limit:
+                return Fetched(url, status=response.status_code, too_large=True)
             # Runs share the folder: the URL's hash keeps two sources' report.pdf apart.
             base = safe_name(filename or url.split('?')[0].rstrip('/').rsplit('/', 1)[-1])
             name = safe_name(f"{url_tag(url)}-{base}")
@@ -332,7 +340,7 @@ async def download(url: str, filename: str | None, directory: Path | None = None
             destination = (directory or downloads_dir()) / name
             # Written aside and renamed into place, so a run reading the same URL never sees half a file.
             part = destination.with_name(f"{name}.{uuid.uuid4().hex[:8]}.part")
-            size = 0
+            size, started = 0, loop.time()
             # Blocking write of a bounded download, behind the run gate.
             # An async file layer would cost more than it saves here.
             with open(part, "wb") as fh:  # noqa: ASYNC230
@@ -341,6 +349,9 @@ async def download(url: str, filename: str | None, directory: Path | None = None
                     if size > limit:
                         return Fetched(url, status=response.status_code, too_large=True)
                     fh.write(chunk)
+                    elapsed = loop.time() - started
+                    if elapsed > DOWNLOAD_SECONDS and size < MIN_KB_PER_SECOND * 1024 * elapsed:
+                        return Fetched(url, error=_TOO_SLOW)
             final_url = str(response.url)
         part.replace(destination)
     except _Stop as stop:
@@ -349,6 +360,9 @@ async def download(url: str, filename: str | None, directory: Path | None = None
         return Fetched(url, status=exc.response.status_code, error=f"{type(exc).__name__}: {exc}")
     except httpx.HTTPError as exc:
         return Fetched(url, error=f"{type(exc).__name__}: {exc}", timed_out=isinstance(exc, httpx.TimeoutException))
+    except TimeoutError:
+        # Not timed_out: a big file from a slow but working host must not block the host for SLOW_FOR.
+        return Fetched(url, error=_TOO_LONG)
     except OSError as exc:
         if exc.errno not in (errno.ENOSPC, errno.EDQUOT):
             raise
@@ -357,6 +371,10 @@ async def download(url: str, filename: str | None, directory: Path | None = None
         if part is not None:
             part.unlink(missing_ok=True)  # already gone once renamed into place
     return Fetched(url, final_url=final_url, status=200, content_type=content_type, path=destination, size=size)
+
+
+_TOO_SLOW = f"the download ran slower than {MIN_KB_PER_SECOND} KB/s"
+_TOO_LONG = f"the download took over {DOWNLOAD_LONGEST} seconds"
 
 
 async def fetch_document_file(url: str, filename: str | None, subject: str | None = None) -> str:
@@ -375,13 +393,14 @@ async def fetch_document_file(url: str, filename: str | None, subject: str | Non
     note_read(url, got.final_url)
     # Archive it, so a fact outlives its source URL. Silent either way: the
     # model cannot act on a storage failure, and downloads_dir is still where
-    # read_document_pages looks. A file too large for the bucket is still read
-    # here - refusing to read a 55 MB annual report because it cannot be
-    # archived would break the job to protect the record of it.
+    # read_document_pages looks.
     key = await archive_document(url, destination, got.content_type)
     if key:
-        # The key names the bytes, so an unchanged re-fetch reuses the hash rather than parsing the PDF again.
-        fingerprint = await known_fingerprint(key) or await asyncio.to_thread(document_hash, destination)
+        # Hashed afresh, not looked up by key: a hash stored by an older PDF engine would never match today's.
+        try:
+            fingerprint = await asyncio.to_thread(document_hash, destination)
+        except PdfTooSlow:  # by its bytes; a change check that is as slow to read it says unverified, not changed
+            fingerprint = await asyncio.to_thread(lambda: bytes_hash(destination.read_bytes()))
         seen = await saved_reading(url, fingerprint, subject)
         await remember(url, "document", fingerprint, key)
         if seen:
@@ -397,7 +416,9 @@ def document_text(path: Path) -> str:
         return ""
     try:
         text, _ = extract_pdf_text(path, max_chars=None)  # every page: a change on page 80 is a change
-    except Exception:  # noqa: BLE001 - pypdf raises far more than PyPdfError, and the read must not fail
+    except PdfTooSlow:
+        raise  # a slow read is not an empty one: the caller decides
+    except Exception:  # noqa: BLE001 - a damaged PDF raises many types, and the read must not fail
         return ""
     return text if text.strip() else ""
 
@@ -418,10 +439,12 @@ def document_hash(path: Path, text: str | None = None) -> str:
 
 
 def _page_count(path: Path) -> int:
-    """Without reading any page's text: pypdf holds the GIL, so a long report is not parsed to fingerprint it."""
+    """Without reading any page's text, so a long report is not parsed to fingerprint it."""
     if not _is_pdf(path):
         return 0
     try:
-        return len(PdfReader(str(path)).pages)
+        return pdf_page_count(path)
+    except PdfTooSlow:
+        raise
     except Exception:  # noqa: BLE001 - a damaged PDF is hashed by its bytes anyway
         return 0

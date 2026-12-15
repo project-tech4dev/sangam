@@ -11,7 +11,6 @@ from langchain_core.tools import tool
 from app.db.pool import get_pool
 from app.ingest.brief import headline, record
 from app.ingest.reading import vault
-from app.ingest.reading.vault import MAX_BYTES
 from app.ingest.research.source_guards import is_private_source
 from app.ingest.tools.library_tools import READABLE, archived
 from app.integrations import storage
@@ -90,7 +89,7 @@ async def _public_file(document_id: int, where: str, args: tuple[Any, ...], star
     if doc is None or not doc["storage_path"].lower().endswith(READABLE):
         return None
     parts = storage.split(doc["storage_path"])
-    data = await storage.download(*parts, max_bytes=MAX_BYTES) if parts else None
+    data = await storage.download(*parts) if parts else None
     if data is None:
         return f"Document {document_id} could not be downloaded."
     return await asyncio.to_thread(archived, dict(doc), data, start_page, end_page)

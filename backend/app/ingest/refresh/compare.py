@@ -43,6 +43,6 @@ def describe(slug: str, checks: list[Check]) -> str:
     for c in checks:
         was = c.baseline.text_hash[:12]
         now = (c.today.fingerprint or "")[:12]
-        detail = f"{was} → {now}" if c.status == DIFFERS else was if c.status == UNCHANGED else c.today.reason[:160]
+        detail = f"{was} → {now}" if c.status == DIFFERS else was if c.status == UNCHANGED else (c.reason or c.today.reason)[:160]
         lines.append(f"  {c.status:10}  {c.baseline.url}  ({detail})")
     return "\n".join(lines)

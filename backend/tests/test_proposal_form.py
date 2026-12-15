@@ -5,12 +5,15 @@ from __future__ import annotations
 import base64
 import io
 
+import pypdfium2 as pdfium
 import pytest
 from docx import Document
 from langchain_anthropic.chat_models import _format_messages
 from langchain_core.messages import HumanMessage
 
+from app.core import extract
 from app.proposals import assemble, fill, form
+from tests.pdfs import pdf
 
 
 def heading(**kw):
@@ -204,21 +207,10 @@ class FakeModel:
         return self.result
 
 
-def _pdf(pages):
-    from pypdf import PdfWriter
-
-    writer = PdfWriter()
-    for _ in range(pages):
-        writer.add_blank_page(width=72, height=72)
-    buffer = io.BytesIO()
-    writer.write(buffer)
-    return buffer.getvalue()
-
-
 @pytest.fixture
 def stored(monkeypatch):
     held = {"doc": {"id": 40, "title": "RF Proposal Template.PDF", "storage_path": "sangam-library/forms/rf.pdf"},
-            "data": _pdf(2)}
+            "data": pdf(pages=2)}
 
     async def form_file(pool, document_id, org_id):
         held["asked"] = (document_id, org_id)
@@ -243,28 +235,35 @@ class TestReadingTheForm:
         assert model.calls[0][0].content == form.PROMPT and "{{" not in form.PROMPT
 
     async def test_only_the_first_hundred_pages_are_sent(self, stored):
-        stored["data"] = _pdf(form.MAX_PAGES + 1)
+        stored["data"] = pdf(pages=form.MAX_PAGES + 1)
         model = FakeModel(form.Outline(headings=[heading(label="Problem")]))
         out = await form.read(None, {"document_id": 40}, 7, model)
-        from pypdf import PdfReader
-
         sent = base64.b64decode(model.calls[0][1].content[-1]["base64"])
-        assert out["pages_cut"] is True and len(PdfReader(io.BytesIO(sent)).pages) == form.MAX_PAGES
+        assert out["pages_cut"] is True and len(pdfium.PdfDocument(sent)) == form.MAX_PAGES
 
     @pytest.mark.parametrize("doc, data, outline, said", [
         (None, b"", [], "no copy"),
-        ({"title": "rf.pdf", "storage_path": "org-vault/9/rf.pdf", "org_id": 7, "is_public": False}, _pdf(1), [],
+        ({"title": "rf.pdf", "storage_path": "org-vault/9/rf.pdf", "org_id": 7, "is_public": False}, pdf(pages=1), [],
          "no copy"),
-        ({"title": "rf.xlsx", "storage_path": "staff-sources/rf.pdf", "org_id": 7, "is_public": False}, _pdf(1), [],
+        ({"title": "rf.xlsx", "storage_path": "staff-sources/rf.pdf", "org_id": 7, "is_public": False}, pdf(pages=1), [],
          "no copy"),
         ({"title": "rf.pdf", "storage_path": "sangam-library/rf.pdf"}, None, [], "could not be downloaded"),
-        ({"title": "rf.pdf", "storage_path": "sangam-library/rf.pdf"}, _pdf(1), [heading(label="PAN", kind="field")],
+        ({"title": "rf.pdf", "storage_path": "sangam-library/rf.pdf"}, pdf(pages=1), [heading(label="PAN", kind="field")],
          "no questions to answer in writing"),
     ])
     async def test_a_form_sangam_cannot_use_says_why(self, stored, doc, data, outline, said):
         stored.update(doc=doc, data=data)
         with pytest.raises(form.Unreadable, match=said):
             await form.read(None, {"document_id": 40}, 7, FakeModel(form.Outline(headings=outline)))
+
+
+    @pytest.mark.parametrize("failure", [extract.PdfTooSlow("too slow"), ValueError("Failed to load document")])
+    async def test_a_form_the_pdf_reader_cannot_cut_is_unreadable_not_a_retry(self, stored, monkeypatch, failure):
+        def first_pages(data, keep):
+            raise failure
+        monkeypatch.setattr(form.extract, "first_pages", first_pages)
+        with pytest.raises(form.Unreadable, match="could not be read"):
+            await form.read(None, {"document_id": 40}, 7, FakeModel(form.Outline(headings=[])))
 
 
 class TestTheFillCall:

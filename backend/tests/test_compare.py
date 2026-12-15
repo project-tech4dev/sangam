@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 
 import httpx
@@ -49,6 +50,11 @@ class TestCompare:
         assert out[1] == f"  unchanged   {URL}  ({'a' * 12})"
         assert out[2].endswith(f"({'c' * 12} → {'e' * 12})") and out[3].endswith("(HTTP 403)")
 
+    def test_describe_shows_a_later_stage_s_reason(self):
+        [c] = compare.compare([base("a" * 64)], [Today(URL, OK, "HTTP 200", fingerprint="b" * 64)])
+        c = replace(c, status=UNVERIFIED, reason="the archived copy: too slow")
+        assert compare.describe("zz", [c]).splitlines()[1].endswith("(the archived copy: too slow)")
+
 
 class TestTodayIsHashedAsTheToolsHashedIt:
     """The whole check rests on this: a page that did not change must give the fingerprint research saved."""
@@ -58,7 +64,7 @@ class TestTodayIsHashedAsTheToolsHashedIt:
         async def allowed(url):
             return None
 
-        async def upload(bucket, key, data, content_type):
+        async def upload(bucket, key, data, content_type, **_):
             return key
         recorded: list[str] = []
 
