@@ -28,7 +28,7 @@ from app.db.pool import get_pool
 from app.ingest.caller import caller_note, scope
 from app.ingest.catalog.autosave import autosave
 from app.ingest.catalog.save import write_preview
-from app.ingest.reading import run_sources, snapshots
+from app.ingest.reading import ocr, run_sources, snapshots
 from app.ingest.research import draft
 from app.ingest.research.finding_types import FINDING_MODELS
 from app.ingest.research.findings import VaultResearch
@@ -40,7 +40,7 @@ READING_TOOLS = frozenset({"read_page", "fetch_document", "read_document_pages"}
 
 
 def _reads(call: dict) -> bool:
-    """A find inside a document only lists page numbers, so it spends none of the reading limit."""
+    """A find spends none of the page limit; the OCR pages it transcribes count against OCR_MAX_PAGES instead."""
     finding = call["name"] == "read_document_pages" and (call.get("args") or {}).get("find")
     return call["name"] in READING_TOOLS and not finding
 
@@ -350,8 +350,9 @@ def _not_chosen(call: dict[str, Any], text: str) -> ToolMessage:
 
 
 def _open_run(stack: ExitStack) -> draft.Draft:
-    """Each launched subagent gets its own snapshot list and findings draft."""
+    """Each launched subagent gets its own snapshot list, OCR page budget and findings draft."""
     stack.enter_context(snapshots.collecting())
+    stack.enter_context(ocr.budget())
     return stack.enter_context(draft.drafting())
 
 

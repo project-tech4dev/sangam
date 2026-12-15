@@ -18,6 +18,7 @@ from pathlib import Path
 
 SHEET_ROWS = 200  # an upload's text keeps this many rows a sheet; the vault reader pages the rest
 PDF_TEXT_CHARS = 12_000
+SCANNED_CHARS = 30  # a page with less text than this is read as a scan
 PDF_SECONDS = 60  # one PDF's text, all pages; a file that hangs the reader is given up, not waited on
 _PDF_CHILD = Path(__file__).with_name("pdf_pages.py")
 LINE_MAX = 2_000  # a text file's line longer than this is split, so one minified line cannot fill a read
@@ -152,7 +153,7 @@ def _normalize_line(line: str) -> str:
     return line
 
 
-def _snippet(text: str, terms: list[str], width: int = 80) -> str | None:
+def snippet(text: str, terms: list[str], width: int = 80) -> str | None:
     """The text around the first term found, on one line; None when no term is there."""
     flat = " ".join(text.split())
     low = flat.lower()
@@ -231,14 +232,40 @@ def find_in_pdf(source: Path, terms: list[str]) -> tuple[list[tuple[int, str]], 
     """(page, snippet) for each page naming any term, the page count, and how many pages had no text to search."""
     stat = source.stat()
     pages = _pdf_pages(str(source), stat.st_mtime_ns, stat.st_size)
-    hits = [(n, s) for n, t in enumerate(pages, 1) if t and (s := _snippet(t, terms)) is not None]
+    hits = [(n, s) for n, t in enumerate(pages, 1) if t and (s := snippet(t, terms)) is not None]
     return hits, len(pages), sum(1 for t in pages if not t)
+
+
+def scanned_pages(source: Path) -> list[int]:
+    stat = source.stat()
+    pages = _pdf_pages(str(source), stat.st_mtime_ns, stat.st_size)
+    return [n for n, t in enumerate(pages, 1) if len("".join(t.split())) < SCANNED_CHARS]
 
 
 def find_in_docx(data: bytes, terms: list[str]) -> tuple[list[tuple[int, str]], int]:
     """(paragraph, snippet) for each paragraph naming any term, and the paragraph count."""
     paras = docx_paragraphs(data)
-    return [(n, s) for n, p in enumerate(paras, 1) if (s := _snippet(p, terms)) is not None], len(paras)
+    return [(n, s) for n, p in enumerate(paras, 1) if (s := snippet(p, terms)) is not None], len(paras)
+
+
+def pdf_page_texts(source: Path, first: int = 1, last: int | None = None,
+                   max_chars: int | None = PDF_TEXT_CHARS * 2) -> tuple[int, list[str]]:
+    """(page count, cleaned text of each page first..last, "" for a page with none); max_chars=None reads every page."""
+    # The child stops at twice the cap, which cleaning seldom halves; text that cleans down to less ends short.
+    total, texts = _read_pages(str(source), max(first, 1), last or sys.maxsize, 2 * max_chars if max_chars else 0)
+    return total, list(_clean(texts))
+
+
+def render_pages(source: Path, pages: list[int]) -> dict[int, bytes]:
+    """A greyscale JPEG of each 1-indexed page, for a model to read."""
+    with tempfile.TemporaryDirectory() as outdir:
+        _child("--render", outdir, str(source), *(str(n) for n in pages))
+        return {n: (Path(outdir) / f"{n}.jpg").read_bytes() for n in pages}
+
+
+def pdf_bookmarks(source: Path) -> list[tuple[int, int, str]]:
+    """(level, 1-indexed page, title) for each outline entry that points at a page."""
+    return [(level, page, title) for level, page, title in json.loads(_child("--toc", str(source)))]
 
 
 def extract_pdf_text(source: Path, start_page: int = 1, end_page: int | None = None,
@@ -246,10 +273,9 @@ def extract_pdf_text(source: Path, start_page: int = 1, end_page: int | None = N
     """Return (extracted_text, total_pages) for a PDF file. Text may be empty
     if the PDF has no embedded text layer (scanned/image-only documents); max_chars=None reads every page."""
     start = max(start_page, 1)
-    # The child stops at twice the cap, which cleaning seldom halves; text that cleans down to less ends short.
-    total, texts = _read_pages(str(source), start, end_page or sys.maxsize, 2 * max_chars if max_chars else 0)
+    total, texts = pdf_page_texts(source, start, end_page, max_chars)
     parts: list[str] = []
-    for number, page in enumerate(_clean(texts), start):
+    for number, page in enumerate(texts, start):
         if page:
             parts.append(f"--- page {number} ---\n{page}")
         if max_chars is not None and sum(len(p) for p in parts) > max_chars:

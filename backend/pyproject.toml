@@ -30,6 +30,7 @@ dependencies = [
     "pyjwt[crypto]>=2.9",
     "rapidfuzz>=3.9",
     "pypdfium2>=4.30",
+    "pillow>=11",
 ]
 
 [dependency-groups]

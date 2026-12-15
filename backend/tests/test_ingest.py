@@ -966,13 +966,16 @@ class TestTheWorkingBoardReadsThesePhrases:
         # The board's "4 of 13 found" counts these lines.
         assert len(re.findall(r"^\w+ -> ", out, re.MULTILINE)) == len(concepts_for(kind))
 
-    def test_a_scanned_pdf_says_so(self, tmp_path, monkeypatch):
+    async def test_a_scanned_pdf_says_so(self, tmp_path, monkeypatch):
+        from app.core import extract
+        from app.ingest.reading import ocr
         from app.ingest.tools import research_tools
 
         (tmp_path / "report.pdf").write_bytes(b"%PDF")
         monkeypatch.setattr(research_tools, "downloads_dir", lambda: tmp_path)
-        monkeypatch.setattr(research_tools, "extract_pdf_text", lambda *a: ("  ", 12))
-        out = research_tools.read_document_pages.invoke({"filename": "report.pdf"})
+        monkeypatch.setattr(ocr, "enabled", lambda: False)
+        monkeypatch.setattr(extract, "pdf_page_texts", lambda *a: (12, ["", ""]))
+        out = await research_tools.read_document_pages.ainvoke({"filename": "report.pdf"})
         # The board labels the line "Scanned — no text to read" from this phrase.
         assert "most likely scanned" in out
 

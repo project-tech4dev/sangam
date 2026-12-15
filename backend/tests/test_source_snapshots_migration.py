@@ -29,7 +29,7 @@ def test_the_table_has_its_columns(conn):
     ).fetchall()
     columns = {r["column_name"]: r["is_nullable"] for r in rows}
     assert columns == {"id": "NO", "url": "NO", "kind": "YES", "text_hash": "NO", "archive_key": "YES",
-                       "first_seen_at": "NO", "last_seen_at": "NO"}
+                       "first_seen_at": "NO", "last_seen_at": "NO", "ocr": "YES"}
 
 
 def test_a_url_and_hash_is_one_row(conn):

@@ -21,7 +21,6 @@ from pydantic import ValidationError
 
 from app.core import extract
 from app.core.config import get_settings
-from app.core.extract import extract_pdf_text
 from app.db.pool import get_pool
 from app.ingest.brief import CARRIED, fact_key, merge_findings, publish, rows_for
 from app.ingest.caller import scope, staff_only
@@ -29,7 +28,7 @@ from app.ingest.catalog.promote import org_match
 from app.ingest.catalog.promote_records import MERGEABLE
 from app.ingest.catalog.rows import NOTE_IN_NAME, note_in_name
 from app.ingest.catalog.writer import slugify
-from app.ingest.reading import snapshots
+from app.ingest.reading import ocr, snapshots
 from app.ingest.reading.access import check_url
 from app.ingest.reading.fetch import downloads_dir, fetch_document_file, read_page_text
 from app.ingest.reading.search_health import HEALTH, NO_RESULTS, error_of
@@ -160,7 +159,41 @@ async def fetch_document(url: str, filename: str | None = None) -> str:
 FIND_MAX_HITS = 30
 
 
-def _find_pages(filename: str, destination: Path, find: str) -> str:
+BOOKMARKS_SHOWN = 40
+BLOCKED = "a figure not found there is a blocked gap (scanned PDF), not 'not stated'"
+
+
+async def _scan_note(filename: str, destination: Path, terms: list[str],
+                     hits: list[tuple[str, str]], total: int) -> str | None:
+    """Adds a mostly scanned file's transcribed hits when the run can afford them all; else the note with its bookmarks."""
+    scanned = await asyncio.to_thread(extract.scanned_pages, destination)
+    if not scanned or len(scanned) * 2 < total:
+        return None  # a few photo or divider pages in a text report are not worth the budget
+    if await ocr.fits(destination, scanned):
+        read = await ocr.read_scanned(destination, scanned)
+        done = {n for n, p in read.items() if p.text}
+        hits[:] = [h for h in hits if int(h[0]) not in done]
+        hits += [(f"{n} (transcribed)", s) for n in done
+                 if (s := extract.snippet(read[n].text, terms)) is not None]
+        hits.sort(key=lambda h: int(h[0].split()[0]))
+        failed = len(read) - len(done)
+        if failed and failed == total:
+            return None  # nothing could be read: the blocked-gap line below
+        return f"{failed} scanned pages could not be transcribed and were not searched; {BLOCKED}." if failed else ""
+    try:
+        marks = await asyncio.to_thread(extract.pdf_bookmarks, destination)
+    except Exception:  # noqa: BLE001 - the bookmarks are a hint; a file that has none says so
+        marks = []
+    head = (f"{len(scanned)} of {total} pages are scanned, more than this run can transcribe to search, "
+            f"so they were not searched; until you read them, {BLOCKED}.")
+    if not marks:
+        return (f"{head} {filename} has no bookmarks: read the pages likely to hold it (the contents near the "
+                f"front, annexures near the back) with start_page and end_page.")
+    lines = "\n".join(f"page {page}: {title}" for _, page, title in marks[:BOOKMARKS_SHOWN])
+    return f"{head} Its bookmarks:\n{lines}\nRead the pages you need with start_page and end_page."
+
+
+async def _find_pages(filename: str, destination: Path, find: str) -> str:
     """Pages (or Word paragraphs) naming any of the |-separated terms, one line each, so a report is read where it says it."""
     terms = [t for t in (" ".join(t.split()).lower() for t in find.split("|")) if t]
     if not terms:
@@ -168,16 +201,21 @@ def _find_pages(filename: str, destination: Path, find: str) -> str:
     word = destination.suffix.lower() == ".docx"
     try:
         if word:
-            (hits, total), blank, unit = extract.find_in_docx(destination.read_bytes(), terms), 0, "paragraph"
+            (found, total), blank, unit = await asyncio.to_thread(
+                lambda: extract.find_in_docx(destination.read_bytes(), terms)), 0, "paragraph"
         else:
-            hits, total, blank = extract.find_in_pdf(destination, terms)
+            found, total, blank = await asyncio.to_thread(extract.find_in_pdf, destination, terms)
             unit = "page"
+        hits = [(str(n), s) for n, s in found]
+        note = None if word or not ocr.enabled() else await _scan_note(filename, destination, terms, hits, total)
     except Exception as exc:  # noqa: BLE001 - a damaged file raises many types
         return f"ERROR: {filename} could not be searched ({type(exc).__name__}: {exc})."
-    if total and blank == total:
+    if note is None and total and blank == total:
         return (f"{filename} has {total} pages and none has text: it is scanned and cannot be searched. "
                 f"Save a gap with reason 'blocked' (scanned PDF); do not report the figure as not stated.")
-    scanned = f"\n{blank} of {total} pages have no text (scanned) and were not searched." if blank else ""
+    if note is None:
+        note = f"{blank} of {total} pages have no text (scanned) and were not searched." if blank else ""
+    scanned = f"\n{note}" if note else ""
     if not hits:
         return f"No {unit} of {filename} ({total} {unit}s) mentions {find!r}. Try other words.{scanned}"
     lines = [f"{unit} {n}: {snippet}" for n, snippet in hits[:FIND_MAX_HITS]]
@@ -187,15 +225,71 @@ def _find_pages(filename: str, destination: Path, find: str) -> str:
             + f"\nRead the {unit}s you need with start_page and end_page; a snippet is not a quote.{scanned}")
 
 
+OCR_PAGES_PER_READ = 10
+
+
+def _transcribed(n: int, page: ocr.Page) -> str:
+    if page.text is not None:
+        return f"--- page {n} (transcribed by OCR) ---\n{page.text}"
+    if page.why == "limit":
+        return (f"--- page {n}: scanned, not read: this run's OCR limit of {get_settings().ocr_max_pages} pages is "
+                f"spent; record it as a blocked gap if you need it ---")
+    return f"--- page {n}: could not be transcribed ({page.why}); record it as a blocked gap if you need it ---"
+
+
+def _sent(page: ocr.Page) -> bool:
+    """A page the model read or tried to; a refused or unrendered one does not count toward a read's ten."""
+    return page.text is not None or not (page.why == "limit" or page.why.startswith(ocr.NOT_SENT))
+
+
+async def _read_pdf(filename: str, destination: Path, start_page: int, end_page: int | None) -> str:
+    try:
+        total, texts = await asyncio.to_thread(extract.pdf_page_texts, destination, start_page, end_page)
+    except Exception as exc:  # noqa: BLE001 - a damaged or slow PDF raises many types
+        return f"ERROR: {filename} could not be read as a PDF ({type(exc).__name__}: {exc})."
+    pages = list(enumerate(texts, max(start_page, 1)))
+    scanned = [n for n, t in pages if len("".join(t.split())) < extract.SCANNED_CHARS] if ocr.enabled() else []
+    read: dict[int, ocr.Page] = {}
+    parts: list[str] = []
+    last, tail = None, ""
+    for n, text in pages:
+        if n in scanned and n not in read:
+            left = OCR_PAGES_PER_READ - sum(1 for p in read.values() if _sent(p))
+            if left <= 0:
+                tail = f"\n\nScanned pages after page {last} were not transcribed; read on from page {n}."
+                break
+            slow = next((p for p in read.values() if p.why and p.why.startswith(ocr.SLOW)), None)
+            if slow:
+                read[n] = slow
+            else:
+                read |= await ocr.read_scanned(destination, [m for m in scanned if m >= n][:min(ocr.AT_ONCE, left)])
+        if n in read:
+            parts.append(_transcribed(n, read[n]))
+        if text.strip() and (n not in read or read[n].text is None):
+            parts.append(f"--- page {n} ---\n{text}")
+        last = n
+        if sum(len(p) for p in parts) > extract.PDF_TEXT_CHARS * 2:
+            if n < pages[-1][0]:
+                tail = f"\n\nStopped after page {n} for length; read on from page {n + 1}."
+            break
+    if not parts:
+        return (
+            f"{filename} has {total} pages but no extractable text in that range — it is "
+            f"most likely scanned. Report that honestly; do not guess at the contents."
+        )
+    return f"[{filename}: {total} pages]\n\n" + "\n\n".join(parts) + tail
+
+
 @tool
-def read_document_pages(
+async def read_document_pages(
     filename: str, start_page: int = 1, end_page: int | None = None, find: str | None = None
 ) -> str:
     """Read text from a downloaded PDF, a page range at a time, or a Word (.docx) file by paragraphs.
 
     Pages are 1-indexed, and in a Word file start_page and end_page count paragraphs; omit end_page to read to the end. A long result is saved
-    to a file you page through with read_file. A scanned PDF has
-    no text layer and returns nothing: say so rather than guessing at its contents.
+    to a file you page through with read_file. A scanned page has no text layer: it is transcribed by a model and
+    headed "(transcribed by OCR)". When a figure comes from a transcribed page, say so in its evidence. A page that
+    could not be transcribed is a `blocked` gap; never guess at its contents.
 
     In a long report, search before reading: find="CSR obligation|Annexure II|Form CSR-2" returns
     only the page numbers whose text names any of the |-separated words (case does not matter), one
@@ -207,23 +301,14 @@ def read_document_pages(
         available = ", ".join(sorted(p.name for p in downloads_dir().iterdir() if p.suffix != ".part")) or "(none)"
         return f"ERROR: {filename} is not in the downloads folder. Available: {available}"
     if find is not None:
-        return _find_pages(filename, destination, find)
-    if destination.suffix.lower() == ".docx":
-        try:
-            text, total = extract.docx_range(destination.read_bytes(), start_page, end_page)
-        except Exception as exc:  # noqa: BLE001 - a damaged file raises many types
-            return f"ERROR: {filename} could not be read as a Word file ({type(exc).__name__}: {exc})."
-        return f"[{filename}: {total} paragraphs]\n\n{text}" if text.strip() else f"{filename} has no text in that range."
+        return await _find_pages(filename, destination, find)
+    if destination.suffix.lower() != ".docx":
+        return await _read_pdf(filename, destination, start_page, end_page)
     try:
-        text, total_pages = extract_pdf_text(destination, start_page, end_page)
-    except Exception as exc:  # noqa: BLE001 - a damaged or slow PDF raises many types
-        return f"ERROR: {filename} could not be read as a PDF ({type(exc).__name__}: {exc})."
-    if not text.strip():
-        return (
-            f"{filename} has {total_pages} pages but no extractable text in that range — it is "
-            f"most likely scanned. Report that honestly; do not guess at the contents."
-        )
-    return f"[{filename}: {total_pages} pages]\n\n{text}"
+        text, total = await asyncio.to_thread(lambda: extract.docx_range(destination.read_bytes(), start_page, end_page))
+    except Exception as exc:  # noqa: BLE001 - a damaged file raises many types
+        return f"ERROR: {filename} could not be read as a Word file ({type(exc).__name__}: {exc})."
+    return f"[{filename}: {total} paragraphs]\n\n{text}" if text.strip() else f"{filename} has no text in that range."
 
 
 _NGO_REFUSAL = ("REFUSED: researching an NGO is for its stewards and the Sangam team, and only an NGO "

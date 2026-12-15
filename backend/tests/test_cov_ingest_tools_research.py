@@ -14,13 +14,16 @@ import httpx
 import pytest
 from langchain_core.tools import ToolException
 
+from app.core import extract
 from app.ingest.catalog.matcher import Match
-from app.ingest.reading import fetch, search_health, snapshots
+from app.ingest.reading import fetch, ocr, search_health, snapshots
+from app.ingest.reading.fingerprint import bytes_hash
 from app.ingest.research import draft
 from app.ingest.research.expectations import concepts_for
 from app.ingest.tools import research_tools
 from app.matching.scan_org import ALL_SCANS
 from tests.cov_ingest_fakes import BrokenPool, ScriptConn, ScriptPool, prior_row, running_as, save_in_run
+from tests.pdfs import pdf
 from tests.test_import_roles import ARPAN_STEWARD, KABIL_STEWARD, MEMBER, STAFF
 
 URL = "https://example.org/csr"
@@ -299,6 +302,16 @@ class TestFetchDocument:
         web(monkeypatch, lambda r: httpx.Response(302, headers={"location": "https://held.org/x"}))
         assert (await research_tools.fetch_document.ainvoke({"url": URL})).startswith("REFUSED:")
 
+    async def test_fetch_notes_the_file_for_ocr(self, monkeypatch, downloads, offline):
+        body = pdf("Annual report")
+        web(monkeypatch, lambda r: httpx.Response(200, content=body, headers={"content-type": "application/pdf"}))
+
+        async def remember(*args):
+            return 41
+        monkeypatch.setattr(fetch, "remember", remember)
+        await fetch.fetch_document_file("https://example.org/r/ar.pdf", "ar.pdf")
+        assert ocr.snapshot_for(bytes_hash(body)) == 41
+
     async def test_an_unexpected_failure_is_returned(self, monkeypatch):
         async def boom(url, name, subject):
             raise OSError("disk full")
@@ -310,48 +323,117 @@ class TestReadDocumentPages:
     @pytest.fixture(autouse=True)
     def downloads(self, monkeypatch, tmp_path):
         monkeypatch.setattr(research_tools, "downloads_dir", lambda: tmp_path)
+        monkeypatch.setattr(ocr, "enabled", lambda: False)
         (tmp_path / "ar.pdf").write_bytes(b"%PDF")
         return tmp_path
 
-    def test_a_missing_file_lists_what_is_there(self):
-        out = research_tools.read_document_pages.invoke({"filename": "nope.pdf"})
+    async def test_a_missing_file_lists_what_is_there(self):
+        out = await research_tools.read_document_pages.ainvoke({"filename": "nope.pdf"})
         assert out == "ERROR: nope.pdf is not in the downloads folder. Available: ar.pdf"
 
-    def test_a_malformed_pdf(self, monkeypatch):
+    async def test_a_malformed_pdf(self, monkeypatch):
         def bad(path, s, e):
             raise ValueError("EOF marker not found")
-        monkeypatch.setattr(research_tools, "extract_pdf_text", bad)
-        out = research_tools.read_document_pages.invoke({"filename": "ar.pdf"})
+        monkeypatch.setattr(extract, "pdf_page_texts", bad)
+        out = await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf"})
         assert out == "ERROR: ar.pdf could not be read as a PDF (ValueError: EOF marker not found)."
 
-    def test_a_word_file_is_read_by_paragraph(self, downloads):
+    async def test_a_word_file_is_read_by_paragraph(self, downloads):
         from tests.test_cov_pipeline_vault_office_docs import docx_bytes
 
         (downloads / "form.docx").write_bytes(docx_bytes(["1. Problem statement", "2. Budget"]))
-        out = research_tools.read_document_pages.invoke({"filename": "form.docx", "start_page": 2})
+        out = await research_tools.read_document_pages.ainvoke({"filename": "form.docx", "start_page": 2})
         assert out == "[form.docx: 2 paragraphs]\n\n[para 2] 2. Budget"
-        assert research_tools.read_document_pages.invoke(
+        assert await research_tools.read_document_pages.ainvoke(
             {"filename": "form.docx", "start_page": 5}) == "form.docx has no text in that range."
 
-    def test_a_damaged_word_file(self, downloads):
+    async def test_a_damaged_word_file(self, downloads):
         (downloads / "bad.docx").write_bytes(b"not a zip")
-        out = research_tools.read_document_pages.invoke({"filename": "bad.docx"})
+        out = await research_tools.read_document_pages.ainvoke({"filename": "bad.docx"})
         assert out.startswith("ERROR: bad.docx could not be read as a Word file (")
 
-    def test_a_scanned_range(self, monkeypatch):
-        monkeypatch.setattr(research_tools, "extract_pdf_text", lambda p, s, e: ("", 7))
-        assert "has 7 pages but no extractable text" in research_tools.read_document_pages.invoke(
+    async def test_a_scanned_range(self, monkeypatch):
+        monkeypatch.setattr(extract, "pdf_page_texts", lambda p, s, e: (7, ["", "", ""]))
+        assert "has 7 pages but no extractable text" in await research_tools.read_document_pages.ainvoke(
             {"filename": "ar.pdf"})
 
-    def test_text_is_headed_with_the_page_count(self, monkeypatch):
+    async def test_text_is_headed_with_the_page_count(self, monkeypatch):
         seen = []
 
-        def extract(path: Path, s, e):
+        def texts(path: Path, s, e):
             seen.append((path.name, s, e))
-            return "CSR spend", 7
-        monkeypatch.setattr(research_tools, "extract_pdf_text", extract)
-        out = research_tools.read_document_pages.invoke({"filename": "ar.pdf", "start_page": 2, "end_page": 3})
-        assert out == "[ar.pdf: 7 pages]\n\nCSR spend" and seen == [("ar.pdf", 2, 3)]
+            return 7, ["CSR spend", ""]
+        monkeypatch.setattr(extract, "pdf_page_texts", texts)
+        out = await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf", "start_page": 2, "end_page": 3})
+        assert out == "[ar.pdf: 7 pages]\n\n--- page 2 ---\nCSR spend" and seen == [("ar.pdf", 2, 3)]
+
+    LONG = "Statement of income and expenditure for the year"
+
+    def scan(self, monkeypatch, downloads, pages, read=None):
+        """ar.pdf with these pages (None scanned); OCR on, and read_scanned answering `read` or 'Rs N lakh'."""
+        downloads.joinpath("ar.pdf").write_bytes(pdf(pages))
+        monkeypatch.setattr(ocr, "enabled", lambda: True)
+        asked = []
+
+        async def read_scanned(path, numbers):
+            asked.extend(numbers)
+            return {n: (read or {}).get(n, ocr.Page(f"Rs {n} lakh", None)) for n in numbers}
+        monkeypatch.setattr(ocr, "read_scanned", read_scanned)
+        return asked
+
+    async def test_a_scanned_page_comes_back_transcribed_in_page_order(self, monkeypatch, downloads):
+        asked = self.scan(monkeypatch, downloads, [self.LONG, None, self.LONG])
+        out = await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf"})
+        assert out.index("--- page 1 ---") < out.index("--- page 2 (transcribed by OCR) ---\nRs 2 lakh") \
+            < out.index("--- page 3 ---")
+        assert out.startswith("[ar.pdf: 3 pages]") and asked == [2]
+
+    async def test_a_failed_page_says_to_record_a_blocked_gap(self, monkeypatch, downloads):
+        self.scan(monkeypatch, downloads, [self.LONG, None], read={2: ocr.Page(None, "timed out")})
+        out = await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf"})
+        assert ("--- page 2: could not be transcribed (timed out); record it as a blocked gap if you need it ---"
+                in out)
+
+    async def test_past_the_limit_a_page_is_scanned_not_read(self, monkeypatch, downloads):
+        self.scan(monkeypatch, downloads, [self.LONG, None], read={2: ocr.Page(None, "limit")})
+        out = await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf"})
+        assert "--- page 2: scanned, not read: this run's OCR limit of 30 pages is spent;" in out
+
+    async def test_one_read_transcribes_at_most_ten_pages(self, monkeypatch, downloads):
+        asked = self.scan(monkeypatch, downloads, [None] * 14)
+        out = await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf"})
+        assert asked == list(range(1, 11)) and "--- page 11" not in out
+        assert out.endswith("Scanned pages after page 10 were not transcribed; read on from page 11.")
+
+    async def test_a_read_cut_for_length_transcribes_nothing_past_the_cut(self, monkeypatch, downloads):
+        asked = self.scan(monkeypatch, downloads, [None])
+        monkeypatch.setattr(extract, "pdf_page_texts", lambda p, s, e: (3, ["word " * 6000, "", ""]))
+        out = await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf"})
+        assert asked == [] and out.endswith("Stopped after page 1 for length; read on from page 2.")
+
+    async def test_past_the_limit_a_page_is_a_blocked_gap_and_keeps_its_own_text(self, monkeypatch, downloads):
+        self.scan(monkeypatch, downloads, [self.LONG, "Annexure II"], read={2: ocr.Page(None, "limit")})
+        out = await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf"})
+        assert "OCR limit of 30 pages is spent; record it as a blocked gap" in out and "Annexure II" in out
+
+    async def test_pages_that_never_reached_the_model_do_not_stop_the_read(self, monkeypatch, downloads):
+        self.scan(monkeypatch, downloads, [None] * 12 + [self.LONG],
+                  read={n: ocr.Page(None, "limit") for n in range(1, 13)})
+        out = await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf"})
+        assert "--- page 13 ---" in out and "read on" not in out
+
+    async def test_a_file_too_slow_to_render_is_waited_on_once(self, monkeypatch, downloads):
+        slow = ocr.Page(None, f"{ocr.SLOW}: reading the PDF took over 60 seconds")
+        asked = self.scan(monkeypatch, downloads, [None] * 30, read={n: slow for n in range(1, 31)})
+        out = await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf"})
+        assert asked == [1, 2, 3, 4, 5]
+        assert f"--- page 30: could not be transcribed ({slow.why}); record it as a blocked gap" in out
+
+    async def test_with_ocr_off_a_scan_reads_as_before(self, monkeypatch, downloads):
+        asked = self.scan(monkeypatch, downloads, [None, None])
+        monkeypatch.setattr(ocr, "enabled", lambda: False)
+        out = await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf"})
+        assert "most likely scanned" in out and asked == []
 
 
 class TestFindInADocument:
@@ -362,6 +444,7 @@ class TestFindInADocument:
     @pytest.fixture(autouse=True)
     def downloads(self, monkeypatch, tmp_path):
         monkeypatch.setattr(research_tools, "downloads_dir", lambda: tmp_path)
+        monkeypatch.setattr(ocr, "enabled", lambda: False)
         (tmp_path / "ar.pdf").write_bytes(b"%PDF")
         return tmp_path
 
@@ -371,12 +454,12 @@ class TestFindInADocument:
         monkeypatch.setattr(extract, "_read_pages", lambda path, *a: (len(texts), list(texts)))
         extract._pdf_pages.cache_clear()
 
-    def find(self, words, **args):
-        return research_tools.read_document_pages.invoke({"filename": "ar.pdf", "find": words, **args})
+    async def find(self, words, **args):
+        return await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf", "find": words, **args})
 
-    def test_it_returns_only_the_pages_that_name_a_word(self, monkeypatch):
+    async def test_it_returns_only_the_pages_that_name_a_word(self, monkeypatch):
         self.pages(monkeypatch, self.PAGES)
-        out = self.find("annexure ii|FORM CSR-2", start_page=1, end_page=1)
+        out = await self.find("annexure ii|FORM CSR-2", start_page=1, end_page=1)
         assert out.splitlines()[:3] == [
             "[ar.pdf: 4 pages, 2 mention 'annexure ii|FORM CSR-2']",
             "page 3: Annexure II Annual Report on CSR Activities",
@@ -384,45 +467,115 @@ class TestFindInADocument:
         ]
         assert "1 of 4 pages have no text (scanned)" in out
 
-    def test_a_snippet_is_cut_around_the_word(self, monkeypatch):
+    async def test_a_snippet_is_cut_around_the_word(self, monkeypatch):
         self.pages(monkeypatch, ["x" * 300 + " CSR obligation " + "y" * 300])
-        line = self.find("csr obligation").splitlines()[1]
+        line = (await self.find("csr obligation")).splitlines()[1]
         assert line.startswith("page 1: …") and line.endswith("…") and "CSR obligation" in line
 
-    def test_no_match_says_so(self, monkeypatch):
+    async def test_no_match_says_so(self, monkeypatch):
         self.pages(monkeypatch, self.PAGES)
-        assert self.find("Schedule VII").startswith("No page of ar.pdf (4 pages) mentions 'Schedule VII'.")
+        assert (await self.find("Schedule VII")).startswith("No page of ar.pdf (4 pages) mentions 'Schedule VII'.")
 
-    def test_a_scanned_report_is_a_blocked_gap_not_an_absence(self, monkeypatch):
+    async def test_a_scanned_report_is_a_blocked_gap_not_an_absence(self, monkeypatch):
         self.pages(monkeypatch, ["", " "])
-        out = self.find("CSR")
+        out = await self.find("CSR")
         assert "none has text: it is scanned" in out and "'blocked'" in out
 
-    def test_many_matches_are_capped(self, monkeypatch):
+    async def test_many_matches_are_capped(self, monkeypatch):
         self.pages(monkeypatch, ["CSR"] * (research_tools.FIND_MAX_HITS + 5))
-        assert self.find("csr").splitlines()[-2] == "… and 5 more pages; narrow the words to see them."
+        assert (await self.find("csr")).splitlines()[-2] == "… and 5 more pages; narrow the words to see them."
 
-    def test_a_second_find_in_the_same_file_extracts_nothing_again(self, monkeypatch):
+    async def test_a_second_find_in_the_same_file_extracts_nothing_again(self, monkeypatch):
         from app.core import extract
 
         opened = []
         monkeypatch.setattr(extract, "_read_pages", lambda path, *a: opened.append(path) or (1, ["CSR obligation"]))
         extract._pdf_pages.cache_clear()
-        assert self.find("csr").startswith("[ar.pdf: 1 pages, 1 mention")
-        assert self.find("obligation").startswith("[ar.pdf: 1 pages, 1 mention") and len(opened) == 1
+        assert (await self.find("csr")).startswith("[ar.pdf: 1 pages, 1 mention")
+        assert (await self.find("obligation")).startswith("[ar.pdf: 1 pages, 1 mention") and len(opened) == 1
 
-    def test_empty_words_are_refused(self):
-        assert self.find(" | ").startswith("ERROR: find needs at least one word")
+    async def test_empty_words_are_refused(self):
+        assert (await self.find(" | ")).startswith("ERROR: find needs at least one word")
 
-    def test_a_damaged_pdf(self):
-        assert self.find("CSR").startswith("ERROR: ar.pdf could not be searched (")
+    async def test_a_damaged_pdf(self):
+        assert (await self.find("CSR")).startswith("ERROR: ar.pdf could not be searched (")
 
-    def test_a_word_file_is_searched_by_paragraph(self, downloads):
+    async def test_a_word_file_is_searched_by_paragraph(self, downloads):
         from tests.test_cov_pipeline_vault_office_docs import docx_bytes
 
         (downloads / "form.docx").write_bytes(docx_bytes(["1. Problem statement", "2. Budget in INR"]))
-        out = research_tools.read_document_pages.invoke({"filename": "form.docx", "find": "budget"})
+        out = await research_tools.read_document_pages.ainvoke({"filename": "form.docx", "find": "budget"})
         assert out.splitlines()[:2] == ["[form.docx: 2 paragraphs, 1 mention 'budget']", "paragraph 2: 2. Budget in INR"]
+
+
+class TestFindInAScannedDocument:
+    """With OCR on, a scan small enough for the run's budget is transcribed and searched; a bigger one shows its bookmarks."""
+
+    @pytest.fixture(autouse=True)
+    def ocr_on(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(research_tools, "downloads_dir", lambda: tmp_path)
+        monkeypatch.setattr(ocr, "enabled", lambda: True)
+
+        async def nothing_kept(sha):
+            return {}
+        monkeypatch.setattr(ocr, "kept_pages", nothing_kept)
+        self.asked = []
+
+        async def read_scanned(path, numbers):
+            self.asked.extend(numbers)
+            return {n: ocr.Page("Annexure II: CSR spend Rs 4 crore" if n == 2 else "Notes", None) for n in numbers}
+        monkeypatch.setattr(ocr, "read_scanned", read_scanned)
+        return tmp_path
+
+    async def find(self, tmp_path, pages, words="annexure"):
+        (tmp_path / "s.pdf").write_bytes(pdf(pages))
+        return await research_tools.read_document_pages.ainvoke({"filename": "s.pdf", "find": words})
+
+    async def test_find_transcribes_a_short_scan_then_searches_it(self, ocr_on):
+        out = await self.find(ocr_on, [None, None, None])
+        assert "page 2 (transcribed): Annexure II: CSR spend Rs 4 crore" in out and self.asked == [1, 2, 3]
+
+    LONG = "Statement of income and expenditure for the year"
+
+    def failing(self, monkeypatch):
+        async def read_scanned(path, numbers):
+            self.asked.extend(numbers)
+            return {n: ocr.Page(None, "timed out") for n in numbers}
+        monkeypatch.setattr(ocr, "read_scanned", read_scanned)
+
+    async def test_a_few_blank_pages_in_a_text_report_are_not_transcribed(self, ocr_on):
+        out = await self.find(ocr_on, [self.LONG, self.LONG, None, self.LONG], words="statement")
+        assert self.asked == [] and "1 of 4 pages have no text (scanned) and were not searched." in out
+
+    async def test_a_failed_transcription_keeps_the_pages_own_text_hit(self, ocr_on, monkeypatch):
+        self.failing(monkeypatch)
+        out = await self.find(ocr_on, ["Annexure", None, None])
+        assert "page 1: Annexure" in out and self.asked == [1, 2, 3]
+
+    async def test_a_scan_none_of_which_could_be_transcribed_is_a_blocked_gap(self, ocr_on, monkeypatch):
+        self.failing(monkeypatch)
+        out = await self.find(ocr_on, [None, None, None])
+        assert "'blocked'" in out and "Try other words" not in out
+
+    async def test_find_in_a_long_scan_lists_bookmarks_and_asks_for_pages(self, ocr_on, monkeypatch):
+        monkeypatch.setattr(extract, "pdf_bookmarks", lambda path: [(1, 2, "Contents"), (2, 90, "Annexure II")])
+        out = await self.find(ocr_on, [None] * 120)
+        assert "page 2: Contents" in out and "page 90: Annexure II" in out and "start_page" in out
+        assert self.asked == []
+
+    async def test_find_past_the_budget_says_a_miss_is_a_blocked_gap(self, ocr_on):
+        out = await self.find(ocr_on, [None] * 120)
+        assert "blocked" in out and "not stated" in out
+
+    async def test_failed_transcriptions_in_a_find_are_a_blocked_gap(self, ocr_on, monkeypatch):
+        self.failing(monkeypatch)
+        out = await self.find(ocr_on, [None, None, self.LONG], words="annexure")
+        assert "could not be transcribed" in out and "blocked" in out
+
+    async def test_find_in_a_long_scan_without_bookmarks_says_so(self, ocr_on):
+
+        out = await self.find(ocr_on, [None] * 120)
+        assert "no bookmarks" in out and self.asked == []
 
 
 def spend(**over) -> dict:

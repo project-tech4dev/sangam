@@ -404,6 +404,16 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   Past `DOWNLOAD_SECONDS` (90) only a trickle under `MIN_KB_PER_SECOND` (20) gives up, and every download ends by
   `DOWNLOAD_LONGEST` (600 s), so a slow but steady government site still delivers a 10 MB report. Both are errors, not
   timeouts: a big file from a working host must not count toward `SLOW_AFTER` and block the host for `SLOW_FOR`.
+- **A scanned page is transcribed when it is read, never at download.** `read_document_pages` treats a page with under
+  30 characters of text as scanned and sends up to 10 such pages a read to `OCR_MODEL` (default `RESEARCH_MODEL`;
+  `off` or a `compat:` tier turns it off), rendered in the PDF child as greyscale JPEG at 150 dpi, 5 at once. Each
+  transcription is kept in `source_snapshots.ocr` (0084) under the file's bytes hash, not its text hash, which ignores
+  scanned pages, so the same file from any URL is never transcribed twice; a file with no snapshot is transcribed but
+  not kept. `OCR_MAX_PAGES` (30) caps new pages per researcher run; past it a page reads "scanned, not read" and is a
+  `blocked` gap. `find` transcribes a file only when at least half of it is scanned and all of that fits what the run
+  has left, else it lists the file's bookmarks; a few blank pages in a text report are left unsearched. Pitch's readers share the tool, each reader run with its own `OCR_MAX_PAGES`. A page is kept only on the
+  snapshot of its own scan, and a render that fails gives its pages back. A record keeps
+  model, prompt version and tokens, and a `check` slot for a totals check that is not built.
 - **A search outage pauses the worker; it never researches blind.** Tavily's client returns an error as a result, so
   `search_public_sources` reports `search failed: …` and counts it in `reading/search_health.py`, shared by every run in
   the process. After 10 failures in a row (an empty answer or a bad query, any other 4xx, is not one) the worker claims nothing: an outage is re-tested at 5 min, 15 min, then hourly;
