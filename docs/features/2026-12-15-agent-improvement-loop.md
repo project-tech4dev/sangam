@@ -1,6 +1,7 @@
 # Agent improvement loop: read production, fix the agent, hand off the rest, for every Sangam agent
 
-Draft v2, 2026-12-15.
+Draft v2.1, 2026-12-15. Signed off the same day. v2.1: the success measure is recurring mistakes in production, and the
+common parts are built only when a second agent needs them.
 - v1 and v1.1 (same day) were Ask-only, as `2026-12-15-self-improving-ask-v2.md`, now renamed to this file.
 - v2 makes the loop work for any agent, and takes its failures from a batch of production traces you read, as
   Langfuse's error-analysis guide describes.
@@ -18,14 +19,35 @@ Draft v2, 2026-12-15.
 gated edits to the agent's own instructions, or into issues for a person. It scores the same failures on every new
 trace, so the next month shows whether they fell.**
 
-| Measure | Today | Target after 3 monthly rounds per agent |
+**The one success measure: are the agents making fewer recurring mistakes in production?**
+
+Each read names failure types and their rates. The next read, sampled the same way, measures the same types again.
+
+| Measure | How | Success |
 |---|---|---|
-| Agents with a named failure list and failure rates | 0 | Ask, Scout |
-| Failure types with a score on every production trace | 0 (`answer_audit` is generic) | the top 3 per agent |
-| Top failure type's rate, month on month | unknown | falls |
-| Rounds closed with an outcome (agent edit or hand-off) | 1 of 2 | every round |
-| Share of failure types the agent fixed itself | unknown | measured, no target |
-| Prompt size per agent | Ask 2,809 words; Scout 4,441; Pitch 1,895 | under each ceiling |
+| **Recurring failure rate** | each failure type we acted on: its rate in this read vs the last (your labels, plus calibrated scores between reads) | falls, read after read |
+| **New failures** | types that appear in this read and were not in the last | none above the rate of the ones that fell |
+
+> **The rule:** only production counts.
+> **Example:** a round's edit passes the gate and merges, but the next read still finds `ask.registered_office_only` in
+> 5 of 33 traces, as before. That round did not succeed, however good its gate verdict.
+> **Why it matters:** issues filed, prompts changed and evals passed are all ways of working, not results.
+
+Health checks, read beside it but never goals:
+
+| Check | Today | Watch for |
+|---|---|---|
+| Rounds closed with an outcome | 1 of 2 | every round |
+| Share of types the agent fixed itself | unknown | measured, no target |
+| Prompt words | Ask 2,809; Scout 4,441; Pitch 1,895 | under each ceiling |
+| $ and p50 time per answer | from Langfuse | not rising with each round |
+
+**Not success measures:** issues filed, prompts changed, gate verdicts, eval pass rates.
+
+> **The rule:** a common piece is built only when a second agent needs it.
+> **Example:** M1 to M6 build for Ask alone: `agents.toml` has only `[ask]`, the skill stays `/improve-ask`. M7 adds
+> `[scout]` and generalises only what Scout's read actually needs.
+> **Why it matters:** a framework designed before a few rounds have worked is designed around guesses.
 
 > **The rule:** the loop changes only what an agent reads. Everything else is a hand-off.
 > **Example:** Ask skipped Odisha because `scan.place_id` failed on a comma-separated list of districts. The loop files
@@ -57,7 +79,7 @@ There is no domain map.
 |---|---|---|---|---|
 | `backend/improve/` (new, outside `app/`) | 1 | agent profiles, the trace sampler, the edit guard, code evaluators | in scope | outside `app/`, so R6 and `app.main` are untouched |
 | Langfuse project: score configs, annotation queues, evaluators, dashboards | 1 | the monthly read and the scores | in scope | score configs can't be deleted and queues can't be edited: names reviewed before creating |
-| `.claude/skills/improve-ask/` → `.claude/skills/improve-agent/` | 1 | one skill, any agent, by profile | in scope | `/improve-ask` stays as an alias |
+| `.claude/skills/improve-ask/` | 1 | triage, hand-offs, the read | in scope | renamed `/improve-agent` only in M7, when Scout joins |
 | `.github/ISSUE_TEMPLATE/improve_experiment.yml` | 1 | an agent field, an outcome field, hand-off fields | in scope | labels made by a person |
 | `backend/tests/evals/report.py`, `trial.py` (new), `gate.py`, `Makefile` | 1 | tool-output checks, the trial, the guard in Ask's gate | in scope | grader: a person's PR on master |
 | Each agent's editable files (§5.5) | 1 | what an agent edit may change | unchanged until a round edits one | — |
@@ -161,7 +183,7 @@ A type with fewer than 4 yes labels in your 30–35 can't be calibrated: its rat
 
 ### 5.2 Triage, one failure type at a time
 
-The skill `/improve-agent <agent>` takes the month's types, most common first:
+The skill (`/improve-ask` until M7, then `/improve-agent <agent>`) takes the read's types, most common first:
 
 1. **Read the ledger** for this agent; print the tally.
 2. **Pick the top type** not yet handled. It must appear in at least 2 traces; a code fault needs only 1.
@@ -226,7 +248,8 @@ and was correct. On 15 Dec the scan case passed `must_call` 3 of 3, but run 1 se
 
 ### 5.5 Agent profiles: `backend/improve/agents.toml`
 
-One block per agent. The guard, the sampler, the skill and the evaluators all read it.
+One block per agent. The guard, the sampler, the skill and the evaluators all read it. **Until M7 the file holds only
+`[ask]`**; the `[scout]` and `[pitch]` blocks below show the shape they will take, and are written when each joins.
 
 ```toml
 [ask]
@@ -367,7 +390,7 @@ online judges ~$0.002 a trace.
 
 #### M3: Triage, hand-offs, ledger (skill and template, $0)
 - **Problem:** the scan round's code bug had no way to leave the loop except a memory note.
-- **Change:** `/improve-agent` (with `/improve-ask` kept as an alias) per §5.2; the template and labels per §5.7.
+- **Change:** `/improve-ask` gains §5.2's steps; the template and labels per §5.7 (the Agent field lists Ask only).
 - **Key tasks:** [ ] skill [ ] template [ ] labels (person) [ ] back-file the two past Ask rounds: #587 as agent kept
   + `handoff:data`; the scan round as `handoff:code`, linked to its PR.
 - **Acceptance:** the tally prints `ask · rounds 2 · agent kept 1 · hand-offs: code 1, data 1`.
@@ -390,7 +413,8 @@ online judges ~$0.002 a trace.
 
 #### M7: Scout joins at level 1 (~$0.20, about 2 hours of your time)
 - **Problem:** Scout runs thousands of researcher traces, and its failures are found only by ad hoc reviews.
-- **Change:** the `[scout]` profile; check which observation holds a researcher's readable input and output; the
+- **Change:** the `[scout]` profile; rename the skill to `/improve-agent <agent>`, generalising only what Scout's read
+  needs; check which observation holds a researcher's readable input and output; the
   monthly read on up to 100 `sangam_import` traces; hand-offs and `waiting-for-gate` issues; its scores.
 - **Acceptance:** a Scout failure list with rates; each type marked agent (waiting for gate), hand-off or score.
   Level 2 waits for #519's replay gate, as its own plan.
