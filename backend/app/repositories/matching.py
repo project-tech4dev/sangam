@@ -243,37 +243,82 @@ def counted_line(a: str) -> str:
 
 
 # One source per funder and year, the best present: a filing in FILED_SOURCES order, else what research found.
-# The subquery's bare columns are the other line's own, so a year of IATI loans leaves the next source standing.
 RANK = ("CASE {}source_key " + " ".join(f"WHEN '{s}' THEN {i}" for i, s in enumerate(FILED_SOURCES))
         + f" ELSE {len(FILED_SOURCES)} END")
 # A research tag the filings contradict: kept for the profile, never read by Match.
 NOT_STATED = """NOT EXISTS (SELECT 1 FROM funder_tags s WHERE s.funder_id = a.funder_id AND s.tag_id = {tag}
              AND s.role = 'stated')"""
-ONE_SOURCE = f"""NOT EXISTS (
-          SELECT 1 FROM funder_activity i WHERE i.funder_id = funder_activity.funder_id
-             AND i.fiscal_year = funder_activity.fiscal_year AND i.kind = 'spend'
-             AND i.amount IS NOT NULL AND {INDIA_GRANTS}
-             AND {RANK.format('i.')} < {RANK.format('funder_activity.')})"""
+
+
+# Every funder when ids is NULL: one plan for both, so a shortlist costs the same queries as one pair.
+WHERE = "(%(ids)s::bigint[] IS NULL OR {col} = ANY(%(ids)s))"
+# The years a funder filed a complete record, found once rather than once a line as counted_line does: that timed
+# out on production. Joined as `m` onto lines `a`.
+_COMPLETE_YEARS = f"""complete AS (
+          SELECT DISTINCT funder_id, fiscal_year FROM funder_activity
+          WHERE kind = 'spend' AND source_key IN ({_COMPLETE}) AND {WHERE.format(col='funder_id')})"""
+_JOIN_COMPLETE = "LEFT JOIN complete m ON m.funder_id = a.funder_id AND m.fiscal_year = a.fiscal_year"
+_COUNTED = f"(a.source_key IN ({_FILED}) OR m.funder_id IS NULL)"
+_IN_INDIA = ("(a.recipient_country IS NULL OR a.recipient_country = 'IN') "
+             "AND (a.flow_type IS NULL OR a.flow_type = 'grant')")
+
+# Its own tags, and what each activity line was classified under: a line says what it funds.
+TAGS = f"""
+        WITH {_COMPLETE_YEARS},
+        line_tags AS (
+            SELECT DISTINCT a.funder_id, c.tag_id FROM funder_activity a {_JOIN_COMPLETE}
+            CROSS JOIN LATERAL (VALUES (a.domain_tag_id), (a.theme_tag_id), (a.csr_sector_id)) AS c(tag_id)
+            WHERE c.tag_id IS NOT NULL AND {_IN_INDIA} AND {_COUNTED} AND {WHERE.format(col='a.funder_id')})
+        SELECT ft.funder_id, t.id AS tag_id, t.slug, t.label, t.kind
+        FROM funder_tags ft JOIN tags t ON t.id = ft.tag_id
+        WHERE ft.role <> 'stated' AND {WHERE.format(col='ft.funder_id')}
+        UNION
+        SELECT a.funder_id, t.id, t.slug, t.label, t.kind
+        FROM line_tags a JOIN tags t ON t.id = a.tag_id
+        WHERE {NOT_STATED.format(tag='a.tag_id')}"""
+
+# Breadth counts the sub-themes Match reads: the funder's tags and every line's theme.
+BREADTH = f"""
+        WITH {_COMPLETE_YEARS}
+        SELECT funder_id, count(DISTINCT tag_id) AS n FROM (
+            SELECT ft.funder_id, ft.tag_id FROM funder_tags ft JOIN tags t ON t.id = ft.tag_id
+            WHERE t.kind = 'sub_theme' AND ft.role <> 'stated' AND {WHERE.format(col='ft.funder_id')}
+            UNION
+            SELECT a.funder_id, a.theme_tag_id FROM funder_activity a {_JOIN_COMPLETE}
+            JOIN tags t ON t.id = a.theme_tag_id
+            WHERE t.kind = 'sub_theme' AND {_IN_INDIA} AND {_COUNTED}
+              AND {NOT_STATED.format(tag='t.id')} AND {WHERE.format(col='a.funder_id')}
+        ) x GROUP BY funder_id"""
+
+# Each India grant from the best source of its funder and year, ranked once per year rather than once a line.
+# Only India grants rank, so a year of IATI loans leaves the next source standing.
+SPEND = f"""
+        WITH best AS (
+            SELECT funder_id, fiscal_year, min({RANK.format('')}) AS r FROM funder_activity
+            WHERE kind = 'spend' AND amount IS NOT NULL AND {INDIA_GRANTS}
+              AND {WHERE.format(col='funder_id')}
+            GROUP BY funder_id, fiscal_year)
+        SELECT a.funder_id, a.amount, a.theme_tag_id, a.csr_sector_id, a.location_id, a.state_location_id
+        FROM funder_activity a JOIN best b ON b.funder_id = a.funder_id AND b.fiscal_year = a.fiscal_year
+        WHERE a.kind = 'spend' AND a.amount > 0 AND {INDIA_GRANTS} AND {RANK.format('a.')} <= b.r
+          AND {WHERE.format(col='a.funder_id')}"""
 
 
 async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> list[FunderProfile]:
-    # NULL means every funder: one plan for both, so a shortlist costs the same six queries as one pair.
-    ids = funder_ids
-    where = "(%(ids)s::bigint[] IS NULL OR {col} = ANY(%(ids)s))"
-    params = {"ids": ids}
+    params = {"ids": funder_ids}
     funders = {
         r["id"]: FunderProfile(**r)
         for r in await _rows(conn, f"""
             SELECT id, name, funder_type, india_csr, grant_size_min, grant_size_max,
                    money_origin FROM funders
-            WHERE {where.format(col='id')} ORDER BY id""", params)
+            WHERE {WHERE.format(col='id')} ORDER BY id""", params)
     }
     for r in await _rows(conn, f"""
-        SELECT funder_id, location_id, role FROM funder_locations WHERE {where.format(col='funder_id')}
+        SELECT funder_id, location_id, role FROM funder_locations WHERE {WHERE.format(col='funder_id')}
         UNION ALL
         SELECT funder_id, place, 'footprint'
         FROM funder_activity, LATERAL (VALUES (location_id), (state_location_id)) AS p(place)
-        WHERE kind = 'footprint' AND place IS NOT NULL AND {where.format(col='funder_id')}""", params):
+        WHERE kind = 'footprint' AND place IS NOT NULL AND {WHERE.format(col='funder_id')}""", params):
         f = funders.get(r["funder_id"])
         if f is None:
             continue
@@ -282,19 +327,8 @@ async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> li
         if r["role"] == "priority":
             f.priority_ids.add(r["location_id"])
 
-    # Its own tags, and what each activity line was classified under: a line says what it funds.
     tag_rows: dict[int, list[dict]] = defaultdict(list)
-    for r in await _rows(conn, f"""
-        SELECT ft.funder_id, t.id AS tag_id, t.slug, t.label, t.kind
-        FROM funder_tags ft JOIN tags t ON t.id = ft.tag_id
-        WHERE ft.role <> 'stated' AND {where.format(col='ft.funder_id')}
-        UNION
-        SELECT a.funder_id, t.id, t.slug, t.label, t.kind
-        FROM funder_activity a, LATERAL (VALUES (a.domain_tag_id), (a.theme_tag_id), (a.csr_sector_id)) AS c(tag_id)
-        JOIN tags t ON t.id = c.tag_id
-        WHERE (a.recipient_country IS NULL OR a.recipient_country = 'IN') AND (a.flow_type IS NULL OR a.flow_type = 'grant')
-          AND {counted_line('a')} AND {NOT_STATED.format(tag='t.id')}
-          AND {where.format(col='a.funder_id')}""", params):
+    for r in await _rows(conn, TAGS, params):
         tag_rows[r["funder_id"]].append(r)
     labels = tax.labels()
     for fid, rows in tag_rows.items():
@@ -303,25 +337,12 @@ async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> li
             f.themes, f.population, pop_labels = _split(rows, tax)
             f.labels = labels | pop_labels
 
-    # Breadth counts the sub-themes Match reads: the funder's tags and every line's theme.
-    for r in await _rows(conn, f"""
-        SELECT funder_id, count(DISTINCT tag_id) AS n FROM (
-            SELECT ft.funder_id, ft.tag_id FROM funder_tags ft JOIN tags t ON t.id = ft.tag_id
-            WHERE t.kind = 'sub_theme' AND ft.role <> 'stated' AND {where.format(col='ft.funder_id')}
-            UNION
-            SELECT a.funder_id, a.theme_tag_id FROM funder_activity a JOIN tags t ON t.id = a.theme_tag_id
-            WHERE t.kind = 'sub_theme' AND (a.recipient_country IS NULL OR a.recipient_country = 'IN')
-              AND (a.flow_type IS NULL OR a.flow_type = 'grant') AND {counted_line('a')}
-              AND {NOT_STATED.format(tag='t.id')} AND {where.format(col='a.funder_id')}
-        ) x GROUP BY funder_id""", params):
+    for r in await _rows(conn, BREADTH, params):
         if r["funder_id"] in funders:
             funders[r["funder_id"]].sub_theme_count = r["n"]
 
     # Where each spend line went, and what it funds: a theme tag, else a clause; a domain-only line is not tagged.
-    for r in await _rows(conn, f"""
-        SELECT funder_id, amount, theme_tag_id, csr_sector_id, location_id, state_location_id FROM funder_activity
-        WHERE kind = 'spend' AND amount > 0 AND {INDIA_GRANTS} AND {ONE_SOURCE}
-          AND {where.format(col='funder_id')}""", params):
+    for r in await _rows(conn, SPEND, params):
         f = funders.get(r["funder_id"])
         if f is None:
             continue
@@ -338,20 +359,20 @@ async def _funders(conn: Any, funder_ids: list[int] | None, tax: Taxonomy) -> li
     for r in await _rows(conn, f"""
         SELECT DISTINCT funder_id FROM funder_activity
         WHERE kind = 'spend' AND amount > 0 AND source_key IN ('mca_csr', 'iati_d_portal') AND {INDIA_GRANTS}
-          AND {where.format(col='funder_id')}""", params):
+          AND {WHERE.format(col='funder_id')}""", params):
         if r["funder_id"] in funders:
             funders[r["funder_id"]].filed = True
 
     for r in await _rows(conn, f"""
         SELECT id, funder_id, fiscal_year FROM funder_activity
         WHERE kind IN ('spend', 'programme') AND amount IS NOT NULL AND fiscal_year IS NOT NULL
-          AND {INDIA_GRANTS} AND {where.format(col='funder_id')} ORDER BY id""", params):
+          AND {INDIA_GRANTS} AND {WHERE.format(col='funder_id')} ORDER BY id""", params):
         if r["funder_id"] in funders:
             funders[r["funder_id"]].spend.append((r["id"], r["fiscal_year"]))
 
     for r in await _rows(conn, f"""
         SELECT id, funder_id, content_md FROM documents
-        WHERE doc_type = 'funder_eligibility' AND {where.format(col='funder_id')} ORDER BY id""", params):
+        WHERE doc_type = 'funder_eligibility' AND {WHERE.format(col='funder_id')} ORDER BY id""", params):
         if r["funder_id"] in funders:
             funders[r["funder_id"]].bars += [(r["id"], text) for text in _bars(r["content_md"] or "")]
     return list(funders.values())

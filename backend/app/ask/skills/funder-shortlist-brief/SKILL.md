@@ -54,6 +54,3 @@ Keep an entry to five lines.
   read: name it, never decide it.
 - Copy markers exactly as compare_fit gave them, one per row. Never write a
   range such as [activity:1-4].
-- If fit_scores holds a stored score for one of these pairs, you may quote it
-  [score:N] beside the computed one, labelled as the earlier rubric score. Keep
-  the two apart.

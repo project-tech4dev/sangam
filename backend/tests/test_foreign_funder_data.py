@@ -97,7 +97,7 @@ class TestPairDuplicates:
 def test_only_a_grant_counts_as_money_in_india_and_a_year_of_iati_loans_leaves_research_standing():
     from app.repositories import matching, profile_facts
     assert "'unknown'" not in matching.INDIA_GRANTS and "= 'grant'" in matching.INDIA_GRANTS
-    assert matching.INDIA_GRANTS in matching.ONE_SOURCE
+    assert matching.INDIA_GRANTS in matching.SPEND
     for sql in (profile_facts._INDIA_MONEY, profile_facts._PROJECT_COUNTS, profile_facts._PROJECTS):
         assert "IN ('grant', 'unknown')" not in sql
     assert "fiscal_year is the year the source was read" in profile_facts._INDIA_MONEY
