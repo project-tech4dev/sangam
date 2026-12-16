@@ -176,6 +176,20 @@ describe("FunderGiving", () => {
     expect(screen.getByText("undated")).toBeInTheDocument();
     expect(screen.getByText("Creches")).toBeInTheDocument();
   });
+
+  it("keeps the CSR figures readable to a screen reader under the chart, with one visible link per source", () => {
+    const year = (fiscal_year: string, total_spent: number) => ({ fiscal_year, prescribed_csr: null, total_spent,
+      spent_on_projects: null, unspent_transferred: null, local_area_spent: null, source_name: null, source_url: "https://www.mca.gov.in/c" });
+    const { container } = render(
+      <FunderGiving slug="tata" programs={[]} spend={[]} parent={null} csrYears={[year("FY2024", 2e7), year("FY2023", 3e7)]}
+        partners={page([], { total: 0, in_registry: 0, has_amounts: false })} />,
+    );
+    const hidden = container.querySelector(".sr-only") as HTMLElement;
+    expect(within(hidden).getByRole("table")).toBeInTheDocument();
+    expect(within(hidden).getByText("₹2 crore")).toBeInTheDocument();
+    expect(within(hidden).queryByRole("link")).toBeNull();
+    expect(screen.getAllByRole("link", { name: "mca.gov.in ↗" })).toHaveLength(1);
+  });
 });
 
 describe("FunderGiving partner amounts", () => {

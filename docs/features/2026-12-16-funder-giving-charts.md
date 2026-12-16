@@ -33,8 +33,8 @@ stay in the tooltip and the table. CSR by year keeps amounts, since its question
 - **A line with no domain is "Not classified"**, shown hatched and never spread across the domains. "Others" is a real
   domain (a line whose project name maps to none of the four), and across all funders it is the largest; improving it
   is a data task, not a chart one.
-- **A theme is one row per theme tag**, under the domain most of its money carries, so one theme never splits into two
-  rows and two themes with the same label never merge.
+- **A theme is one row per theme tag**, its sub-themes' lines counted under it and placed under its domain in the
+  taxonomy, so one theme never splits into two rows and two themes with the same label never merge.
 
 ## Design
 

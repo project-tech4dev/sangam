@@ -1,10 +1,24 @@
+import { cloneElement, useEffect, type ReactElement } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FunderGiving } from "@/features/registry/profile/FunderGiving";
-import { axisInr, CsrChart, DomainTable, domainShares, ThemeList } from "@/features/registry/profile/GivingCharts";
+import {
+  axisInr, CsrChart, CsrTip, DomainShareChart, DomainTable, DomainTip, domainShares, inBar, ThemeList,
+} from "@/features/registry/profile/GivingCharts";
 import { page } from "@/features/registry/__tests__/fixtures";
 import type { CsrYear, DomainSpend, ThemeSpend } from "@/lib/api";
+
+// jsdom lays nothing out, so a ResponsiveContainer measures 0 and draws no chart: give it a fixed size instead.
+const size = vi.hoisted(() => ({ width: 640 }));
+vi.mock("recharts", async (original) => {
+  const actual = await original<typeof import("recharts")>();
+  function Fixed({ children, height, onResize }: { children: ReactElement; height: number; onResize?: (w: number, h: number) => void }) {
+    useEffect(() => onResize?.(size.width, height), [onResize, height]);
+    return cloneElement(children as ReactElement<{ width: number; height: number }>, { width: size.width, height });
+  }
+  return { ...actual, ResponsiveContainer: Fixed };
+});
 
 const line = (fiscal_year: string, domain: string | null, amount: number): DomainSpend => ({ fiscal_year, domain, amount });
 const csr = (fiscal_year: string, prescribed_csr: number | null, total_spent: number | null): CsrYear => ({
@@ -88,8 +102,59 @@ describe("axisInr", () => {
 });
 
 describe("CsrChart", () => {
-  it("names the years a spend was not read under the chart's legend", () => {
-    render(<CsrChart years={[csr("FY2024-25", 1e9, null)]} />);
+  it("labels each year on the axis and marks a year whose spend was not read", () => {
+    size.width = 640;
+    render(<CsrChart years={[csr("FY2024-25", 1e9, null), csr("FY2023-24", 1e9, 1.2e9)]} />);
     expect(screen.getByText("Prescribed (the obligation)")).toBeInTheDocument();
+    expect(screen.getByText("FY24-25")).toBeInTheDocument();
+    expect(screen.getAllByText("not read")).toHaveLength(1);
+  });
+
+  it("shows the latest four years with short labels on a narrow screen", () => {
+    size.width = 360;
+    const years = ["2019-20", "2020-21", "2021-22", "2022-23", "2023-24", "2024-25"].map((y) => csr(`FY${y}`, 1e9, 1e9));
+    render(<CsrChart years={years} />);
+    expect(screen.getByText("24-25")).toBeInTheDocument();
+    expect(screen.getByText("21-22")).toBeInTheDocument();
+    expect(screen.queryByText("20-21")).not.toBeInTheDocument();
+  });
+});
+
+describe("CsrTip", () => {
+  it("says whether the year met its obligation, and by how much", () => {
+    const { rerender } = render(<CsrTip row={{ fy: "FY2024-25", prescribed: 1e9, spent: 1.2e9, unspent: 5e7 }} />);
+    expect(screen.getByText(/Met it \(\+₹20 crore\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Unspent, transferred ₹5 crore/)).toBeInTheDocument();
+    rerender(<CsrTip row={{ fy: "FY2024-25", prescribed: 1e9, spent: 8e8, unspent: null }} />);
+    expect(screen.getByText(/Short by ₹20 crore/)).toBeInTheDocument();
+    rerender(<CsrTip row={{ fy: "FY2024-25", prescribed: null, spent: null, unspent: null }} />);
+    expect(screen.queryByText(/Met it|Short by/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Prescribed not read/)).toBeInTheDocument();
+  });
+});
+
+describe("DomainShareChart", () => {
+  it("draws a share inside a segment large enough to hold it, and the years on the axis", () => {
+    size.width = 640;
+    render(<DomainShareChart years={domainShares([line("FY2024-25", "education", 90), line("FY2024-25", "health", 10)])} />);
+    expect(screen.getByText("90%")).toBeInTheDocument();
+    expect(screen.queryByText("10%")).not.toBeInTheDocument();
+    expect(screen.getByText("FY24-25")).toBeInTheDocument();
+  });
+});
+
+describe("DomainTip", () => {
+  it("lists each domain the year spent on with its share and amount", () => {
+    render(<DomainTip year={domainShares([line("FY2024-25", "education", 3e7), line("FY2024-25", null, 1e7)])[0]} />);
+    expect(screen.getByText(/spend lines ₹4 crore/)).toBeInTheDocument();
+    expect(screen.getByText("Education: 75% · ₹3 crore")).toBeInTheDocument();
+    expect(screen.getByText("Not classified: 25% · ₹1 crore")).toBeInTheDocument();
+    expect(screen.queryByText(/Health/)).not.toBeInTheDocument();
+  });
+});
+
+describe("inBar", () => {
+  it("labels a segment of at least 12% and leaves a smaller one blank", () => {
+    expect([inBar(0.12), inBar(0.11)]).toEqual(["12%", ""]);
   });
 });

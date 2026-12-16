@@ -105,6 +105,12 @@ export function FunderGiving({
             <p className="profile-sm muted">What the law asked it to spend (2% of average net profit) against what it spent,
               from its statutory CSR reports. &ldquo;Not read&rdquo;: the obligation is on file, but not what was spent.</p>
             <CsrChart years={csrYears} />
+            {/* The chart is one image to a screen reader, so the figures stay in the page as a table it can read. */}
+            <div className="sr-only"><CsrTable years={csrYears} source={(c) => shortSource(c.source_name, c.source_url)} /></div>
+            <div className="profile-row">
+              {[...new Map(csrYears.filter((c) => c.source_url).map((c) => [c.source_url, c])).values()].map(
+                (c) => <span key={c.source_url}>{csrSource(c)}</span>)}
+            </div>
           </>
         ) : <CsrTable years={csrYears} source={csrSource} />}
       </Card>}
@@ -115,7 +121,12 @@ export function FunderGiving({
           <p className="profile-sm muted">How each year&rsquo;s CSR spend divided between domains, as a share of its
             project-wise spend lines; each line is classified from its project name. &ldquo;Not classified&rdquo; is spend
             Sangam could not place in a domain.</p>
-          {domainView === "chart" ? <DomainShareChart years={shares} /> : <DomainTable years={shares} />}
+          {domainView === "chart" ? (
+            <>
+              <DomainShareChart years={shares} />
+              <div className="sr-only"><DomainTable years={shares} /></div>
+            </>
+          ) : <DomainTable years={shares} />}
           <ThemeList themes={themeSpend} />
         </Card>
       )}

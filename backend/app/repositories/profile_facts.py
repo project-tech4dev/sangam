@@ -226,20 +226,20 @@ GROUP BY 1, 2
 ORDER BY 1, 2
 """
 
-# The top themes over the latest five years, one row per theme tag, under the domain most of its money carries,
-# each with all lines in those years for its share.
+# The top themes over the latest five years, a sub-theme's lines counted under its theme, under the theme's domain
+# in the tree, each with all lines in those years for its share.
 _THEME_SPEND = f"""
 WITH {_CSR_LINES},
 years AS (SELECT DISTINCT fiscal_year FROM csr_lines ORDER BY 1 DESC LIMIT 5)
-SELECT th.label AS theme,
-       (array_agg(d.code ORDER BY a.amount DESC) FILTER (WHERE d.code IS NOT NULL))[1] AS domain,
+SELECT th.label AS theme, d.code AS domain,
        sum(a.amount) AS amount, count(DISTINCT a.fiscal_year) AS years, (SELECT count(*) FROM years) AS of_years,
        (SELECT sum(amount) FROM csr_lines WHERE fiscal_year IN (SELECT fiscal_year FROM years)) AS of_amount
 FROM csr_lines a
-JOIN tags th ON th.id = a.theme_tag_id
-LEFT JOIN tags d ON d.id = a.domain_tag_id
+JOIN tags tg ON tg.id = a.theme_tag_id
+JOIN tags th ON th.id = CASE WHEN tg.kind = 'sub_theme' THEN tg.parent_id ELSE tg.id END
+LEFT JOIN tags d ON d.id = th.parent_id AND d.kind = 'domain'
 WHERE a.fiscal_year IN (SELECT fiscal_year FROM years)
-GROUP BY th.id, th.label
+GROUP BY th.id, th.label, d.code
 ORDER BY 3 DESC
 LIMIT 8
 """

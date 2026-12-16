@@ -37,6 +37,7 @@ function ObligationTick({ x, y, width }: { x?: number; y?: number; width?: numbe
 }
 // A segment large enough to carry its share inside it; smaller ones read from the tooltip and table.
 const LABELLED = 0.12;
+export const inBar = (v: unknown) => (Number(v) >= LABELLED ? pct(Number(v)) : "");
 
 export type View = "chart" | "table";
 
@@ -60,6 +61,20 @@ export function useView(): [View, (v: View) => void] {
 
 function Tip({ children }: { children: ReactNode }) {
   return <div className="chart-tip">{children}</div>;
+}
+
+export type CsrRow = { fy: string; spent: number | null; prescribed: number | null; unspent: number | null };
+
+export function CsrTip({ row }: { row: CsrRow }) {
+  const gap = row.spent == null || row.prescribed == null ? null : row.spent - row.prescribed;
+  return (
+    <Tip>
+      <b>{row.fy}</b><br />Prescribed {row.prescribed == null ? "not read" : inr(row.prescribed)}
+      <br />Spent {row.spent == null ? "not read" : inr(row.spent)}
+      {row.unspent ? <><br />Unspent, transferred {inr(row.unspent)}</> : null}
+      {gap != null && <><br />{gap >= 0 ? `Met it (+${inr(gap)})` : `Short by ${inr(-gap)}`}</>}
+    </Tip>
+  );
 }
 
 /* CSR by year: a bar for what was spent, a tick for what the law asked; a year with no spend read says so. */
@@ -95,16 +110,7 @@ export function CsrChart({ years }: { years: CsrYear[] }) {
               tickFormatter={axisInr(max)} />
             <Tooltip cursor={{ className: "chart-cursor" }} content={({ active, payload }) => {
               const row = active && payload?.[0]?.payload;
-              if (!row) return null;
-              const gap = row.spent == null || row.prescribed == null ? null : row.spent - row.prescribed;
-              return (
-                <Tip>
-                  <b>{row.fy}</b><br />Prescribed {row.prescribed == null ? "not read" : inr(row.prescribed)}
-                  <br />Spent {row.spent == null ? "not read" : inr(row.spent)}
-                  {row.unspent ? <><br />Unspent, transferred {inr(row.unspent)}</> : null}
-                  {gap != null && <><br />{gap >= 0 ? `Met it (+${inr(gap)})` : `Short by ${inr(-gap)}`}</>}
-                </Tip>
-              );
+              return row ? <CsrTip row={row} /> : null;
             }} />
             <Bar dataKey="spent" className="chart-fill-spent" radius={[4, 4, 0, 0]} maxBarSize={56} isAnimationActive={false} />
             <Bar xAxisId="obligation" dataKey="prescribed" maxBarSize={56} isAnimationActive={false} shape={ObligationTick} />
@@ -163,6 +169,17 @@ function DomainLegend() {
   );
 }
 
+export function DomainTip({ year }: { year: ShareYear }) {
+  return (
+    <Tip>
+      <b>{year.fy}</b> · spend lines {inr(year.total)}
+      {DOMAINS.filter((d) => year.share[d.code] > 0).map((d) => (
+        <div key={d.code}>{d.label}: {pct(year.share[d.code])} · {inr(year.amount[d.code] ?? 0)}</div>
+      ))}
+    </Tip>
+  );
+}
+
 /* Where the money went: each year a full bar, split by the share each domain took of its spend lines. */
 export function DomainShareChart({ years }: { years: ShareYear[] }) {
   const [narrow, setNarrow] = useState(false);
@@ -188,22 +205,14 @@ export function DomainShareChart({ years }: { years: ShareYear[] }) {
             <Tooltip cursor={{ className: "chart-cursor" }} content={({ active, payload }) => {
               const fy = active && payload?.[0]?.payload?.fy;
               const year = fy && years.find((y) => y.fy === fy);
-              if (!year) return null;
-              return (
-                <Tip>
-                  <b>{year.fy}</b> · spend lines {inr(year.total)}
-                  {present.filter((d) => year.share[d.code] > 0).map((d) => (
-                    <div key={d.code}>{d.label}: {pct(year.share[d.code])} · {inr(year.amount[d.code] ?? 0)}</div>
-                  ))}
-                </Tip>
-              );
+              return year ? <DomainTip year={year} /> : null;
             }} />
             {present.map((d, i) => (
               <Bar key={d.code} dataKey={d.code} stackId="share" className={`chart-fill chart-fill-${d.code}`}
                 radius={i === present.length - 1 ? [4, 4, 0, 0] : 0} maxBarSize={64} isAnimationActive={false}>
                 {d.code !== "unclassified" && (
                   <LabelList dataKey={d.code} position="center" className="chart-inbar"
-                    formatter={(v: unknown) => (Number(v) >= LABELLED ? pct(Number(v)) : "")} />
+                    formatter={inBar} />
                 )}
               </Bar>
             ))}

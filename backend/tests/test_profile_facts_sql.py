@@ -348,11 +348,15 @@ async def test_domain_shares_and_top_themes_read_public_spend_lines_only(pool):
         edu = (await (await c.execute("SELECT id FROM tags WHERE kind = 'domain' AND code = 'education'")).fetchone())
         edu = edu["id"] if edu else await _one(c, "INSERT INTO tags (slug, label, kind, code) "
                                                   "VALUES (%s, 'Education', 'domain', 'education')", (f"edu-{t}",))
-        girls = await _one(c, "INSERT INTO tags (slug, label, kind) VALUES (%s, %s, 'theme')", (f"g-{t}", f"Girls {t}"))
+        girls = await _one(c, "INSERT INTO tags (slug, label, kind, parent_id) VALUES (%s, %s, 'theme', %s)",
+                           (f"g-{t}", f"Girls {t}", edu))
+        # A line tagged with a sub-theme counts under its theme, never as a row of its own.
+        sub = await _one(c, "INSERT INTO tags (slug, label, kind, parent_id) VALUES (%s, %s, 'sub_theme', %s)",
+                         (f"gs-{t}", f"Girls schooling {t}", girls))
         # MCA lines count; a research line in an MCA year, an IATI line and a private line do not.
         rows = [("FY2023-24", edu, girls, 60, True, "School", "mca_csr"), ("FY2023-24", None, None, 40, True, "Misc", "mca_csr"),
                 ("FY2023-24", edu, girls, 999, True, "Annual report", "research"),
-                ("FY2024-25", edu, girls, 30, True, "School", "research"), ("FY2024-25", edu, girls, 500, False, "Hidden", "research"),
+                ("FY2024-25", edu, sub, 30, True, "School", "research"), ("FY2024-25", edu, girls, 500, False, "Hidden", "research"),
                 ("FY2024-25", edu, girls, 7000, True, "Worldwide", "iati_d_portal")]
         for fy, domain, theme, amount, public, project, source in rows:
             await c.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, amount, domain_tag_id, theme_tag_id, "
