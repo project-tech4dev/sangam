@@ -196,6 +196,8 @@ OURS: dict[str, frozenset[str]] = {
     "rfp": frozenset({"details"}),
     # funder_group is computed from funder_type.
     "identity": frozenset({"funder_group"}),
+    # An NGO has no parent: orgs.parent_id is left unused until a migration drops it.
+    "org_identity": frozenset({"parent_id"}),
 }
 
 # A column whose own value list would offer a researcher something the save refuses.

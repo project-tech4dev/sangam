@@ -32,7 +32,7 @@ Marks in the tables:
 
 | Section | Fields |
 |---|---|
-| 1. Identity | legal name, other names, kind, legal form, registration date, registered office (state, district, address), website, own description, staff count and what was counted, network or parent |
+| 1. Identity | legal name, other names, kind, legal form, registration date, registered office (state, district, address), website, own description, staff count and what was counted |
 | 2. Registrations | 12A, 80G, FCRA, PAN, Darpan, CIN, CSR-1, registration no.: number or application ref, status, valid from / until, how checked, evidence tier |
 | 3. Where it works | state → districts, role (registered / operates / funds), note, programme, source |
 | 4. Programmes | theme → programme → phase → project: kind, description, status, start / end, places, metrics (value, target, unit, period, stage, method, place), tags with their note, documents |
@@ -55,7 +55,6 @@ Marks in the tables:
 | website | `org_identity.website` | |
 | own description | `org_identity.description` | Short, in its own words. |
 | staff count, and what was counted | `org_identity.staff_count`, `staff_count_note` | Two pages giving different counts are two findings, each with a note saying what was counted ("45 staff"; "60 including volunteers") — never pick one. Permanent staff is the count we want first. |
-| network or parent | `org_identity.parent_name` | Only an organisation a source calls its parent or the network it belongs to. A related party, sister body, donor or overseas "friends of" fundraiser is not a parent: leave the field empty. Named as printed; linked only when Sangam holds it, never created or merged. |
 
 ## 2. Registrations — `org_identifier`, one per registration
 

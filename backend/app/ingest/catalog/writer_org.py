@@ -29,7 +29,7 @@ from app.ingest.catalog.writer import (
 )
 
 ORG_UPDATABLE = ("org_kind", "legal_form", "registration_date", "website", "description",
-                 "staff_count", "staff_count_note", "registered_address", "parent_id")
+                 "staff_count", "staff_count_note", "registered_address")
 
 
 ORG_PROVENANCE = ("source_url", "source_name", "fetched_at", "as_of",
@@ -49,12 +49,10 @@ ORG_LOCATION_KEY = ("org_id", "location_id")
 ORG_LOCATION_VALUES = ("role", "note", "program_id")
 
 
-async def write_org(
-    conn: Any, rec: OrgRecord, match: Match, *, parent_id: int | None = None
-) -> tuple[str, int, dict, list[Conflict]]:
+async def write_org(conn: Any, rec: OrgRecord, match: Match) -> tuple[str, int, dict, list[Conflict]]:
     """Returns (status, org_id, changes, conflicts). Status is added | updated | matched.
     Aliases are appended, never replaced, whatever the tier: a spelling a source used still finds the org."""
-    proposed = {c: getattr(rec, c, None) for c in ORG_UPDATABLE} | {"parent_id": parent_id}
+    proposed = {c: getattr(rec, c, None) for c in ORG_UPDATABLE}
     provenance = {c: getattr(rec, c) for c in ORG_PROVENANCE}
     tier = Tier.of(rec)
     if match.resolved:
@@ -96,13 +94,13 @@ async def write_org(
     row = await (
         await conn.execute(
             "INSERT INTO orgs (slug, name, org_kind, legal_form, registration_date, website, description, "
-            "aliases, staff_count, staff_count_note, registered_address, parent_id, registry_status, "
+            "aliases, staff_count, staff_count_note, registered_address, registry_status, "
             "source_type, evidence, source_url, source_name, fetched_at, as_of, content_hash, extractor_version) "
-            "VALUES (%s, %s, COALESCE(%s, 'cso'), %s, %s, %s, %s, %s, %s, %s, %s, %s, 'placeholder', %s, %s, "
+            "VALUES (%s, %s, COALESCE(%s, 'cso'), %s, %s, %s, %s, %s, %s, %s, %s, 'placeholder', %s, %s, "
             "%s, %s, %s, %s, %s, %s) RETURNING id",
             (slug, rec.name, rec.org_kind, rec.legal_form, rec.registration_date, rec.website,
              rec.description, new_aliases([], rec.aliases, rec.name), rec.staff_count,
-             rec.staff_count_note, rec.registered_address, parent_id, tier.source_type, tier.evidence, *provenance.values()),
+             rec.staff_count_note, rec.registered_address, tier.source_type, tier.evidence, *provenance.values()),
         )
     ).fetchone()
     return "added", row["id"], {"name": {"old": None, "new": rec.name}}, []

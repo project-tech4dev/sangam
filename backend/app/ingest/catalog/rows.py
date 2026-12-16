@@ -645,7 +645,6 @@ class OrgRecord(Provenance, Tiered, Tags):
     legal_form: str | None = None
     registration_date: date | None = None
     registered_address: str | None = None
-    parent_name: str | None = None
     website: str | None = None
     description: str | None = None
     aliases: list[str] = Field(default_factory=list)
