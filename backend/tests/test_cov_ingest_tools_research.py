@@ -975,9 +975,11 @@ class TestPublishBrief:
         def set_rows(rows, published=None):
             conn = ScriptConn([("FROM entity_research", rows)])
             monkeypatch.setattr(research_tools, "get_pool", lambda: ScriptPool(conn))
+            conn.models = []
 
-            async def publish(history):
+            async def publish(history, model=True):
                 slug = history[0]["slug"]
+                conn.models.append(model)
                 if isinstance((published or {}).get(slug), Exception):
                     raise published[slug]
                 return (published or {}).get(slug, True)
@@ -1000,6 +1002,7 @@ class TestPublishBrief:
         out = await self.publish({})
         assert out == "Published 2 brief(s): a, c. Failed: b."
         assert conn.calls[0][1] == ()
+        assert conn.models == [False, False, False]  # a bulk run never calls the summary model
 
     async def test_storage_unconfigured_publishes_nothing(self, rows):
         rows([{"slug": "a"}], {"a": None})

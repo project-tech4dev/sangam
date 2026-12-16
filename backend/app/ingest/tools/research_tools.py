@@ -689,7 +689,7 @@ async def publish_brief(slug: str = "") -> str:
         done = []
         for s, history in by_slug.items():
             try:
-                if await publish(history):
+                if await publish(history, model=bool(slug)):  # a bulk run reuses cached summaries, never calls
                     done.append(s)
             except Exception:  # noqa: BLE001 - one unreadable brief is left as it was; the rest still publish
                 logger.warning("brief for %s not merged: Storage could not be read", s)

@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from app.ingest import brief
+from app.ingest import brief, brief_format
 from app.integrations import storage
 
 
@@ -63,8 +63,8 @@ def test_metric_value_zero_is_printed():
 
 
 def test_crore_and_money_fallbacks():
-    assert brief._crore("n/a") == "n/a"
-    assert brief._money({"value": 1, "unit": "usd", "text": "$1"}) is None
+    assert brief_format.crore("n/a") == "n/a"
+    assert brief_format.money({"value": 1, "unit": "usd", "text": "$1"}) is None
 
 
 def test_fact_key_falls_back_to_headline_and_year():
@@ -155,8 +155,8 @@ class TestEntityMarkdown:
         assert "## Stated, but Sangam has no field for it" in md and "motto: Do good" in md and "secret" not in md
         assert "## Research runs" in md and "- 2026-01-01 · complete · 1 findings" in md
         assert "open calls for proposals, mystery." in md.split("## Looked for, not found")[1]
-        assert f"- {SRC} · Annual report · annual_report · p. 4 · 8 facts · [documents:9]" in md
-        assert "- https://acme.org/about · read; no fact cites it" in md and PRIVATE not in md
+        assert f"- [s1] {SRC} · Annual report · annual_report · p. 4 · 8 facts · [documents:9]" in md
+        assert "- [s2] https://acme.org/about · read; no fact cites it" in md and PRIVATE not in md
 
     def test_private_findings_hide_the_summary(self):
         md = brief.entity_markdown(row(findings=[ev(concept="identity", name="A", source_url=PRIVATE)],

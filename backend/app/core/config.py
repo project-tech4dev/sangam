@@ -113,6 +113,9 @@ class Settings(BaseSettings):
     # Decides whether research whose name is close to a stored funder or NGO is the same one, before an automatic
     # save. Blank follows RESEARCH_MODEL; `off` holds every close name for a person.
     identity_model: str = ""
+    # Words a brief's executive summary from its fact sheet, once per changed sheet. Blank follows UTILITY_MODEL;
+    # `off` writes template sentences with no model call.
+    brief_summary_model: str = ""
     # Transcribes scanned PDF pages a researcher asks for. Blank follows RESEARCH_MODEL; `off` or a compat: tier disables.
     ocr_model: str = ""
     # Newly transcribed pages per researcher run; pages kept from an earlier run are free.
@@ -169,6 +172,7 @@ class Settings(BaseSettings):
         "source_check_judge_model",
         "source_check_gap_model",
         "research_judge_model",
+        "brief_summary_model",
         "identity_model", "ocr_model", "ocr_max_pages",
         "max_parallel_research", "research_page_limit", "research_model_call_limit", "ask_model_call_limit",
         "ask_web", "free_questions", "quick_scan_daily_cap", "scout_auto_save", "auto_save_floor",
@@ -206,6 +210,8 @@ class Settings(BaseSettings):
             self.source_check_gap_model = self.utility_model
         judge = self.research_judge_model.strip()
         self.research_judge_model = "" if judge.lower() == "off" else judge or self.utility_model
+        summary = self.brief_summary_model.strip()
+        self.brief_summary_model = "" if summary.lower() == "off" else summary or self.utility_model
         identity = self.identity_model.strip()
         self.identity_model = "" if identity.lower() == "off" else identity or self.research_model
         ocr = self.ocr_model.strip()
@@ -223,6 +229,8 @@ class Settings(BaseSettings):
         tiers["SOURCE_CHECK_GAP_MODEL"] = self.source_check_gap_model
         if self.research_judge_model:
             tiers["RESEARCH_JUDGE_MODEL"] = self.research_judge_model
+        if self.brief_summary_model:
+            tiers["BRIEF_SUMMARY_MODEL"] = self.brief_summary_model
         if self.identity_model:
             tiers["IDENTITY_MODEL"] = self.identity_model
         if self.ocr_model:

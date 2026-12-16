@@ -10,10 +10,12 @@ import json
 import re
 from typing import Any
 
+from app.ingest.brief_format import join, money, place, strength, strongest_source
+from app.ingest.brief_summary import code_sentences, data_summary, executive_summary, fact_sheet, source_ids
 from app.ingest.catalog.rows import LEGACY_FUNDER_TYPES, shape_period
 from app.ingest.research.contract import UNRECORDED, written_by_save
 from app.ingest.research.expectations import CONCEPT_TITLES
-from app.ingest.research.finding_types import TYPED_SINCE, to_inr
+from app.ingest.research.finding_types import TYPED_SINCE
 from app.ingest.research.source_guards import is_private_source
 from app.ingest.taxonomy import VOCABULARY
 from app.integrations import storage
@@ -24,41 +26,8 @@ PRIVATE_NOTE = ("This research also read private sources (staff datasets or the 
                 "Their findings, and the summary written from them, are not shown here.")
 
 
-def _crore(value: Any) -> str:
-    """INR is what we store; crore is what a reader thinks in."""
-    try:
-        n = float(value)
-    except (TypeError, ValueError):
-        return str(value)
-    return f"₹{n / 10_000_000:,.2f} cr" if n >= 10_000_000 else f"₹{n:,.0f}"
-
-
-def foreign_text(m: dict[str, Any] | None) -> str | None:
-    """A foreign Money as the source printed it with its currency; None for anything else."""
-    if not m or m.get("currency", "INR") == "INR" or not m.get("text"):
-        return None
-    return f"{m['text']} ({m['currency']})"
-
-
-def _money(m: dict[str, Any] | None) -> str | None:
-    """A Money finding, printed as the source wrote it and as INR."""
-    inr = to_inr(m)
-    if inr is None:
-        return foreign_text(m)
-    return f"{_crore(inr)} ({m['text']})"
-
-
-def _place(f: dict[str, Any]) -> str | None:
-    bits = [b for b in (f.get("district"), f.get("state")) if b]
-    return ", ".join(bits) or None
-
-
 _EVIDENCE = frozenset({"concept", "evidence", "source_url", "source_name", "confidence", "basis", "page",
                        "source_class"})
-
-
-def _join(*bits: Any) -> str:
-    return " · ".join(str(b) for b in bits if b)
 
 
 # Field 4's split, in words. A funder that only restates Rule 4 has set no
@@ -85,59 +54,59 @@ def headline(f: dict[str, Any]) -> str:
     # extra="forbid" means a v2 finding can never carry a label, so this is an
     # exact test of which shape arrived, not a guess.
     if "label" in f:
-        return _join(f.get("label"), f.get("value"))
+        return join(f.get("label"), f.get("value"))
     concept = f.get("concept")
     if concept == "identity":
-        return _join(f.get("name"), LEGACY_FUNDER_TYPES.get(f.get("funder_type"), f.get("funder_type")), f.get("legal_form"), f.get("website"),
+        return join(f.get("name"), LEGACY_FUNDER_TYPES.get(f.get("funder_type"), f.get("funder_type")), f.get("legal_form"), f.get("website"),
                      f"founded {f['founded_year']}" if f.get("founded_year") else None,
                      f"part of {f['parent_name']}" if f.get("parent_name") else None,
                      f.get("registered_address"))
     if concept == "identifier":
         return f"{f['id_type'].upper()} {f['id_value']}"
     if concept == "csr_year":
-        money = {k: _money(f.get(k)) for k in
+        amounts = {k: money(f.get(k)) for k in
                  ("prescribed_csr", "total_spent", "spent_on_projects", "average_net_profit",
                   "unspent_transferred", "excess_spent", "local_area_spent", "admin_overheads",
                   "impact_assessment_cost")}
-        return _join(*(f"{k.replace('_', ' ')} {v}" for k, v in money.items() if v)) or "recorded"
+        return join(*(f"{k.replace('_', ' ')} {v}" for k, v in amounts.items() if v)) or "recorded"
     if concept == "csr_spend":
         what = f.get("project_name") or f.get("sector") or "aggregate"
         count = f"{f['project_count']} projects" if f.get("project_count") else None
         label = "/".join(b for b in (f.get("domain"), f.get("theme")) if b) or None
-        return _join(what, _money(f.get("amount")), _place(f), count, f.get("partner_name"),
+        return join(what, money(f.get("amount")), place(f), count, f.get("partner_name"),
                      f"{label} (inferred)" if label else None)
     if concept == "footprint":
-        return _join(_place(f) or f.get("name_as_printed"), f.get("program_name"))
+        return join(place(f) or f.get("name_as_printed"), f.get("program_name"))
     if concept == "stated_geography":
-        return _join(_place(f), f.get("role"))
+        return join(place(f), f.get("role"))
     if concept == "partner":
-        return _join(f.get("partner_name"), f.get("project_name"), _money(f.get("amount")),
+        return join(f.get("partner_name"), f.get("project_name"), money(f.get("amount")),
                      f.get("relationship_status"), f.get("partner_kind"), f.get("program_name"))
     if concept == "programme_spend":
-        return _join(f.get("program_name"), _money(f.get("amount")), "the funder's own figure",
+        return join(f.get("program_name"), money(f.get("amount")), "the funder's own figure",
                      "/".join(b for b in (f.get("domain"), f.get("theme")) if b))
     if concept == "program":
         dates = "–".join(str(d) for d in (f.get("start_date"), f.get("end_date")) if d)
-        return _join(f.get("name"), f.get("kind"), f.get("status"), dates or None,
+        return join(f.get("name"), f.get("kind"), f.get("status"), dates or None,
                      f"under {f['parent_name']}" if f.get("parent_name") else None)
     if concept == "grant":
-        return _join(f.get("recipient_name"), f.get("title"), _money(f.get("amount")),
+        return join(f.get("recipient_name"), f.get("title"), money(f.get("amount")),
                      f.get("status"))
     if concept == "metric":
-        value = _join(str(f["value"]) if f.get("value") is not None else None, f.get("unit"))
-        return _join(f.get("name"), value,
+        value = join(str(f["value"]) if f.get("value") is not None else None, f.get("unit"))
+        return join(f.get("name"), value,
                      f"target {f['target']}" if f.get("target") is not None else None,
-                     f.get("stage"), f.get("period"), _place(f))
+                     f.get("stage"), f.get("period"), place(f))
     if concept == "contact":
-        return _join(f.get("name"), f.get("role"), f.get("kind"))
+        return join(f.get("name"), f.get("role"), f.get("kind"))
     if concept == "document":
-        return _join(f.get("title"), f.get("doc_type"), f.get("as_of"))
+        return join(f.get("title"), f.get("doc_type"), f.get("as_of"))
     if concept == "rfp":
-        band = [_money(f.get("amount_min")), _money(f.get("amount_max"))]
-        return _join(
+        band = [money(f.get("amount_min")), money(f.get("amount_max"))]
+        return join(
             f.get("title"),
             f.get("sector"),
-            _place(f),
+            place(f),
             " to ".join(b for b in band if b) or None,
             f"closes {f['deadline']}" if f.get("deadline") else None,
             None if f.get("status", "open") == "open" else f.get("status"),
@@ -145,8 +114,8 @@ def headline(f: dict[str, Any]) -> str:
         )
     if concept == "eligibility_guideline":
         if f.get("not_stated"):
-            return _join(f.get("title"), "states no eligibility")
-        return _join(f.get("title"), *(
+            return join(f.get("title"), "states no eligibility")
+        return join(f.get("title"), *(
             f"{label}: {f[key][:160]}" for key, label in (
                 ("statutory_restatement", "restates the statutory minimum"),
                 ("own_bar", "its own bar"), ("disqualifiers", "DISQUALIFIERS"))
@@ -155,28 +124,28 @@ def headline(f: dict[str, Any]) -> str:
         # Research saved before 0031. The kind leads, because "restates the law" and "sets its own bar"
         # read completely differently to a fundraiser and the criterion text
         # alone does not say which it is.
-        return _join(_ELIGIBILITY_KINDS.get(f.get("kind"), f.get("kind")),
+        return join(_ELIGIBILITY_KINDS.get(f.get("kind"), f.get("kind")),
                      f.get("criterion"), f.get("notes"))
     if concept == "org_identity":
-        return _join(f.get("name"), f.get("org_kind"), f.get("legal_form"),
+        return join(f.get("name"), f.get("org_kind"), f.get("legal_form"),
                      f"registered {f['registration_date']}" if f.get("registration_date") else None,
                      f.get("registered_address"))
     if concept == "org_identifier":
         number = f.get("id_value") or (f"application {f['application_ref']}" if f.get("application_ref") else None)
         tier = f"{f.get('evidence_tier')} ({f['source_type']})" if f.get("source_type") else None
-        return _join(f["id_type"].upper(), number, f.get("status"),
+        return join(f["id_type"].upper(), number, f.get("status"),
                      f"valid until {f['valid_until']}" if f.get("valid_until") else None, tier)
     if concept == "org_financials":
-        money = {k: _money(f.get(k)) for k in
+        amounts = {k: money(f.get(k)) for k in
                  ("total_income", "program_spend", "non_program_spend", "foreign_contribution")}
         audited = {True: "audited", False: "unaudited"}.get(f.get("is_audited"))
-        return _join(*(f"{k.replace('_', ' ')} {v}" for k, v in money.items() if v),
+        return join(*(f"{k.replace('_', ' ')} {v}" for k, v in amounts.items() if v),
                      audited) or "recorded"
     if concept == "org_location":
-        return _join(_place(f), f.get("role"), f.get("program_name"))
+        return join(place(f), f.get("role"), f.get("program_name"))
     # A concept with no branch lands here and prints its raw fields. Every one
     # has a branch; this is what a new one looks like until it gets its own.
-    return _join(*(v for k, v in f.items() if k not in _EVIDENCE and v is not None))
+    return join(*(v for k, v in f.items() if k not in _EVIDENCE and v is not None))
 
 
 # Sections in the order the entity-record skill asks its questions, per kind of organisation.
@@ -252,16 +221,6 @@ def _findings(row: dict[str, Any]) -> list[dict[str, Any]]:
     return _json_list(row["findings"])
 
 
-_TIER = {"evidenced": 2, "claimed": 1}
-_CONFIDENCE = {"high": 3, "medium": 2, "low": 1}
-
-
-def _strength(group: list[dict[str, Any]]) -> tuple[bool, int, int]:
-    # A filing or the funder's own word beats a third party's, whatever either claims for itself.
-    return max((f.get("source_class") != 3, _TIER.get(f.get("evidence_tier"), 1), _CONFIDENCE.get(f.get("confidence"), 0))
-               for f in group)
-
-
 def merge_findings(rows: list[dict[str, Any]], prior: list[dict[str, Any]] = ()) -> list[dict[str, Any]]:
     """Every fact any run found, once: a later run's replaces an earlier one unless the earlier source is stronger.
 
@@ -284,7 +243,7 @@ def merge_findings(rows: list[dict[str, Any]], prior: list[dict[str, Any]] = ())
             left = [f for f in by_key.get(key, []) if not _gone(f, gone)]
             aside[key] = [f for f in aside.get(key, []) if not _gone(f, gone)]
             if not left and aside[key]:
-                left = _strongest_source(aside[key])
+                left = strongest_source(aside[key])
                 aside[key] = [f for f in aside[key] if not any(f is g for g in left)]
             if left:
                 by_key[key] = left
@@ -304,19 +263,12 @@ def merge_findings(rows: list[dict[str, Any]], prior: list[dict[str, Any]] = ())
                 kept = group + [f for f in by_key[key] if f.get("source_url") in replaced[key]
                                 and not any(_same(f, g) for g in group)]
             else:
-                win, lose = (group, by_key[key]) if _strength(group) >= _strength(by_key[key]) else (by_key[key], group)
+                win, lose = (group, by_key[key]) if strength(group) >= strength(by_key[key]) else (by_key[key], group)
                 # Promotion unions identity lists, so a weaker copy of the page stays while it adds a tag or alias.
                 kept = win + [f for f in lose if key[0] in _UNIONED_IDENTITY and _adds(f, win)]
             aside.setdefault(key, []).extend(f for f in by_key[key] + group if not any(f is g for g in kept))
             by_key[key] = kept
     return [f for group in by_key.values() for f in group]
-
-
-def _strongest_source(copies: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    by_source: dict[Any, list[dict[str, Any]]] = {}
-    for f in copies:
-        by_source.setdefault(f.get("source_url"), []).append(f)
-    return max(by_source.values(), key=_strength)
 
 
 _UNIONED_IDENTITY = frozenset({"identity", "org_identity"})
@@ -373,7 +325,7 @@ def _open_gaps(gaps: list[dict[str, Any]], concept: str, group: list[dict[str, A
         year = g.get("fiscal_year")
         if not g.get("field") and any(not year or f.get("fiscal_year") == year for f in group):
             continue
-        what = _join(g.get("field"), year) or "anything"
+        what = join(g.get("field"), year) or "anything"
         if written_by_save(g):
             program = g["detail"].removesuffix(UNRECORDED).removesuffix(": ")
             unlooked.append(f"{what} of {program}" if program else what)
@@ -444,26 +396,58 @@ def _sources(findings: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return out
 
 
-def _source_line(url: str, s: dict[str, Any]) -> str:
-    head = _join(s["title"], s["doc_type"], ", ".join(s["pages"]) or None,
+def _source_line(url: str, n: int, s: dict[str, Any] | None) -> str:
+    if s is None:
+        return f"- [s{n}] {url} · read; no fact cites it"
+    head = join(s["title"], s["doc_type"], ", ".join(s["pages"]) or None,
                  f"{s['facts']} fact{'s' if s['facts'] != 1 else ''}",
                  f"[documents:{s['document']}]" if s["document"] else None)
-    return f"- {url} · {head}"
+    return f"- [s{n}] {url} · {head}"
+
+
+def facts(rows: dict[str, Any] | list[dict[str, Any]], prior: str | None = None,
+          states: dict[str, dict[str, Any]] | None = None) -> tuple[list[dict], list[dict], list[dict], bool]:
+    """The rows oldest first, the public merged findings, the prior brief's unplaced facts, and whether the newest row
+    read a private source."""
+    rows = sorted([rows] if isinstance(rows, dict) else rows,
+                  key=lambda r: (str(r.get("researched_on")), str(r.get("researched_at") or "")))
+    held, held_unplaced = record(prior)
+    private = any(is_private_source(f.get("source_url")) for f in _findings(rows[-1]))
+    findings = [f for f in merge_findings(rows, held) if not is_private_source(f.get("source_url"))]
+    # A re-render keeps what an earlier save did with the same copy of a fact; a new save's states win.
+    kept = {json.dumps(list(fact_key(f))): f for f in held if f.get(STATE)}
+    states = states or {}
+
+    def state(f: dict[str, Any]) -> dict[str, Any] | None:
+        k = json.dumps(list(fact_key(f)))
+        return states.get(k) or (kept[k][STATE] if k in kept and _same(f, kept[k]) else None)
+    findings = [{**f, STATE: s} if (s := state(f)) else {k: v for k, v in f.items() if k != STATE} for f in findings]
+    return rows, findings, held_unplaced, private
+
+
+def summary_kind(rows: list[dict[str, Any]]) -> str:
+    """The newest row's kind that is known: a later run that found nothing is 'unknown'."""
+    return next((k for r in reversed(rows) if (k := r.get("entity_kind")) not in (None, "", "unknown")), "")
+
+
+def public_read(rows: list[dict[str, Any]]) -> list[str]:
+    return list(dict.fromkeys(u for r in rows for u in r["sources_read"] or [] if not is_private_source(u)))
+
+
+def summary_ids(rows: list[dict[str, Any]], findings: list[dict[str, Any]]) -> tuple[list, dict[str, int]]:
+    sheet = fact_sheet(findings, summary_kind(rows))
+    return sheet, source_ids(sheet, findings, public_read(rows))
 
 
 def entity_markdown(rows: dict[str, Any] | list[dict[str, Any]], prior: str | None = None,
-                    unplaced: list[dict[str, Any]] = (), states: dict[str, dict[str, Any]] | None = None) -> str:
+                    unplaced: list[dict[str, Any]] = (), states: dict[str, dict[str, Any]] | None = None,
+                    summary: tuple[str, str] | None = None) -> str:
     """One organisation's brief: the `prior` brief's facts with every research row merged in; the newest row leads.
-    `states` is what a save did with each fact, by its fact_key; a fact keeps its last state until promoted again."""
-    rows = sorted([rows] if isinstance(rows, dict) else rows,
-                  key=lambda r: (str(r.get("researched_on")), str(r.get("researched_at") or "")))
+    `states` is what a save did with each fact, by its fact_key; `summary` is the opening and its block, from `build`."""
+    rows, findings, held_unplaced, private = facts(rows, prior, states)
     row = rows[-1]
-    held, held_unplaced = record(prior)
-    private = any(is_private_source(f.get("source_url")) for f in _findings(row))
-    findings = [f for f in merge_findings(rows, held) if not is_private_source(f.get("source_url"))]
-    if states:
-        findings = [{**f, STATE: states[k]} if (k := json.dumps(list(fact_key(f)))) in states else f
-                    for f in findings]
+    sheet, ids = summary_ids(rows, findings)
+    opening, block = summary or (code_sentences(sheet, ids), "")
     unplaced = _merge_unplaced(held_unplaced, unplaced)
     gaps = _json_list(row.get("gaps")) if row.get("status") != "wrong_entity" else []
     out = [
@@ -474,8 +458,8 @@ def entity_markdown(rows: dict[str, Any] | list[dict[str, Any]], prior: str | No
         f"Researched {row['researched_on']} · status **{row['status']}**"
         + (f" · {row['stopped_reason']}" if row["stopped_reason"] else ""),
         "",
-        PRIVATE_NOTE if private else row["summary"],
-        "",
+        *([opening, block, ""] if opening else []),
+        *([PRIVATE_NOTE, ""] if private else []),
     ]
     website = next((r["website"] for r in reversed(rows) if r.get("website")), None)
     if website:
@@ -547,14 +531,15 @@ def entity_markdown(rows: dict[str, Any] | list[dict[str, Any]], prior: str | No
         names = ", ".join({**CONCEPT_TITLES, **LEGACY_TITLES}.get(c, c).lower() for c in missing)
         out += ["## Looked for, not found", "",
                 f"{names}. Not recorded is not the same as not existing.", ""]
-    public_sources = list(dict.fromkeys(
-        u for r in rows for u in r["sources_read"] or [] if not is_private_source(u)))
+    if row.get("summary") and not private:
+        out += ["## Research notes", "", row["summary"], ""]
     cited = _sources(findings)
-    if public_sources or cited:
+    if ids:
         out += ["## Sources read", ""]
-        out += [_source_line(u, cited[u]) if u in cited else f"- {u} · read; no fact cites it"
-                for u in dict.fromkeys([*cited, *public_sources])]
+        out += [_source_line(u, n, cited.get(u)) for u, n in ids.items()]
         out.append("")
+    if findings:
+        out += data_summary(findings, summary_kind(rows), ids)
     out += ["---", "",
             ("_Findings, not catalog rows. A fact here is something a source said, with the "
              "sentence that says it; putting it in the catalog is a separate step._")]
@@ -575,18 +560,21 @@ async def publish_markdown(slug: str, markdown: str) -> str | None:
 
 
 async def build(rows: dict[str, Any] | list[dict[str, Any]], unplaced: list[dict[str, Any]] = (),
-                states: dict[str, dict[str, Any]] | None = None) -> str:
+                states: dict[str, dict[str, Any]] | None = None, model: bool = True) -> str:
     """The published brief with these rows merged in. Raises when the brief could not be read, never overwriting it."""
     rows = [rows] if isinstance(rows, dict) else rows
     prior = await storage.read(storage.SOURCE_ARCHIVE, storage.brief_key(rows[0]["slug"]))
-    return entity_markdown(rows, prior.decode("utf-8") if prior else None, unplaced, states)
+    text = prior.decode("utf-8") if prior else None
+    ordered, findings, _, _ = facts(rows, text, states)
+    summary = await executive_summary(*summary_ids(ordered, findings), text, model=model)
+    return entity_markdown(rows, text, unplaced, states, summary=summary)
 
 
 async def publish(rows: dict[str, Any] | list[dict[str, Any]], unplaced: list[dict[str, Any]] = (),
-                  states: dict[str, dict[str, Any]] | None = None) -> str | None:
+                  states: dict[str, dict[str, Any]] | None = None, model: bool = True) -> str | None:
     """Merge a slug's research rows into its brief and publish it. Returns the key, or None."""
     rows = [rows] if isinstance(rows, dict) else rows
-    return await publish_markdown(rows[0]["slug"], await build(rows, unplaced, states))
+    return await publish_markdown(rows[0]["slug"], await build(rows, unplaced, states, model))
 
 
 async def promotable(row: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any]:

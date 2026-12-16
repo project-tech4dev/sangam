@@ -92,7 +92,7 @@ async def main() -> int:
     ENTITIES.mkdir(parents=True, exist_ok=True)
     published = 0
     for row in rows:
-        markdown = await build(history[row["slug"]])
+        markdown = await build(history[row["slug"]], model=False)  # reuses cached summaries; make brief-refresh calls
         (ENTITIES / f"{row['slug']}.md").write_text(markdown, encoding="utf-8")
         # The same file in the bucket, so the app can link to a brief without
         # reading the repo. git stays the place it is reviewed; this is the

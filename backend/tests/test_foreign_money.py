@@ -184,7 +184,7 @@ class TestForeignFiguresStayVisible:
     USD = {"value": 200_000, "unit": "as_printed", "currency": "USD", "text": "$200,000"}
 
     def test_the_brief_prints_it_with_its_currency(self):
-        from app.ingest.brief import _money
+        from app.ingest.brief_format import money as _money
 
         assert _money(self.USD) == "$200,000 (USD)"
 

@@ -33,6 +33,7 @@ def _no_langfuse(monkeypatch):
 
     for key in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"):
         monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("BRIEF_SUMMARY_MODEL", "off")  # a brief write in a test never calls a model
     get_settings.cache_clear()
     monkeypatch.setattr(tracing, "_CONFIGURED", {})  # each test builds its own client, as a fresh process would
     yield
