@@ -214,23 +214,13 @@ async def test_stat_finds_the_object_by_name(serve):
     assert await storage.stat("b", "4/missing.pdf") is None
 
 
-async def test_brief_link(serve):
-    def published(request):
-        if request.url.path.startswith("/storage/v1/object/list/"):
-            return httpx.Response(200, json=[{"name": "kabil.md"}])
-        return httpx.Response(200, json={"signedURL": "/object/sign/x?t=1"})
-
-    serve(published)
+async def test_brief_link_signs_without_listing(serve):
+    # Listing returns only the 100 newest of thousands of briefs, so the link never depends on one.
+    seen = serve(lambda r: httpx.Response(200, json={"signedURL": "/object/sign/x?t=1"}))
     assert (await storage.brief_link("kabil")).endswith("/storage/v1/object/sign/x?t=1")
+    assert all("/object/list/" not in str(r.url) for r in seen)
 
-    serve(lambda r: httpx.Response(200, json=[]))
+
+async def test_brief_link_is_none_when_storage_will_not_sign(serve):
+    serve(lambda r: httpx.Response(400, json={"statusCode": "404", "error": "not_found"}))
     assert await storage.brief_link("kabil") is None
-
-    def unsignable(request):
-        if request.url.path.startswith("/storage/v1/object/list/"):
-            return httpx.Response(200, json=[{"name": "kabil.md"}])
-        return httpx.Response(500)
-
-    serve(unsignable)
-    with pytest.raises(storage.BriefUnreachable):
-        await storage.brief_link("kabil")

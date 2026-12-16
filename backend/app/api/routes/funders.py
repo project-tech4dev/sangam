@@ -70,10 +70,7 @@ async def brief_for(row: dict | None, asked: str) -> BriefLinkOut:
     """The brief of an org or funder row, looked up by its own slug; shared by both brief routes."""
     if row is None:
         raise HTTPException(404, f"{asked!r} not found")
-    try:
-        url = await storage.brief_link(row["slug"])
-    except storage.BriefUnreachable as exc:
-        raise HTTPException(502, "could not reach document storage") from exc
+    url = await storage.brief_link(row["slug"])
     if url is None:
         raise HTTPException(404, f"no research brief published for {row['slug']}")
     return BriefLinkOut(url=url, expires_in_seconds=storage.BRIEF_URL_TTL_SECONDS, slug=row["slug"], name=row["name"])

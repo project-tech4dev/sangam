@@ -145,15 +145,6 @@ async def test_org_brief_endpoint_404s_without_a_brief_or_an_org(client_for, mon
         assert (await client.get("/api/orgs/nope/brief")).status_code == 404
 
 
-async def test_brief_endpoint_502s_when_storage_cannot_sign(client_for, monkeypatch):
-    from app.integrations.storage import BriefUnreachable
-
-    _patch(monkeypatch, brief=BriefUnreachable("no signature"))
-    _org_row(monkeypatch, {"id": 4, "slug": "kabil", "name": "KABIL"})
-    async with client_for(orgs_api.router) as client:
-        assert (await client.get("/api/orgs/kabil/brief")).status_code == 502
-
-
 # --- partner groups, page by page ------------------------------------------------
 
 async def test_partner_groups_page_by_group_with_a_sql_total(client_for, monkeypatch):
