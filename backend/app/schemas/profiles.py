@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from datetime import date
 
-from pydantic import Field
+from pydantic import Field, computed_field
 
+from app.core.sources import source_words
 from app.schemas.common import ReadModel
 from app.schemas.documents import FileLinkOut
 from app.schemas.news_stories import StoryOut
@@ -34,6 +35,11 @@ class ProfileIdentifier(ReadModel):
     evidence: str | None = None
     source_url: str | None = None
     notes: str | None = None
+
+    @computed_field
+    @property
+    def source_words(self) -> str | None:
+        return source_words(self.source_type) if self.source_type else None
 
 
 class ProfileContact(ReadModel):

@@ -1,0 +1,225 @@
+{
+  "add_facts": {
+    "detail": "{facts|count} to check",
+    "label": "Checking facts against their sources"
+  },
+  "advance_step": {
+    "detail": null,
+    "label": "Moving to the next step"
+  },
+  "ask_user": {
+    "detail": "{subject}",
+    "label": "Asking you a question"
+  },
+  "check_changes": {
+    "detail": "{name}",
+    "label": "Checking what changed since the last research"
+  },
+  "choose_sources": {
+    "detail": null,
+    "label": "Waiting for you: where to read from"
+  },
+  "compare_fit": {
+    "detail": null,
+    "label": "Comparing funders"
+  },
+  "compare_with_catalog": {
+    "detail": null,
+    "label": "Comparing what was found with what Sangam has"
+  },
+  "coverage_report": {
+    "detail": null,
+    "label": "Checking what was found"
+  },
+  "db_describe_table": {
+    "detail": null,
+    "label": "Seeing how records are kept"
+  },
+  "db_list_tables": {
+    "detail": null,
+    "label": "Checking what Sangam holds"
+  },
+  "db_profile_column": {
+    "detail": null,
+    "label": "Checking how values are written"
+  },
+  "db_query": {
+    "detail": "{purpose}",
+    "label": "Looking it up in Sangam's records"
+  },
+  "fetch_document": {
+    "detail": "{url|host}",
+    "label": "Downloading a document"
+  },
+  "funder_dossier": {
+    "detail": "{name}",
+    "label": "Checking what Sangam already has"
+  },
+  "import_run_summary": {
+    "detail": null,
+    "label": "Reading an import report"
+  },
+  "list_funder_documents": {
+    "detail": null,
+    "label": "Listing the funder's documents"
+  },
+  "list_import_sources": {
+    "detail": "{category}",
+    "label": "Listing the sources Sangam can import"
+  },
+  "list_library_documents": {
+    "detail": "{name}",
+    "label": "Checking Sangam's library"
+  },
+  "list_vault_documents": {
+    "detail": null,
+    "label": "Looking through the organisation's documents"
+  },
+  "ls": {
+    "hidden": true
+  },
+  "pending_resolutions": {
+    "detail": null,
+    "label": "Checking what waits for review"
+  },
+  "plan_import": {
+    "detail": "{funders} · {years}",
+    "label": "Planning the run"
+  },
+  "promote_research": {
+    "detail": null,
+    "label": "Saving to Sangam"
+  },
+  "publish_brief": {
+    "detail": null,
+    "label": "Publishing the research notes"
+  },
+  "quick_scan_funder": {
+    "detail": "{funder_name}",
+    "label": "Quickly checking the web for this funder"
+  },
+  "quick_scan_org": {
+    "detail": "{org_name}",
+    "label": "Quickly checking the web for this organisation"
+  },
+  "read_brief": {
+    "detail": null,
+    "label": "Reading Sangam's research brief"
+  },
+  "read_document_pages": {
+    "detail": "{filename|file} · pages {start_page} to {end_page}",
+    "label": "Reading a document"
+  },
+  "read_file": {
+    "detail": null,
+    "label": "Looking up how to do this"
+  },
+  "read_files": {
+    "detail": null,
+    "label": "Finding facts"
+  },
+  "read_funder_document": {
+    "detail": null,
+    "label": "Reading a funder document"
+  },
+  "read_library_document": {
+    "detail": "from page {start_page}",
+    "label": "Reading a report from Sangam's library"
+  },
+  "read_match": {
+    "detail": null,
+    "label": "Reading the Funder Match"
+  },
+  "read_org_file": {
+    "detail": null,
+    "label": "Reading one of the ticked files"
+  },
+  "read_org_record": {
+    "detail": null,
+    "label": "Reading the organisation's record"
+  },
+  "read_page": {
+    "detail": "{url|host}",
+    "label": "Reading"
+  },
+  "read_proposal": {
+    "detail": null,
+    "label": "Reading the proposal"
+  },
+  "read_source_rows": {
+    "detail": "{name} · {sheet}",
+    "label": "Reading Sangam vetted sources"
+  },
+  "read_template": {
+    "detail": null,
+    "label": "Reading the funder's form"
+  },
+  "read_vault_document": {
+    "detail": null,
+    "label": "Reading the organisation's document"
+  },
+  "read_workbook": {
+    "detail": "{sheet}",
+    "label": "Reading a spreadsheet"
+  },
+  "record_findings": {
+    "detail": "{findings|count} found",
+    "label": "Noting what it found"
+  },
+  "record_registry_check": {
+    "detail": "{org}",
+    "label": "Recording a registry check you made"
+  },
+  "remember": {
+    "detail": null,
+    "label": "Asking to remember this"
+  },
+  "research_goals": {
+    "detail": "{name}",
+    "label": "Planning what to look up"
+  },
+  "run_import_now": {
+    "detail": "{funders} · {years}",
+    "label": "Importing"
+  },
+  "save_research": {
+    "detail": "{entity_name}",
+    "label": "Saving findings"
+  },
+  "save_vault_findings": {
+    "detail": null,
+    "label": "Saving what your documents say"
+  },
+  "search_graph": {
+    "detail": "{query}",
+    "label": "Searching how organisations connect"
+  },
+  "search_public_sources": {
+    "detail": "{query}",
+    "label": "Searching the public web"
+  },
+  "suggest_edit": {
+    "detail": "you choose whether to use it",
+    "label": "Suggesting a better wording"
+  },
+  "task": {
+    "detail": null,
+    "label": "Researching one organisation"
+  },
+  "web_fetch": {
+    "detail": "{url|host}",
+    "label": "Reading"
+  },
+  "web_search": {
+    "detail": "{query}",
+    "label": "Searching the web"
+  },
+  "write_section": {
+    "detail": "every figure checked against its source",
+    "label": "Writing a part"
+  },
+  "write_todos": {
+    "detail": null,
+    "label": "Planning"
+  }
+}

@@ -13,8 +13,8 @@ describe("failuresOf", () => {
       step("3", "search_public_sources", { query: "csr" }, err),
     ]);
     expect(out).toEqual([
-      { id: "1", label: "Searching the public web", detail: "rfp", note: "the page isn't there", count: 2 },
-      { id: "3", label: "Searching the public web", detail: "csr", note: "the page isn't there", count: 1 },
+      { id: "1", label: "Searching the public web", detail: "rfp", note: "page not found", count: 2 },
+      { id: "3", label: "Searching the public web", detail: "csr", note: "page not found", count: 1 },
     ]);
   });
 

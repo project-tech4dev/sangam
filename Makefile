@@ -131,6 +131,9 @@ taxonomy-seed:  ## Load just the taxonomy (make seed already does)
 graph-seed:  ## Build the Neo4j graph from Postgres (needs OPENAI_API_KEY)
 	$(COMPOSE) run --rm --no-deps backend python -m seed.graph_seed
 
+tool-labels:  ## Write every tool's label to frontend/lib/toolLabels.json
+	cd backend && $(or $(PYTHON),.venv/bin/python) -m app.agentkit.labels > ../frontend/lib/toolLabels.json
+
 match:  ## Save a Funder Match run for every org, or ORG=<slug>
 	$(COMPOSE) run --rm --no-deps backend python -m app.matching.run $(if $(ORG),--org $(ORG))
 

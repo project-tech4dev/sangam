@@ -1,4 +1,4 @@
-import { stepNote } from "./toolLabels";
+import { siteReason, stepNote } from "@/lib/stepLabels";
 import type { ResearchRecord } from "./types";
 
 /** Staff never see engine words; every Import label for one comes from here. */
@@ -47,14 +47,6 @@ export function pageOutcome(result: string | null, running: boolean): { state: P
   if (/most likely scanned/i.test(result)) return { state: "scanned", text: "Scanned — no text to read" };
   const note = stepNote(result);
   if (note === null) return { state: "read", text: "Read" };
-  const why = /^HTTP \d{3}/.test(note) ? plainReason(note) : null;
+  const why = siteReason(result.trim().split("\n")[0] ?? "");
   return { state: "blocked", text: why ? `Couldn't open — ${why}` : "Couldn't open" };
-}
-
-/** A failure's reason with any status code put into words. */
-export function plainReason(note: string): string {
-  if (/\b(401|403|429|451)\b/.test(note)) return "the site said no";
-  if (/\b(404|410)\b/.test(note)) return "the page isn't there";
-  if (/\bHTTP 5\d\d\b/.test(note)) return "the site had a problem";
-  return note.replace(/\bHTTP \d{3}\s*/g, "").trim() || "it didn't work";
 }

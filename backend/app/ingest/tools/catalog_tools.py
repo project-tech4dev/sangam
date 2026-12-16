@@ -13,6 +13,7 @@ from typing import Any
 
 from langchain_core.tools import tool
 
+from app.agentkit.labels import label
 from app.core.security import CallerScope, chat_user_id
 from app.db.pool import get_pool
 from app.ingest.caller import scope, staff_only
@@ -748,3 +749,13 @@ async def record_registry_check(
     except Exception as exc:
         logger.exception("record_registry_check failed")
         return f"record_registry_check failed: {type(exc).__name__}: {exc}"
+
+
+# What a person reads while each tool runs (make tool-labels).
+label(funder_dossier, 'Checking what Sangam already has', '{name}')
+label(check_changes, 'Checking what changed since the last research', '{name}')
+label(compare_with_catalog, 'Comparing what was found with what Sangam has')
+label(coverage_report, 'Checking what was found')
+label(promote_research, 'Saving to Sangam')
+label(record_registry_check, 'Recording a registry check you made', '{org}')
+label(research_goals, 'Planning what to look up', '{name}')

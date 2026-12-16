@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from langchain_core.tools import tool
 
+from app.agentkit.labels import label
 from app.core.config import get_settings
 from app.integrations import graphiti
 
@@ -41,3 +42,7 @@ async def search_graph(query: str) -> str:
         return "\n".join(lines)
     except Exception as exc:  # noqa: BLE001 - error-as-string tool discipline
         return f"search_graph failed: {exc}"
+
+
+# What a person reads while each tool runs (make tool-labels).
+label(search_graph, 'Searching how organisations connect', '{query}')

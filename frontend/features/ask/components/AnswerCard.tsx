@@ -17,7 +17,7 @@ export function CitationChip({ href: raw, index, words }: { href: string; index:
   const text = words?.[kind as CitationKind] ?? chipText(kind as CitationKind, id, index);
   if (!href) {
     return (
-      <span className="cite-chip" title={`${label} — ${kind} evidence in the base`}>
+      <span className="cite-chip" title={`${label}, in Sangam's records`}>
         {text}
       </span>
     );

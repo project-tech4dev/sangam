@@ -1485,7 +1485,7 @@ class TestOnlyTheStaffBucketHoldsStaffData:
         from app.ingest.reading.staff_sources import check_pick
 
         assert isinstance(check_pick("org-vault/12/abc-accounts.xlsx"), str)
-        assert check_pick("staff-sources/mca_csr/abc.xlsx") == ("staff-sources", "mca_csr/abc.xlsx", "mca_csr")
+        assert check_pick("staff-sources/mca_csr/abc.xlsx") == ("staff-sources", "mca_csr/abc.xlsx", "MCA CSR Data (MCA CDM)")
 
 
 class TestTheReviewCardSpeaksPlainly:

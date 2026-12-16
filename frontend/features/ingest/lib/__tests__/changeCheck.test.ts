@@ -110,7 +110,7 @@ describe("stepsOf", () => {
 
   it("a source that could not be opened stops there, and is not a change", () => {
     const steps = stepsOf(source({ status: "unverified", detail: "HTTP 403" }), "free", 5);
-    expect(steps[0]).toMatchObject({ state: "failed", text: "Couldn't open it (HTTP 403). Not counted as a change." });
+    expect(steps[0]).toMatchObject({ state: "failed", text: "Couldn't open it (the site refused). Not counted as a change." });
     expect(steps.slice(1).every((s) => s.state === "skipped")).toBe(true);
   });
 

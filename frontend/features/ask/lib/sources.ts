@@ -84,8 +84,8 @@ function entitySources(answer: string, index: RegistryIndex | null): Source[] {
       out.push({
         url: null,
         // Not a gap: a fit score is Sangam's own rubric judgement, not something read off a page.
-        label: score?.rubricVersion ? `Sangam rubric ${score.rubricVersion}` : "Sangam's own rubric",
-        detail: score ? `${score.orgName} × ${score.funderName}` : `score #${cite.id}`,
+        label: "Sangam's own rubric",
+        detail: score ? `${score.orgName} × ${score.funderName}` : "a Funder Match score",
         fetchedAt: null,
         grain: "entity",
       });

@@ -31,7 +31,6 @@ import { ChatPane } from "@/features/ask/components/ChatPane";
 import { EvidenceRail } from "@/features/ask/components/EvidenceRail";
 import { Sidebar } from "@/features/ask/components/Sidebar";
 import { TraceCard } from "@/features/ask/components/TraceCard";
-import { humanizeTool } from "@/features/ask/lib/toolLabels";
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
@@ -44,7 +43,7 @@ afterEach(() => {
 const index: RegistryIndex = {
   orgs: new Map([[1, { slug: "kabil", name: "KABIL", sourceUrl: "https://kabil.example/about", sourceName: "KABIL site", fetchedAt: "2026-09-01T10:00:00Z" }]]),
   funders: new Map([[2, { slug: "axis-bank-foundation", name: "Axis Bank Foundation" }]]),
-  scores: new Map([[3, { funderSlug: "axis-bank-foundation", orgName: "KABIL", funderName: "Axis", rubricVersion: "v1" }]]),
+  scores: new Map([[3, { funderSlug: "axis-bank-foundation", orgName: "KABIL", funderName: "Axis" }]]),
   activities: new Map(),
 };
 const step = (id: string, tool: string, args: unknown = {}, result: string | null = "", running = false): TraceStep => ({ id, tool, args, result, running });
@@ -55,7 +54,7 @@ describe("AnswerCard", () => {
     expect(screen.getByRole("link", { name: "KABIL" })).toHaveAttribute("href", "/registry/kabil");
     expect(screen.getByRole("link", { name: "Axis Bank Foundation" })).toHaveAttribute("href", "/registry/funders/axis-bank-foundation");
     expect(screen.queryByText(/org:1|funder:2|score:9|news:4/)).toBeNull();
-    expect(screen.getByText("Funder Match")).toHaveAttribute("title", "score #9 — score evidence in the base");
+    expect(screen.getByText("Funder Match")).toHaveAttribute("title", "a Funder Match score, in Sangam's records");
     expect(screen.getByText("News")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "docs" })).toHaveAttribute("target", "_blank");
     expect(screen.getByRole("table")).toBeInTheDocument();
@@ -84,7 +83,7 @@ describe("TraceCard", () => {
 
   it("stays folded while streaming, naming the running step, and nothing with no steps", async () => {
     const { container, rerender } = render(<TraceCard steps={steps} streaming />);
-    expect(screen.getByText(`Working… · ${humanizeTool("db_list_tables").label}`)).toBeInTheDocument();
+    expect(screen.getByText("Working… · Checking what Sangam holds")).toBeInTheDocument();
     expect(screen.queryByText("Count orgs")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Show steps" }));
     expect(screen.getByText("Count orgs")).toBeInTheDocument();
@@ -117,12 +116,12 @@ describe("EvidenceRail", () => {
       ],
     };
     render(<EvidenceRail latest={latest} stats={null} index={index} />);
-    expect(screen.getByText("Reading the table structure")).toBeInTheDocument();
-    expect(screen.getByText("orgs, grants")).toBeInTheDocument();
+    expect(screen.getByText("Seeing how records are kept")).toBeInTheDocument();
+    expect(screen.queryByText("orgs, grants")).toBeNull();
     expect(screen.getByText("· 2")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "darpan.example" })).toHaveAttribute("href", "https://darpan.example/1");
     expect(screen.getByRole("link", { name: "kabil.example" })).toBeInTheDocument();
-    expect(screen.getByText("Sangam rubric v1")).toBeInTheDocument();
+    expect(screen.getByText("Sangam's own rubric")).toBeInTheDocument();
     expect(screen.getByText(/Some rows carry no source of their own: aggregated\. Read from orgs, grants\./)).toBeInTheDocument();
     await userEvent.click(screen.getByText("Query 1 of 2"));
     expect(screen.getByText("SELECT * FROM orgs")).toBeInTheDocument();

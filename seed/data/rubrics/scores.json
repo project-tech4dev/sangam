@@ -10,7 +10,7 @@
         { "code": "2", "score": 16, "justification": "12A, 80G, FCRA confirmed; 13-year history clears the 3-year CSR-partner minimum — but KABIL's CSR-1 shows 'Not Available' (give.do) and ABF is Section-135-bound, where CSR-1 is a mandatory legal gate." },
         { "code": "3", "score": 15, "justification": "Confirmed active, named 4-year project in Udalguri, Assam." },
         { "code": "4", "score": 15, "justification": "Rural poor households, women, SHGs, and tribal communities match ABF's stated target directly." },
-        { "code": "5", "score": 7, "justification": "Hand-vetting revision (was 10): the 4-year project from April 2018 ended ~March 2022 and KABIL's Annual Report 2022-23 lists it as concluded — recently lapsed, not live. Renewal case is strong: delivered 24,765 families against a 15,000 target." },
+        { "code": "5", "score": 7, "justification": "Vetting team revision (was 10): the 4-year project from April 2018 ended ~March 2022 and KABIL's Annual Report 2022-23 lists it as concluded — recently lapsed, not live. Renewal case is strong: delivered 24,765 families against a 15,000 target." },
         { "code": "6", "score": 10, "justification": "Existing grant was multi-year and project-based, matching KABIL's institutional scale and program design." },
         { "code": "7", "score": 5, "justification": "ABF's CSR spend grew ~4.7x in four years (₹91 cr FY20-21 → ₹427 cr FY24-25)." }
       ]
@@ -38,7 +38,7 @@
         { "code": "2", "score": 15, "justification": "SBIF publishes an itemised eligibility checklist (12AA/80G/FCRA + 3-year track record) which KABIL clears comfortably; deduction for the statutory CSR-1 gate (SBIF is Section-135-bound) plus SBIF's request for Asset & Liability statements against which no public audited financials for KABIL were found." },
         { "code": "3", "score": 15, "justification": "Confirmed active project in Udalguri; SBIF's own channels separately name the districts of Baksa and Udalguri in Assam." },
         { "code": "4", "score": 13, "justification": "Rural households/farmers dependent on traditional irrigation match SBIF's rural-development target population well." },
-        { "code": "5", "score": 10, "justification": "Hand-vetting revision (was 9): the freshest live grant of the four — KABIL ran field training under SBIF-CONSERW Jaldhara on 11 June 2026." },
+        { "code": "5", "score": 10, "justification": "Vetting team revision (was 9): the freshest live grant of the four — KABIL ran field training under SBIF-CONSERW Jaldhara on 11 June 2026." },
         { "code": "6", "score": 9, "justification": "Fits SBIF's typical ₹50L–5Cr, 1–3-year RFP band well; slight deduction because KABIL's specific grant amount/duration within that band isn't publicly confirmed." },
         { "code": "7", "score": 5, "justification": "SBIF funding grew roughly 3x in three years; share of SBI's total CSR budget routed through the Foundation grew ~50%→~60%." }
       ]
@@ -49,11 +49,11 @@
       "notes": "AI-generated first pass, hand-vetted 10 Sep 2026 — three of seven scores moved; total unchanged at 64 by coincidence. Grant status: unconfirmed / likely dormant.",
       "items": [
         { "code": "1", "score": 15, "justification": "Tata Trusts' dominant themes are health/nutrition and education; livelihoods/NRM (KABIL's core work) is a real but clearly secondary vertical." },
-        { "code": "2", "score": 15, "justification": "Hand-vetting revision (was 12): Tata Trusts is not Section-135-bound, so the CSR-1 gap does not apply at all — KABIL's compliance position is stronger here than with ABF, not weaker." },
-        { "code": "3", "score": 10, "justification": "Hand-vetting revision (was 12): NEIDA, Tata's nodal North East livelihoods agency, covers Nagaland, Arunachal and Mizoram — not Assam. Tata's Assam work is education (Baksa, Bongaigaon, Goalpara, Nalbari — not Udalguri) and cancer care." },
+        { "code": "2", "score": 15, "justification": "Vetting team revision (was 12): Tata Trusts is not Section-135-bound, so the CSR-1 gap does not apply at all — KABIL's compliance position is stronger here than with ABF, not weaker." },
+        { "code": "3", "score": 10, "justification": "Vetting team revision (was 12): NEIDA, Tata's nodal North East livelihoods agency, covers Nagaland, Arunachal and Mizoram — not Assam. Tata's Assam work is education (Baksa, Bongaigaon, Goalpara, Nalbari — not Udalguri) and cancer care." },
         { "code": "4", "score": 11, "justification": "Tribal/rural poor populations are a genuine Tata Trusts target (Central India Initiative, North East Initiative), but no confirmed KABIL-specific match was found." },
         { "code": "5", "score": 4, "justification": "Weakest-scored criterion in the exercise — only evidence is a historical/legacy link via Sir Dorabji Tata Trust from KABIL's 2013-14 founding year (cached snippet from a page that now 404s), not confirmed currently active. Cold-to-lukewarm prospect despite KABIL's website listing." },
-        { "code": "6", "score": 5, "justification": "Hand-vetting revision (was 6): SDTT small grants cover only 80–90% of project cost (NGO co-finances the rest), and Tata's scale-up is explicitly going to fewer, much larger flagship projects." },
+        { "code": "6", "score": 5, "justification": "Vetting team revision (was 6): SDTT small grants cover only 80–90% of project cost (NGO co-finances the rest), and Tata's scale-up is explicitly going to fewer, much larger flagship projects." },
         { "code": "7", "score": 4, "justification": "Disbursements on track to roughly 3.5x from ₹575 cr (FY23-24) to ₹2,000 cr target (FY26-27); shifting from direct implementation toward grant-making — growing capacity despite the dormant relationship." }
       ]
     },
@@ -71,7 +71,7 @@
         { "code": "4a", "score": 8, "justification": "Society + 12A + 80G all confirmed." },
         { "code": "4b", "score": 4, "justification": "FCRA confirmed, 13-year track record clears any minimum — but CSR-1 recorded as 'Not Available' and ABF is Section-135-bound, where CSR-1 is a mandatory gate." },
         { "code": "4c", "score": 2, "justification": "No publicly available audited financial statement or annual report found for KABIL — a real gap against the 2025 CSR-rule expectation of transparent audited reports." },
-        { "code": "5a", "score": 6, "justification": "Active, ongoing since April 2018 (per v2 pass; v1 hand-vetting later established the grant concluded ~March 2022)." },
+        { "code": "5a", "score": 6, "justification": "Active, ongoing since April 2018 (per v2 pass; the vetting team later established the grant concluded ~March 2022)." },
         { "code": "5b", "score": 4, "justification": "Direct co-implementation with ASRLM strengthens this further." },
         { "code": "6a", "score": 5, "justification": "Matches KABIL's institutional scale." },
         { "code": "6b", "score": 5, "justification": "Monetary, project-based, multi-year — clean fit." },

@@ -6,6 +6,7 @@ import logging
 
 from langchain_core.tools import tool
 
+from app.agentkit.labels import label
 from app.db.pool import get_pool
 from app.proposals import context
 from app.proposals.records import match_text, org_text
@@ -50,3 +51,8 @@ async def read_org_record() -> str:
     except Exception as exc:
         logger.exception("read_org_record failed")
         return f"read_org_record failed: {type(exc).__name__}"
+
+
+# What a person reads while each tool runs (make tool-labels).
+label(read_match, 'Reading the Funder Match')
+label(read_org_record, "Reading the organisation's record")

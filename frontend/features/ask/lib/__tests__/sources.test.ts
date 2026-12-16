@@ -49,7 +49,7 @@ describe("sourcesFor", () => {
       [2, { slug: "x", name: "Org X" }],
     ]),
     funders: new Map([[5, { slug: "f", name: "Funder F", sourceUrl: "https://f.org", fetchedAt: "2026-07-01T10:00:00Z" }]]),
-    scores: new Map([[7, { funderSlug: "f", orgName: "KABIL", funderName: "Funder F", rubricVersion: "v2" }]]),
+    scores: new Map([[7, { funderSlug: "f", orgName: "KABIL", funderName: "Funder F" }]]),
     activities: new Map([[8, { href: "/x", title: "A partnership", sourceName: "Annual report" }]]),
   };
 
@@ -71,8 +71,8 @@ describe("sourcesFor", () => {
       { url: "https://www.example.com/p", label: "example.com", detail: "read from the web", fetchedAt: null, grain: "web" },
       { url: null, label: "no source recorded", detail: "Org X", fetchedAt: null, grain: "entity" },
       { url: "https://f.org", label: "source on file", detail: "Funder F", fetchedAt: "2026-07-01", grain: "entity" },
-      { url: null, label: "Sangam rubric v2", detail: "KABIL × Funder F", fetchedAt: null, grain: "entity" },
-      { url: null, label: "Sangam's own rubric", detail: "score #99", fetchedAt: null, grain: "entity" },
+      { url: null, label: "Sangam's own rubric", detail: "KABIL × Funder F", fetchedAt: null, grain: "entity" },
+      { url: null, label: "Sangam's own rubric", detail: "a Funder Match score", fetchedAt: null, grain: "entity" },
       { url: null, label: "Annual report", detail: "A partnership", fetchedAt: null, grain: "entity" },
     ]);
   });

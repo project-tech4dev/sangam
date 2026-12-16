@@ -19,6 +19,7 @@ from langchain_core.tools import BaseTool, tool
 from langchain_tavily import TavilySearch
 from pydantic import ValidationError
 
+from app.agentkit.labels import label
 from app.core import extract
 from app.core.config import get_settings
 from app.db.pool import get_pool
@@ -697,3 +698,13 @@ async def publish_brief(slug: str = "") -> str:
     except Exception as exc:
         logger.exception("publish_brief failed")
         return f"publish_brief failed: {type(exc).__name__}: {exc}"
+
+
+# What a person reads while each tool runs (make tool-labels).
+label(search_public_sources, 'Searching the public web', '{query}')
+label(read_page, 'Reading', '{url|host}')
+label(fetch_document, 'Downloading a document', '{url|host}')
+label(read_document_pages, 'Reading a document', '{filename|file} · pages {start_page} to {end_page}')
+label(record_findings, 'Noting what it found', '{findings|count} found')
+label(save_research, 'Saving findings', '{entity_name}')
+label(publish_brief, 'Publishing the research notes')

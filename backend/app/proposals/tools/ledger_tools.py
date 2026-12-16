@@ -13,6 +13,7 @@ from langgraph.errors import GraphBubbleUp
 from langgraph.types import interrupt
 from pydantic import BaseModel, Field
 
+from app.agentkit.labels import label
 from app.agentkit.models import resolve_model
 from app.core.config import get_settings
 from app.db.pool import get_pool
@@ -293,3 +294,8 @@ async def _answer(pool: Any, proposal_id: int, qid: str, text: str, by: dict[str
 
 class _AlreadyOpen(Exception):
     pass
+
+
+# What a person reads while each tool runs (make tool-labels).
+label(add_facts, 'Checking facts against their sources', '{facts|count} to check')
+label(ask_user, 'Asking you a question', '{subject}')

@@ -138,3 +138,15 @@ def test_a_world_knowledge_fact_fails_unless_the_run_read_a_source():
     read = CaseResult("x", answer="Not in the database; founded in 1995.")
     read.stats.tool_calls["quick_scan_org"] = 1
     assert score(case, read, gold_rows=None, agent_rows=None).failures == []
+
+
+def test_plain_words_fails_an_answer_that_names_a_tool_a_column_or_the_rubric():
+    case = {"id": "plain", "plain_words": True}
+    for leak in ("compare_fit says so", "the funder_type is csr", "scored under match-v5"):
+        assert not score(case, CaseResult("plain", answer=leak), gold_rows=None, agent_rows=None).passed, leak
+
+
+def test_plain_words_passes_markers_and_links():
+    case = {"id": "plain", "plain_words": True}
+    answer = "Funder Match rates it strong [funder:12]; see https://example.org/csr_policy."
+    assert score(case, CaseResult("plain", answer=answer), gold_rows=None, agent_rows=None).passed

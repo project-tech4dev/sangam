@@ -7,7 +7,7 @@ export type Provenance = { sourceUrl?: string | null; sourceName?: string | null
 export type RegistryIndex = {
   orgs: Map<number, { slug: string; name: string } & Provenance>;
   funders: Map<number, { slug: string; name: string } & Provenance>;
-  scores: Map<number, { funderSlug: string; orgName: string; funderName: string; rubricVersion?: string | null }>;
+  scores: Map<number, { funderSlug: string; orgName: string; funderName: string }>;
   activities: Map<number, { href: string; title: string; short?: string } & Provenance>;
 };
 
@@ -86,34 +86,34 @@ export function citationTarget(
   switch (kind) {
     case "org": {
       const org = index?.orgs.get(numeric);
-      return { href: `/registry/${org?.slug ?? id}`, label: org?.name ?? `org #${id}` };
+      return { href: `/registry/${org?.slug ?? id}`, label: org?.name ?? "an organisation" };
     }
     case "funder": {
       const funder = index?.funders.get(numeric);
-      return { href: `/registry/funders/${funder?.slug ?? id}`, label: funder?.name ?? `funder #${id}` };
+      return { href: `/registry/funders/${funder?.slug ?? id}`, label: funder?.name ?? "a funder" };
     }
     case "score": {
       const score = index?.scores.get(numeric);
       return {
         href: score ? `/registry/funders/${score.funderSlug}` : null,
-        label: score ? `${score.orgName} × ${score.funderName}` : `score #${id}`,
+        label: score ? `${score.orgName} × ${score.funderName}` : "a Funder Match score",
       };
     }
     case "activity": {
       // Unlinked only until the cited-row lookup names the line.
       const line = index?.activities.get(numeric);
-      return { href: line?.href ?? null, label: line?.title ?? `funder activity #${id}` };
+      return { href: line?.href ?? null, label: line?.title ?? "a funding record" };
     }
     case "grant":
       // Retired in 0034; a saved thread's marker shows as a chip, unlinked, rather than as raw brackets.
-      return { href: null, label: `grant #${id} (retired)` };
+      return { href: null, label: "an older grant record" };
     case "news":
       // No story page yet; the answer names the headline beside the marker.
-      return { href: null, label: `news story #${id}` };
+      return { href: null, label: "a news story" };
     case "mca":
       // The answer names the company and year beside the marker.
-      return { href: null, label: `MCA CSR filing line #${id}` };
+      return { href: null, label: "a company's CSR filing" };
     case "graph":
-      return { href: null, label: `graph evidence ${id.slice(0, 8)}` };
+      return { href: null, label: "a link between records" };
   }
 }

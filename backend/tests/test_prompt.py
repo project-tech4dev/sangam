@@ -70,3 +70,7 @@ def test_the_prompt_lists_every_table():
     assert "{{" not in SYSTEM_PROMPT
     missing = [name for name, t in CATALOG.items() if f"  {name} — {t.description}" not in SYSTEM_PROMPT]
     assert not missing, f"tables missing from the prompt's table map: {missing}"
+
+
+def test_the_prompt_forbids_engineering_words_in_answers():
+    assert "never name a tool, table, column, id, code or rubric version" in SYSTEM_PROMPT

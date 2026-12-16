@@ -13,39 +13,33 @@ describe("phasesFor", () => {
     expect(phasesFor(null)).toEqual([]);
   });
 
-  it("groups consecutive steps on the same tool and keeps the order they ran", () => {
+  it("groups consecutive steps on one tool under its label, noted by the last step", () => {
     const phases = phasesFor(turn([
       step("db_list_tables"),
-      step("db_describe_table", { tables: "orgs, funders" }),
-      step("db_describe_table", { tables: "grants" }),
+      step("ls"),
       step("read_file", { file_path: "/skills/x/SKILL.md" }),
-      step("db_profile_column", { table: "orgs", column: "state" }),
       step("db_query", { purpose: "first" }),
-      step("db_query", { purpose: "Count orgs in Assam" }, true),
+      step("db_query", { purpose: "first" }),
+      step("db_query", { purpose: "Count organisations in Assam" }, true),
     ]));
     expect(phases.map((p) => [p.id, p.title, p.steps, p.note, p.state])).toEqual([
-      ["discover-0", "Finding the data", 1, "", "done"],
-      ["schema-1", "Reading the table structure", 2, "orgs, funders, grants", "done"],
-      ["values-2", "Checking how values are stored", 1, "orgs.state", "done"],
-      ["query-3", "Querying", 2, "Count orgs in Assam", "active"],
+      ["db_list_tables-0", "Checking what Sangam holds", 1, "", "done"],
+      ["read_file-1", "Looking up how to do this", 1, "", "done"],
+      ["db_query-2", "Looking it up in Sangam's records", 3, "Count organisations in Assam", "active"],
     ]);
   });
 
   it("tolerates args that are still a partial JSON string", () => {
     const [phase] = phasesFor(turn([step("search_graph", '{"query": "Ass', true)]));
-    expect(phase).toMatchObject({ title: "Reading the knowledge graph", note: "", state: "active" });
+    expect(phase).toMatchObject({ title: "Searching how organisations connect", note: "", state: "active" });
   });
 
-  it("notes the graph query and the fetched url", () => {
-    const phases = phasesFor(turn([step("search_graph", { query: "Tata" }), step("fetch_url", { url: "https://x.org" })]));
-    expect(phases.map((p) => p.note)).toEqual(["Tata", "https://x.org"]);
-  });
-
-  it("lists a table read twice only once", () => {
-    const [phase] = phasesFor(turn([
-      step("db_describe_table", { tables: "orgs, funders" }),
-      step("db_describe_table", { tables: "funders" }),
+  it("notes the search and the page's site, never a table name", () => {
+    const phases = phasesFor(turn([
+      step("search_graph", { query: "Example" }),
+      step("web_fetch", { url: "https://www.example.org/a" }),
+      step("db_describe_table", { tables: "orgs" }),
     ]));
-    expect(phase!.note).toBe("orgs, funders");
+    expect(phases.map((p) => p.note)).toEqual(["Example", "example.org", ""]);
   });
 });

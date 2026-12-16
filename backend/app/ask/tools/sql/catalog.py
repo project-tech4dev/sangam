@@ -976,7 +976,7 @@ _TABLES: tuple[Table, ...] = (
     ),
     Table(
         name="score_adjustments",
-        description="Manual hand-vetting changes to a fit_score's criterion scores.",
+        description="Changes the Sangam vetting team made to a fit score's criterion scores.",
         primary_key=('id',),
         foreign_keys=(ForeignKey("criterion_id", "rubric_criteria.id"), ForeignKey("fit_score_id", "fit_scores.id")),
         columns=(

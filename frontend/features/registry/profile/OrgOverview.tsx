@@ -11,12 +11,6 @@ export const ID_LABELS: Record<string, string> = {
 
 const ID_ORDER = ["pan", "reg_no", "12a", "fcra", "80g", "csr1", "darpan"];
 
-export const SOURCE_TYPES: Record<string, string> = {
-  registry: "government registry", org_document: "organisation's document", funder: "funder",
-  staff_dataset: "Sangam's team", manual_check: "manual check", prior_research: "earlier research",
-  aggregator: "aggregator", seed: "seed data",
-};
-
 export function OrgOverview({ org, hiddenContacts }: { org: OrgIdentity; hiddenContacts: number }) {
   const identity: { label: string; value: React.ReactNode }[] = [];
   if (org.legal_form) identity.push({ label: "Legal form", value: org.legal_form });
@@ -63,9 +57,9 @@ export function OrgOverview({ org, hiddenContacts }: { org: OrgIdentity; hiddenC
                     {value ?? <span className="muted">{id.number_withheld ? "on file, not published" : "no number recorded"}</span>}
                   </div>
                   <div className="profile-row">
-                    {id.source_type && (
+                    {id.source_words && (
                       <span className="profile-note">
-                        {id.evidence ?? "recorded"} by {SOURCE_TYPES[id.source_type] ?? id.source_type}
+                        {id.evidence ?? "recorded"} by {id.source_words}
                       </span>
                     )}
                     <SourceLink url={id.source_url} />

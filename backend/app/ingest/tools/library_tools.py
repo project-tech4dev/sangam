@@ -15,6 +15,7 @@ from typing import Any
 
 from langchain_core.tools import tool
 
+from app.agentkit.labels import label
 from app.core import extract
 from app.core.extract import extract_pdf_text
 from app.db.pool import get_pool
@@ -129,3 +130,8 @@ async def read_library_document(document_id: int, start_page: int = 1, end_page:
     except Exception as exc:  # noqa: BLE001 - a tool returns its failure
         logger.warning("read_library_document failed for %s (%s)", document_id, type(exc).__name__)
         return f"read_library_document failed: {type(exc).__name__}"
+
+
+# What a person reads while each tool runs (make tool-labels).
+label(list_library_documents, "Checking Sangam's library", '{name}')
+label(read_library_document, "Reading a report from Sangam's library", 'from page {start_page}')

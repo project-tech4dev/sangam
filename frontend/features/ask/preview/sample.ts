@@ -44,7 +44,7 @@ export const SAMPLE_TRACE: TraceStep[] = [
   },
 ];
 
-export const SAMPLE_ANSWER = `[org:1] is a strong fit for [funder:1]: **93 out of 100** on rubric v1 [score:1].
+export const SAMPLE_ANSWER = `[org:1] is a strong fit for [funder:1]: **93 out of 100** on Sangam's rubric [score:1].
 
 It scores full marks on sector, geography, target population, grant shape and funder trend. Axis Bank Foundation's Sustainable Livelihoods Programme — natural resources, agriculture, livestock, SHG collectivisation — is a near-exact match to KABIL's core work, and the two already ran a named four-year project in Udalguri, Assam.
 
@@ -53,7 +53,7 @@ Two criteria lost points:
 - **Eligibility & compliance, 16 of 20.** 12A, 80G and FCRA are confirmed, but KABIL's CSR-1 registration is not on record, and Axis Bank Foundation spends Section 135 CSR money, where CSR-1 is a legal requirement.
 - **Relationship, 7 of 10.** Lowered from 10 in vetting: the project that began in April 2018 ended around March 2022, so the partnership has lapsed rather than being live. The renewal case is strong — it reached 24,765 families against a target of 15,000.
 
-The v1 score was vetted on 10 Sept 2026 by a single rater; the v2 re-score has not been vetted yet.`;
+This score was vetted on 10 Sept 2026 by a single rater.`;
 
 export const SAMPLE_CRITERIA: { label: string; score: number; max: number; why: string }[] = [
   {

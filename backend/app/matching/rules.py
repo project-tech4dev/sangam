@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
+from app.core.sources import source_words
 from app.matching import rubric
 from app.matching.assessment import Check, Criterion
 
@@ -399,7 +400,7 @@ def _credential(key: str, org: OrgProfile, today: date) -> tuple[str, str]:
     if held:
         r = held[0]
         if r.evidence == "claimed":
-            return "held", f"{label} claimed by {r.source_type or 'an unnamed source'}, not evidenced"
+            return "held", f"{label} claimed by {source_words(r.source_type)}, not evidenced"
         return "held", f"{label} {r.status}" + (" (time-limited)" if r.status == "provisional" else "")
     statuses = {r.status for r in rows}
     if "check_blocked" in statuses:

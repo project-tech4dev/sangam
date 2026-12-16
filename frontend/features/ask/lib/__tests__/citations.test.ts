@@ -89,17 +89,23 @@ describe("citationTarget", () => {
     });
   });
 
-  it("falls back to the id when the index has no row", () => {
-    expect(citationTarget("org", "9", null)).toEqual({ href: "/registry/9", label: "org #9" });
-    expect(citationTarget("funder", "9", index)).toEqual({ href: "/registry/funders/9", label: "funder #9" });
-    expect(citationTarget("score", "9", index)).toEqual({ href: null, label: "score #9" });
-    expect(citationTarget("activity", "9", index)).toEqual({ href: null, label: "funder activity #9" });
+  it("falls back to plain words, never an id, when the index has no row", () => {
+    expect(citationTarget("org", "9", null)).toEqual({ href: "/registry/9", label: "an organisation" });
+    expect(citationTarget("funder", "9", index)).toEqual({ href: "/registry/funders/9", label: "a funder" });
+    expect(citationTarget("score", "9", index)).toEqual({ href: null, label: "a Funder Match score" });
+    expect(citationTarget("activity", "9", index)).toEqual({ href: null, label: "a funding record" });
   });
 
   it("renders retired, news and graph markers unlinked", () => {
-    expect(citationTarget("grant", "5", index)).toEqual({ href: null, label: "grant #5 (retired)" });
-    expect(citationTarget("news", "6", index)).toEqual({ href: null, label: "news story #6" });
-    expect(citationTarget("mca", "7", index)).toEqual({ href: null, label: "MCA CSR filing line #7" });
-    expect(citationTarget("graph", "abcdef1234567", index)).toEqual({ href: null, label: "graph evidence abcdef12" });
+    expect(citationTarget("grant", "5", index)).toEqual({ href: null, label: "an older grant record" });
+    expect(citationTarget("news", "6", index)).toEqual({ href: null, label: "a news story" });
+    expect(citationTarget("mca", "7", index)).toEqual({ href: null, label: "a company's CSR filing" });
+    expect(citationTarget("graph", "abcdef1234567", index)).toEqual({ href: null, label: "a link between records" });
+  });
+
+  it("never shows a number for any kind", () => {
+    for (const kind of ["org", "funder", "score", "activity", "grant", "news", "mca", "graph"] as const) {
+      expect(citationTarget(kind, "12345678", null).label).not.toMatch(/#\d+|\d{3,}/);
+    }
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kindLabel, pageOutcome, plainReason, profileHref, researchState, savedSinceResearch } from "../words";
+import { kindLabel, pageOutcome, profileHref, researchState, savedSinceResearch } from "../words";
 import type { ResearchRecord } from "../types";
 
 const record = (over: Partial<ResearchRecord> = {}): ResearchRecord => ({
@@ -60,17 +60,8 @@ describe("pageOutcome", () => {
   it("recognises a scan, a read and a failure", () => {
     expect(pageOutcome("This PDF is most likely scanned", false).state).toBe("scanned");
     expect(pageOutcome("Lots of text", false)).toEqual({ state: "read", text: "Read" });
-    expect(pageOutcome("ERROR: Client error '403 Forbidden' for url 'x'", false).text).toBe("Couldn't open — the site said no");
+    expect(pageOutcome("ERROR: Client error '403 Forbidden' for url 'x'", false).text).toBe("Couldn't open — the site refused");
+    expect(pageOutcome("read_page failed: ReadTimeout", false).text).toBe("Couldn't open — it timed out");
     expect(pageOutcome("ERROR: connection reset", false).text).toBe("Couldn't open");
-  });
-});
-
-describe("plainReason", () => {
-  it("puts status codes into words", () => {
-    expect(plainReason("HTTP 429 Too Many Requests")).toBe("the site said no");
-    expect(plainReason("HTTP 410 Gone")).toBe("the page isn't there");
-    expect(plainReason("HTTP 502 Bad Gateway")).toBe("the site had a problem");
-    expect(plainReason("HTTP 418 I'm a teapot")).toBe("I'm a teapot");
-    expect(plainReason("HTTP 418")).toBe("it didn't work");
   });
 });

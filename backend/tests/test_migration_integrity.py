@@ -115,3 +115,35 @@ def test_india_csr_backfills_corporate_funders_and_their_undo_log(conn):
             " SELECT new_row FROM catalog_writes WHERE promotion_id = %s AND (new_row->>'id')::bigint = f.id"
             " ORDER BY id DESC LIMIT 1) w ON true WHERE f.slug LIKE 'zz-%%'", (promotion,)).fetchone()[0]
         assert same is True
+
+
+def test_plain_source_names_rename_by_pattern(conn):
+    sql = (Path(__file__).resolve().parents[2] / "db/migrations/0085_plain_source_names.sql").read_text()
+    with conn.transaction(force_rollback=True):
+        org = conn.execute("SELECT org_id, location_id FROM org_locations LIMIT 1").fetchone()
+        places = conn.execute("SELECT funder_id, location_id FROM funder_locations LIMIT 4").fetchall()
+        if org is None or len(places) < 4:
+            pytest.skip("needs seeded org_locations and funder_locations")
+        conn.execute("UPDATE org_locations SET source_name = 'org-grant-intelligence A_B.md' "
+                     "WHERE org_id = %s AND location_id = %s", org)
+        olds = ["Some filing (activity backfill)", "staff-sources (MCA export 2024-25)",
+                "ProPublica Nonprofit Explorer - 990-PF TY2023", "mca_csr"]
+        for key, old in zip(places, olds, strict=True):
+            conn.execute("UPDATE funder_locations SET source_name = %s WHERE funder_id = %s AND location_id = %s",
+                         (old, *key))
+
+        def names():
+            return [conn.execute("SELECT source_name FROM funder_locations WHERE funder_id = %s AND location_id = %s",
+                                 key).fetchone()[0] for key in places]
+
+        conn.execute(sql)
+        name = conn.execute("SELECT name FROM orgs WHERE id = %s", (org[0],)).fetchone()[0]
+        got = conn.execute("SELECT source_name FROM org_locations WHERE org_id = %s AND location_id = %s",
+                           org).fetchone()[0]
+        assert got == f"Sangam research notes on {name}"
+        renamed = names()
+        assert renamed == ["Some filing", "Sangam vetted sources (MCA export 2024-25)",
+                           "ProPublica Nonprofit Explorer (US tax filings, tax year 2023)",
+                           "MCA CSR Data (MCA CDM)"]
+        conn.execute(sql)  # a second run changes nothing
+        assert names() == renamed

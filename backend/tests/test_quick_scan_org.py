@@ -107,7 +107,7 @@ class TestOrgTool:
     async def test_it_returns_the_facts_and_the_ids_for_compare_fit(self, monkeypatch):
         calls = _org_env(monkeypatch)
         out = await _run_org()
-        assert "QUICK SCAN" in out and "source: funder.example.org" in out
+        assert out.startswith("Quick scan · ") and "quick_scan" not in out.splitlines()[0] and "not in Sangam" in out and "source: funder.example.org" in out
         assert "places=[11] themes=[2] populations=[40]" in out
         assert calls.saved == [("example-trust", "partial")]
         assert calls.reasons == scan_org.ALL_SCANS
@@ -206,7 +206,7 @@ class TestFunderScanForADescribedOrg:
         calls = _tool_env(monkeypatch, read=_scan())
         seen = self._described(monkeypatch)
         out = await _run_described({"places": [11], "themes": [2]})
-        assert "QUICK SCAN" in out and "read as: Kamrup (district, Assam); Theme" in out
+        assert out.startswith("Quick scan · ") and "read as: Kamrup (district, Assam); Theme" in out
         assert seen["args"] == (("authenticated", "{}"), [], [11], [2], [])
         assert calls.saved == [("example-foundation", "partial")]
 

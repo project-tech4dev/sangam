@@ -2,7 +2,7 @@
   "version": "v1",
   "name": "Funder–NGO Fit Rubric v1 (7 criteria, 100 points)",
   "total_points": 100,
-  "notes": "Research-backed rubric built on FundRobin, GrantAssistant.ai, L-I-A prospect model, and the India CSR due-diligence checklist. Source: hand-vetting/Funder_NGO_Fit_Rubric_KABIL.md (org-grant-intelligence repo).",
+  "notes": "Research-backed rubric built on FundRobin, GrantAssistant.ai, L-I-A prospect model, and the India CSR due-diligence checklist. Source: the vetting team's rubric notes.",
   "criteria": [
     {
       "code": "1",

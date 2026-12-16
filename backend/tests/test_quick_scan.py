@@ -257,7 +257,7 @@ class TestTool:
     async def test_it_scores_the_scan_and_keeps_the_brief(self, monkeypatch):
         calls = _tool_env(monkeypatch)
         out = await _run()
-        assert "QUICK SCAN" in out and "judged on" in out and "source: funder.example.org" in out
+        assert out.startswith("Quick scan · ") and "quick_scan" not in out.splitlines()[0] and "not in Sangam" in out and "judged on" in out and "source: funder.example.org" in out
         assert "[funder:0]" not in out
         assert calls.saved == [("example-foundation", "partial")]
 

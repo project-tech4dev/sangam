@@ -137,3 +137,8 @@ def test_a_reader_outside_the_org_is_told_once_that_private_papers_were_not_chec
     assert reply.count("read as you:") == 1
     plain = _reply(funders({3: 1.0}), shortlist=False)
     assert "papers private" not in plain and "read as you" not in plain
+
+
+def test_the_reply_opens_in_words_not_the_tool_name(funders):
+    first = _reply(funders({1: 1.0, 2: 0.6}), shortlist=True).splitlines()[0]
+    assert first.startswith("Funder comparison · Better Life Foundation")

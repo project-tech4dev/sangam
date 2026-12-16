@@ -1,6 +1,6 @@
 """Build the Graphiti knowledge graph from Postgres (the system of record).
 
-Reads funder profiles, org registrations, and the hand-vetting adjustment log,
+Reads funder profiles, org registrations, and the vetting team's adjustment log,
 and ingests each as a Graphiti "episode"; Graphiti's LLM extracts entities and
 temporal relationship edges into FalkorDB. Re-runnable: episodes are named
 deterministically, and the graph can always be dropped and rebuilt from here.
@@ -53,7 +53,7 @@ def collect_episodes(database_url: str) -> list[dict]:
                         f"Focus sectors: {', '.join(f['focus_sectors'])}. "
                         f"Geographies: {', '.join(f['geographies'])}.\n{profile_lines}"
                     ),
-                    "description": "funder profile (hand-vetting research)",
+                    "description": "Sangam vetting team · funder profile",
                 }
             )
 
@@ -87,7 +87,7 @@ def collect_episodes(database_url: str) -> list[dict]:
                         f"registered {o['registration_date']}) based in {o['district']}, {o['state']}. "
                         f"Sectors: {', '.join(o['sectors'])}. Registrations: {o['ids']}."
                     ),
-                    "description": "organisation profile (hand-vetting fact-check)",
+                    "description": "Sangam vetting team · organisation profile",
                 }
             )
 
@@ -116,7 +116,7 @@ def collect_episodes(database_url: str) -> list[dict]:
                         + f"{dates}. Status: {g['status'] or 'not stated'}."
                         + (f" {g['notes']}" if g["notes"] else "")
                     ),
-                    "description": "funding relationship (funder_activity partner line)",
+                    "description": "funding record",
                 }
             )
 
@@ -135,10 +135,10 @@ def collect_episodes(database_url: str) -> list[dict]:
                 {
                     "name": f"vetting-{a['org_name']}-{a['funder_name']}-{a['label'][:20]}",
                     "body": (
-                        f"Hand-vetting finding about {a['org_name']} and {a['funder_name']} "
+                        f"Sangam vetting team finding about {a['org_name']} and {a['funder_name']} "
                         f"({a['label']}): {a['reason']}"
                     ),
-                    "description": "hand-vetting adjustment log",
+                    "description": f"Sangam vetting team · checked {a['adjusted_at']:%Y-%m-%d}",
                     "reference_time": a["adjusted_at"],
                 }
             )

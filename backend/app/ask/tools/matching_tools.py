@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from langchain_core.tools import tool
 
+from app.agentkit.labels import label
 from app.agentkit.models import resolve_model
 from app.core.config import get_settings
 from app.core.security import chat_user_id
@@ -122,7 +123,7 @@ def render(result: dict, *, shortlist: bool, as_caller: bool = False) -> str:
     unscored = len(matches) - len(scored) + sum(len(v) for v in not_scored.values())
     by_tier = " · ".join(f"{tiers[t]} {t}" for t in ("strong", "medium", "weak") if tiers[t])
     lines = [
-        f"compare_fit · {result['org']} · rubric {result['rubric']} · {result['funders_checked']} funders checked",
+        f"Funder comparison · {result['org']} · {result['funders_checked']} funders checked",
         f"scored {len(scored)}" + (f": {by_tier}" if by_tier else "") + f" · not scored {unscored}",
     ]
     if as_caller:
@@ -162,7 +163,7 @@ def render_described(result: dict, read_as: str, *, shortlist: bool) -> str:
     """Profile mode: each criterion's status, no score or tier, in the order the hidden points give."""
     matches = [m for m in result["matches"] if m["score"] is not None or not shortlist]
     lines = [
-        (f"compare_fit · an organisation described in chat · rubric {result['rubric']} · "
+        (f"Funder comparison · an organisation described in chat · "
          f"{result['funders_checked']} funders checked"),
         f"read as: {read_as}",
         ("no score or tier: what was described is not a record, so each criterion gives its status only; "
@@ -224,7 +225,6 @@ def _result(org: str, judged: list[tuple[str, dict, bool]], *, shortlist: bool, 
     return {
         "org": org,
         "restricted": restricted,
-        "rubric": RUBRIC_VERSION,
         "funders_checked": len(judged),
         "matches": [e for _, e in shown],
         "not_scored": {
@@ -292,7 +292,7 @@ async def compare_fit(
     themes: list[int] | None = None,
     populations: list[int] | None = None,
 ) -> str:
-    """Score one organisation against funders under the match-v5 rubric, from the database, in one call.
+    """Score one organisation against funders under Sangam's rubric, from the database, in one call.
 
     Args:
         org_id: the organisation's id (resolve the name with db_query first).
@@ -408,7 +408,7 @@ async def quick_scan_funder(
     Call it only after db_query found no funder by that name, when the user asks how the organisation fits
     that funder. Call it once per question. It reads the web for the funder's type, CSR status, themes, who
     it serves, grant band, yearly giving, the places it works in and how to apply, then scores the fit with the same
-    match-v5 rules as compare_fit. A funder Sangam holds is refused with its id: use compare_fit for it.
+    rules as compare_fit. A funder Sangam holds is refused with its id: use compare_fit for it.
 
     Args:
         funder_name: the funder's name as the user gave it, e.g. "Azim Premji Foundation". A name only:
@@ -417,7 +417,7 @@ async def quick_scan_funder(
         places, themes, populations: instead of org_id, for an organisation described in chat, the same
             ids compare_fit takes (locations ids; tags ids). Never with org_id.
 
-    Returns text: a QUICK SCAN header, then the fit in compare_fit's layout (statuses only, no score, for a
+    Returns text: a "Quick scan" header, then the fit in compare_fit's layout (statuses only, no score, for a
     described organisation), then the facts it rests on, one per line with the website each came from. Nothing
     in it is a Sangam record yet: say it is a quick scan, name the website beside each fact, and repeat
     "judged on N of 100" when there is a score. The facts are kept as a draft brief that Sangam staff can
@@ -486,7 +486,7 @@ async def quick_scan_funder(
         scored = render(result, shortlist=False) if read_as is None else render_described(result, read_as,
                                                                                            shortlist=False)
         return "\n".join([
-            f"quick_scan_funder · {name} · QUICK SCAN: not in Sangam; facts from {origin}.",
+            f"Quick scan · {name} · not in Sangam; facts from {origin}.",
             NO_ROW.sub("", scored), "", "facts the fit rests on:", *scan.facts(found, unplaced)])
     except Exception as exc:  # noqa: BLE001 - errors are return values: a raise aborts the run
         return f"quick_scan_funder failed: {type(exc).__name__}: {exc}"
@@ -526,7 +526,7 @@ async def quick_scan_org(org_name: str) -> str:
         org_name: the organisation's name as the user gave it, e.g. "Seva Mandir". A name only: never a web
             address, an email or anything else.
 
-    Returns text: a QUICK SCAN header, the facts one per line with the website each came from, then the ids.
+    Returns text: a "Quick scan" header, the facts one per line with the website each came from, then the ids.
     Nothing in it is a Sangam record: say it is a quick scan and name the website beside each fact, and ask
     the user to correct anything wrong. The facts are kept as a draft brief Sangam staff can review in Scout.
 
@@ -580,7 +580,7 @@ async def quick_scan_org(org_name: str) -> str:
             origin = "two web searches today, not yet checked by a person"
         tax, known, pops = await matching.scan_reference(pool, timeout_ms=settings.sql_timeout_ms)
         place_ids, theme_ids, population_ids, unplaced = scan_org.ids(found, tax, pops, known)
-        lines = [f"quick_scan_org · {name} · QUICK SCAN: not in Sangam; facts from {origin}.", "",
+        lines = [f"Quick scan · {name} · not in Sangam; facts from {origin}.", "",
                  "facts:", *scan.facts(found, unplaced), ""]
         if not (place_ids or theme_ids):
             return "\n".join([*lines, ("found neither a place nor a theme Sangam knows: compare_fit cannot "
@@ -589,3 +589,9 @@ async def quick_scan_org(org_name: str) -> str:
                                     f"populations={population_ids}")])
     except Exception as exc:  # noqa: BLE001 - errors are return values: a raise aborts the run
         return f"quick_scan_org failed: {type(exc).__name__}: {exc}"
+
+
+# What a person reads while each tool runs (make tool-labels).
+label(compare_fit, 'Comparing funders')
+label(quick_scan_funder, 'Quickly checking the web for this funder', '{funder_name}')
+label(quick_scan_org, 'Quickly checking the web for this organisation', '{org_name}')
