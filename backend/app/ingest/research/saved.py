@@ -133,9 +133,12 @@ def goal_lines(saved: Saved | None) -> list[str]:
     out += [f"    not answered: {m} (record a finding or a gap)" for m in saved.unanswered]
     out += [f"    not reached: {gap_line(g)}" for g in saved.gaps if retry(g)]
     if not saved.to_try:
-        out.append("    Nothing. Look only for what is newer than that date: a new report, year or call.")
+        out.append("    Nothing. Look only for what is newer than that date: a new report, year or call, and for any "
+                   "field your task says the person asked for.")
     if settled := [g for g in saved.gaps if not retry(g)]:
         out.append("Also open, but read before and not stated, or blocked: fill one only from another source you meet "
-                   "on the way. A gap you do not fill stays open by itself: do not record it again.")
+                   "on the way. A gap you do not fill stays open by itself: do not record it again. The exception is a "
+                   "field your task says the person asked for: look for it, re-reading a saved source if it may hold "
+                   "it, and if you still cannot find it, record a new gap naming what you read.")
         out += [f"    {gap_line(g)}" for g in settled]
     return out

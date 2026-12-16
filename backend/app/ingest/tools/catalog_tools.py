@@ -553,14 +553,17 @@ def _changes_next(slug: str, verdict: str | None, changed: list[str], saved: Any
     to_try = len(saved.to_try)
     rest = f"the {to_try} items research_goals will list" if to_try else "what research_goals lists as open"
     top_up = _asked_top_up(saved, list(asked), rest) if saved.worth_a_run or asked else ""
+    # A full research is told to leave settled gaps alone, so it must be told what the person asked for.
+    full = (f", and name in its task what the person asked for ({'; '.join(asked)}), even where a saved gap says "
+            "not stated or blocked" if asked else "")
     if verdict == decision.NOTHING and unread and not opened:
         return (f"NEXT: none of its {unread} sources could be opened, so nothing was checked and it may be out of "
-                "date: research it in full as usual.")
+                f"date: research it in full as usual{full}.")
     if verdict == decision.NOTHING and unread:
         known = f"{unread} sources could not be opened, so the rest are unchanged but not all of it is known current"
         return f"NEXT: {known}; {top_up}." if top_up else f"NEXT: {known}. Launch no researcher; report that."
     if verdict == decision.FULL_PULL:
-        return "NEXT: most sources changed at once, so the site was rebuilt: research it in full as usual."
+        return f"NEXT: most sources changed at once, so the site was rebuilt: research it in full as usual{full}."
     if verdict in (decision.REFRESH, service.NEEDS_JUDGE):
         report = (f"In your report, name what changed ({'; '.join(changed[:8])}) and say /import/check/{slug} "
                   "updates the saved facts from just those pages.")
@@ -603,7 +606,8 @@ async def check_changes(name: str, asked: list[str] | None = None) -> str:
             return (f"{slug}: its research does not record which versions it read, so there is nothing to compare. "
                     f"NEXT: {_asked_top_up(saved, asked, 'what research_goals lists as open')}.")
         except service.Busy:
-            return (f"{slug}: a check of it is already running. NEXT: do not call check_changes again this turn; "
+            also = f"; {_asked_top_up(saved, asked, 'what research_goals lists as open')}" if asked else ""
+            return (f"{slug}: a check of it is already running. NEXT: do not call check_changes again this turn{also}; "
                     f"report that a check is running and its result will be at /import/check/{slug}.")
         async with pool.connection() as conn:
             run = await source_checks.get_run(conn, run_id)

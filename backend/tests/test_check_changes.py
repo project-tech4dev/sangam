@@ -227,3 +227,18 @@ async def test_a_match_by_name_says_so(check):
     with running_as(STAFF):
         out = await catalog_tools.check_changes.ainvoke({"name": "hcl-technologies-limited"})
     assert "matched by name" not in out
+
+
+@pytest.mark.parametrize("verdict,unread", [(decision.FULL_PULL, 0), (decision.NOTHING, 3)])
+async def test_a_full_research_names_what_the_person_asked_for(verdict, unread):
+    out = catalog_tools._changes_next("hcl", verdict, [], saved(), unread=unread, asked=["registration number"])
+    assert "research it in full as usual" in out and "the person asked for (registration number)" in out
+    assert "asked for" not in catalog_tools._changes_next("hcl", verdict, [], saved(), unread=unread)
+
+
+async def test_a_running_check_still_tops_up_what_the_person_asked_for(check):
+    check["raise"] = service.Busy("hcl")
+    out = await ask_for(["registration number"])
+    assert "a check of it is already running" in out and "of what the person asked for (registration number)" in out
+    check["raise"] = service.Busy("hcl")
+    assert "asked for" not in await ask()
