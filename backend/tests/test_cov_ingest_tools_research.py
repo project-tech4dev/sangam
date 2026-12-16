@@ -405,6 +405,14 @@ class TestReadDocumentPages:
         assert asked == list(range(1, 11)) and "--- page 11" not in out
         assert out.endswith("Scanned pages after page 10 were not transcribed; read on from page 11.")
 
+    async def test_photo_pages_never_end_a_read_and_blank_pages_come_first(self, monkeypatch, downloads):
+        caption = "Children at the learning centre in the village"  # over SCANNED_CHARS: has its own text
+        asked = self.scan(monkeypatch, downloads, [caption] * 12 + [None, self.LONG])
+        monkeypatch.setattr(extract, "scanned_of", lambda path, pages: [n for n, _ in pages])  # every page imaged
+        out = await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf"})
+        assert 13 in asked and len(asked) == 10 and "were not transcribed" not in out
+        assert "--- page 12 ---" in out and "--- page 14 ---\n" + self.LONG in out
+
     async def test_a_read_cut_for_length_transcribes_nothing_past_the_cut(self, monkeypatch, downloads):
         asked = self.scan(monkeypatch, downloads, [None])
         monkeypatch.setattr(extract, "pdf_page_texts", lambda p, s, e: (3, ["word " * 6000, "", ""]))

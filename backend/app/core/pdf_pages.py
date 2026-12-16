@@ -58,9 +58,8 @@ def covered(path: str, pages: list[int]) -> None:
             x0, y0, x1, y1 = page.get_mediabox()
             w, h = x1 - x0, y1 - y0
             share = 0.0
-            # Top level only, in page space: a scanner's image wrapped in a form is measured by the form's bounds.
-            kinds = (pdfium_c.FPDF_PAGEOBJ_IMAGE, pdfium_c.FPDF_PAGEOBJ_FORM)
-            for obj in page.get_objects(filter=kinds, max_depth=1):
+            # Top-level images only, in page space: a form's bounds include its text, so a form never counts.
+            for obj in page.get_objects(filter=(pdfium_c.FPDF_PAGEOBJ_IMAGE,), max_depth=1):
                 left, bottom, right, top = obj.get_bounds()
                 area = max(0, min(right, x1) - max(left, x0)) * max(0, min(top, y1) - max(bottom, y0))
                 share = max(share, area / (w * h) if w and h else 0.0)

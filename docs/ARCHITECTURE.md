@@ -141,7 +141,7 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 - **A gap a scanned page blocked is not settled.** Top-ups retry `not_reached` gaps; a `blocked` one waits for a changed
   page, except one a scanned page or the OCR cap left (`contract.rescannable`), since OCR reads it now. One OCR already read
   (illegible, or a gap naming OCR other than its cap) stays settled, so it cannot loop. A page is scanned with under 30 characters, or under 200 with an image
-  covering half of it (`extract.scanned_of`).
+  covering half of it (`extract.scanned_of`), which has a read's OCR only after its blank pages and never ends it.
 - **The choice starts ticked, except the Doc Vault.** A run starts from `DEFAULT_SOURCES` (websites and library), and
   staff also get every listed team spreadsheet, ticked once per chat by the choice's owner (`ScoutChat`, `SourcesCard`)
   so an untick survives a task switch. An org's private files are always a deliberate tick; unticking everything blocks Send.
