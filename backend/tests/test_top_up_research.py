@@ -217,9 +217,14 @@ class TestGoals:
         cap = _gap("org_financials", "FY2022-23", "foreign_contribution", detail="FCRA statement scanned; OCR limit spent")
         failed = _gap("org_financials", "FY2024-25", "total_income", detail="a poor scanned OCR; amounts not aligned")
         other = _gap("org_financials", "FY2021-22", "total_income", detail="text layer garbled, columns out of order")
-        saved = saved_research.Saved("x", "X", "org", date(2026, 12, 16), 3, [scanned, cap, failed, other], [])
+        stopped = _gap("org_financials", "FY2020-21", "total_income",
+                       detail="Scanned pages after page 10 were not transcribed; read on from page 11.")
+        tried = _gap("org_financials", "FY2019-20", "total_income", detail="3 scanned pages could not be transcribed")
+        saved = saved_research.Saved("x", "X", "org", date(2026, 12, 16), 3,
+                                     [scanned, cap, failed, other, stopped, tried], [])
         assert [line.split(":")[0] for line in saved.to_try] == [
-            "org_financials total_income FY2023-24 (blocked)", "org_financials foreign_contribution FY2022-23 (blocked)"]
+            "org_financials total_income FY2023-24 (blocked)", "org_financials foreign_contribution FY2022-23 (blocked)",
+            "org_financials total_income FY2020-21 (blocked)"]
         assert saved.worth_a_run == []  # make ngo-refresh starts these; a check never does, or one OCR fails would loop
 
     async def test_our_own_failure_is_retried_not_settled(self):

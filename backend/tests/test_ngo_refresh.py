@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import sys
+from types import SimpleNamespace
+
 from app.ingest.ngo_pool import refresh
 from app.ingest.ngo_pool.spec import NGO
+from tests.cov_ingest_fakes import ScriptConn, ScriptPool
 
 SCANNED = {"concept": "org_financials", "field": "total_income", "fiscal_year": "FY2023-24", "reason": "blocked",
            "detail": "the audit report is scanned with no text layer"}
@@ -74,3 +78,55 @@ async def test_a_refused_save_keeps_the_research_and_says_why(monkeypatch):
         raise ValueError("under the floor")
     monkeypatch.setattr(refresh, "save_to_catalog", refuse)
     assert await refresh.refresh_one(row(), research) == "researched, not saved (ValueError: under the floor)"
+
+
+class Pool(ScriptPool):
+    async def open(self):
+        pass
+
+    async def close(self):
+        pass
+
+
+def offline(monkeypatch, rows):
+    """run() with no database, model or tracing: LATEST answers `rows`, and refresh_one is recorded."""
+    pool = Pool(ScriptConn([("DISTINCT ON (slug)", rows)]))
+    done = []
+
+    async def one(row, research):
+        done.append(row["slug"])
+        if row["slug"] == "broken-trust":
+            raise RuntimeError("model down")
+        return "saved"
+    monkeypatch.setattr(refresh, "make_pool", lambda url: pool)
+    monkeypatch.setattr(refresh, "configure_logging", lambda: None)
+    monkeypatch.setattr(refresh, "configure_langfuse", lambda settings: None)
+    monkeypatch.setattr(refresh, "flush_traces", lambda: None)
+    monkeypatch.setattr(refresh, "Scout", lambda settings, spec, ask: SimpleNamespace(research=None))
+    monkeypatch.setattr(refresh, "refresh_one", one)
+    return done
+
+
+async def test_a_dry_run_lists_and_researches_nothing(monkeypatch, capsys):
+    done = offline(monkeypatch, [row(), row("other-trust", [OTHER])])
+    assert await refresh.run(False, None, None, 2) == {"due": 1}
+    assert done == [] and "example-trust [org:7]: 1 gaps" in capsys.readouterr().out
+
+
+async def test_apply_runs_each_due_ngo_and_one_failure_never_stops_the_rest(monkeypatch, capsys):
+    done = offline(monkeypatch, [row("broken-trust"), row(), row("third-trust")])
+    tally = await refresh.run(True, 2, None, 2)
+    assert sorted(done) == ["broken-trust", "example-trust"]  # LIMIT 2
+    assert tally == {"due": 2, "saved": 1, "not saved": 1}
+    assert "broken-trust: failed (RuntimeError: model down)" in capsys.readouterr().out
+
+
+def test_main_passes_its_flags(monkeypatch):
+    seen = []
+
+    async def fake(apply, limit, slugs, jobs):
+        seen.append((apply, limit, slugs, jobs))
+        return {}
+    monkeypatch.setattr(refresh, "run", fake)
+    monkeypatch.setattr(sys, "argv", ["refresh", "--apply", "--limit", "3", "--slugs", "a, b", "--jobs", "4"])
+    assert refresh.main() == 0 and seen == [(True, 3, ["a", "b"], 4)]

@@ -413,6 +413,15 @@ class TestReadDocumentPages:
         assert 13 in asked and len(asked) == 10 and "were not transcribed" not in out
         assert "--- page 12 ---" in out and "--- page 14 ---\n" + self.LONG in out
 
+    async def test_a_failed_image_check_keeps_the_text_rule(self, monkeypatch, downloads):
+        asked = self.scan(monkeypatch, downloads, [self.LONG, None])
+
+        def broken(path, pages):
+            raise ValueError("the PDF could not be read")
+        monkeypatch.setattr(extract, "scanned_of", broken)
+        out = await research_tools.read_document_pages.ainvoke({"filename": "ar.pdf"})
+        assert asked == [2] and "--- page 2 (transcribed by OCR) ---" in out
+
     async def test_a_read_cut_for_length_transcribes_nothing_past_the_cut(self, monkeypatch, downloads):
         asked = self.scan(monkeypatch, downloads, [None])
         monkeypatch.setattr(extract, "pdf_page_texts", lambda p, s, e: (3, ["word " * 6000, "", ""]))

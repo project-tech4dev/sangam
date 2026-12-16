@@ -88,7 +88,8 @@ def no_longer_asked(entity_kind: str, gap: dict[str, Any]) -> bool:
 # A page that had no text to read, or that the run's OCR cap left: OCR can read it now. One OCR read and failed stays.
 SCANNED = re.compile(r"scann|(no|without|lacks?( a)?) text layer|image pages?|ocr (limit|cap)|headings only|title only",
                      re.IGNORECASE)
-TRANSCRIBED = re.compile(r"transcri|illegible|\bocr\b(?!\W+(limit|cap)\b)", re.IGNORECASE)
+# "were not transcribed" is a read that stopped before OCR, so it reopens; "could not be transcribed" OCR tried.
+TRANSCRIBED = re.compile(r"(?<!were not )(?<!not been )transcri|illegible|\bocr\b(?!\W+(limit|cap)\b)", re.IGNORECASE)
 
 
 def rescannable(gap: dict[str, Any]) -> bool:
