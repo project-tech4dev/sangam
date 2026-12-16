@@ -235,20 +235,25 @@ def brief_key(slug: str) -> str:
 
 
 class BriefUnreachable(Exception):
-    """A brief is published but no signed link could be made for it."""
+    """Storage failed, so whether a brief is published is not known."""
 
 
 async def brief_link(slug: str) -> str | None:
     """A signed link to an entity's published research brief; None when storage is off or none is published."""
+    # Signed straight away: a listing returns only the 100 newest briefs, and Storage refuses to sign a missing file.
     if _disabled():
         return None
-    key = brief_key(slug)
-    if await stat(SOURCE_ARCHIVE, key) is None:
-        return None
-    url = await signed_url(SOURCE_ARCHIVE, key, BRIEF_URL_TTL_SECONDS)
-    if url is None:
-        raise BriefUnreachable(slug)
-    return url
+    try:
+        async with _client() as client:
+            response = await client.post(f"/object/sign/{_bucket(SOURCE_ARCHIVE)}/{brief_key(slug)}",
+                                         json={"expiresIn": BRIEF_URL_TTL_SECONDS})
+        if _is_missing(response):
+            return None
+        response.raise_for_status()
+        path = response.json()["signedURL"]
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+        raise BriefUnreachable(slug) from exc
+    return get_settings().supabase_url.rstrip("/") + "/storage/v1" + path
 
 
 async def move(bucket: str, source: str, destination: str) -> bool:
