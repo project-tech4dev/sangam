@@ -19,6 +19,9 @@ from pathlib import Path
 SHEET_ROWS = 200  # an upload's text keeps this many rows a sheet; the vault reader pages the rest
 PDF_TEXT_CHARS = 12_000
 SCANNED_CHARS = 30  # a page with less text than this is read as a scan
+# A page with a typed heading over an image of its content is a scan too: little text, and an image covering half of it.
+LIGHT_CHARS = 200
+IMAGE_SHARE = 0.5
 PDF_SECONDS = 60  # one PDF's text, all pages; a file that hangs the reader is given up, not waited on
 _PDF_CHILD = Path(__file__).with_name("pdf_pages.py")
 LINE_MAX = 2_000  # a text file's line longer than this is split, so one minified line cannot fill a read
@@ -237,9 +240,18 @@ def find_in_pdf(source: Path, terms: list[str]) -> tuple[list[tuple[int, str]], 
 
 
 def scanned_pages(source: Path) -> list[int]:
+    """Pages with no text: a whole-file search's count, where captioned photo pages must not pass as scans."""
     stat = source.stat()
     pages = _pdf_pages(str(source), stat.st_mtime_ns, stat.st_size)
     return [n for n, t in enumerate(pages, 1) if len("".join(t.split())) < SCANNED_CHARS]
+
+
+def scanned_of(source: Path, pages: list[tuple[int, str]]) -> list[int]:
+    """The pages of a read to transcribe: almost no text, or a little text over an image that covers half the page."""
+    chars = {n: len("".join(t.split())) for n, t in pages}
+    light = [n for n, k in chars.items() if SCANNED_CHARS <= k < LIGHT_CHARS]
+    shares = {int(k): v for k, v in json.loads(_child("--covered", str(source), *map(str, light))).items()} if light else {}
+    return [n for n, k in chars.items() if k < SCANNED_CHARS or shares.get(n, 0.0) >= IMAGE_SHARE]
 
 
 def find_in_docx(data: bytes, terms: list[str]) -> tuple[list[tuple[int, str]], int]:

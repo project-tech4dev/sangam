@@ -249,20 +249,28 @@ async def _read_pdf(filename: str, destination: Path, start_page: int, end_page:
     except Exception as exc:  # noqa: BLE001 - a damaged or slow PDF raises many types
         return f"ERROR: {filename} could not be read as a PDF ({type(exc).__name__}: {exc})."
     pages = list(enumerate(texts, max(start_page, 1)))
-    scanned = [n for n, t in pages if len("".join(t.split())) < extract.SCANNED_CHARS] if ocr.enabled() else []
+    empty = [n for n, t in pages if len("".join(t.split())) < extract.SCANNED_CHARS] if ocr.enabled() else []
+    try:
+        imaged = [n for n in await asyncio.to_thread(extract.scanned_of, destination, pages) if n not in empty] \
+            if ocr.enabled() else []
+    except Exception:  # noqa: BLE001 - an image check that fails leaves the plain text rule
+        imaged = []
+    # A page with no text has the read's OCR first; a little text over an image only what is left, and it never ends
+    # the read, since a captioned photo would otherwise cut off the text after it.
+    scanned = sorted(empty + imaged[:max(0, OCR_PAGES_PER_READ - len(empty))])
     read: dict[int, ocr.Page] = {}
     parts: list[str] = []
     last, tail = None, ""
     for n, text in pages:
         if n in scanned and n not in read:
             left = OCR_PAGES_PER_READ - sum(1 for p in read.values() if _sent(p))
-            if left <= 0:
+            if left <= 0 and n in empty:
                 tail = f"\n\nScanned pages after page {last} were not transcribed; read on from page {n}."
                 break
             slow = next((p for p in read.values() if p.why and p.why.startswith(ocr.SLOW)), None)
-            if slow:
+            if left > 0 and slow:
                 read[n] = slow
-            else:
+            elif left > 0:
                 read |= await ocr.read_scanned(destination, [m for m in scanned if m >= n][:min(ocr.AT_ONCE, left)])
         if n in read:
             parts.append(_transcribed(n, read[n]))

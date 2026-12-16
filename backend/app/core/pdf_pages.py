@@ -1,12 +1,14 @@
 """extract.py's child, one process per PDF: PATH FIRST LAST BUDGET prints {"total", "pages"} as JSON (BUDGET 0: no
 limit); --keep N PATH writes pages 1..N as a PDF, or nothing when there are no more; --render OUTDIR PATH PAGE...
-writes OUTDIR/<page>.jpg; --toc PATH prints [[level, page, title], ...]."""
+writes OUTDIR/<page>.jpg; --toc PATH prints [[level, page, title], ...]; --covered PATH PAGE... prints {page: share
+of the page its largest image covers}."""
 
 import io
 import json
 import sys
 
 import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_c
 
 
 def text(path: str, first: int, last: int, budget: int) -> None:
@@ -47,6 +49,26 @@ def render(outdir: str, path: str, pages: list[int]) -> None:
         doc.close()
 
 
+def covered(path: str, pages: list[int]) -> None:
+    doc = pdfium.PdfDocument(path)
+    try:
+        out = {}
+        for n in pages:
+            page = doc[n - 1]
+            x0, y0, x1, y1 = page.get_mediabox()
+            w, h = x1 - x0, y1 - y0
+            share = 0.0
+            # Top-level images only, in page space: a form's bounds include its text, so a form never counts.
+            for obj in page.get_objects(filter=(pdfium_c.FPDF_PAGEOBJ_IMAGE,), max_depth=1):
+                left, bottom, right, top = obj.get_bounds()
+                area = max(0, min(right, x1) - max(left, x0)) * max(0, min(top, y1) - max(bottom, y0))
+                share = max(share, area / (w * h) if w and h else 0.0)
+            out[n] = round(share, 3)
+    finally:
+        doc.close()
+    json.dump(out, sys.stdout)
+
+
 def toc(path: str) -> None:
     doc = pdfium.PdfDocument(path)
     try:
@@ -66,6 +88,8 @@ if __name__ == "__main__":
         keep(sys.argv[3], int(sys.argv[2]))
     elif sys.argv[1] == "--render":
         render(sys.argv[2], sys.argv[3], [int(a) for a in sys.argv[4:]])
+    elif sys.argv[1] == "--covered":
+        covered(sys.argv[2], [int(a) for a in sys.argv[3:]])
     elif sys.argv[1] == "--toc":
         toc(sys.argv[2])
     else:

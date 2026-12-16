@@ -138,6 +138,10 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
   outside India are in the source registry, which decides first. A served Disallow is obeyed, a path-scoped source still
   fails closed, and a robots.txt the egress guard refuses closes the host. Chosen 2026-12-16: 803 gaps in 30 days were
   this refusal. Pitch's and Ask's brief readers share the rule through `check_url`.
+- **A gap a scanned page blocked is not settled.** Top-ups retry `not_reached` gaps; a `blocked` one waits for a changed
+  page, except one a scanned page or the OCR cap left (`contract.rescannable`), since OCR reads it now. One OCR already read
+  (illegible, or a gap naming OCR other than its cap) stays settled, so it cannot loop. A page is scanned with under 30 characters, or under 200 with an image
+  covering half of it (`extract.scanned_of`), which has a read's OCR only after its blank pages and never ends it.
 - **The choice starts ticked, except the Doc Vault.** A run starts from `DEFAULT_SOURCES` (websites and library), and
   staff also get every listed team spreadsheet, ticked once per chat by the choice's owner (`ScoutChat`, `SourcesCard`)
   so an untick survives a task switch. An org's private files are always a deliberate tick; unticking everything blocks Send.
