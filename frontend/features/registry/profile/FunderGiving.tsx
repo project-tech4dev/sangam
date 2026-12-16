@@ -1,17 +1,14 @@
 "use client";
 
-import Link from "next/link";
-import { ListMore } from "@/components/ui";
 import type {
-  CsrYear, DomainSpend, EntityRef, Filing, IndiaMoneyYear, PartnerGroupPage, ProgramNode, ProjectCounts, ProjectLine, SpendLine, ThemeSpend,
+  CsrYear, DomainSpend, EntityRef, Filing, IndiaMoneyYear, ProgramNode, ProjectCounts, ProjectLine, SpendLine, ThemeSpend,
 } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
-import { countryName, FunderCountries, FunderIndiaMoney, FunderProjects } from "./FunderIndiaMoney";
+import { FunderCountries, FunderIndiaMoney, FunderProjects } from "./FunderIndiaMoney";
 import {
   CsrChart, CsrTable, DomainShareChart, DomainTable, domainShares, ThemeList, useView, ViewSwitch,
 } from "./GivingCharts";
-import { distinctLines, usePartnerGroups } from "./partnerGroups";
-import { Card, Empty, inr, PTag, shortSource, SourceLink } from "./shared";
+import { Card, Empty, inr, shortSource, SourceLink } from "./shared";
 
 type SpendRow = { key: string; label: string; cells: Map<string, SpendLine> };
 
@@ -69,15 +66,14 @@ function SpendTable({ spend, programs }: { spend: SpendLine[]; programs: Program
 }
 
 export function FunderGiving({
-  slug, spend, csrYears, partners, programs, parent, indiaCsr = null, indiaMoney = [], filings = [], projects = [],
+  spend, csrYears, partnerCount = 0, onPartners, programs, parent, indiaCsr = null, indiaMoney = [], filings = [], projects = [],
   projectCounts = { projects: 0, counted: 0, loans: 0, untyped: 0, share_unknown: 0 }, domainSpend = [], themeSpend = [],
 }: {
-  slug: string; spend: SpendLine[]; csrYears: CsrYear[]; partners: PartnerGroupPage;
+  spend: SpendLine[]; csrYears: CsrYear[]; partnerCount?: number; onPartners?: () => void;
   programs: ProgramNode[]; parent: EntityRef | null; indiaCsr?: boolean | null;
   indiaMoney?: IndiaMoneyYear[]; filings?: Filing[];
   projects?: ProjectLine[]; projectCounts?: ProjectCounts; domainSpend?: DomainSpend[]; themeSpend?: ThemeSpend[];
 }) {
-  const { groups, busy, more } = usePartnerGroups(partners, `/api/funders/${slug}/partners`);
   const [csrView, setCsrView] = useView();
   const [domainView, setDomainView] = useView();
   const shares = domainShares(domainSpend);
@@ -89,10 +85,10 @@ export function FunderGiving({
       <FunderCountries filings={filings} />
       <FunderProjects projects={projects} counts={projectCounts} />
 
-      {/* A funder known not to be under India's CSR law files no CSR, so an empty card would only look like a gap. */}
-      {(spend.length > 0 || indiaCsr !== false) && (
+      {/* Few funders publish programme spend, so the card shows only when there is some. */}
+      {spend.length > 0 && (
         <Card kicker="The foundation's own spend, by programme component">
-          {spend.length === 0 ? <Empty>No programme spend recorded yet.</Empty> : <SpendTable spend={spend} programs={programs} />}
+          <SpendTable spend={spend} programs={programs} />
         </Card>
       )}
 
@@ -131,44 +127,12 @@ export function FunderGiving({
         </Card>
       )}
 
-      <Card
-        kicker={`Partners · ${partners.total}`}
-        aside={partners.total > 0 ? (
-          <span className="muted profile-sm">
-            {partners.in_registry} in the Registry{partners.has_amounts ? "" : " · no amounts published"}
-          </span>
-        ) : undefined}
-      >
-        {partners.total === 0 && <Empty>No partners recorded yet.</Empty>}
-        {groups.map((g) => {
-          return (
-            <div key={g.key} className="profile-line profile-line-tight">
-              <div className="profile-row">
-                {g.org_slug ? (
-                  <Link href={`/registry/${g.org_slug}`} className="profile-strong">{g.name}</Link>
-                ) : (
-                  <strong>{g.name}</strong>
-                )}
-              </div>
-              {distinctLines(g).map((line) => (
-                <div key={line.id} className="profile-row profile-metric">
-                  <PTag>{line.fy_is_dated ? line.fiscal_year : "undated"}</PTag>
-                  {line.recipient_country && line.recipient_country !== "IN" && <PTag>{countryName(line.recipient_country)}</PTag>}
-                  {line.duplicate_of != null && <PTag>repeats a filed grant · not counted</PTag>}
-                  {line.amount != null && <span className="muted">{formatMoney(Number(line.amount), line.amount_original, line.currency)}</span>}
-                  {(line.project_name || line.program_name) && (
-                    <span className="muted profile-sm">{line.project_name ?? line.program_name}</span>
-                  )}
-                  <SourceLink url={line.source_url} />
-                </div>
-              ))}
-            </div>
-          );
-        })}
-        {partners.total > groups.length && (
-          <ListMore shown={groups.length} total={partners.total} onMore={more} page={20} busy={busy} />
-        )}
-      </Card>
+      {partnerCount > 0 && (
+        <p className="profile-sm muted">
+          {partnerCount} {partnerCount === 1 ? "partner" : "partners"} recorded.{" "}
+          <a href="?tab=partners" onClick={(e) => { e.preventDefault(); onPartners?.(); }}>See Partners</a>
+        </p>
+      )}
     </div>
   );
 }

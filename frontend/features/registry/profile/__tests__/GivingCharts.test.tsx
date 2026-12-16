@@ -6,7 +6,6 @@ import { FunderGiving } from "@/features/registry/profile/FunderGiving";
 import {
   axisInr, CsrChart, CsrTip, DomainShareChart, DomainTable, DomainTip, domainShares, inBar, ThemeList,
 } from "@/features/registry/profile/GivingCharts";
-import { page } from "@/features/registry/__tests__/fixtures";
 import type { CsrYear, DomainSpend, ThemeSpend } from "@/lib/api";
 
 // jsdom lays nothing out, so a ResponsiveContainer measures 0 and draws no chart: give it a fixed size instead.
@@ -71,7 +70,7 @@ describe("ThemeList", () => {
 describe("FunderGiving charts", () => {
   it("opens CSR by year and where the money went as charts, each switchable to its table", async () => {
     render(
-      <FunderGiving slug="mm" programs={[]} spend={[]} parent={null} partners={page([])}
+      <FunderGiving programs={[]} spend={[]} parent={null}
         csrYears={[csr("FY2024-25", 1.5e9, null), csr("FY2023-24", 1.1e9, 1.1e9)]}
         domainSpend={[line("FY2024-25", "education", 3e7), line("FY2024-25", "livelihoods", 1e7)]}
         themeSpend={[theme()]} />,
@@ -88,7 +87,7 @@ describe("FunderGiving charts", () => {
   });
 
   it("shows no domain card for a funder with no spend lines", () => {
-    render(<FunderGiving slug="x" programs={[]} spend={[]} parent={null} partners={page([])} csrYears={[]} />);
+    render(<FunderGiving programs={[]} spend={[]} parent={null} csrYears={[]} />);
     expect(screen.queryByText("Where the money went")).not.toBeInTheDocument();
   });
 });
