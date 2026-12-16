@@ -339,3 +339,27 @@ async def test_story_counts_and_channel_are_decided_in_sql(pool):
 
     page = await news_stories.entity_news(pool, kind="org", slug=f"o-{w['t']}", cursor=None, limit=10)
     assert sorted(s["channel"] for s in page["items"]) == ["press", "social", "social"]
+
+
+async def test_domain_shares_and_top_themes_read_public_spend_lines_only(pool):
+    t = uuid4().hex[:8]
+    async with pool.connection() as c:
+        funder = await _one(c, "INSERT INTO funders (slug, name) VALUES (%s, %s)", (f"fd-{t}", f"Funder {t}"))
+        edu = (await (await c.execute("SELECT id FROM tags WHERE kind = 'domain' AND code = 'education'")).fetchone())
+        edu = edu["id"] if edu else await _one(c, "INSERT INTO tags (slug, label, kind, code) "
+                                                  "VALUES (%s, 'Education', 'domain', 'education')", (f"edu-{t}",))
+        girls = await _one(c, "INSERT INTO tags (slug, label, kind) VALUES (%s, %s, 'theme')", (f"g-{t}", f"Girls {t}"))
+        # MCA lines count; a research line in an MCA year, an IATI line and a private line do not.
+        rows = [("FY2023-24", edu, girls, 60, True, "School", "mca_csr"), ("FY2023-24", None, None, 40, True, "Misc", "mca_csr"),
+                ("FY2023-24", edu, girls, 999, True, "Annual report", "research"),
+                ("FY2024-25", edu, girls, 30, True, "School", "research"), ("FY2024-25", edu, girls, 500, False, "Hidden", "research"),
+                ("FY2024-25", edu, girls, 7000, True, "Worldwide", "iati_d_portal")]
+        for fy, domain, theme, amount, public, project, source in rows:
+            await c.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, amount, domain_tag_id, theme_tag_id, "
+                            "classified_by, is_public, project_name, source_key) VALUES (%s, 'spend', %s, %s, %s, %s, %s, %s, %s, %s)",
+                            (funder, fy, amount, domain, theme, "project_name" if domain else None, public, project, source))
+    facts = await repo.funder_facts(pool, pool, f"fd-{t}")
+    shares = {(d.fiscal_year, d.domain): d.amount for d in facts.domain_spend}
+    assert shares == {("FY2023-24", "education"): 60, ("FY2023-24", None): 40, ("FY2024-25", "education"): 30}
+    assert [(s.theme, s.domain, s.amount, s.years, s.of_years, s.of_amount) for s in facts.theme_spend] == [
+        (f"Girls {t}", "education", 90, 2, 2, 130)]

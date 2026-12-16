@@ -76,6 +76,16 @@
   --color-track-bg: #f3ded5;   /* occupation-track chip */
   --color-track-fg: #8c3a22;
   --color-bad: #a33f22;
+  /* Charts: the five spend domains in stack order (checked for colour-blind separation), then unclassified. */
+  --chart-education: #2f6fb0;
+  --chart-livelihoods: #d4703a;
+  --chart-others: #7b5bc4;
+  --chart-environment: #4f8a2e;
+  --chart-health: #c4547a;
+  --chart-unclassified: var(--color-neutral-300);
+  --chart-unclassified-line: var(--color-neutral-500);
+  --chart-spent: var(--color-accent-2-700);
+  --chart-tick: var(--color-text);
   /* The UN's own colours for the 17 Sustainable Development Goals, used only on their goal tiles. */
   --color-sdg-1: #e5243b;
   --color-sdg-2: #dda63a;
@@ -646,6 +656,57 @@ textarea.input { resize: vertical; min-height: 64px; border-radius: var(--radius
 .profile-table th { font-size: var(--fs-xs); color: var(--color-neutral-700); font-weight: 600; }
 .profile-table .profile-num { white-space: nowrap; }
 .profile-table .profile-total td { font-weight: 700; }
+
+/* Profile charts (Giving): Recharts SVG coloured by class, so tokens drive every mark. */
+.chart { display: flex; flex-direction: column; gap: 6px; }
+.chart-plot { width: 100%; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: var(--fs-xs); color: var(--color-text); }
+.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.chart-swatch-spent { background: var(--chart-spent); }
+.chart-swatch-tick { width: 14px; height: 3px; border-radius: 2px; background: var(--chart-tick); }
+.chart-swatch[data-domain="education"], .chart-theme-bar[data-domain="education"] { background: var(--chart-education); }
+.chart-swatch[data-domain="livelihoods"], .chart-theme-bar[data-domain="livelihoods"] { background: var(--chart-livelihoods); }
+.chart-swatch[data-domain="others"], .chart-theme-bar[data-domain="others"] { background: var(--chart-others); }
+.chart-swatch[data-domain="environment"], .chart-theme-bar[data-domain="environment"] { background: var(--chart-environment); }
+.chart-swatch[data-domain="health"], .chart-theme-bar[data-domain="health"] { background: var(--chart-health); }
+.chart-swatch[data-domain="unclassified"], .chart-theme-bar[data-domain="unclassified"] {
+  background: repeating-linear-gradient(45deg, var(--chart-unclassified) 0 3px, var(--chart-unclassified-line) 3px 5px);
+}
+.chart-axis, .chart-axis text { font-size: var(--fs-xs); fill: var(--color-neutral-700); }
+.chart-axis-note { font-style: italic; }
+.chart-grid line { stroke: var(--color-divider); }
+.chart-cursor { fill: var(--color-neutral-100); }
+.chart-fill-spent .recharts-rectangle { fill: var(--chart-spent); }
+.chart-tick { stroke: var(--chart-tick); stroke-width: 2.5; stroke-linecap: round; }
+/* A 2px surface gap between stacked segments. */
+.chart-fill .recharts-rectangle { stroke: var(--color-bg); stroke-width: 2px; }
+.chart-fill-education .recharts-rectangle { fill: var(--chart-education); }
+.chart-fill-livelihoods .recharts-rectangle { fill: var(--chart-livelihoods); }
+.chart-fill-others .recharts-rectangle { fill: var(--chart-others); }
+.chart-fill-environment .recharts-rectangle { fill: var(--chart-environment); }
+.chart-fill-health .recharts-rectangle { fill: var(--chart-health); }
+.chart-fill-unclassified .recharts-rectangle { fill: url(#chart-hatch); }
+.chart-inbar { font-size: var(--fs-xs); font-weight: 600; fill: var(--color-bg); pointer-events: none; }
+.chart-hatch-bg { fill: var(--chart-unclassified); }
+.chart-hatch-line { stroke: var(--chart-unclassified-line); stroke-width: 2; }
+.chart-tip {
+  background: var(--color-text); color: var(--color-bg); font-size: var(--fs-xs); line-height: 1.5;
+  padding: 8px 10px; border-radius: var(--radius-row); box-shadow: var(--shadow-md);
+}
+.chart-themes { margin-top: 16px; }
+.chart-theme-row {
+  display: grid; grid-template-columns: minmax(160px, 1.4fr) 3fr 88px 64px; gap: 12px; align-items: center;
+  padding: 6px 0; border-top: 1px solid var(--color-neutral-200); font-size: var(--fs-sm);
+}
+.chart-theme-domain { display: block; font-size: var(--fs-xs); color: var(--color-neutral-700); }
+.chart-theme-track { min-width: 0; }
+.chart-theme-bar { height: 10px; border-radius: 0 4px 4px 0; }
+.chart-theme-years { font-size: var(--fs-xs); color: var(--color-neutral-700); text-align: right; }
+@media (max-width: 640px) {
+  .chart-theme-row { grid-template-columns: 1fr 72px; }
+  .chart-theme-track, .chart-theme-years { display: none; }
+}
 
 .profile-news { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 28px; align-items: start; }
 .profile-news-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

@@ -203,6 +203,12 @@ export type CsrYear = {
   spent_on_projects: number | null; unspent_transferred: number | null; local_area_spent: number | null;
   source_name: string | null; source_url: string | null;
 };
+/** One domain's spend lines in a year; domain null is spend no domain was found for. */
+export type DomainSpend = { fiscal_year: string; domain: string | null; amount: number };
+/** A theme's spend lines over the latest `of_years` years, and all spend lines in them (`of_amount`) for its share. */
+export type ThemeSpend = {
+  theme: string; domain: string | null; amount: number; years: number; of_years: number; of_amount: number;
+};
 /** Money one source says a funder gave in India in a year: irs (filed), research, or iati. Never summed across iati and the rest. */
 export type IndiaMoneyYear = {
   fiscal_year: string; source: "irs" | "research" | "iati"; lines: number; amount: number;
@@ -296,6 +302,7 @@ export type OrgProfile = ProfileFacts & {
 /** GET /api/funders/{slug}/profile; `brief` is null when no research brief is published. */
 export type FunderProfile = ProfileFacts & {
   funder: FunderIdentity; partners: PartnerGroupPage; spend: SpendLine[]; csr_years: CsrYear[];
+  domain_spend?: DomainSpend[]; theme_spend?: ThemeSpend[];
   india_money: IndiaMoneyYear[]; filings: Filing[]; projects: ProjectLine[]; project_counts: ProjectCounts;
   grantee_places: GranteePlace[];
   footprint: FootprintState[]; stated: StatedPlace[]; eligibility: EligibilityDoc[]; open_calls: OpenCall[];

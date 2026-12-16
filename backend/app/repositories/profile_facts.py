@@ -206,6 +206,44 @@ FROM funder_csr_years x WHERE funder_id = %(id)s
 ORDER BY fiscal_year DESC
 """
 
+# CSR spend lines, one source a year: the MCA filing when the year has one, else research. IATI lines are left out,
+# since they hold loans and worldwide totals; two sources' lines for one year would count the same money twice.
+_CSR_LINES = f"""csr_lines AS (
+  SELECT a.* FROM funder_activity a
+  WHERE a.funder_id = %(id)s AND a.kind = 'spend' AND a.is_public AND a.duplicate_of IS NULL AND a.amount > 0
+    AND a.source_key IN ('mca_csr', 'research') AND {FY_IS_DATED}
+    AND (a.source_key = 'mca_csr' OR NOT EXISTS (
+      SELECT 1 FROM funder_activity m
+      WHERE m.funder_id = a.funder_id AND m.fiscal_year = a.fiscal_year AND m.kind = 'spend' AND m.source_key = 'mca_csr'
+        AND m.is_public AND m.duplicate_of IS NULL AND m.amount > 0)))"""
+
+# The share each domain took of a year's lines; a line with no domain is counted as unclassified.
+_DOMAIN_SPEND = f"""
+WITH {_CSR_LINES}
+SELECT a.fiscal_year, d.code AS domain, sum(a.amount) AS amount
+FROM csr_lines a LEFT JOIN tags d ON d.id = a.domain_tag_id
+GROUP BY 1, 2
+ORDER BY 1, 2
+"""
+
+# The top themes over the latest five years, one row per theme tag, under the domain most of its money carries,
+# each with all lines in those years for its share.
+_THEME_SPEND = f"""
+WITH {_CSR_LINES},
+years AS (SELECT DISTINCT fiscal_year FROM csr_lines ORDER BY 1 DESC LIMIT 5)
+SELECT th.label AS theme,
+       (array_agg(d.code ORDER BY a.amount DESC) FILTER (WHERE d.code IS NOT NULL))[1] AS domain,
+       sum(a.amount) AS amount, count(DISTINCT a.fiscal_year) AS years, (SELECT count(*) FROM years) AS of_years,
+       (SELECT sum(amount) FROM csr_lines WHERE fiscal_year IN (SELECT fiscal_year FROM years)) AS of_amount
+FROM csr_lines a
+JOIN tags th ON th.id = a.theme_tag_id
+LEFT JOIN tags d ON d.id = a.domain_tag_id
+WHERE a.fiscal_year IN (SELECT fiscal_year FROM years)
+GROUP BY th.id, th.label
+ORDER BY 3 DESC
+LIMIT 8
+"""
+
 # Footprint rows are one per project place; the page needs states and their districts per year.
 _FOOTPRINT = f"""
 SELECT a.fiscal_year, COALESCE(s.name, {STATE_OF}) AS state,
@@ -336,6 +374,8 @@ async def funder_facts(pool: Any, owner_pool: Any, slug_or_id: str) -> FunderFac
         rest = {
             "spend": await _all(conn, _SPEND, p),
             "csr_years": await _all(conn, _CSR_YEARS, p),
+            "domain_spend": await _all(conn, _DOMAIN_SPEND, p),
+            "theme_spend": await _all(conn, _THEME_SPEND, p),
             "india_money": await _all(conn, _INDIA_MONEY, p),
             "filings": await _all(conn, _FILINGS, p),
             "projects": await _all(conn, _PROJECTS, p),

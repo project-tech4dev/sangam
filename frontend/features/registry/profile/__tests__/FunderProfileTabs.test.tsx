@@ -153,7 +153,7 @@ describe("FunderGiving", () => {
     expect(screen.getByText("$7,800,000 (about ₹66 crore)")).toBeInTheDocument();
   });
 
-  it("shows CSR years under the statutory filer and partners with a registry link", () => {
+  it("shows CSR years under the statutory filer and partners with a registry link", async () => {
     render(
       <FunderGiving
         slug="tata" programs={[]} spend={[]} parent={{ id: 1, name: "Tata Sons", slug: "tata-sons" }}
@@ -166,6 +166,7 @@ describe("FunderGiving", () => {
       />,
     );
     expect(screen.getByText("CSR by year · Tata Sons, the statutory filer")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Table" }));
     expect(screen.getByText("not read")).toBeInTheDocument();
     expect(screen.getByText("₹2 crore")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "mca.gov.in ↗" })).toBeInTheDocument();
