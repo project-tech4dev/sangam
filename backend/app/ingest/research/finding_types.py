@@ -807,6 +807,9 @@ class RfpFinding(FindingBase):
 class OrgIdentityFinding(FindingBase, Sourced, Tagged):
     """An NGO, not a funder."""
 
+    # An NGO has no parent; research saved with one still loads, without it.
+    _nulls = model_validator(mode="before")(classmethod(
+        lambda cls, data: drop_null_extras(cls, data, frozenset({"parent_name"}))))
     concept: Literal["org_identity"] = "org_identity"
     name: str = Field(min_length=2, description="the legal name alone, as the strongest source writes it")
     _name = field_validator("name")(_name_alone)
@@ -819,11 +822,6 @@ class OrgIdentityFinding(FindingBase, Sourced, Tagged):
         default=None,
         description="the registered office as printed. Its district and state are also an org_location finding "
                     "with role 'registered'",
-    )
-    parent_name: str | None = Field(
-        default=None,
-        description="the organisation this one belongs to or was spun out of, as printed. Linked only when "
-                    "Sangam holds it; never merged with it",
     )
     website: str | None = Field(default=None, description="the organisation's own site")
     description: str | None = Field(default=None, description="a few sentences in its own words")

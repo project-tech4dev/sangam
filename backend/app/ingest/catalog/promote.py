@@ -100,25 +100,6 @@ async def _parent(conn: Any, record: FunderRecord, report: dict[str, Any]) -> in
     return None
 
 
-async def _org_parent(conn: Any, record: OrgRecord, match: Match, report: dict[str, Any]) -> int | None:
-    """The parent body's org id when Sangam holds it; otherwise a held line, never a new row."""
-    if not record.parent_name:
-        return None
-    parent = await resolve_org(conn, record.parent_name)
-    if parent.method in MERGEABLE and parent.entity_id != match.entity_id:
-        return parent.entity_id
-    if parent.method == "trigram":
-        names = ", ".join(c["name"] for c in parent.candidates)
-        report["held"].append(f"parent {record.parent_name!r} of {record.name!r} resembles {names} without "
-                              f"matching. Not linked — a person decides which, if either, it is.")
-        return None
-    report["held"].append(
-        f"parent {record.parent_name!r} of {record.name!r} is not an organisation Sangam holds, so the link "
-        f"is not stored. Research the parent and promote it first."
-    )
-    return None
-
-
 async def _link_research(
     conn: Any, row: dict[str, Any], *, org_id: int | None = None, funder_id: int | None = None
 ) -> None:
@@ -332,8 +313,8 @@ async def _promote_org(
     conn: Any, row: dict[str, Any], findings: list[dict[str, Any]], report: dict[str, Any],
     asking: Gate | None = None,
 ) -> None:
-    """The NGO path. Same shape as the funder one bar two differences: there is
-    no parent link to resolve, and write_org ranks by evidence tier."""
+    """The NGO path. Same shape as the funder one bar two differences: an NGO
+    has no parent link, and write_org ranks by evidence tier."""
     record = org_from(row, findings, report)
     if record is None:
         report["reasons"].append(
@@ -349,8 +330,7 @@ async def _promote_org(
         if match is None:
             return
     record = await _reconcile_org_aliases(conn, record, match, report, rerun=prior is not None)
-    parent_id = await _org_parent(conn, record, match, report)
-    status, org_id, _, conflicts = await write_org(conn, record, match, parent_id=parent_id)
+    status, org_id, _, conflicts = await write_org(conn, record, match)
     report["entity"] = {"kind": "org", "status": status, "id": org_id, "name": record.name}
     settle_identity(report, findings, "org_identity", status, f"[org:{org_id}]")
     await write_record_tags(conn, "org_id", org_id, record, record.name, report)

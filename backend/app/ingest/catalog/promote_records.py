@@ -342,6 +342,7 @@ def merged_identity(
     ranked = sorted((f for f in findings if f.get("concept") == concept), key=_source_rank, reverse=True)
     reasons = report["reasons"] if report is not None else []
     # An identity whose parent is another identity here is a child (an India office), not this organisation.
+    # An NGO's research saved before it lost parent_name still uses it here, so another body never merges in.
     parent_of = {id(f): name_key(str(f["parent_name"]).replace("&", " and ")) for f in ranked if f.get("parent_name")}
     child_ids = {id(f) for f in ranked if id(f) in parent_of and parent_of[id(f)] not in _keys(f)
                  and any(parent_of[id(f)] in _keys(g) for g in ranked if g is not f)}
@@ -518,7 +519,6 @@ def org_from(row: dict[str, Any], findings: list[dict[str, Any]],
             legal_form=ident.get("legal_form"),
             registration_date=ident.get("registration_date"),
             registered_address=ident.get("registered_address"),
-            parent_name=ident.get("parent_name"),
             website=ident.get("website") or _http_only(row.get("website")),
             description=ident.get("description"),
             aliases=ident.get("aliases") or [],

@@ -10,7 +10,6 @@ from app.core.security import CallerScope
 from app.db.pool import get_pool
 from app.ingest.caller import without_private
 from app.ingest.catalog import identity
-from app.ingest.catalog.matcher import resolve_org
 from app.ingest.catalog.promote import org_match, promote
 from app.ingest.catalog.promote_records import MERGEABLE, funder_from, org_from
 from app.ingest.catalog.save import SaveRefused, research_rows, save_to_catalog, saved_since_research
@@ -89,10 +88,6 @@ async def _plan(row: dict[str, Any], stub: int | None = None) -> tuple[str | Non
         match = await org_match(conn, row, asking)
         if match is not None and match.method in MERGEABLE:
             return f"already in Sangam [org:{match.entity_id}].", {}, None
-        record = _record_of(row, "orgs")
-        parent = record.parent_name if record is not None else None
-        if parent and (await resolve_org(conn, parent)).method == "trigram":  # one Sangam lacks saves unlinked
-            return f"its parent {parent} might be in Sangam under another name; a person decides.", {}, None
         if match is not None:
             return None, {}, None
         if item := _close_name(asking, "orgs"):

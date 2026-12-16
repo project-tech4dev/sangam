@@ -54,7 +54,6 @@ person entered has no tier and is never overwritten.
 | three years of audited accounts | `org_financials.is_audited` per year, plus a `documents` row each |
 | registration type and date | `orgs.legal_form` (free text), `orgs.registration_date` |
 | registered office | `orgs.registered_address`, and `orgs.registered_location_id` from the `registered` place |
-| the body it belongs to or was spun out of | `orgs.parent_id`, only when Sangam holds that organisation |
 | the deed, MoA or bye-laws themselves | `documents` |
 | three-year revenue | `org_financials.total_income` per year |
 | foreign contribution unspent at year end | `org_financials.foreign_unspent` |

@@ -44,9 +44,9 @@ FIELDS = ("name", "cin", "website", "registered_address", "parent_name", "aliase
 STORED = {
     "funders": "SELECT f.name, f.cin, f.website, f.registered_address, f.aliases, p.name AS parent_name "
                "FROM funders f LEFT JOIN funders p ON p.id = f.parent_id WHERE f.id = %s",
-    "orgs": "SELECT o.name, o.website, o.registered_address, o.aliases, p.name AS parent_name, "
+    "orgs": "SELECT o.name, o.website, o.registered_address, o.aliases, "
             "(SELECT jsonb_object_agg(i.id_type, i.id_value) FROM org_identifiers i WHERE i.org_id = o.id) AS identifiers "
-            "FROM orgs o LEFT JOIN orgs p ON p.id = o.parent_id WHERE o.id = %s",
+            "FROM orgs o WHERE o.id = %s",
 }
 
 

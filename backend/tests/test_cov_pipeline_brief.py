@@ -43,7 +43,7 @@ def money(value, unit="crore", text=None):
     ({"concept": "eligibility_guideline", "title": "G", "own_bar": "3 years"}, "G · its own bar: 3 years"),
     ({"concept": "funder_eligibility", "kind": "own_bar", "criterion": "3 yrs"}, "its own bar · 3 yrs"),
     ({"concept": "org_identity", "name": "O", "registration_date": "2001", "parent_name": "X"},
-     "O · registered 2001 · part of X"),
+     "O · registered 2001"),
     ({"concept": "org_identifier", "id_type": "fcra", "application_ref": "A1", "status": "applied",
       "valid_until": "2027", "evidence_tier": "claimed", "source_type": "self"},
      "FCRA · application A1 · applied · valid until 2027 · claimed (self)"),

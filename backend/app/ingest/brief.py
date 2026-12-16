@@ -160,7 +160,6 @@ def headline(f: dict[str, Any]) -> str:
     if concept == "org_identity":
         return _join(f.get("name"), f.get("org_kind"), f.get("legal_form"),
                      f"registered {f['registration_date']}" if f.get("registration_date") else None,
-                     f"part of {f['parent_name']}" if f.get("parent_name") else None,
                      f.get("registered_address"))
     if concept == "org_identifier":
         number = f.get("id_value") or (f"application {f['application_ref']}" if f.get("application_ref") else None)

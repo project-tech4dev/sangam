@@ -149,20 +149,15 @@ async def test_an_alias_another_ngo_answers_to_is_held_not_added(db):
     assert f"Zz Shared Name {t}" not in (aliases or [])
 
 
-async def test_an_ngo_parent_is_linked_when_held_and_reported_when_not(db):
+async def test_an_ngo_is_saved_with_no_parent_link_even_when_one_is_named(db):
     t = tag()
-    parent = await org(db, f"Zz Mother Network {t}")
+    await org(db, f"Zz Mother Network {t}")
     name = f"Zz Daughter Unit {tag()}"
     report = await promote(db, await research(db, name, [
         finding("org_identity", "https://x.example.org", name=name, parent_name=f"Zz Mother Network {t}", **DOC)],
         kind="org"))
-    assert (await one(db, "SELECT parent_id FROM orgs WHERE id = %s", report["entity"]["id"]))["parent_id"] == parent
-
-    lone = f"Zz Lone Unit {tag()}"
-    report = await promote(db, await research(db, lone, [
-        finding("org_identity", "https://x.example.org", name=lone, parent_name="Qqxyzzy Nobody Network", **DOC)],
-        kind="org"))
-    assert any("not an organisation Sangam holds" in h for h in report["held"])
+    assert (await one(db, "SELECT parent_id FROM orgs WHERE id = %s", report["entity"]["id"]))["parent_id"] is None
+    assert not any("parent" in h for h in report["held"])
 
 
 async def test_an_ngo_with_no_tiered_identity_is_not_built(db):

@@ -133,8 +133,7 @@ async def _no_filings(conn, report, slug):
 def run(monkeypatch):
     """autosave with research, the dry run, the save and the record all faked."""
     state = SimpleNamespace(row=dict(FUNDER), plan={}, match=None, asked=[], saved=None, refused=None,
-                            recorded=[], on=True, verdict=None, decisions=None, compared=[], parent=None,
-                            parent_match=Match("exact", 2))
+                            recorded=[], on=True, verdict=None, decisions=None, compared=[], parent=None)
     pool = ScriptPool()
     pool.conn.on("FROM funders f", [{"name": "Indian Oil", "cin": "L23201MH1959GOI011388"}])
     pool.conn.on("FROM orgs o", [{"name": "Arpan Trust", "identifiers": {"darpan": "MH/2019/1"}}])
@@ -173,9 +172,6 @@ def run(monkeypatch):
     monkeypatch.setattr(auto, "get_pool", lambda: pool)
     monkeypatch.setattr(identity, "get_pool", lambda: pool)
 
-    async def resolve_org(conn, name):
-        return state.parent_match
-    monkeypatch.setattr(auto, "resolve_org", resolve_org)
     monkeypatch.setattr(auto, "research_rows", research_rows)
     monkeypatch.setattr(auto, "promote", promote)
     monkeypatch.setattr(auto, "org_match", org_match)
@@ -282,21 +278,10 @@ class TestAutosave:
         assert out.outcome == "held" and out.reason.startswith("its parent might be in Sangam under another name")
         assert run.decisions is None
 
-    async def test_an_ngo_whose_parent_is_not_in_sangam_saves_without_the_link(self, run):
-        run.row, run.match, run.parent, run.parent_match = dict(NGO), Match("none"), "Arpan Network", Match("none")
-        run.saved = {"entity": {"kind": "org", "id": 41, "name": "Arpan"},
-                     "held": [("parent 'Arpan Network' of 'Arpan' is not an organisation Sangam holds, so the link "
-                               "is not stored. Research the parent and promote it first.")]}
-        assert await auto.autosave("arpan", STAFF) == auto.Outcome(
-            "saved", "saved as Arpan. Its parent is not in Sangam, so it is saved without the link.")
-        assert run.decisions == {}
-
-    async def test_an_ngo_whose_parent_resembles_a_stored_name_waits(self, run):
+    async def test_an_ngo_is_never_held_for_a_parent(self, run):
         run.row, run.match, run.parent = dict(NGO), Match("none"), "Arpan Network"
-        run.parent_match = Match("trigram", None, 0.6, [{"id": 7, "name": "Arpan Networks"}])
-        out = await auto.autosave("arpan", STAFF)
-        assert out.outcome == "held" and out.reason.startswith("its parent Arpan Network might be in Sangam")
-        assert run.decisions is None
+        run.saved = {"entity": {"kind": "org", "id": 41, "name": "Arpan"}, "held": []}
+        assert await auto.autosave("arpan", STAFF) == auto.Outcome("saved", "saved as Arpan.")
 
     async def test_a_close_name_with_no_record_to_compare_waits(self, close, monkeypatch):
         monkeypatch.setattr(auto, "funder_from", lambda row, findings: None)
