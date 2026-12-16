@@ -11,6 +11,7 @@ import re
 from typing import Any
 
 from app.ingest.brief_format import join, money, place, strength, strongest_source
+from app.ingest.brief_summary import code_sentences, data_summary, executive_summary, fact_sheet, source_ids
 from app.ingest.catalog.rows import LEGACY_FUNDER_TYPES, shape_period
 from app.ingest.research.contract import UNRECORDED, written_by_save
 from app.ingest.research.expectations import CONCEPT_TITLES
@@ -395,26 +396,50 @@ def _sources(findings: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return out
 
 
-def _source_line(url: str, s: dict[str, Any]) -> str:
+def _source_line(url: str, n: int, s: dict[str, Any] | None) -> str:
+    if s is None:
+        return f"- [s{n}] {url} · read; no fact cites it"
     head = join(s["title"], s["doc_type"], ", ".join(s["pages"]) or None,
                  f"{s['facts']} fact{'s' if s['facts'] != 1 else ''}",
                  f"[documents:{s['document']}]" if s["document"] else None)
-    return f"- {url} · {head}"
+    return f"- [s{n}] {url} · {head}"
 
 
-def entity_markdown(rows: dict[str, Any] | list[dict[str, Any]], prior: str | None = None,
-                    unplaced: list[dict[str, Any]] = (), states: dict[str, dict[str, Any]] | None = None) -> str:
-    """One organisation's brief: the `prior` brief's facts with every research row merged in; the newest row leads.
-    `states` is what a save did with each fact, by its fact_key; a fact keeps its last state until promoted again."""
+def facts(rows: dict[str, Any] | list[dict[str, Any]], prior: str | None = None,
+          states: dict[str, dict[str, Any]] | None = None) -> tuple[list[dict], list[dict], list[dict], bool]:
+    """The rows oldest first, the public merged findings, the prior brief's unplaced facts, and whether the newest row
+    read a private source."""
     rows = sorted([rows] if isinstance(rows, dict) else rows,
                   key=lambda r: (str(r.get("researched_on")), str(r.get("researched_at") or "")))
-    row = rows[-1]
     held, held_unplaced = record(prior)
-    private = any(is_private_source(f.get("source_url")) for f in _findings(row))
+    private = any(is_private_source(f.get("source_url")) for f in _findings(rows[-1]))
     findings = [f for f in merge_findings(rows, held) if not is_private_source(f.get("source_url"))]
+    # A re-render keeps what an earlier save did with each fact; a new save's states win.
+    states = {**{json.dumps(list(fact_key(f))): f[STATE] for f in held if f.get(STATE)}, **(states or {})}
     if states:
         findings = [{**f, STATE: states[k]} if (k := json.dumps(list(fact_key(f)))) in states else f
                     for f in findings]
+    return rows, findings, held_unplaced, private
+
+
+def public_read(rows: list[dict[str, Any]]) -> list[str]:
+    return list(dict.fromkeys(u for r in rows for u in r["sources_read"] or [] if not is_private_source(u)))
+
+
+def summary_ids(rows: list[dict[str, Any]], findings: list[dict[str, Any]]) -> tuple[list, dict[str, int]]:
+    sheet = fact_sheet(findings, rows[-1].get("entity_kind") or "")
+    return sheet, source_ids(sheet, findings, public_read(rows))
+
+
+def entity_markdown(rows: dict[str, Any] | list[dict[str, Any]], prior: str | None = None,
+                    unplaced: list[dict[str, Any]] = (), states: dict[str, dict[str, Any]] | None = None,
+                    summary: tuple[str, str] | None = None) -> str:
+    """One organisation's brief: the `prior` brief's facts with every research row merged in; the newest row leads.
+    `states` is what a save did with each fact, by its fact_key; `summary` is the opening and its block, from `build`."""
+    rows, findings, held_unplaced, private = facts(rows, prior, states)
+    row = rows[-1]
+    sheet, ids = summary_ids(rows, findings)
+    opening, block = summary or (code_sentences(sheet, ids), "")
     unplaced = _merge_unplaced(held_unplaced, unplaced)
     gaps = _json_list(row.get("gaps")) if row.get("status") != "wrong_entity" else []
     out = [
@@ -425,8 +450,8 @@ def entity_markdown(rows: dict[str, Any] | list[dict[str, Any]], prior: str | No
         f"Researched {row['researched_on']} · status **{row['status']}**"
         + (f" · {row['stopped_reason']}" if row["stopped_reason"] else ""),
         "",
-        PRIVATE_NOTE if private else row["summary"],
-        "",
+        *([opening, block, ""] if opening else []),
+        *([PRIVATE_NOTE, ""] if private else []),
     ]
     website = next((r["website"] for r in reversed(rows) if r.get("website")), None)
     if website:
@@ -498,14 +523,15 @@ def entity_markdown(rows: dict[str, Any] | list[dict[str, Any]], prior: str | No
         names = ", ".join({**CONCEPT_TITLES, **LEGACY_TITLES}.get(c, c).lower() for c in missing)
         out += ["## Looked for, not found", "",
                 f"{names}. Not recorded is not the same as not existing.", ""]
-    public_sources = list(dict.fromkeys(
-        u for r in rows for u in r["sources_read"] or [] if not is_private_source(u)))
+    if row.get("summary") and not private:
+        out += ["## Research notes", "", row["summary"], ""]
     cited = _sources(findings)
-    if public_sources or cited:
+    if ids:
         out += ["## Sources read", ""]
-        out += [_source_line(u, cited[u]) if u in cited else f"- {u} · read; no fact cites it"
-                for u in dict.fromkeys([*cited, *public_sources])]
+        out += [_source_line(u, n, cited.get(u)) for u, n in ids.items()]
         out.append("")
+    if findings:
+        out += data_summary(findings, row.get("entity_kind") or "", ids)
     out += ["---", "",
             ("_Findings, not catalog rows. A fact here is something a source said, with the "
              "sentence that says it; putting it in the catalog is a separate step._")]
@@ -526,18 +552,21 @@ async def publish_markdown(slug: str, markdown: str) -> str | None:
 
 
 async def build(rows: dict[str, Any] | list[dict[str, Any]], unplaced: list[dict[str, Any]] = (),
-                states: dict[str, dict[str, Any]] | None = None) -> str:
+                states: dict[str, dict[str, Any]] | None = None, model: bool = True) -> str:
     """The published brief with these rows merged in. Raises when the brief could not be read, never overwriting it."""
     rows = [rows] if isinstance(rows, dict) else rows
     prior = await storage.read(storage.SOURCE_ARCHIVE, storage.brief_key(rows[0]["slug"]))
-    return entity_markdown(rows, prior.decode("utf-8") if prior else None, unplaced, states)
+    text = prior.decode("utf-8") if prior else None
+    ordered, findings, _, _ = facts(rows, text, states)
+    summary = await executive_summary(*summary_ids(ordered, findings), text, model=model)
+    return entity_markdown(rows, text, unplaced, states, summary=summary)
 
 
 async def publish(rows: dict[str, Any] | list[dict[str, Any]], unplaced: list[dict[str, Any]] = (),
-                  states: dict[str, dict[str, Any]] | None = None) -> str | None:
+                  states: dict[str, dict[str, Any]] | None = None, model: bool = True) -> str | None:
     """Merge a slug's research rows into its brief and publish it. Returns the key, or None."""
     rows = [rows] if isinstance(rows, dict) else rows
-    return await publish_markdown(rows[0]["slug"], await build(rows, unplaced, states))
+    return await publish_markdown(rows[0]["slug"], await build(rows, unplaced, states, model))
 
 
 async def promotable(row: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any]:

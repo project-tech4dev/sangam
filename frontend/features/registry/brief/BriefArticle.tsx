@@ -39,6 +39,36 @@ function splitSummary(summary: string): { intro: string; fields: string[] } {
   return fields.length > 1 ? { intro: summary.slice(0, at).trim(), fields } : { intro: summary, fields: [] };
 }
 
+const CITE = /(\[s\d+\])/;
+
+// "[sN]" in a summary becomes a link to source N on this page; an id no source carries stays as text.
+function Cited({ text, ids }: { text: string; ids: Set<number> }) {
+  return text.split(CITE).map((part, i) => {
+    const id = Number(part.match(/^\[s(\d+)\]$/)?.[1]);
+    return ids.has(id) ? (
+      <sup key={i}>
+        <a href={`#source-${id}`}>{id}</a>
+      </sup>
+    ) : (
+      part
+    );
+  });
+}
+
+function CiteLink({ href, children }: { href?: string; children: React.ReactNode }) {
+  return href?.startsWith("#source-") ? (
+    <sup>
+      <a href={href}>{children}</a>
+    </sup>
+  ) : (
+    <External href={href}>{children}</External>
+  );
+}
+
+function paragraphs(text: string) {
+  return text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+}
+
 function FindingRow({ finding }: { finding: Finding }) {
   const { headlines, year, basis, evidence, source, details } = finding;
   return (
@@ -78,8 +108,12 @@ function FindingRow({ finding }: { finding: Finding }) {
 /** A research brief as a page: the summary, then each finding with the sentence and source behind it. */
 export function BriefArticle({ brief, slug, kind = "funder" }: { brief: Brief; slug: string; kind?: "org" | "funder" }) {
   const summary = splitSummary(brief.summary);
+  const notes = splitSummary(brief.notes ?? "");
+  const ids = new Set(brief.sources.flatMap((s) => (s.id ? [s.id] : [])));
+  const data = brief.dataSummary?.replace(/\[s(\d+)\]/g, (m, n) => (ids.has(Number(n)) ? `[${n}](#source-${n})` : m));
   const index = [{ id: "summary", label: "Summary" }, ...brief.sections.map((s) => ({ id: s.id, label: s.title }))];
   if (brief.notFound || brief.sources.length) index.push({ id: "gaps", label: "Gaps and sources" });
+  if (data) index.push({ id: "data-summary", label: "Data summary" });
 
   return (
     <div className="page reading brief">
@@ -114,7 +148,11 @@ export function BriefArticle({ brief, slug, kind = "funder" }: { brief: Brief; s
         <SectionIndex sections={index} title="In this brief" />
         <article className="brief-body">
           <section id="summary" className="brief-section">
-            {summary.intro && <p className="measure">{summary.intro}</p>}
+            {paragraphs(summary.intro).map((p, i) => (
+              <p key={i} className="measure">
+                <Cited text={p} ids={ids} />
+              </p>
+            ))}
             {summary.fields.length > 0 && (
               <ol className="brief-fields measure">
                 {summary.fields.map((f, i) => (
@@ -130,6 +168,23 @@ export function BriefArticle({ brief, slug, kind = "funder" }: { brief: Brief; s
                     <li key={g}>{g}</li>
                   ))}
                 </ul>
+              </details>
+            )}
+            {brief.notes && (
+              <details className="brief-goals">
+                <summary>Research notes</summary>
+                {paragraphs(notes.intro).map((p, i) => (
+                  <p key={i} className="measure muted">
+                    {p}
+                  </p>
+                ))}
+                {notes.fields.length > 0 && (
+                  <ol className="brief-fields measure">
+                    {notes.fields.map((f, i) => (
+                      <li key={i}>{f}</li>
+                    ))}
+                  </ol>
+                )}
               </details>
             )}
           </section>
@@ -170,13 +225,30 @@ export function BriefArticle({ brief, slug, kind = "funder" }: { brief: Brief; s
               )}
               {brief.sources.length > 0 && (
                 <ul className="brief-sources">
-                  {brief.sources.map((u) => (
-                    <li key={u}>
-                      <External href={u}>{u}</External>
+                  {brief.sources.map((s) => (
+                    <li key={s.url} id={s.id ? `source-${s.id}` : undefined}>
+                      {s.id && <span className="muted">{s.id}. </span>}
+                      <External href={s.url}>{s.url}</External>
                     </li>
                   ))}
                 </ul>
               )}
+            </section>
+          )}
+
+          {data && (
+            <section id="data-summary" className="brief-section">
+              <h2>Data summary</h2>
+              <div className="answer-md">
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
+                  skipHtml
+                  urlTransform={defaultUrlTransform}
+                  components={{ ...noImages, a: ({ href, children }) => <CiteLink href={href}>{children}</CiteLink> }}
+                >
+                  {data}
+                </ReactMarkdown>
+              </div>
             </section>
           )}
 

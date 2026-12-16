@@ -166,6 +166,14 @@ Generated detail (agents and their tools, middleware, skills, frontend): [sangam
 - **The brief is the record** (`source-archive/entities/<slug>.md`, no table). Every run merges into it by `fact_key`; the
   later run wins unless the earlier source is stronger. Facts no column can hold stay in the brief only. Promotion reads
   the merged brief, not one research row, and every fact ends in a stated outcome — nothing is dropped silently.
+- **A brief opens with what Sangam holds, not what the last run did** (`ingest/brief_summary.py`). Code builds a capped
+  fact sheet from the merged public findings (no gaps, no process notes, every line with an `[sN]` source id), and
+  `BRIEF_SUMMARY_MODEL` (default `UTILITY_MODEL`; `off` for code sentences) only words it. Code checks every sentence is
+  cited and every number is on the sheet, and falls back to template sentences otherwise. The result is cached in the
+  brief's `sangam:summary` block by the sheet's hash, so a rewrite with unchanged facts makes no call. A private finding
+  never reaches the sheet; a private newest row keeps `PRIVATE_NOTE` after the summary and drops the researcher's notes.
+  A total on the sheet (recorded projects by year, theme or state, a partner's grants) is added up within one source
+  and one fiscal year only, so two sources never count the same project twice; a filed aggregate is reported as filed, never added in.
 - **Identity is merged, never picked.** An identity fact is keyed by its source page, so every run's survives (a weaker re-read of
   the same page too, while it adds a tag or alias), and
   promotion folds them into one record (`promote.merged_identity`): lists unioned, each other field from the strongest

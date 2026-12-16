@@ -1,4 +1,4 @@
-.PHONY: help up down logs bench-registry wiki wiki-update wiki-fix wiki-preview seed locations-seed taxonomy-seed graph-seed match link-partners csr-funder-data foreign-funder-data pool-load pool-worker ngo-pool-load ngo-pool-worker source-check calls-pull calls-match news-pull news-visibility news-seed smoke client-docs foreign-load staff-source db-clean db-reset db-backup db-upgrade \
+.PHONY: help up down logs bench-registry wiki wiki-update wiki-fix wiki-preview seed locations-seed taxonomy-seed graph-seed match link-partners csr-funder-data foreign-funder-data pool-load pool-worker ngo-pool-load ngo-pool-worker source-check calls-pull calls-match news-pull news-visibility news-seed smoke client-docs brief-refresh foreign-load staff-source db-clean db-reset db-backup db-upgrade \
         db-init-remote db-push-remote migrate migrate-status psql db-url checkpoint-sizes prune-checkpoints audit-review \
         dev-backend dev-frontend frontend-reinstall evals
 
@@ -285,6 +285,12 @@ client-docs:  ## Render docs/entities from the research table (host venv)
 	@set -a; [ -f .env ] && . ./.env; set +a; \
 	cd backend && DATABASE_URL="$(if $(filter staging,$(ENV)),$(DB_URL),postgresql://sangam:sangam@localhost:5433/sangam)" \
 	.venv/bin/python -m app.ingest.render_docs
+
+brief-refresh:  ## Rebuild published briefs from their facts: make brief-refresh [SLUG=x] [APPLY=1] (dry run by default)
+	@set -a; [ -f .env ] && . ./.env; set +a; \
+	cd backend && SLUG="$(SLUG)" APPLY="$(APPLY)" \
+	DATABASE_URL="$(if $(filter staging,$(ENV)),$(DB_URL),postgresql://sangam:sangam@localhost:5433/sangam)" \
+	.venv/bin/python -m app.ingest.brief_refresh
 
 # IATI projects and the IRS 990-PF list from their bulk folders (docs/features/2026-12-01-iati-and-irs-bulk-load.md).
 # Host venv, run from the repo root so relative paths work. Without APPLY=1 it only writes the funder match list to review.

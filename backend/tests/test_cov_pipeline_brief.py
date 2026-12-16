@@ -155,8 +155,8 @@ class TestEntityMarkdown:
         assert "## Stated, but Sangam has no field for it" in md and "motto: Do good" in md and "secret" not in md
         assert "## Research runs" in md and "- 2026-01-01 · complete · 1 findings" in md
         assert "open calls for proposals, mystery." in md.split("## Looked for, not found")[1]
-        assert f"- {SRC} · Annual report · annual_report · p. 4 · 8 facts · [documents:9]" in md
-        assert "- https://acme.org/about · read; no fact cites it" in md and PRIVATE not in md
+        assert f"- [s1] {SRC} · Annual report · annual_report · p. 4 · 8 facts · [documents:9]" in md
+        assert "- [s2] https://acme.org/about · read; no fact cites it" in md and PRIVATE not in md
 
     def test_private_findings_hide_the_summary(self):
         md = brief.entity_markdown(row(findings=[ev(concept="identity", name="A", source_url=PRIVATE)],

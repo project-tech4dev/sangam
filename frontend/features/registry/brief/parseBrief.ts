@@ -21,7 +21,9 @@ export type Brief = {
   goals: string[];
   sections: BriefSection[];
   notFound?: string;
-  sources: string[];
+  sources: { url: string; id?: number }[];
+  notes?: string;
+  dataSummary?: string;
 };
 
 // Earliest "<!--" to its "-->", repeated, so a removal that rejoins "<!<!-- x -->--" is caught; an unclosed one is dropped.
@@ -39,6 +41,9 @@ export function stripComments(markdown: string): string {
 const GOALS = "What it set out to find";
 const NOT_FOUND = "Looked for, not found";
 const SOURCES = "Sources read";
+const NOTES = "Research notes";
+const DATA = "Data summary";
+const CITED = /^\[s(\d+)\] (.*)$/;
 
 const FINDING = /^- \*\*(.+?)\*\*(?: \(([^)]+)\))?(?: _([^_]+)_)?\s*$/;
 const STATUS = /^Researched (\S+) · status \*\*([^*]+)\*\*(?: · (.*))?$/;
@@ -89,6 +94,7 @@ export function parseBrief(markdown: string): Brief {
   let special: string | null = null;
   let finding: Finding | null = null;
   let raw: string[] = [];
+  const kept: Record<string, string[]> = { [NOTES]: [], [DATA]: [] };
 
   const close = () => {
     if (section) {
@@ -110,16 +116,22 @@ export function parseBrief(markdown: string): Brief {
     if (line.startsWith("## ")) {
       close();
       const title = line.slice(3).trim();
-      special = [GOALS, NOT_FOUND, SOURCES].includes(title) ? title : null;
+      special = [GOALS, NOT_FOUND, SOURCES, NOTES, DATA].includes(title) ? title : null;
       if (!special) section = { id: slugify(title), title, findings: [] };
       continue;
     }
+    if (special === NOTES || special === DATA) {
+      kept[special].push(line);
+      continue;
+    }
     if (special === GOALS || special === SOURCES) {
-      // A source line is "<url> · <type, pages, document>"; the page links the url.
+      // A source line is "[sN] <url> · <type, pages, document>", the [sN] only once a summary cites it.
       if (line.startsWith("- ")) {
         const item = line.slice(2).trim();
+        const cited = item.match(CITED);
+        const url = (cited ? cited[2] : item).split(" · ")[0];
         if (special === GOALS) brief.goals.push(item);
-        else brief.sources.push(item.split(" · ")[0]);
+        else brief.sources.push(cited ? { id: Number(cited[1]), url } : { url });
       }
       continue;
     }
@@ -159,5 +171,9 @@ export function parseBrief(markdown: string): Brief {
   }
   close();
   brief.summary = summary.join("\n").trim();
+  const notes = kept[NOTES].join("\n").trim();
+  const data = kept[DATA].join("\n").trim();
+  if (notes) brief.notes = notes;
+  if (data) brief.dataSummary = data;
   return brief;
 }
