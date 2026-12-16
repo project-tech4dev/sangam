@@ -90,13 +90,11 @@ class TestFunderBrief:
     async def test_a_researched_funder_gets_a_link(self, client_for, monkeypatch):
         self.enable(monkeypatch)
         self.funder(monkeypatch, {"id": 1, "slug": "sbi-foundation", "name": "SBI Foundation"})
-        monkeypatch.setattr(f"{self.ROUTE}.storage.stat", lambda b, k: _async({"name": "x"}))
-
-        async def fake_sign(bucket, key, ttl):
-            assert key == "entities/sbi-foundation.md"
+        async def fake_link(slug):
+            assert slug == "sbi-foundation"
             return "https://p.supabase.co/storage/v1/object/sign/x?token=t"
 
-        monkeypatch.setattr(f"{self.ROUTE}.storage.signed_url", fake_sign)
+        monkeypatch.setattr(f"{self.ROUTE}.storage.brief_link", fake_link)
         async with client_for(funders_api.router) as client:
             response = await client.get("/api/funders/sbi-foundation/brief")
         assert response.status_code == 200
@@ -109,7 +107,7 @@ class TestFunderBrief:
         brief that does not exist is worse than no link."""
         self.enable(monkeypatch)
         self.funder(monkeypatch, {"id": 1, "slug": "axis-bank-foundation", "name": "ABF"})
-        monkeypatch.setattr(f"{self.ROUTE}.storage.stat", lambda b, k: _async(None))
+        monkeypatch.setattr(f"{self.ROUTE}.storage.brief_link", lambda slug: _async(None))
         async with client_for(funders_api.router) as client:
             response = await client.get("/api/funders/axis-bank-foundation/brief")
         assert response.status_code == 404

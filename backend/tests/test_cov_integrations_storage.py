@@ -219,8 +219,27 @@ async def test_brief_link_signs_without_listing(serve):
     seen = serve(lambda r: httpx.Response(200, json={"signedURL": "/object/sign/x?t=1"}))
     assert (await storage.brief_link("kabil")).endswith("/storage/v1/object/sign/x?t=1")
     assert all("/object/list/" not in str(r.url) for r in seen)
+    assert seen[0].url.path.endswith("/entities/kabil.md")
 
 
-async def test_brief_link_is_none_when_storage_will_not_sign(serve):
-    serve(lambda r: httpx.Response(400, json={"statusCode": "404", "error": "not_found"}))
+async def test_brief_link_is_none_without_a_warning_when_no_brief_is_published(serve, caplog):
+    serve(lambda r: httpx.Response(400, json={"statusCode": "404", "error": "not_found", "code": "NoSuchKey"}))
     assert await storage.brief_link("kabil") is None
+    assert not [r for r in caplog.records if r.levelname == "WARNING"]
+
+
+@pytest.mark.parametrize("answer", [lambda r: httpx.Response(500), lambda r: httpx.Response(401, json={})])
+async def test_brief_link_raises_when_storage_fails(serve, answer):
+    # An outage must not read as "never researched".
+    serve(answer)
+    with pytest.raises(storage.BriefUnreachable):
+        await storage.brief_link("kabil")
+
+
+async def test_brief_link_raises_when_storage_is_unreachable(serve):
+    def down(request):
+        raise httpx.ConnectError("down")
+
+    serve(down)
+    with pytest.raises(storage.BriefUnreachable):
+        await storage.brief_link("kabil")

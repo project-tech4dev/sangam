@@ -260,7 +260,7 @@ Which PR brought each remaining migration: `0011`–`0019` #58 · `0020` #61 · 
 - 2026-12-05 · (unmerged) · No markdown image loads anywhere: Ask's answers, Scout's replies, Pitch's research brief, a funder's mandate and the Registry brief show an image as its alt text (`lib/markdown.tsx` `noImages`), because an `<img>` loads with no click and could send data out in its URL. A test fails on any new `ReactMarkdown` without it.
 - 2026-12-10 · (unmerged) · Resources is a navbar menu of two pages: How Sangam works (unchanged) and Articles (`/resources/articles`), the Tech4Dev blog's `sangam` posts read from WordPress on the server, refreshed hourly, links and images kept only on projecttech4dev.org, with a fallback to the blog (#607).
 - 2026-12-16 · #665 · One `frontend/lib/stepLabels.ts`, read from the generated `toolLabels.json`, replaces Ask's and Import's two `toolLabels.ts` maps; a step shows the name a funder comparison or quick scan was about, without its citation marker.
-- 2026-12-16 · (unmerged) · A Registry profile finds its research brief again: `storage.brief_link` signs the file straight away instead of looking for it in a listing that holds only the 100 newest of some 4,900 briefs, so all but the newest were missing their link. A brief that can't be signed now gets a 404 instead of a 502.
+- 2026-12-16 · (unmerged) · A Registry profile finds its research brief again: `storage.brief_link` signs the file straight away instead of looking for it in a listing that holds only the 100 newest of some 4,900 briefs, so all but the newest were missing their link. A missing brief is no link; a Storage failure is still a 502.
 
 ## Proposals
 
