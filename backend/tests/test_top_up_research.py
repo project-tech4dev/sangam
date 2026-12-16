@@ -189,6 +189,15 @@ class TestGoals:
         lines = saved_research.goal_lines(current)
         assert current.to_try == [] and any(line.strip().startswith("Nothing.") for line in lines)
 
+    async def test_a_field_the_person_asked_for_is_never_told_to_wait(self):
+        settled = saved_research.Saved("x", "X", "org", date(2026, 12, 15), 3,
+                                       [_gap("org_identifier", reason="not_stated", detail="no Darpan ID on the site")], [])
+        lines = saved_research.goal_lines(settled)
+        nothing = next(line for line in lines if line.strip().startswith("Nothing."))
+        also = next(line for line in lines if line.startswith("Also open"))
+        assert "asked for" in nothing and "asked for" in also
+        assert "record a new gap naming what you read" in also and "did not read" not in also
+
     async def test_a_saved_gap_for_a_field_no_longer_asked_is_not_a_goal(self):
         lens = _gap("org_identity", field="lenses", reason="not_reached", detail="Not recorded by the researcher.")
         ngo = saved_research.Saved("x", "X", "org", date(2026, 12, 15), 3, [lens], [])

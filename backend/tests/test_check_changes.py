@@ -87,6 +87,49 @@ async def test_gaps_already_tried_launch_no_researcher(check):
     assert "Launch no researcher" in await ask()
 
 
+async def test_fields_the_person_asked_for_top_up_even_when_already_tried(check):
+    check["saved"] = saved(gaps=[{"concept": "identity", "field": "registration_number", "reason": "not_stated"}])
+    with running_as(STAFF):
+        out = await catalog_tools.check_changes.ainvoke(
+            {"name": "HCL Technologies", "asked": ["registration number", "FY2023-24 income"]})
+    assert "Launch no researcher" not in out
+    assert "a top-up with top_up='hcl-technologies-limited' of what the person asked for " \
+           "(registration number; FY2023-24 income)" in out
+    assert "even where a saved gap says not stated or blocked" in out
+    assert "the 0 items" not in out and "and what research_goals lists as open" in out
+
+
+async def ask_for(fields):
+    with running_as(STAFF):
+        return await catalog_tools.check_changes.ainvoke({"name": "HCL Technologies", "asked": fields})
+
+
+async def test_a_full_disk_gap_alone_still_names_what_to_top_up(check, monkeypatch):
+    monkeypatch.setattr(catalog_tools.saved_research.Saved, "worth_a_run", property(lambda self: ["disk"]))
+    assert "of what research_goals lists as open" in await ask()
+
+
+async def test_blank_asked_fields_launch_no_researcher(check):
+    assert "Launch no researcher" in await ask_for(["", "  "])
+
+
+async def test_a_changed_page_with_asked_fields_tops_up_and_reports(check):
+    check["run"] = run_row(decision.REFRESH, [(CSR, "changed")])
+    out = await ask_for(["FY2023-24 income"])
+    assert "of what the person asked for (FY2023-24 income)" in out and "In your report, name what changed" in out
+
+
+@pytest.mark.parametrize("fault", ["no_baseline", "failed"])
+async def test_asked_fields_survive_a_check_that_could_not_compare(check, fault):
+    if fault == "no_baseline":
+        check["raise"] = service.NoBaseline("hcl")
+    else:
+        check["run"] = run_row(decision.NOTHING, error="timeout")
+    out = await ask_for(["registration number"])
+    assert "of what the person asked for (registration number)" in out
+    assert "and what research_goals lists as open" in out
+
+
 async def test_fields_the_save_filled_launch_no_researcher_alone(check):
     unrecorded = {"concept": "identity", "field": "lenses", "reason": "not_reached", "detail": UNRECORDED}
     check["saved"] = saved(gaps=[unrecorded])
@@ -184,3 +227,18 @@ async def test_a_match_by_name_says_so(check):
     with running_as(STAFF):
         out = await catalog_tools.check_changes.ainvoke({"name": "hcl-technologies-limited"})
     assert "matched by name" not in out
+
+
+@pytest.mark.parametrize("verdict,unread", [(decision.FULL_PULL, 0), (decision.NOTHING, 3)])
+async def test_a_full_research_names_what_the_person_asked_for(verdict, unread):
+    out = catalog_tools._changes_next("hcl", verdict, [], saved(), unread=unread, asked=["registration number"])
+    assert "research it in full as usual" in out and "the person asked for (registration number)" in out
+    assert "asked for" not in catalog_tools._changes_next("hcl", verdict, [], saved(), unread=unread)
+
+
+async def test_a_running_check_still_tops_up_what_the_person_asked_for(check):
+    check["raise"] = service.Busy("hcl")
+    out = await ask_for(["registration number"])
+    assert "a check of it is already running" in out and "of what the person asked for (registration number)" in out
+    check["raise"] = service.Busy("hcl")
+    assert "asked for" not in await ask()
