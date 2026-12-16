@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from app.ingest import brief
+from app.ingest import brief, brief_format
 from app.integrations import storage
 
 
@@ -63,8 +63,8 @@ def test_metric_value_zero_is_printed():
 
 
 def test_crore_and_money_fallbacks():
-    assert brief._crore("n/a") == "n/a"
-    assert brief._money({"value": 1, "unit": "usd", "text": "$1"}) is None
+    assert brief_format.crore("n/a") == "n/a"
+    assert brief_format.money({"value": 1, "unit": "usd", "text": "$1"}) is None
 
 
 def test_fact_key_falls_back_to_headline_and_year():

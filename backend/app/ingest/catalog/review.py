@@ -7,7 +7,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from app.ask.tools.sql.catalog import CATALOG
-from app.ingest.brief import foreign_text
+from app.ingest.brief_format import foreign_text
 from app.ingest.reading import vault
 from app.ingest.reading.staff_sources import SOURCE_URL_PREFIX
 from app.ingest.research.coverage import CONCEPT_OF_WRITTEN
