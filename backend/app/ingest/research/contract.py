@@ -17,8 +17,8 @@ from app.ingest.research.source_guards import claimed, is_private_source
 _IDENTITY = {"identity", "org_identity"}
 # An Indian funder has no foreign registry number, so its absence is not a hole.
 _NOT_ASKED = {"as_of", "tag_note", "staff_count_note", "external_ids"}
-# Most NGOs state no lens and matching reads none, so its absence is not a hole.
-_NOT_ASKED_OF = {"org": {"lenses"}}
+# Most NGOs state no lens and matching reads none, so its absence is not a hole; an NGO has no parent.
+_NOT_ASKED_OF = {"org": {"lenses", "parent_name"}}
 # A comma counts only between digits, so "In 2023, across" reads the year alone.
 _NUMBER = re.compile(r"(?<![\w.])\d(?:\d|,(?=\d))*(?:\.\d+)?")
 _FISCAL = re.compile(r"\d{4}\s*[-–]\s*\d{2,4}")

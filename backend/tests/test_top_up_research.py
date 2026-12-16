@@ -205,6 +205,13 @@ class TestGoals:
         funder = saved_research.Saved("x", "X", "funder", date(2026, 12, 15), 3, [{**lens, "concept": "identity"}], [])
         assert funder.to_try
 
+    async def test_an_ngos_saved_parent_gaps_are_never_goals(self):
+        unreached = _gap("org_identity", field="parent_name", reason="not_reached", detail="out of time")
+        stated = _gap("org_identity", field="parent_name", reason="not_stated", detail="no parent on the site")
+        ngo = saved_research.Saved("x", "X", "org", date(2026, 12, 15), 3, [unreached, stated], [])
+        assert ngo.to_try == [] and ngo.worth_a_run == []
+        assert not any("parent_name" in line for line in saved_research.goal_lines(ngo))
+
     async def test_our_own_failure_is_retried_not_settled(self):
         disk = _gap("rfp", detail=DISK)
         top_up = saved_research.Saved("x", "X", "funder", date(2026, 11, 20), 3, [disk], [])
