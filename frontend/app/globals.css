@@ -657,6 +657,9 @@ textarea.input { resize: vertical; min-height: 64px; border-radius: var(--radius
 .profile-table .profile-num { white-space: nowrap; }
 .profile-table .profile-total td { font-weight: 700; }
 
+/* Read by screen readers, never drawn: a chart's table in Chart view. Tailwind does not scan every feature. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
 /* Profile charts (Giving): Recharts SVG coloured by class, so tokens drive every mark. */
 .chart { display: flex; flex-direction: column; gap: 6px; }
 .chart-plot { width: 100%; }
