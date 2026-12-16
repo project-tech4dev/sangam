@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 from ag_ui.core.types import RunAgentInput
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from opentelemetry.trace import NonRecordingSpan, SpanContext, use_span
 
 from app.core.config import Settings
 from app.integrations import tracing
@@ -238,7 +239,9 @@ def test_score_goes_to_the_current_run_or_the_client(monkeypatch):
     monkeypatch.setattr(tracing, "current_observation", lambda: run)
     tracing.score_answer("a", 1.0, "c", {"check": "grain"})
     monkeypatch.setattr(tracing, "current_observation", lambda: None)
-    tracing.score_answer("b", 0.0)
+    tracing.score_answer("x", 0.5)  # no run and no span: a command-line job, so nothing is sent
+    with use_span(NonRecordingSpan(SpanContext(trace_id=1, span_id=1, is_remote=False))):
+        tracing.score_answer("b", 0.0)
     tracing.score_answer("d", 2.0, run=run)  # a run that has ended, taken before
     assert scored == [("run", {"name": "a", "value": 1.0, "comment": "c", "metadata": {"check": "grain"}}),
                       ("client", {"name": "b", "value": 0.0, "comment": None, "metadata": None}),

@@ -261,11 +261,12 @@ def score_answer(name: str, value: float, comment: str | None = None, metadata: 
     """Attach a score to the trace of the turn being handled, or of run when scoring after it has ended."""
     try:
         from langfuse import get_client
+        from opentelemetry import trace as otel_trace
 
         run = run or current_observation()
         if run is not None:
             run.score_trace(name=name, value=value, comment=comment, metadata=metadata)
-        else:
+        elif otel_trace.get_current_span().get_span_context().is_valid:  # a script has no span; Langfuse only warns
             get_client().score_current_trace(name=name, value=value, comment=comment, metadata=metadata)
     except Exception:
         logger.debug("could not attach score %r", name, exc_info=True)

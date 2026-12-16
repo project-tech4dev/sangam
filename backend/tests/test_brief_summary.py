@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 
@@ -523,6 +524,91 @@ async def test_apply_publishes_a_changed_brief_and_skips_an_unchanged_one(stored
     stored["text"] = published[0][1]
     again = await brief_refresh.refresh(history, apply=True)
     assert again["calls"] == 0 and again["changed"] == 0 and len(published) == 1 and model.calls == 1
+
+
+async def test_each_brief_reports_its_outcome_as_it_finishes(stored, with_model, published, monkeypatch):
+    from app.integrations import storage
+
+    with_model("Example Trust is a Section 8 Company founded in 1998 [s1].")
+    real = storage.read
+
+    async def read(bucket, key):
+        if "gone" in key:
+            raise RuntimeError("storage down")
+        return await real(bucket, key)
+    monkeypatch.setattr(storage, "read", read)
+    said = []
+    rows = {s: [research_row(FUNDER, slug=s)] for s in ("first", "gone")}
+    await brief_refresh.refresh(rows, apply=False, say=said.append)
+    assert sorted(line.split("] ")[1] for line in said) == ["first: would change", "gone: unreadable, left alone"]
+    said.clear()
+    await brief_refresh.refresh({"first": rows["first"]}, apply=True, say=said.append)
+    assert said == ["[1/1] first: published"]
+    stored["text"] = published[0][1]
+    said.clear()
+    await brief_refresh.refresh({"first": rows["first"]}, apply=True, say=said.append)
+    assert said == ["[1/1] first: unchanged"]
+    stored["text"] = None
+    said.clear()
+
+    async def no_storage(slug, markdown):
+        return None
+    monkeypatch.setattr(brief_refresh, "publish_markdown", no_storage)
+    await brief_refresh.refresh({"first": rows["first"]}, apply=True, say=said.append)
+    assert said == ["[1/1] first: changed, not published"]
+
+
+async def test_briefs_refresh_side_by_side_up_to_the_limit(stored, monkeypatch):
+    import asyncio
+
+    running, peak = 0, 0
+
+    async def read(bucket, key):
+        nonlocal running, peak
+        running += 1
+        peak = max(peak, running)
+        await asyncio.sleep(0.01)
+        running -= 1
+        raise RuntimeError("storage down")
+    from app.integrations import storage
+    monkeypatch.setattr(storage, "read", read)
+    monkeypatch.setattr(brief_refresh, "AT_ONCE", 3)
+    said = []
+    rows = {f"b{i}": [research_row(FUNDER, slug=f"b{i}")] for i in range(7)}
+    counts = await brief_refresh.refresh(rows, apply=False, say=said.append)
+    assert peak == 3
+    assert counts["briefs"] == counts["unreadable"] == 7
+    assert [line.split("]")[0] for line in said] == [f"[{n}/7" for n in range(1, 8)]
+
+
+async def test_main_says_changed_on_an_apply_run(stored, published, monkeypatch, capsys):
+    from app.core.config import get_settings
+    rows = [research_row(FUNDER, slug="first")]
+
+    class Conn:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def execute(self, sql, params):
+            return SimpleNamespace(fetchall=lambda: _rows())
+
+    async def _rows():
+        return rows
+
+    async def connect(url, row_factory=None):
+        return Conn()
+    monkeypatch.setenv("DATABASE_URL", "postgresql://test")
+    monkeypatch.setenv("APPLY", "1")
+    monkeypatch.setenv("BRIEF_SUMMARY_MODEL", "off")
+    get_settings.cache_clear()
+    monkeypatch.setattr(brief_refresh.psycopg.AsyncConnection, "connect", connect)
+    assert await brief_refresh.main() == 0
+    out = capsys.readouterr().out
+    assert "[1/1] first: published" in out
+    assert "1 brief(s): 1 changed," in out and "Published 1." in out
 
 
 async def test_a_brief_that_fails_to_publish_is_counted_and_the_rest_go_on(stored, published, monkeypatch):
