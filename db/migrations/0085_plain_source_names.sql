@@ -29,10 +29,10 @@ BEGIN
     EXECUTE format($q$UPDATE %I SET source_name = regexp_replace(source_name, '^staff-sources', 'Sangam vetted sources')
                      WHERE source_name LIKE 'staff-sources%%'$q$, t.table_name);
 
-    -- The organisation the row is about names the notes; with neither owner, the notes stay unnamed.
+    -- The organisation the row is about names the notes; a hidden or missing owner leaves them unnamed (this runs past RLS).
     owner := concat_ws(', ',
-      CASE WHEN t.has_org THEN '(SELECT o.name FROM orgs o WHERE o.id = x.org_id)' END,
-      CASE WHEN t.has_funder THEN '(SELECT f.name FROM funders f WHERE f.id = x.funder_id)' END);
+      CASE WHEN t.has_org THEN $s$(SELECT o.name FROM orgs o WHERE o.id = x.org_id AND o.registry_status <> 'hidden')$s$ END,
+      CASE WHEN t.has_funder THEN $s$(SELECT f.name FROM funders f WHERE f.id = x.funder_id AND f.registry_status <> 'hidden')$s$ END);
     EXECUTE format($q$UPDATE %I x SET source_name = coalesce('Sangam research notes on ' || coalesce(%s),
                                                         'Sangam research notes')
                      WHERE source_name ILIKE 'org-grant-intelligence%%'$q$,

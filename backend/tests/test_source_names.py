@@ -52,3 +52,9 @@ def test_the_migration_renames_by_pattern_only():
 def test_db_query_tells_the_model_a_person_reads_its_purpose():
     from app.ask.tools.sql_tools import db_query
     assert "no table or column names" in db_query.description
+
+
+def test_the_migration_never_copies_a_hidden_owners_name():
+    # It runs as the owner, past RLS: a hidden org's or funder's name would reach rows anon can read.
+    sql = MIGRATION.read_text()
+    assert sql.count("registry_status <> 'hidden'") == 2
