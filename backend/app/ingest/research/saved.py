@@ -15,6 +15,7 @@ from app.ingest.research.contract import (
     loaded_from_mca,
     no_longer_asked,
     ours,
+    rescannable,
     spread,
     stored,
     written_by_save,
@@ -60,13 +61,13 @@ FOUND_SQL = """
 """
 
 
-# A gap a re-run can fill: the last run stopped before it. One that was read and not stated, or blocked, waits for a
-# changed page (the change check) or another source the researcher meets on the way.
+# A gap a re-run can fill: the last run stopped before it, or a scanned page blocked it. One that was read and not
+# stated, or blocked otherwise, waits for a changed page (the change check) or another source met on the way.
 RETRY = ("not_reached",)
 
 
 def retry(g: dict[str, Any]) -> bool:
-    return g.get("reason") in RETRY or ours(g)
+    return g.get("reason") in RETRY or ours(g) or rescannable(g)
 
 
 @dataclass(frozen=True)
@@ -88,7 +89,8 @@ class Saved:
     @property
     def worth_a_run(self) -> list[str]:
         """What alone sends a researcher back: a field no researcher looked at, or a full disk. A staff-file gap waits
-        for a run started for more, since it would come back on every pool run."""
+        for a run started for more, since it would come back on every pool run; so does a scanned page (make
+        ngo-refresh), since one OCR cannot read would start a run on every check."""
         return [*self.unanswered, *(gap_line(g) for g in self.gaps if full_disk(g) or (
             g.get("reason") in RETRY and not ours(g) and not written_by_save(g) and not loaded_from_mca(g)
             and not no_longer_asked(self.entity_kind, g)))]

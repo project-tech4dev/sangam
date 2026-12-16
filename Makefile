@@ -178,6 +178,10 @@ ngo-pool-load:  ## Load FILE=<the NGO package's pool CSV> into ngo_pool, priorit
 ngo-pool-worker:  ## Start the NGO pool worker; it claims nothing until a category is enabled
 	$(COMPOSE) --profile pool up -d ngo-pool-worker
 
+ngo-refresh:  ## Top up NGOs Sangam holds that a scanned page blocked, and save each; lists only unless APPLY=1; LIMIT= SLUGS= JOBS=
+	$(COMPOSE) run --rm --no-deps backend python -m app.ingest.ngo_pool.refresh \
+		$(if $(APPLY),--apply) $(if $(LIMIT),--limit $(LIMIT)) $(if $(SLUGS),--slugs "$(SLUGS)") $(if $(JOBS),--jobs $(JOBS))
+
 source-check:  ## Check SLUG=<slug>'s sources for change, up to UNTIL=<stage>; WRITE=1 saves, REFRESH=1 also saves a delta
 	$(if $(SLUG),,$(error SLUG is required: make source-check SLUG=<slug>))
 	$(COMPOSE) run --rm --no-deps backend python -m app.ingest.refresh.change_check --slug $(SLUG) $(if $(UNTIL),--until $(UNTIL)) $(if $(WRITE),--write) $(if $(REFRESH),--refresh)

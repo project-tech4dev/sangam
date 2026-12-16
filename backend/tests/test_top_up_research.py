@@ -212,6 +212,16 @@ class TestGoals:
         assert ngo.to_try == [] and ngo.worth_a_run == []
         assert not any("parent_name" in line for line in saved_research.goal_lines(ngo))
 
+    async def test_a_gap_a_scanned_page_blocked_is_a_goal_again(self):
+        scanned = _gap("org_financials", "FY2023-24", "total_income", detail="audit report is scanned, no text layer")
+        cap = _gap("org_financials", "FY2022-23", "foreign_contribution", detail="FCRA statement scanned; OCR limit spent")
+        failed = _gap("org_financials", "FY2024-25", "total_income", detail="a poor scanned OCR; amounts not aligned")
+        other = _gap("org_financials", "FY2021-22", "total_income", detail="site returned HTTP 429")
+        saved = saved_research.Saved("x", "X", "org", date(2026, 12, 16), 3, [scanned, cap, failed, other], [])
+        assert [line.split(":")[0] for line in saved.to_try] == [
+            "org_financials total_income FY2023-24 (blocked)", "org_financials foreign_contribution FY2022-23 (blocked)"]
+        assert saved.worth_a_run == []  # make ngo-refresh starts these; a check never does, or one OCR fails would loop
+
     async def test_our_own_failure_is_retried_not_settled(self):
         disk = _gap("rfp", detail=DISK)
         top_up = saved_research.Saved("x", "X", "funder", date(2026, 11, 20), 3, [disk], [])

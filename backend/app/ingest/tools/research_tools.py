@@ -249,7 +249,10 @@ async def _read_pdf(filename: str, destination: Path, start_page: int, end_page:
     except Exception as exc:  # noqa: BLE001 - a damaged or slow PDF raises many types
         return f"ERROR: {filename} could not be read as a PDF ({type(exc).__name__}: {exc})."
     pages = list(enumerate(texts, max(start_page, 1)))
-    scanned = [n for n, t in pages if len("".join(t.split())) < extract.SCANNED_CHARS] if ocr.enabled() else []
+    try:
+        scanned = await asyncio.to_thread(extract.scanned_of, destination, pages) if ocr.enabled() else []
+    except Exception:  # noqa: BLE001 - an image check that fails leaves the plain text rule
+        scanned = [n for n, t in pages if len("".join(t.split())) < extract.SCANNED_CHARS] if ocr.enabled() else []
     read: dict[int, ocr.Page] = {}
     parts: list[str] = []
     last, tail = None, ""

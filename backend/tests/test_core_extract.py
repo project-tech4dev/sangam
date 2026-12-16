@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_c
 import pytest
 from PIL import Image
 
@@ -215,3 +216,29 @@ def test_pdf_bookmarks_reads_a_real_outline(tmp_path):
 def test_pdf_bookmarks_reads_level_page_and_title(tmp_path, monkeypatch):
     monkeypatch.setattr(extract, "_child", lambda *a: b'[[0, 3, "Contents"], [1, 12, "Annexure II"]]')
     assert extract.pdf_bookmarks(tmp_path / "a.pdf") == [(0, 3, "Contents"), (1, 12, "Annexure II")]
+
+
+def _with_image(data: bytes, page: int, share: float) -> bytes:
+    """The PDF with a grey image across `share` of one page's width, its full height."""
+    doc = pdfium.PdfDocument(data)
+    target = doc[page - 1]
+    width, height = target.get_size()
+    image, bitmap = pdfium.PdfImage.new(doc), pdfium.PdfBitmap.new_native(4, 4, pdfium_c.FPDFBitmap_BGRA)
+    bitmap.fill_rect((128, 128, 128, 255), 0, 0, 4, 4)
+    image.set_bitmap(bitmap)
+    image.set_matrix(pdfium.PdfMatrix().scale(width * share, height))
+    target.insert_obj(image)
+    target.gen_content()
+    out = io.BytesIO()
+    doc.save(out)
+    return out.getvalue()
+
+
+def test_a_heading_over_an_image_of_the_page_is_read_as_a_scan(tmp_path):
+    heading = "INCOME AND EXPENDITURE STATEMENT 2025"  # over SCANNED_CHARS, so text alone calls it a text page
+    data = _with_image(_with_image(_pdf([heading, heading, "x" * 300, ""]), 1, 0.8), 2, 0.2)
+    path = tmp_path / "report.pdf"
+    path.write_bytes(data)
+    texts = list(enumerate(extract.pdf_page_texts(path)[1], 1))
+    assert extract.scanned_of(path, texts) == [1, 4]  # page 2's image is small, page 3 is text, page 4 is blank
+    assert extract.scanned_pages(path) == [4]  # a whole-file count stays text-only: a captioned photo is no scan
