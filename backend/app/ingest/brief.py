@@ -414,12 +414,20 @@ def facts(rows: dict[str, Any] | list[dict[str, Any]], prior: str | None = None,
     held, held_unplaced = record(prior)
     private = any(is_private_source(f.get("source_url")) for f in _findings(rows[-1]))
     findings = [f for f in merge_findings(rows, held) if not is_private_source(f.get("source_url"))]
-    # A re-render keeps what an earlier save did with each fact; a new save's states win.
-    states = {**{json.dumps(list(fact_key(f))): f[STATE] for f in held if f.get(STATE)}, **(states or {})}
-    if states:
-        findings = [{**f, STATE: states[k]} if (k := json.dumps(list(fact_key(f)))) in states else f
-                    for f in findings]
+    # A re-render keeps what an earlier save did with the same copy of a fact; a new save's states win.
+    kept = {json.dumps(list(fact_key(f))): f for f in held if f.get(STATE)}
+    states = states or {}
+
+    def state(f: dict[str, Any]) -> dict[str, Any] | None:
+        k = json.dumps(list(fact_key(f)))
+        return states.get(k) or (kept[k][STATE] if k in kept and _same(f, kept[k]) else None)
+    findings = [{**f, STATE: s} if (s := state(f)) else {k: v for k, v in f.items() if k != STATE} for f in findings]
     return rows, findings, held_unplaced, private
+
+
+def summary_kind(rows: list[dict[str, Any]]) -> str:
+    """The newest row's kind that is known: a later run that found nothing is 'unknown'."""
+    return next((k for r in reversed(rows) if (k := r.get("entity_kind")) not in (None, "", "unknown")), "")
 
 
 def public_read(rows: list[dict[str, Any]]) -> list[str]:
@@ -427,7 +435,7 @@ def public_read(rows: list[dict[str, Any]]) -> list[str]:
 
 
 def summary_ids(rows: list[dict[str, Any]], findings: list[dict[str, Any]]) -> tuple[list, dict[str, int]]:
-    sheet = fact_sheet(findings, rows[-1].get("entity_kind") or "")
+    sheet = fact_sheet(findings, summary_kind(rows))
     return sheet, source_ids(sheet, findings, public_read(rows))
 
 
@@ -531,7 +539,7 @@ def entity_markdown(rows: dict[str, Any] | list[dict[str, Any]], prior: str | No
         out += [_source_line(u, n, cited.get(u)) for u, n in ids.items()]
         out.append("")
     if findings:
-        out += data_summary(findings, row.get("entity_kind") or "", ids)
+        out += data_summary(findings, summary_kind(rows), ids)
     out += ["---", "",
             ("_Findings, not catalog rows. A fact here is something a source said, with the "
              "sentence that says it; putting it in the catalog is a separate step._")]

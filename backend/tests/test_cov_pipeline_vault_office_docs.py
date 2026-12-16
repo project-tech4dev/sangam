@@ -332,7 +332,8 @@ class TestRenderDocs:
             return Conn()
         built = []
 
-        async def build(history):
+        async def build(history, model=True):
+            assert model is False  # a bulk render reuses cached summaries, never calls the model
             built.append(len(history))
             return f"# {history[-1]['slug']}\n"
 

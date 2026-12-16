@@ -605,3 +605,30 @@ def test_scraped_text_cannot_plant_a_fact_block(planted):
 @pytest.mark.parametrize("text", ["Funds schools [s1] --!>", "Funds schools <<!--!-- [s1]."])
 def test_the_check_refuses_every_comment_marker(text):
     assert bs.check(text, [], {"s1": 1}) == "markdown structure"
+
+
+def test_each_programme_shows_its_own_newest_spend():
+    given = [fact("program", name=n, description=f"{n} work.") for n in ("A", "B")] + [
+        fact("programme_spend", CSR, program_name=n, fiscal_year=fy, amount=money(a))
+        for n, fy, a in (("A", "FY2023-24", 3), ("B", "FY2023-24", 2), ("A", "FY2021-22", 1))]
+    text = " ".join(line.text for line in lines(given, "programme"))
+    assert "spent ₹3.00 cr in FY2023-24 on it" in text and "spent ₹2.00 cr in FY2023-24 on it" in text
+    assert "₹1.00 cr" not in text
+
+
+def test_an_org_whose_last_run_found_nothing_keeps_an_org_summary():
+    rows = [research_row(NGO, entity_kind="org"),
+            research_row([], entity_kind="unknown", researched_on="2026-12-10", status="not_found")]
+    sheet, _ = brief.summary_ids(rows, brief.facts(rows)[1])
+    assert any("Example Society" in line.text for line in sheet)
+
+
+def test_a_held_state_never_lands_on_a_changed_value():
+    saved = FUNDER[3]
+    states = {brief.json.dumps(list(brief.fact_key(saved))): {"state": "confirms", "row": "funder:1"}}
+    first = brief.entity_markdown([research_row(FUNDER)], states=states)
+    changed = {**saved, "total_spent": money(9), "evidence": "a corrected figure, in full."}
+    again = brief.entity_markdown([research_row(FUNDER), research_row([changed], researched_on="2026-12-10")], first)
+    held = [f for f in brief.record(again)[0] if f["concept"] == "csr_year" and f["fiscal_year"] == "FY2020-21"]
+    assert [f.get(brief.STATE) for f in held] == [None]
+    assert brief.STATE in next(f for f in brief.record(first)[0] if f.get("fiscal_year") == "FY2020-21")

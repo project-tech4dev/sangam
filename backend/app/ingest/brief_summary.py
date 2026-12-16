@@ -189,7 +189,9 @@ def _totals(spend: list[dict[str, Any]]) -> list[Line]:
 
 def _programmes(findings: list[dict[str, Any]], n: int) -> list[Line]:
     metrics = _of(findings, "metric")
-    spent = {f.get("program_name"): f for f in _newest_years(_of(findings, "programme_spend"), 99)}
+    spent: dict[Any, dict[str, Any]] = {}
+    for f in sorted(_of(findings, "programme_spend"), key=lambda f: str(f.get("fiscal_year") or ""), reverse=True):
+        spent.setdefault(f.get("program_name"), f)  # each programme's newest year
     reach = {p.get("name"): [m for m in metrics if m.get("program_name") == p.get("name")]
              for p in _of(findings, "program")}
 
