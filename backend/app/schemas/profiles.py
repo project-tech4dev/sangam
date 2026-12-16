@@ -219,6 +219,23 @@ class CsrYear(ReadModel):
     source_url: str | None = None
 
 
+class DomainSpend(ReadModel):
+    """One domain's spend lines in one year; domain None is spend no domain was found for."""
+
+    fiscal_year: str
+    domain: str | None = None
+    amount: float
+
+
+class ThemeSpend(ReadModel):
+    theme: str
+    domain: str | None = None
+    amount: float
+    years: int                        # years it had spend lines, of the latest `of_years`
+    of_years: int
+    of_amount: float                  # all spend lines in those years, for the theme's share
+
+
 class IndiaMoneyYear(ReadModel):
     """Money one source says a funder gave in India in a year; sources are never added together."""
 
@@ -352,6 +369,8 @@ class FunderFacts(ProfileFacts):
     partners: PartnerGroupPage = Field(default_factory=PartnerGroupPage)  # first page, by partner
     spend: list[SpendLine] = Field(default_factory=list)
     csr_years: list[CsrYear] = Field(default_factory=list)
+    domain_spend: list[DomainSpend] = Field(default_factory=list)
+    theme_spend: list[ThemeSpend] = Field(default_factory=list)
     india_money: list[IndiaMoneyYear] = Field(default_factory=list)
     filings: list[Filing] = Field(default_factory=list)
     projects: list[ProjectLine] = Field(default_factory=list)

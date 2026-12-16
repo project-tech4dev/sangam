@@ -32,7 +32,8 @@ export function FunderProfileTabs({ profile, briefHref }: { profile: FunderProfi
       )}
       {tab === "giving" && (
         <FunderGiving
-          slug={funder.slug} spend={profile.spend} csrYears={profile.csr_years} programs={profile.programs}
+          slug={funder.slug} spend={profile.spend} csrYears={profile.csr_years}
+          domainSpend={profile.domain_spend} themeSpend={profile.theme_spend} programs={profile.programs}
           parent={funder.parent} indiaCsr={funder.india_csr} partners={profile.partners} indiaMoney={profile.india_money}
           filings={profile.filings} projects={profile.projects} projectCounts={profile.project_counts}
         />

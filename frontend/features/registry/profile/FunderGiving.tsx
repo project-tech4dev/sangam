@@ -3,10 +3,13 @@
 import Link from "next/link";
 import { ListMore } from "@/components/ui";
 import type {
-  CsrYear, EntityRef, Filing, IndiaMoneyYear, PartnerGroupPage, ProgramNode, ProjectCounts, ProjectLine, SpendLine,
+  CsrYear, DomainSpend, EntityRef, Filing, IndiaMoneyYear, PartnerGroupPage, ProgramNode, ProjectCounts, ProjectLine, SpendLine, ThemeSpend,
 } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { countryName, FunderCountries, FunderIndiaMoney, FunderProjects } from "./FunderIndiaMoney";
+import {
+  CsrChart, CsrTable, DomainShareChart, DomainTable, domainShares, ThemeList, useView, ViewSwitch,
+} from "./GivingCharts";
 import { distinctLines, usePartnerGroups } from "./partnerGroups";
 import { Card, Empty, inr, PTag, shortSource, SourceLink } from "./shared";
 
@@ -67,14 +70,18 @@ function SpendTable({ spend, programs }: { spend: SpendLine[]; programs: Program
 
 export function FunderGiving({
   slug, spend, csrYears, partners, programs, parent, indiaCsr = null, indiaMoney = [], filings = [], projects = [],
-  projectCounts = { projects: 0, counted: 0, loans: 0, untyped: 0, share_unknown: 0 },
+  projectCounts = { projects: 0, counted: 0, loans: 0, untyped: 0, share_unknown: 0 }, domainSpend = [], themeSpend = [],
 }: {
   slug: string; spend: SpendLine[]; csrYears: CsrYear[]; partners: PartnerGroupPage;
   programs: ProgramNode[]; parent: EntityRef | null; indiaCsr?: boolean | null;
   indiaMoney?: IndiaMoneyYear[]; filings?: Filing[];
-  projects?: ProjectLine[]; projectCounts?: ProjectCounts;
+  projects?: ProjectLine[]; projectCounts?: ProjectCounts; domainSpend?: DomainSpend[]; themeSpend?: ThemeSpend[];
 }) {
   const { groups, busy, more } = usePartnerGroups(partners, `/api/funders/${slug}/partners`);
+  const [csrView, setCsrView] = useView();
+  const [domainView, setDomainView] = useView();
+  const shares = domainShares(domainSpend);
+  const csrSource = (c: CsrYear) => <SourceLink url={c.source_url} label={shortSource(c.source_name, c.source_url)} />;
 
   return (
     <div className="profile-tab">
@@ -89,28 +96,40 @@ export function FunderGiving({
         </Card>
       )}
 
-      {(csrYears.length > 0 || indiaCsr !== false) && <Card kicker={parent ? `CSR by year · ${parent.name}, the statutory filer` : "CSR by year"}>
-        {csrYears.length === 0 ? <Empty>No CSR filings recorded yet.</Empty> : (
-          <div className="profile-table-wrap">
-            <table className="profile-table">
-              <thead>
-                <tr><th>Year</th><th>Prescribed</th><th>Spent</th><th>Unspent, transferred</th><th>Source</th></tr>
-              </thead>
-              <tbody>
-                {csrYears.map((c) => (
-                  <tr key={c.fiscal_year}>
-                    <td>{c.fiscal_year}</td>
-                    <td className="profile-num">{c.prescribed_csr == null ? "not read" : inr(c.prescribed_csr)}</td>
-                    <td className="profile-num">{c.total_spent == null ? "not read" : inr(c.total_spent)}</td>
-                    <td className="profile-num">{inr(c.unspent_transferred)}</td>
-                    <td><SourceLink url={c.source_url} label={shortSource(c.source_name, c.source_url)} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+      {(csrYears.length > 0 || indiaCsr !== false) && <Card
+        kicker={parent ? `CSR by year · ${parent.name}, the statutory filer` : "CSR by year"}
+        aside={csrYears.length > 0 ? <ViewSwitch view={csrView} onChange={setCsrView} label="CSR by year" /> : undefined}
+      >
+        {csrYears.length === 0 ? <Empty>No CSR filings recorded yet.</Empty> : csrView === "chart" ? (
+          <>
+            <p className="profile-sm muted">What the law asked it to spend (2% of average net profit) against what it spent,
+              from its statutory CSR reports. &ldquo;Not read&rdquo;: the obligation is on file, but not what was spent.</p>
+            <CsrChart years={csrYears} />
+            {/* The chart is one image to a screen reader, so the figures stay in the page as a table it can read. */}
+            <div className="sr-only"><CsrTable years={csrYears} source={(c) => shortSource(c.source_name, c.source_url)} /></div>
+            <div className="profile-row">
+              {[...new Map(csrYears.filter((c) => c.source_url).map((c) => [c.source_url, c])).values()].map(
+                (c) => <span key={c.source_url}>{csrSource(c)}</span>)}
+            </div>
+          </>
+        ) : <CsrTable years={csrYears} source={csrSource} />}
       </Card>}
+
+      {shares.length > 0 && (
+        <Card kicker="Where the money went"
+          aside={<ViewSwitch view={domainView} onChange={setDomainView} label="Where the money went" />}>
+          <p className="profile-sm muted">How each year&rsquo;s CSR spend divided between domains, as a share of its
+            project-wise spend lines; each line is classified from its project name. &ldquo;Not classified&rdquo; is spend
+            Sangam could not place in a domain.</p>
+          {domainView === "chart" ? (
+            <>
+              <DomainShareChart years={shares} />
+              <div className="sr-only"><DomainTable years={shares} /></div>
+            </>
+          ) : <DomainTable years={shares} />}
+          <ThemeList themes={themeSpend} />
+        </Card>
+      )}
 
       <Card
         kicker={`Partners · ${partners.total}`}
