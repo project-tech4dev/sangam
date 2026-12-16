@@ -150,7 +150,7 @@ report — published by the CSO, its funders or the evaluator. Read each you can
 ## 8. Themes — `org_identity.themes` / `populations` / `lenses`
 
 Only a focus the organisation states for itself, each with a `tag_note` quoting it. At most three themes,
-main work first. SDGs are ⚙, derived from the themes.
+main work first. A lens it does not state is left empty, with no gap. SDGs are ⚙, derived from the themes.
 
 ## Rules for every value
 

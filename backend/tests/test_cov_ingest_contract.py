@@ -84,6 +84,22 @@ class TestUnanswered:
         assert "identity.cin: no value and no gap" in before
         assert "identity.cin: no value and no gap" not in lines(r2)
 
+    def test_an_ngo_is_not_asked_for_a_lens(self):
+        org = {"concept": "org_identity", "name": "Example Trust", "confidence": "high", "source_url": URL,
+               "source_type": "org_document", "evidence_tier": "claimed",
+               "evidence": "Example Trust is a public charitable trust in Assam."}
+        missing = lines(research(findings=[org], gaps=every_concept_gapped("org", skip={"org_identity"}),
+                                 entity_kind="org"))
+        assert "org_identity.website: no value and no gap" in missing
+        assert "org_identity.populations: no value and no gap" in missing
+        assert not any("lenses" in m for m in missing)
+
+    def test_a_funder_is_still_asked_for_its_lenses(self):
+        identity = {"concept": "identity", "name": "Example Foundation", "confidence": "high",
+                    "source_url": URL, "evidence": "Example Foundation is a Section 8 company in Assam."}
+        missing = lines(research(findings=[identity], gaps=every_concept_gapped(skip={"identity"})))
+        assert "identity.lenses: no value and no gap" in missing
+
     def test_yearly_set_is_what_the_check_walks(self):
         assert "csr_spend" in YEARLY and "identity" not in YEARLY
 

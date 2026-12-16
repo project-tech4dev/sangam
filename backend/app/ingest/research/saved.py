@@ -13,6 +13,7 @@ from app.ingest.research.contract import (
     full_disk,
     holes,
     loaded_from_mca,
+    no_longer_asked,
     ours,
     spread,
     stored,
@@ -81,14 +82,16 @@ class Saved:
     @property
     def to_try(self) -> list[str]:
         """What a top-up researcher can answer: fields never answered, a new year among them, and gaps not reached."""
-        return [*self.unanswered, *(gap_line(g) for g in self.gaps if retry(g) and not loaded_from_mca(g))]
+        return [*self.unanswered, *(gap_line(g) for g in self.gaps if retry(g) and not loaded_from_mca(g)
+                                    and not no_longer_asked(self.entity_kind, g))]
 
     @property
     def worth_a_run(self) -> list[str]:
         """What alone sends a researcher back: a field no researcher looked at, or a full disk. A staff-file gap waits
         for a run started for more, since it would come back on every pool run."""
         return [*self.unanswered, *(gap_line(g) for g in self.gaps if full_disk(g) or (
-            g.get("reason") in RETRY and not ours(g) and not written_by_save(g) and not loaded_from_mca(g)))]
+            g.get("reason") in RETRY and not ours(g) and not written_by_save(g) and not loaded_from_mca(g)
+            and not no_longer_asked(self.entity_kind, g)))]
 
 
 async def latest(conn: Any, names: list[str], entity_kind: str | None, wanted: list[str]) -> Saved | None:

@@ -2,20 +2,26 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
 from urllib.parse import urlparse
 from urllib.robotparser import RobotFileParser
 
 import httpx
 
-from app.core.egress import guarded_client, private_address_refusal
+from app.core.egress import EgressRefused, guarded_client, private_address_refusal
 from app.db.pool import get_pool
 from app.ingest.adapters._http import HEADERS, USER_AGENT
 from app.ingest.reading.registry import AccessRule, rule_for_url
 
 logger = logging.getLogger(__name__)
 
-_ROBOTS: dict[str, RobotFileParser | None] = {}
+UNREADABLE_RETRY_S = 600  # an unreadable robots.txt is asked again after this; a worker runs for days
+_ROBOTS: dict[str, tuple[RobotFileParser | None, float]] = {}
+_LOADING: dict[str, asyncio.Lock] = {}  # one robots.txt fetch per host at a time
+_CLOSED = RobotFileParser()  # robots.txt the egress guard refused: everything disallowed until asked again
+_CLOSED.parse(["User-agent: *", "Disallow: /"])
 
 
 def canonical_url(url: str) -> str:
@@ -63,25 +69,20 @@ async def _check_url(url: str) -> str | None:
         )
 
     allowed = await _robots_allows(parsed.scheme, host, url)
-    if allowed and source is None:
-        # Readable, but nobody has classified it. Record it so the list grows
-        # from what we actually read, rather than from guesswork.
-        await _note_proposal(host, url, robots_result="allowed")
     if allowed is None:
-        if source is not None and not source.path_scoped:
-            # A person checked this host and recorded the basis, so an
-            # unreadable robots.txt today does not overrule that decision.
-            return None
-        if source is not None:
+        if source is not None and source.path_scoped:
             return (
                 f"{host} did not serve a readable robots.txt today, and {source.name} is read only on paths "
                 f"robots.txt leaves open, so it is not read now. Tell the user; do not look for another route."
             )
-        return (
-            f"{host} did not serve a readable robots.txt, so whether it permits automated reading "
-            f"is unknown. An unknown rule is not permission: leave it, and tell the user it needs "
-            f"a check before Sangam reads it."
-        )
+        # An unreadable robots.txt is read as a missing one: no rules were published to us.
+        if source is None:
+            await _note_proposal(host, url, robots_result="unreadable")
+        return None
+    if allowed and source is None:
+        # Readable, but nobody has classified it. Record it so the list grows
+        # from what we actually read, rather than from guesswork.
+        await _note_proposal(host, url, robots_result="allowed")
     if not allowed:
         return f"{host} disallows this path in its robots.txt for our crawler."
     return None
@@ -89,9 +90,14 @@ async def _check_url(url: str) -> str | None:
 
 async def _robots_allows(scheme: str, host: str, url: str) -> bool | None:
     """True/False from robots.txt; None when the file could not be read at all."""
-    if host not in _ROBOTS:
-        _ROBOTS[host] = await _load_robots(scheme, host)
-    parser = _ROBOTS[host]
+    async with _LOADING.setdefault(host, asyncio.Lock()):
+        parser, at = _ROBOTS.get(host, (None, None))
+        if at is None or (parser in (None, _CLOSED) and time.monotonic() - at >= UNREADABLE_RETRY_S):
+            # Asked twice, since an unreadable file opens the host, and a refused one closes it, until asked again.
+            parser = await _load_robots(scheme, host)
+            if parser in (None, _CLOSED):
+                parser = await _load_robots(scheme, host, timeout=5)
+            _ROBOTS[host] = (parser, time.monotonic())
     if parser is None:
         return None
     if not parser.entries and parser.default_entry is None:
@@ -99,17 +105,17 @@ async def _robots_allows(scheme: str, host: str, url: str) -> bool | None:
     return parser.can_fetch(USER_AGENT, url)
 
 
-async def _load_robots(scheme: str, host: str) -> RobotFileParser | None:
+async def _load_robots(scheme: str, host: str, timeout: float = 15) -> RobotFileParser | None:
     parser = RobotFileParser()
     try:
-        async with guarded_client(timeout=15, headers=HEADERS) as client:
+        async with guarded_client(timeout=timeout, headers=HEADERS) as client:
             response = await client.get(f"{scheme}://{host}/robots.txt")
+    except EgressRefused:  # a private redirect, or a name that did not resolve: refused, never no rules
+        return _CLOSED
     except Exception as exc:  # noqa: BLE001 - unreadable is None, never a crash
         logger.info("robots.txt for %s could not be fetched: %s", host, exc)
         return None
-    # RFC 9309: 4xx means no restrictions; 5xx means treat everything as
-    # disallowed. The inventory saw exactly that from the government portals,
-    # which answer 503 outside India - unreadable is not permission.
+    # 4xx means no restrictions (RFC 9309). A 5xx is unreadable, which check_url reads as no rules either.
     if response.status_code >= 500:
         return None
     if response.status_code >= 400:

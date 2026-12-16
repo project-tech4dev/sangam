@@ -180,8 +180,12 @@ Three states, and they are not the same thing:
 | **held** | 57 | its rule forbids it; the basis says what would unblock it |
 
 `read_page` and `fetch_document` check twice before fetching: the registry decides the site,
-`robots.txt` decides the path. RFC 9309 semantics — a 4xx on robots means allow, a 5xx or an
-unreadable one means refuse. Crawl etiquette lives in the adapter rather than in the operator's
+`robots.txt` decides the path. A 4xx on robots means allow (RFC 9309), and so does a 5xx, a timeout
+or a failed handshake: a robots.txt we cannot read published no rules to us, and the host is noted as
+`unreadable`. A served robots.txt that disallows a path is obeyed, and a path-scoped registry entry still
+fails closed. A robots.txt that fails is asked again at once, and once more after 10 minutes, one fetch per host at a
+time; one the egress guard refuses (a private address, a name that does not resolve)
+closes the host until it is asked again. Crawl etiquette lives in the adapter rather than in the operator's
 head: one request at a time per host, a `Sangam/0.1` user agent, and `documents.content_hash` so a
 re-run does not re-fetch an unchanged page.
 
