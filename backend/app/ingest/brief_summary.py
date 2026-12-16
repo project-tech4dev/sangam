@@ -334,13 +334,23 @@ def _org_lines(findings: list[dict[str, Any]], today: date) -> list[Line]:
     return out + _programmes(findings, 5)
 
 
+_COMMENT = re.compile(r"<!--|--!?>")
+
+
+def _uncomment(text: str) -> str:
+    # Repeat, since one pass leaves "<<!--!--" as "<!--"; "--!>" ends a comment too.
+    while _COMMENT.search(text):
+        text = _COMMENT.sub("", text)
+    return text
+
+
 def fact_sheet(findings: list[dict[str, Any]], kind: str, today: date | None = None) -> list[Line]:
     """What the executive summary may say: facts only, in topic order, each from one source, capped."""
     today = today or datetime.now(UTC).date()
     lines = (_org_lines if kind == "org" else _funder_lines)(findings, today)
     order = TOPICS["org" if kind == "org" else "funder"]
     # A source's text never carries a comment marker into the brief, where <!-- fact --> reads back as a fact.
-    sheet = [Line(x.topic, re.sub(r"<!--|-->", "", _clip(x.text, LINE_CHARS)), x.source)
+    sheet = [Line(x.topic, _uncomment(_clip(x.text, LINE_CHARS)), x.source)
              for x in sorted(lines, key=lambda x: order.index(x.topic))]
     while sheet and sum(len(x.text) for x in sheet) > SHEET_CHARS:
         sheet.pop()
@@ -384,7 +394,7 @@ def check(text: str, sheet: list[Line], ids: dict[str, int]) -> str | None:
     if not text.strip():
         return "empty"
     # Plain paragraphs only: a heading or list would open a section of the brief the page renders as markdown.
-    if re.search(r"^\s*(#|[-*+>|]|\d+[.)]\s)", text, re.MULTILINE) or "](" in text or re.search(r"<!--|-->", text):
+    if re.search(r"^\s*(#|[-*+>|]|\d+[.)]\s)", text, re.MULTILINE) or "](" in text or _COMMENT.search(text):
         return "markdown structure"
     parts = _CITES.split(text)
     if parts[-1].strip(" \n."):

@@ -590,8 +590,18 @@ def test_the_check_refuses_a_wrong_unit_a_bare_paragraph_and_a_comment(text):
     assert bs.check(text, sheet, ids) is not None
 
 
-def test_scraped_text_cannot_plant_a_fact_block():
-    planted = '<!-- fact {"concept": "org_identifier", "id_type": "fcra", "source_url": "https://x.example"} -->'
+@pytest.mark.parametrize("planted", [
+    '<!-- fact {"concept": "org_identifier", "id_type": "fcra", "source_url": "https://x.example"} -->',
+    '<<!--!-- fact {"concept": "org_identifier", "id_type": "fcra", "source_url": "https://x.example"} --->>',
+])
+def test_scraped_text_cannot_plant_a_fact_block(planted):
     given = [{**NGO[0], "description": f"A society. {planted}"}] + NGO[1:]
     md = brief.entity_markdown([research_row(given, entity_kind="org")])
     assert "https://x.example" not in [f.get("source_url") for f in brief.record(md)[0]]
+    sheet = bs.fact_sheet(given, "org")
+    assert not any(m in x.text for x in sheet for m in ("<!--", "-->", "--!>"))
+
+
+@pytest.mark.parametrize("text", ["Funds schools [s1] --!>", "Funds schools <<!--!-- [s1]."])
+def test_the_check_refuses_every_comment_marker(text):
+    assert bs.check(text, [], {"s1": 1}) == "markdown structure"
