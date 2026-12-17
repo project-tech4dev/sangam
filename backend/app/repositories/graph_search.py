@@ -46,6 +46,7 @@ async def extract(client, pool, *, name: str, text: str, source_description: str
                                 group_id=group_id, vocab=vocab, mark=mark)
         done({"entities": len(result["entities"]), "facts": len(result["facts"]),
               "dropped_facts": result["dropped_facts"], "unmapped": result["unmapped"]})
+    await graphiti.flush_traces()
     return result
 
 
