@@ -77,10 +77,13 @@ export function FunderGiving({
   const [csrView, setCsrView] = useView();
   const [domainView, setDomainView] = useView();
   const shares = domainShares(domainSpend);
+  const nothing = indiaMoney.length === 0 && filings.length === 0 && projectCounts.projects === 0 && spend.length === 0
+    && csrYears.length === 0 && indiaCsr === false && shares.length === 0 && partnerCount === 0;
   const csrSource = (c: CsrYear) => <SourceLink url={c.source_url} label={shortSource(c.source_name, c.source_url)} />;
 
   return (
     <div className="profile-tab">
+      {nothing && <Card kicker="Giving"><Empty>No giving recorded yet.</Empty></Card>}
       {(indiaMoney.length > 0 || filings.length > 0) && <FunderIndiaMoney money={indiaMoney} filings={filings} />}
       <FunderCountries filings={filings} />
       <FunderProjects projects={projects} counts={projectCounts} />
@@ -130,7 +133,10 @@ export function FunderGiving({
       {partnerCount > 0 && (
         <p className="profile-sm muted">
           {partnerCount} {partnerCount === 1 ? "partner" : "partners"} recorded.{" "}
-          <a href="?tab=partners" onClick={(e) => { e.preventDefault(); onPartners?.(); }}>See Partners</a>
+          <a href="?tab=partners" onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+            e.preventDefault(); onPartners?.();
+          }}>See Partners</a>
         </p>
       )}
     </div>

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FunderProfileTabs } from "@/features/registry/profile/FunderProfileTabs";
@@ -174,6 +174,18 @@ describe("FunderGiving", () => {
     render(<FunderGiving programs={[]} spend={[]} csrYears={[]} parent={null} />);
     expect(screen.queryByText("The foundation's own spend, by programme component")).not.toBeInTheDocument();
     expect(screen.queryByText("No programme spend recorded yet.")).not.toBeInTheDocument();
+  });
+
+  it("says nothing is recorded rather than leaving the tab blank for a funder outside CSR law", () => {
+    render(<FunderGiving programs={[]} spend={[]} csrYears={[]} parent={null} indiaCsr={false} />);
+    expect(screen.getByText("No giving recorded yet.")).toBeInTheDocument();
+  });
+
+  it("keeps a cmd-click on See Partners for the browser", () => {
+    const onPartners = vi.fn();
+    render(<FunderGiving programs={[]} spend={[]} csrYears={[]} parent={null} partnerCount={2} onPartners={onPartners} />);
+    fireEvent.click(screen.getByRole("link", { name: "See Partners" }), { metaKey: true });
+    expect(onPartners).not.toHaveBeenCalled();
   });
 
   it("says how many partners are recorded and hands the click to the tabs", async () => {
