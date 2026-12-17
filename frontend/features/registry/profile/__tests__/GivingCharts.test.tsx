@@ -18,6 +18,7 @@ vi.mock("recharts", async (original) => {
   }
   return { ...actual, ResponsiveContainer: Fixed };
 });
+vi.mock("@/lib/api/auth-headers", () => ({ authHeaders: async () => ({}) }));
 
 const line = (fiscal_year: string, domain: string | null, amount: number): DomainSpend => ({ fiscal_year, domain, amount });
 const csr = (fiscal_year: string, prescribed_csr: number | null, total_spent: number | null): CsrYear => ({

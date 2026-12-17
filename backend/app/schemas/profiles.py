@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Literal
 
 from pydantic import Field, computed_field
 
@@ -236,6 +237,20 @@ class ThemeSpend(ReadModel):
     of_amount: float                  # all spend lines in those years, for the theme's share
 
 
+class SpendMapRow(ReadModel):
+    """CSR spend in one year at one place, domain and theme; place says how precisely the lines were placed."""
+
+    fiscal_year: str
+    place: Literal["district", "state", "pan_india", "none"]
+    state_lgd: int | None = None
+    state: str | None = None
+    district_lgd: int | None = None
+    district: str | None = None
+    domain: str | None = None
+    theme: str | None = None
+    amount: float
+
+
 class IndiaMoneyYear(ReadModel):
     """Money one source says a funder gave in India in a year; sources are never added together."""
 
@@ -285,13 +300,6 @@ class ProjectCounts(ReadModel):
     loans: int = 0
     untyped: int = 0
     share_unknown: int = 0
-
-
-class GranteePlace(ReadModel):
-    state: str | None = None
-    grants: int
-    amount: float | None = None
-    district_names: list[str] = Field(default_factory=list)
 
 
 class FootprintState(ReadModel):
@@ -375,11 +383,11 @@ class FunderFacts(ProfileFacts):
     filings: list[Filing] = Field(default_factory=list)
     projects: list[ProjectLine] = Field(default_factory=list)
     project_counts: ProjectCounts = Field(default_factory=ProjectCounts)
-    grantee_places: list[GranteePlace] = Field(default_factory=list)
     footprint: list[FootprintState] = Field(default_factory=list)
     stated: list[StatedPlace] = Field(default_factory=list)
     eligibility: list[EligibilityDoc] = Field(default_factory=list)
     open_calls: list[OpenCall] = Field(default_factory=list)
+    has_placed_spend: bool = False    # any CSR spend line names a state, so the spend map has something to draw
 
 
 class OrgProfile(OrgFacts):

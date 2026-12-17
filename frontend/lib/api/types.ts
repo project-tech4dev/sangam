@@ -203,6 +203,12 @@ export type CsrYear = {
   spent_on_projects: number | null; unspent_transferred: number | null; local_area_spent: number | null;
   source_name: string | null; source_url: string | null;
 };
+/** One year's CSR spend at one place, domain and theme; `place` says how precisely the lines were placed. */
+export type SpendMapRow = {
+  fiscal_year: string; place: "district" | "state" | "pan_india" | "none";
+  state_lgd: number | null; state: string | null; district_lgd: number | null; district: string | null;
+  domain: string | null; theme: string | null; amount: number;
+};
 /** One domain's spend lines in a year; domain null is spend no domain was found for. */
 export type DomainSpend = { fiscal_year: string; domain: string | null; amount: number };
 /** A theme's spend lines over the latest `of_years` years, and all spend lines in them (`of_amount`) for its share. */
@@ -228,7 +234,6 @@ export type ProjectLine = {
   source_name: string | null; source_url: string | null;
 };
 export type ProjectCounts = { projects: number; counted: number; loans: number; untyped: number; share_unknown: number };
-export type GranteePlace = { state: string | null; grants: number; amount: number | null; district_names: string[] };
 export type FootprintState = {
   fiscal_year: string; state: string | null; districts: number; district_names: string[];
   source_name: string | null; source_url: string | null;
@@ -304,7 +309,7 @@ export type FunderProfile = ProfileFacts & {
   funder: FunderIdentity; partners: PartnerGroupPage; spend: SpendLine[]; csr_years: CsrYear[];
   domain_spend?: DomainSpend[]; theme_spend?: ThemeSpend[];
   india_money: IndiaMoneyYear[]; filings: Filing[]; projects: ProjectLine[]; project_counts: ProjectCounts;
-  grantee_places: GranteePlace[];
+  has_placed_spend: boolean; // any CSR spend line names a state, so the spend map has something to draw
   footprint: FootprintState[]; stated: StatedPlace[]; eligibility: EligibilityDoc[]; open_calls: OpenCall[];
 };
 

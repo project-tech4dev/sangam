@@ -48,7 +48,7 @@ export function FunderProfileTabs({ profile, briefHref }: { profile: FunderProfi
       {tab === "partners" && <FunderPartners slug={funder.slug} partners={partners} />}
       {tab === "reach" && (
         <FunderReach metrics={profile.metrics} footprint={profile.footprint} stated={profile.stated}
-          granteePlaces={profile.grantee_places} />
+          slug={funder.slug} hasPlacedSpend={profile.has_placed_spend} />
       )}
       {tab === "news" && <NewsSocial stories={profile.news} counts={profile.stories} name={funder.name} />}
       {tab === "research" && (

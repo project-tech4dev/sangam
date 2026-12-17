@@ -13,7 +13,7 @@ from app.integrations import storage
 from app.repositories import news_stories as news_repo
 from app.repositories import profile_facts
 from app.schemas.documents import FileLinkOut
-from app.schemas.profiles import FunderProfile, OrgProfile
+from app.schemas.profiles import FunderProfile, OrgProfile, SpendMapRow
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +42,15 @@ async def funder_profile(slug_or_id: str, pool: PoolDep, owner: OwnerPoolDep,
         raise HTTPException(404, f"funder {slug_or_id!r} not found")
     news, brief = await asyncio.gather(_news("funder", facts.funder.slug, pool), _brief(facts.funder.slug))
     return FunderProfile(**facts.model_dump(), news=news, brief=brief)
+
+
+@router.get("/funders/{slug_or_id}/spend-map", response_model=list[SpendMapRow],
+            summary="A funder's CSR spend by place and year, for the spend map")
+async def funder_spend_map(slug_or_id: str, pool: PoolDep, user_id: UserDep) -> list[SpendMapRow]:
+    rows = await profile_facts.spend_map(pool, slug_or_id)
+    if rows is None:
+        raise HTTPException(404, f"funder {slug_or_id!r} not found")
+    return rows
 
 
 async def _news(kind: Literal["org", "funder"], slug: str, pool) -> list:
