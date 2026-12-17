@@ -116,6 +116,6 @@ def test_no_india_filter_is_written_with_coalesce():
 
     from app.ingest.funder_data import themes
     from app.repositories import matching, profile_facts
-    for sql in (inspect.getsource(matching), profile_facts._INDIA_MONEY, profile_facts._GRANTEE_PLACES,
+    for sql in (inspect.getsource(matching), profile_facts._INDIA_MONEY,
                 themes.LINES, themes.LINE_THEMES):
         assert not re.search(r"coalesce\((a\.)?(recipient_country|flow_type|amount_basis)", sql)

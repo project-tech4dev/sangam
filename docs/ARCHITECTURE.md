@@ -674,6 +674,8 @@ Generated detail (routes, features, workspace views): [frontend](../openwiki/arc
   the page rather than undoing each one. Native `history` calls, not `router.push`: `/ask` is `force-dynamic` and a
   router navigation refetches it. An in-app back link names its parent URL; it never calls `history.back()`.
 - **Proposals live in `localStorage`** only, started from a Funder Match card; drafting and assembly are not built.
+- **The funder spend map reads `csr_lines` and the LGD boundaries in `public/geo/`**; a district with no polygon is counted
+  under its state, and the map and the Reach gate share one placed-lines CTE so they cannot disagree.
 - **Every list page uses `ListPage.tsx`'s pattern**, not its own pills or stats.
 - **The design system is the system of record**; a UI PR updates it (`docs/DESIGN_SYSTEM.md`). Styles in classes,
   icons from Lucide.

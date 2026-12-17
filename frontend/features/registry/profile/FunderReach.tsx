@@ -1,6 +1,7 @@
-import type { FootprintState, GranteePlace, Metric, StatedPlace } from "@/lib/api";
+import type { FootprintState, Metric, StatedPlace } from "@/lib/api";
 import { titleCase } from "@/lib/format";
-import { Card, count, Empty, humanise, inr, num, PTag, shortSource, SourceLink } from "./shared";
+import { Card, Empty, humanise, num, PTag, shortSource, SourceLink } from "./shared";
+import { SpendMapCard } from "./spend-map/SpendMapCard";
 
 /* The latest year's project places, which the hero and the Reach tab both describe. */
 export function latestFootprint(footprint: FootprintState[]) {
@@ -85,9 +86,9 @@ function MetricTables({ metrics }: { metrics: Metric[] }) {
 }
 
 export function FunderReach({
-  metrics, footprint, stated, granteePlaces = [],
+  metrics, footprint, stated, slug, hasPlacedSpend = false,
 }: {
-  metrics: Metric[]; footprint: FootprintState[]; stated: StatedPlace[]; granteePlaces?: GranteePlace[];
+  metrics: Metric[]; footprint: FootprintState[]; stated: StatedPlace[]; slug?: string; hasPlacedSpend?: boolean;
 }) {
   const latest = latestFootprint(footprint);
   const source = latest.rows.find((r) => r.source_url);
@@ -110,52 +111,31 @@ export function FunderReach({
         )}
       </Card>
 
-      <Card
-        kicker={latest.year ? `Where its projects are · ${latest.year}` : "Where its projects are"}
-        aside={source ? <SourceLink url={source.source_url} label={shortSource(source.source_name, source.source_url)} /> : undefined}
-      >
-        {states.length === 0 ? <Empty>No project places recorded yet.</Empty> : (
-          <>
-            <div className="profile-stats">
-              {latest.districts > 0 && (
-                <div><div className="profile-statn">{latest.districts}</div><div className="profile-kicker">Districts</div></div>
-              )}
-              <div><div className="profile-statn">{latest.states}</div><div className="profile-kicker">States & UTs</div></div>
-            </div>
-            <div className="profile-grid">
-              {states.map((r) => (
-                <div key={`${r.state}-${r.fiscal_year}`} className="profile-line">
-                  <div className="profile-row">
-                    <strong>{r.state}</strong>
-                    <span className="muted profile-sm">
-                      {r.districts === 0 ? "State only, no district named" : `${r.districts} ${r.districts === 1 ? "district" : "districts"}`}
-                      {r.fiscal_year !== latest.year ? ` · ${r.fiscal_year}` : ""}
-                    </span>
-                  </div>
-                  {r.district_names.length > 0 && (
-                    <span className="muted profile-sm">{r.district_names.map((d) => titleCase(d)).join(", ")}</span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-      </Card>
-
-      {granteePlaces.length > 0 && (
-        <Card kicker="Where its grantees are based">
-          <p className="profile-sm muted">From the address on each grant: where a grantee is registered, not where its work runs.</p>
+      {hasPlacedSpend && slug && <SpendMapCard slug={slug} />}
+      {/* Project places come from the funder's own reports; the card shows only when there are some. */}
+      {states.length > 0 && (
+        <Card
+          kicker={latest.year ? `Where its projects are · ${latest.year}` : "Where its projects are"}
+          aside={source ? <SourceLink url={source.source_url} label={shortSource(source.source_name, source.source_url)} /> : undefined}
+        >
+          <div className="profile-stats">
+            {latest.districts > 0 && (
+              <div><div className="profile-statn">{latest.districts}</div><div className="profile-kicker">Districts</div></div>
+            )}
+            <div><div className="profile-statn">{latest.states}</div><div className="profile-kicker">States & UTs</div></div>
+          </div>
           <div className="profile-grid">
-            {granteePlaces.map((g) => (
-              <div key={g.state ?? "unknown"} className="profile-line">
+            {states.map((r) => (
+              <div key={`${r.state}-${r.fiscal_year}`} className="profile-line">
                 <div className="profile-row">
-                  <strong>{g.state ?? "State not known"}</strong>
+                  <strong>{r.state}</strong>
                   <span className="muted profile-sm">
-                    {count(g.grants, "grant")}{g.amount != null ? ` · ${inr(g.amount)}` : ""}
+                    {r.districts === 0 ? "State only, no district named" : `${r.districts} ${r.districts === 1 ? "district" : "districts"}`}
+                    {r.fiscal_year !== latest.year ? ` · ${r.fiscal_year}` : ""}
                   </span>
                 </div>
-                {g.district_names.length > 0 && (
-                  <span className="muted profile-sm">{g.district_names.map((d) => titleCase(d)).join(", ")}</span>
+                {r.district_names.length > 0 && (
+                  <span className="muted profile-sm">{r.district_names.map((d) => titleCase(d)).join(", ")}</span>
                 )}
               </div>
             ))}

@@ -3,7 +3,7 @@
 from app.api.routes import orgs as orgs_api
 from app.api.routes import partner_groups as groups_api
 from app.api.routes import profiles as profiles_api
-from app.schemas.profiles import FunderFacts, OrgFacts
+from app.schemas.profiles import FunderFacts, OrgFacts, SpendMapRow
 
 ROUTE = "app.api.routes.profiles"
 
@@ -181,3 +181,19 @@ async def test_partner_groups_bad_cursor_is_400_and_unknown_is_404(client_for, m
     async with client_for(groups_api.router) as client:
         assert (await client.get("/api/funders/x/partners", params={"cursor": "zz"})).status_code == 400
         assert (await client.get("/api/funders/nope/partners")).status_code == 404
+
+
+async def test_spend_map_serves_the_rows_and_404s_an_unknown_funder(client_for, monkeypatch):
+    row = {"fiscal_year": "FY2024-25", "place": "district", "state_lgd": 1, "state": "State A",
+           "district_lgd": 2, "district": "District B", "domain": "education", "theme": "Schools", "amount": 100.0}
+    found = {"example-foundation": [SpendMapRow(**row)]}
+
+    async def spend_map(pool, slug_or_id):
+        return found.get(slug_or_id)
+
+    monkeypatch.setattr(f"{ROUTE}.profile_facts.spend_map", spend_map)
+    async with client_for(profiles_api.router) as client:
+        ok = await client.get("/api/funders/example-foundation/spend-map")
+        missing = await client.get("/api/funders/nope/spend-map")
+    assert (ok.status_code, ok.json()) == (200, [row])
+    assert missing.status_code == 404

@@ -280,6 +280,20 @@ describe("latestFootprint", () => {
 });
 
 describe("FunderReach", () => {
+  it("adds the spend map above the project places for a funder with placed spend", () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+    const footprint = [fp({ fiscal_year: "FY2024", districts: 1 })];
+    const { rerender } = render(
+      <FunderReach metrics={[]} footprint={footprint} stated={[]} slug="example-foundation" hasPlacedSpend={false} />,
+    );
+    expect(screen.getByText("Where its projects are · FY2024")).toBeInTheDocument();
+    expect(screen.queryByText("Where the money was spent")).not.toBeInTheDocument();
+    rerender(<FunderReach metrics={[]} footprint={footprint} stated={[]} slug="example-foundation" hasPlacedSpend />);
+    expect(screen.getByText("Where the money was spent")).toBeInTheDocument();
+    expect(screen.getByText("Where its projects are · FY2024")).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
   it("splits yearly figures from other periods and flags self-reported ones", () => {
     render(
       <FunderReach
@@ -301,7 +315,7 @@ describe("FunderReach", () => {
     expect(names).toEqual(["Wells", "Acres"]);
     expect(within(other).getByText("since 2010")).toBeInTheDocument();
     expect(screen.getByText(/Self-reported; Sangam has not checked/)).toBeInTheDocument();
-    expect(screen.getByText("No project places recorded yet.")).toBeInTheDocument();
+    expect(screen.queryByText(/Where its projects are/)).toBeNull();
     expect(screen.getByText("No stated geography recorded yet.")).toBeInTheDocument();
   });
 
