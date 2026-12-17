@@ -1,9 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FunderProfileTabs } from "@/features/registry/profile/FunderProfileTabs";
 import { FunderMandate } from "@/features/registry/profile/FunderMandate";
 import { FunderGiving, spendRows } from "@/features/registry/profile/FunderGiving";
+import { FunderPartners } from "@/features/registry/profile/FunderPartners";
 import { FunderReach, latestFootprint } from "@/features/registry/profile/FunderReach";
 import { ProfileHero } from "@/features/registry/profile/ProfileHero";
 import { navigation } from "@/tests/setup";
@@ -25,7 +26,7 @@ describe("FunderProfileTabs", () => {
   });
 
   it.each([
-    ["giving", "No programme spend recorded yet."],
+    ["giving", "No CSR filings recorded yet."],
     ["reach", "No reach figures recorded yet."],
     ["news", "No posts tracked yet"],
     ["research", "No public documents on file yet."],
@@ -33,6 +34,34 @@ describe("FunderProfileTabs", () => {
     navigation.search = new URLSearchParams(`tab=${tab}`);
     render(<FunderProfileTabs profile={funderProfile()} briefHref={null} />);
     expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it("gives a funder with partners a Partners tab after Giving, reached from Giving's foot line", async () => {
+    navigation.search = new URLSearchParams("tab=giving");
+    const partners = page([group({ key: "a", name: "KABIL Trust" }), group({ key: "b", name: "Unlisted NGO" })]);
+    render(<FunderProfileTabs profile={{ ...funderProfile(), partners }} briefHref={null} />);
+    const names = screen.getAllByRole("tab").map((t) => t.textContent);
+    expect(names.slice(0, 3)).toEqual(["Mandate", "Giving", "Partners · 2"]);
+    expect(screen.getByText(/2 partners recorded\./)).toBeInTheDocument();
+    expect(screen.queryByText("KABIL Trust")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("link", { name: "See Partners" }));
+    expect(new URLSearchParams(window.location.search).get("tab")).toBe("partners");
+  });
+
+  it("opens the Partners tab from the address for a funder with partners", () => {
+    navigation.search = new URLSearchParams("tab=partners");
+    render(<FunderProfileTabs profile={{ ...funderProfile(), partners: page([group({ name: "KABIL Trust" })]) }} briefHref={null} />);
+    expect(screen.getByRole("tab", { name: "Partners · 1" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("KABIL Trust")).toBeInTheDocument();
+  });
+
+  it("gives a funder with no partners no Partners tab, and opens Giving for an old partners link", () => {
+    navigation.search = new URLSearchParams("tab=partners");
+    render(<FunderProfileTabs profile={funderProfile()} briefHref={null} />);
+    expect(screen.queryByRole("tab", { name: /Partners/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Giving" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("No CSR filings recorded yet.")).toBeInTheDocument();
+    expect(screen.queryByText(/partners? recorded/)).not.toBeInTheDocument();
   });
 });
 
@@ -123,14 +152,13 @@ describe("FunderGiving", () => {
   it("puts a programme's own total last when its components are listed", () => {
     render(
       <FunderGiving
-        slug="tata"
         programs={[program({ id: 1, name: "Water" }), program({ id: 2, name: "Wells", parent_id: 1 })]}
         spend={[
           spend({ id: 1, program_id: 1, program_name: "Water", amount: 3e5, source_url: "https://t.org/ar", source_name: "Annual Report 2024" }),
           spend({ id: 2, program_id: 2, program_name: "Wells", amount: 1e5, source_url: "https://t.org/ar" }),
           spend({ id: 3, program_id: 2, program_name: "Wells", fiscal_year: "FY2023", amount: null }),
         ]}
-        csrYears={[]} parent={null} partners={page([])}
+        csrYears={[]} parent={null}
       />,
     );
     const rows = screen.getAllByRole("row").slice(1);
@@ -140,29 +168,50 @@ describe("FunderGiving", () => {
     // Two lines from one source give one source chip.
     expect(screen.getAllByRole("link").filter((a) => a.getAttribute("href") === "https://t.org/ar")).toHaveLength(1);
     expect(screen.getByText("No CSR filings recorded yet.")).toBeInTheDocument();
-    expect(screen.getByText("No partners recorded yet.")).toBeInTheDocument();
+  });
+
+  it("shows no programme spend card for a funder with no programme lines", () => {
+    render(<FunderGiving programs={[]} spend={[]} csrYears={[]} parent={null} />);
+    expect(screen.queryByText("The foundation's own spend, by programme component")).not.toBeInTheDocument();
+    expect(screen.queryByText("No programme spend recorded yet.")).not.toBeInTheDocument();
+  });
+
+  it("says nothing is recorded rather than leaving the tab blank for a funder outside CSR law", () => {
+    render(<FunderGiving programs={[]} spend={[]} csrYears={[]} parent={null} indiaCsr={false} />);
+    expect(screen.getByText("No giving recorded yet.")).toBeInTheDocument();
+  });
+
+  it("keeps a cmd-click on See Partners for the browser", () => {
+    const onPartners = vi.fn();
+    render(<FunderGiving programs={[]} spend={[]} csrYears={[]} parent={null} partnerCount={2} onPartners={onPartners} />);
+    fireEvent.click(screen.getByRole("link", { name: "See Partners" }), { metaKey: true });
+    expect(onPartners).not.toHaveBeenCalled();
+  });
+
+  it("says how many partners are recorded and hands the click to the tabs", async () => {
+    const onPartners = vi.fn();
+    render(<FunderGiving programs={[]} spend={[]} csrYears={[]} parent={null} partnerCount={1} onPartners={onPartners} />);
+    expect(screen.getByText(/1 partner recorded\./)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("link", { name: "See Partners" }));
+    expect(onPartners).toHaveBeenCalledOnce();
   });
 
   it("shows a foreign programme spend as printed beside its rupees", () => {
     render(
       <FunderGiving
-        slug="oak" programs={[]} csrYears={[]} parent={null} partners={page([])}
+        programs={[]} csrYears={[]} parent={null}
         spend={[spend({ id: 1, program_name: "India Programme", amount: 659689680, amount_original: 7.8e6, currency: "USD" })]}
       />,
     );
     expect(screen.getByText("$7,800,000 (about ₹66 crore)")).toBeInTheDocument();
   });
 
-  it("shows CSR years under the statutory filer and partners with a registry link", async () => {
+  it("shows CSR years under the statutory filer", async () => {
     render(
       <FunderGiving
-        slug="tata" programs={[]} spend={[]} parent={{ id: 1, name: "Tata Sons", slug: "tata-sons" }}
+        programs={[]} spend={[]} parent={{ id: 1, name: "Tata Sons", slug: "tata-sons" }}
         csrYears={[{ fiscal_year: "FY2024", prescribed_csr: null, total_spent: 2e7, spent_on_projects: null,
           unspent_transferred: null, local_area_spent: null, source_name: null, source_url: "https://www.mca.gov.in/c" }]}
-        partners={page([
-          group({ key: "a", name: "KABIL Trust", org_slug: "kabil", lines: [partnerLine({ id: 1, fy_is_dated: false, amount: null, project_name: null, program_name: "Creches" })] }),
-          group({ key: "b", name: "Unlisted NGO", org_slug: null, lines: [] }),
-        ], { total: 2, in_registry: 1, has_amounts: false })}
       />,
     );
     expect(screen.getByText("CSR by year · Tata Sons, the statutory filer")).toBeInTheDocument();
@@ -170,19 +219,13 @@ describe("FunderGiving", () => {
     expect(screen.getByText("not read")).toBeInTheDocument();
     expect(screen.getByText("₹2 crore")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "mca.gov.in ↗" })).toBeInTheDocument();
-    expect(screen.getByText("1 in the Registry · no amounts published")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "KABIL Trust" })).toHaveAttribute("href", "/registry/kabil");
-    expect(screen.getByText("Unlisted NGO").tagName).toBe("STRONG");
-    expect(screen.getByText("undated")).toBeInTheDocument();
-    expect(screen.getByText("Creches")).toBeInTheDocument();
   });
 
   it("keeps the CSR figures readable to a screen reader under the chart, with one visible link per source", () => {
     const year = (fiscal_year: string, total_spent: number) => ({ fiscal_year, prescribed_csr: null, total_spent,
       spent_on_projects: null, unspent_transferred: null, local_area_spent: null, source_name: null, source_url: "https://www.mca.gov.in/c" });
     const { container } = render(
-      <FunderGiving slug="tata" programs={[]} spend={[]} parent={null} csrYears={[year("FY2024", 2e7), year("FY2023", 3e7)]}
-        partners={page([], { total: 0, in_registry: 0, has_amounts: false })} />,
+      <FunderGiving programs={[]} spend={[]} parent={null} csrYears={[year("FY2024", 2e7), year("FY2023", 3e7)]} />,
     );
     const hidden = container.querySelector(".sr-only") as HTMLElement;
     expect(within(hidden).getByRole("table")).toBeInTheDocument();
@@ -192,17 +235,29 @@ describe("FunderGiving", () => {
   });
 });
 
-describe("FunderGiving partner amounts", () => {
+describe("FunderPartners", () => {
+  it("lists partners with a registry link, the registry count and each line", () => {
+    render(
+      <FunderPartners slug="tata" partners={page([
+        group({ key: "a", name: "KABIL Trust", org_slug: "kabil", lines: [partnerLine({ id: 1, fy_is_dated: false, amount: null, project_name: null, program_name: "Creches" })] }),
+        group({ key: "b", name: "Unlisted NGO", org_slug: null, lines: [] }),
+      ], { total: 2, in_registry: 1, has_amounts: false })} />,
+    );
+    expect(screen.getByText("Partners · 2")).toBeInTheDocument();
+    expect(screen.getByText("1 in the Registry · no amounts published")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "KABIL Trust" })).toHaveAttribute("href", "/registry/kabil");
+    expect(screen.getByText("Unlisted NGO").tagName).toBe("STRONG");
+    expect(screen.getByText("undated")).toBeInTheDocument();
+    expect(screen.getByText("Creches")).toBeInTheDocument();
+  });
+
   it("shows a foreign amount as printed, with its rupees", () => {
     render(
-      <FunderGiving
-        slug="tata" programs={[]} spend={[]} parent={null} csrYears={[]}
-        partners={page([
-          group({ key: "a", name: "KABIL Trust", org_slug: "kabil", lines: [
-            partnerLine({ id: 1, amount: 16_915_120, amount_original: 200_000, currency: "USD" }),
-          ] }),
-        ])}
-      />,
+      <FunderPartners slug="tata" partners={page([
+        group({ key: "a", name: "KABIL Trust", org_slug: "kabil", lines: [
+          partnerLine({ id: 1, amount: 16_915_120, amount_original: 200_000, currency: "USD" }),
+        ] }),
+      ])} />,
     );
     expect(screen.getByText("$200,000 (about ₹1.69 crore)")).toBeInTheDocument();
   });
