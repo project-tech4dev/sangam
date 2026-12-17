@@ -12,6 +12,7 @@ export const ENTITY_TYPES = [
   "Location",
   "Theme",
   "PopulationGroup",
+  "Network",
   "Person",
 ] as const;
 export const DEFAULT_GROUP = "sangam";

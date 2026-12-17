@@ -13,7 +13,7 @@ from app.repositories import graph_search
 
 EntityType = Literal[
     "Organization", "Funder", "GovernmentBody", "Program", "Scheme", "Location", "Theme", "PopulationGroup",
-    "Person",
+    "Network", "Person",
 ]
 CITED = ("org:", "funder:")  # the catalog ids that are also Ask Sangam citation markers
 
@@ -30,18 +30,23 @@ def _end(end: dict | None) -> str:
 async def search_graph(query: str, types: list[EntityType] | None = None) -> str:
     """Search the knowledge graph for RELATIONSHIPS and connections between
     organisations, funders, government bodies, people, places, programmes,
-    schemes, themes and population groups — e.g. "what
+    schemes, themes, population groups and networks — e.g. "what
     links KABIL to Tata Trusts?" or "which intermediaries co-implement with Axis
     Bank Foundation?".
 
     The graph holds only these entity types: Organization, Funder,
-    GovernmentBody, Program, Scheme, Location, Theme, PopulationGroup and Person
-    (Scheme, Theme and PopulationGroup are Sangam's taxonomy); and only these
-    relationships: FUNDS, PARTNERS_WITH, RUNS, IMPLEMENTS, WORKS_IN (role
-    headquartered or operates), FOCUSES_ON, SERVES, LOCATED_IN, PART_OF, LEADS.
+    GovernmentBody, Program, Scheme, Location, Theme, PopulationGroup, Network
+    and Person (Scheme, Theme and PopulationGroup are Sangam's taxonomy); and
+    only these relationships: FUNDS, PARTNERS_WITH, RUNS, IMPLEMENTS, WORKS_IN
+    (role headquartered or operates), FOCUSES_ON, SERVES, LOCATED_IN, PART_OF,
+    LEADS, MEMBER_OF (role member, founder or secretariat).
     Pass `types` to keep only facts between those entity types, e.g.
-    ["Funder", "Organization"] for who funds or partners with whom, or
-    ["Organization", "GovernmentBody"] for government partnerships.
+    ["Funder", "Organization"] for who funds or partners with whom,
+    ["Organization", "GovernmentBody"] for government partnerships,
+    ["Organization", "Network"] for which coalitions an organisation shares
+    with others, or ["Person", "Organization"] for organisations that share a
+    founder or trustee. Money passed through an intermediary is two FUNDS facts
+    (funder → intermediary → organisation).
 
     Use this for connection/relationship questions; use db_query for factual
     record lookups. Returns temporal facts with [graph:ID] citation markers,

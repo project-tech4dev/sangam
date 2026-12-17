@@ -57,6 +57,7 @@ LINK_TABLES: dict[str, list[tuple[str, str, str]]] = {
     "GovernmentBody": [("funder", "funders", VISIBLE), ("org", "orgs", VISIBLE)],
     "Location": [("location", "locations", "")],
     "Program": [("program", "programs", "")],
+    "Network": [("org", "orgs", VISIBLE)],
     **{t: [("tag", "tags", _tag_where(t))] for t in CLOSED_TYPES},
 }
 NAME_COLUMN = {"orgs": "name", "funders": "name", "locations": "name", "programs": "name", "tags": "label"}

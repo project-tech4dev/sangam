@@ -59,6 +59,11 @@ class PopulationGroup(BaseModel):
     tribal communities, persons with disabilities. Something the taxonomy does not name is not a PopulationGroup."""
 
 
+class Network(BaseModel):
+    """A coalition, alliance, forum, collective or consortium whose main role is to bring member organisations
+    together, e.g. "Right to Education Forum". A registered NGO that also convenes others is an Organization."""
+
+
 class Person(BaseModel):
     """A named founder, director, CEO, trustee or programme lead of an organisation or funder. Not
     beneficiaries, authors, staff without a leadership role, or anyone named only in passing."""
@@ -117,6 +122,12 @@ class Leads(BaseModel):
     role: str | None = Field(None, description="their role, e.g. founder, CEO, trustee")
 
 
+class MemberOf(BaseModel):
+    """An organisation or funder is a member, founder or secretariat of a network."""
+
+    role: str | None = Field(None, description="member, founder or secretariat")
+
+
 ENTITY_TYPES: dict[str, type[BaseModel]] = {
     "Organization": Organization,
     "Funder": Funder,
@@ -126,6 +137,7 @@ ENTITY_TYPES: dict[str, type[BaseModel]] = {
     "Location": Location,
     "Theme": Theme,
     "PopulationGroup": PopulationGroup,
+    "Network": Network,
     "Person": Person,
 }
 
@@ -143,6 +155,7 @@ EDGE_TYPES: dict[str, type[BaseModel]] = {
     "LOCATED_IN": LocatedIn,
     "PART_OF": PartOf,
     "LEADS": Leads,
+    "MEMBER_OF": MemberOf,
 }
 
 _BODIES = ("Organization", "Funder", "GovernmentBody")
@@ -174,13 +187,15 @@ EDGE_TYPE_MAP: dict[tuple[str, str], list[str]] = {
     ("Theme", "Theme"): ["PART_OF"],
     ("Person", "Organization"): ["LEADS"],
     ("Person", "Funder"): ["LEADS"],
+    ("Organization", "Network"): ["MEMBER_OF"],
+    ("Funder", "Network"): ["MEMBER_OF"],
 }
 
 INSTRUCTIONS = """\
 Extract ONLY these kinds of entity: Organization, Funder, GovernmentBody, Program, Scheme, Location, Theme,
-PopulationGroup, Person. Anything that fits none of them is not an entity: skip reports, sections, tables,
-metrics, dates, money amounts, documents, events, products, generic nouns ("beneficiaries", "the project")
-and acronyms you cannot expand.
+PopulationGroup, Network, Person. Anything that fits none of them is not an entity: skip reports, sections,
+tables, metrics, dates, money amounts, documents, events, products, generic nouns ("beneficiaries",
+"the project") and acronyms you cannot expand.
 - Use each entity's full official name: "Pratham Education Foundation", not "Pratham" or "the Foundation",
   when the full name appears anywhere in the text.
 - A company's CSR arm, or a foundation or trust that gives grants, is a Funder, even if it also runs
@@ -199,9 +214,14 @@ and acronyms you cannot expand.
 - Money is never an entity: put an amount on the FUNDS relationship, in rupees (1 lakh = 100000,
   1 crore = 10000000).
 - An implementing partner of a funder PARTNERS_WITH it; a grant is FUNDS. Both may hold.
+- When money passes through an intermediary ("A funds C through B"), record A FUNDS B and B FUNDS C.
+- A Network is a coalition, alliance, forum, collective or consortium whose main role is to bring member
+  organisations together. A registered NGO that also convenes others is an Organization. An organisation or
+  funder that belongs to, founded or hosts a network is MEMBER_OF it; set role to member, founder or
+  secretariat.
 - A Person is only a named leader (founder, director, CEO, trustee, programme lead) of an organisation or funder.
 Relationships may only be FUNDS, PARTNERS_WITH, RUNS, IMPLEMENTS, WORKS_IN, FOCUSES_ON, SERVES, LOCATED_IN,
-PART_OF or LEADS, between the entity kinds their descriptions name. Do not record any other kind."""
+PART_OF, LEADS or MEMBER_OF, between the entity kinds their descriptions name. Do not record any other kind."""
 
 OPEN_LIST = {
     "Theme": "any recognised development sector",

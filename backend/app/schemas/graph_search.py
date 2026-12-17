@@ -8,7 +8,7 @@ from app.integrations.graph_ontology import DEFAULT_GROUP
 GROUP_PATTERN = r"^[a-zA-Z0-9_-]+$"  # graphiti's validate_group_id
 EntityTypeName = Literal[
     "Organization", "Funder", "GovernmentBody", "Program", "Scheme", "Location", "Theme", "PopulationGroup",
-    "Person",
+    "Network", "Person",
 ]
 
 

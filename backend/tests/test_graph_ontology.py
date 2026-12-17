@@ -1,5 +1,6 @@
 import os
 from types import SimpleNamespace
+from typing import get_args
 
 import pytest
 
@@ -11,8 +12,10 @@ from graphiti_core.utils.ontology_utils.entity_types_utils import validate_entit
 os.environ.clear()
 os.environ.update(_env)
 
+from app.ask.tools.graph_tools import EntityType
 from app.integrations import graph_ontology as onto
 from app.repositories import graph_catalog, graph_search
+from app.schemas.graph_search import EntityTypeName
 
 
 def test_entity_types_pass_graphitis_own_check():
@@ -28,6 +31,15 @@ def test_edge_type_map_names_only_known_types():
     for (source, target), names in onto.EDGE_TYPE_MAP.items():
         assert source in onto.ENTITY_TYPES and target in onto.ENTITY_TYPES
         assert set(names) <= set(onto.EDGE_TYPES)
+
+
+def test_type_filters_name_every_ontology_type():
+    assert set(get_args(EntityType)) == set(onto.ENTITY_TYPES) == set(get_args(EntityTypeName))
+
+
+def test_instructions_name_every_type_and_relationship():
+    for name in [*onto.ENTITY_TYPES, *onto.EDGE_TYPES]:
+        assert name in onto.INSTRUCTIONS, name
 
 
 def test_every_extraction_excludes_the_untyped_default():
@@ -54,6 +66,10 @@ def test_every_extraction_excludes_the_untyped_default():
         ("RUNS", ["GovernmentBody"], ["Scheme"], True),
         ("SERVES", ["Organization"], ["PopulationGroup"], True),
         ("SERVES", ["Organization"], ["Theme"], False),
+        ("MEMBER_OF", ["Organization"], ["Network"], True),
+        ("MEMBER_OF", ["Funder"], ["Network"], True),
+        ("MEMBER_OF", ["Person"], ["Network"], False),
+        ("PARTNERS_WITH", ["Organization"], ["Network"], False),
     ],
 )
 def test_edge_allowed(name, source, target, allowed):
