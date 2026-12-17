@@ -85,6 +85,7 @@ export function SpendMapCard({ slug }: { slug: string }) {
   const [measure, setMeasure] = useState<Measure>("share");
   const [level, setLevel] = useState<Level>("state");
   const [drill, setDrill] = useState<number | null>(null);
+  const [drillLabel, setDrillLabel] = useState<string | undefined>();
   const [year, setYear] = useState<number | null>(null);
   const [cumulative, setCumulative] = useState(false);
   const [full, setFull] = useState(false);
@@ -105,7 +106,10 @@ export function SpendMapCard({ slug }: { slug: string }) {
   const when = cumulative ? `${shortYear(years[0])} to ${shortYear(years[index])}` : years[index];
   const filter = pickedTheme || (domain && (DOMAIN_LABEL[domain] ?? domain));
   // Named from every row, so a state with nothing in the chosen year still has a name.
-  const drillName = drill == null ? null : titleCase(all.find((r) => r.state_lgd === drill)?.state ?? null);
+  // The map's name covers a state with no rows at all.
+  const drillName = drill == null ? null
+    : titleCase(all.find((r) => r.state_lgd === drill)?.state ?? null) || titleCase(drillLabel ?? null) || null;
+  const drillFromMap = (lgd: number | null, name?: string) => { setDrill(lgd); setDrillLabel(name); };
   const cut = useMemo(() => (polygons ? slice(rows, span, polygons) : null), [rows, span, polygons]);
 
   // The window resizes after the Fullscreen API answers, so the map refits then; leaving it by Esc clears .full.
@@ -198,7 +202,8 @@ export function SpendMapCard({ slug }: { slug: string }) {
                   <div className="spend-map-box">
                     {crumb}
                     <div className="spend-map-badge" aria-hidden="true">{cumulative ? `to ${shortYear(years[index])}` : shortYear(years[index])}</div>
-                    <SpendMapView slice={cut} measure={measure} level={level} drill={drill} onDrill={setDrill} tip={tip}
+                    <SpendMapView slice={cut} measure={measure} level={level} drill={drill} onDrill={drillFromMap} tip={tip}
+                      onFail={() => setView("table")}
                       fitKey={`${level}|${drill ?? "india"}|${fits}`} />
                   </div>
                   <SpendPanel slice={cut} drill={drill} drillName={drillName} level={level} cumulative={cumulative}

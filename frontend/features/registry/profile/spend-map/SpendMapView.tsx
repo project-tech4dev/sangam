@@ -7,7 +7,8 @@ import { bucket, type Level, type Measure, type Slice } from "./shares";
 
 type Props = {
   slice: Slice; measure: Measure; level: Level; drill: number | null;
-  onDrill: (lgd: number | null) => void; tip: (lgd: number, level: Level, name: string) => string[]; fitKey: string;
+  onDrill: (lgd: number | null, name?: string) => void; tip: (lgd: number, level: Level, name: string) => string[]; fitKey: string;
+  onFail?: () => void;
 };
 type Feature = { properties?: Record<string, number> | null; geometry?: { coordinates?: unknown } };
 
@@ -25,6 +26,7 @@ export default function SpendMapView(props: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const bounds = useRef(new Map<number, [number, number, number, number]>());
+  const names = useRef(new Map<number, string>());
   const live = useRef(props);
   useEffect(() => { live.current = props; });
   const [ready, setReady] = useState(false);
@@ -34,10 +36,17 @@ export default function SpendMapView(props: Props) {
     const css = getComputedStyle(document.documentElement);
     const color = (n: string) => css.getPropertyValue(n).trim();
     const ramp = TOKENS.map((t) => color(`--color-accent-2-${t}`));
-    const map = new maplibregl.Map({
-      container: box.current!, style: { version: 8, sources: {}, layers: [] },
-      bounds: INDIA, cooperativeGestures: true, attributionControl: false, dragRotate: false,
-    });
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container: box.current!, style: { version: 8, sources: {}, layers: [] },
+        bounds: INDIA, cooperativeGestures: true, attributionControl: false, dragRotate: false,
+      });
+    } catch {
+      // MapLibre 5 needs WebGL2; without it the card shows the table instead.
+      live.current.onFail?.();
+      return;
+    }
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     mapRef.current = map;
     const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false });
@@ -53,7 +62,10 @@ export default function SpendMapView(props: Props) {
       for (const f of data?.features ?? []) {
         const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
         extend(b, f.geometry?.coordinates);
-        if (f.properties?.lgd != null) bounds.current.set(f.properties.lgd, b);
+        if (f.properties?.lgd != null) {
+          bounds.current.set(f.properties.lgd, b);
+          names.current.set(f.properties.lgd, String((f.properties as Record<string, unknown>).name ?? ""));
+        }
       }
       map.addSource("states", { type: "geojson", data: (data ?? "/geo/states.geojson") as never, promoteId: "lgd" });
       map.addSource("districts", { type: "geojson", data: "/geo/districts.geojson", promoteId: "lgd" });
@@ -71,8 +83,8 @@ export default function SpendMapView(props: Props) {
         const p = (e.features?.[0] as Feature | undefined)?.properties;
         if (!p) return;
         const { drill: d, onDrill } = live.current;
-        if (lvl === "state") onDrill(p.lgd);
-        else if (d == null) onDrill(p.st);
+        if (lvl === "state") onDrill(p.lgd, names.current.get(p.lgd));
+        else if (d == null) onDrill(p.st, names.current.get(p.st));
       });
       map.on("mousemove", layer, (e) => {
         const p = (e.features?.[0] as Feature | undefined)?.properties;

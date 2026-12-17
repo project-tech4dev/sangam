@@ -105,6 +105,19 @@ describe("SpendMapCard", () => {
     expect(document.querySelector(".spend-map-badge")!.textContent).toBe("to FY24-25");
   });
 
+  it("names a drilled state that has no spend rows from the map", async () => {
+    await mount();
+    act(() => view.props!.onDrill(9, "STATE Z"));
+    expect(document.querySelector(".spend-map-crumb")!.textContent).toContain("State Z");
+  });
+
+  it("falls back to the table when the browser cannot draw the map", async () => {
+    await mount();
+    act(() => view.props!.onFail!());
+    expect(screen.queryByRole("button", { name: "Pick State A on the map" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Table" })).toHaveAttribute("aria-selected", "true");
+  });
+
   it("drills into a state from the map or the panel, and Back to India returns", async () => {
     await mount();
     fireEvent.click(pressed("Pick State A on the map"));

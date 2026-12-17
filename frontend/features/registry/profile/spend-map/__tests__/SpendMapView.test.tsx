@@ -11,11 +11,15 @@ const h = vi.hoisted(() => ({
   handlers: {} as Record<string, Handler>,
   controls: [] as { opts: unknown; at: string }[],
   fits: [] as unknown[],
+  noGl: false,
 }));
 
 vi.mock("maplibre-gl", () => {
   class Map {
-    constructor(o: Record<string, unknown>) { h.opts = o; }
+    constructor(o: Record<string, unknown>) {
+      if (h.noGl) throw new Error("Failed to initialize WebGL");
+      h.opts = o;
+    }
     on(ev: string, a: string | Handler, b?: Handler) {
       const fn = (b ?? a) as Handler;
       h.handlers[b ? `${ev}:${a}` : ev] = fn;
@@ -59,7 +63,7 @@ const STATES = { type: "FeatureCollection", features: [
 ] };
 
 beforeEach(() => {
-  h.opts = null; h.sources = {}; h.layers = []; h.states = []; h.handlers = {}; h.controls = []; h.fits = [];
+  h.opts = null; h.sources = {}; h.layers = []; h.states = []; h.handlers = {}; h.controls = []; h.fits = []; h.noGl = false;
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => STATES })));
 });
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -108,9 +112,24 @@ describe("SpendMapView", () => {
   it("drills into a clicked state", async () => {
     const onDrill = vi.fn();
     render(<SpendMapView {...props} onDrill={onDrill} />);
-    await vi.waitFor(() => expect(h.handlers["click:states-fill"]).toBeDefined());
+    await vi.waitFor(() => expect(h.layers.length).toBe(5));
     h.handlers["click:states-fill"]({ features: [{ id: 2, properties: { lgd: 2 } }] });
-    expect(onDrill).toHaveBeenCalledWith(2);
+    expect(onDrill).toHaveBeenCalledWith(2, "State B");
+  });
+
+  it("drills into a clicked district's state, named from the state file", async () => {
+    const onDrill = vi.fn();
+    render(<SpendMapView {...props} level="district" onDrill={onDrill} />);
+    await vi.waitFor(() => expect(h.layers.length).toBe(5));
+    h.handlers["click:districts-fill"]({ features: [{ properties: { lgd: 21, st: 2 } }] });
+    expect(onDrill).toHaveBeenCalledWith(2, "State B");
+  });
+
+  it("reports a browser that cannot draw the map instead of crashing", () => {
+    h.noGl = true;
+    const onFail = vi.fn();
+    render(<SpendMapView {...props} onDrill={() => {}} onFail={onFail} />);
+    expect(onFail).toHaveBeenCalled();
   });
 
   it("hands the tip the hovered place's name from its feature", async () => {
