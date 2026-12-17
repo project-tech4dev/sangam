@@ -1,7 +1,7 @@
-# Design system: one Claude Design project, kept in step with the repo
+# Design system: one artifact, kept in step with the repo
 
-Sangam's design system lives in a Claude Design project, **"Sangam Design System v2"**:
-https://claude.ai/design/p/3b0e9aeb-8b17-4fa0-9194-2882f6b39edd
+Sangam's design system is a claude.ai artifact of the "Design System" type, **"Sangam Design System v2"**:
+https://claude.ai/artifact/DbvyXkhouc8YSvr3tfEE55 (it began as Claude Design project `3b0e9aeb…`).
 
 It holds the colours, type, corners, spacing, component looks and the written rules (voice,
 layout, iconography), plus a click-through UI kit of the main screens. Two things are true of
@@ -24,12 +24,12 @@ is a copy of values.
 
 | Design system | Repo |
 |---|---|
-| `tokens/colors.css` | `:root` colour ramps, semantic aliases and the shadcn variables in `frontend/app/globals.css` |
+| `tokens/colors.css` | `:root` colour ramps, semantic aliases, the chart colours (`--chart-*`, one per spend domain) and the shadcn variables in `frontend/app/globals.css` |
 | `tokens/typography.css` | `--fs-*`, `--font-*` in `globals.css`; the font itself is loaded by `next/font` in `frontend/app/layout.tsx` |
 | `tokens/spacing.css` | `--radius`, `--radius-pill/surface/row`, `--shadow-*`, `--page-max`, `--page-pad`, `--nav-h` in `globals.css` |
-| `tokens/base.css` | The hand-written classes in `globals.css`: `.btn`, `.card`, `.tag`, `.pill`, `.seg`, `.input`, `.dialog`, `.toast`, `.eyebrow`, `.page`, `.measure`, `.reading`, `.nav-link`, plus the list-page classes every list page shares (`.bucket-card`, `.filter-row`, `.filter`, `.search-box`, `.list-*`) |
-| `tokens/scout.css` | Sangam Scout's classes in `globals.css`, from "Import workspace" through "Import: the Review step", imported by `styles.css` after `base.css` |
-| `tokens/registry.css` | The Registry list's `.reg-*`, the CSO and funder profiles' `.profile-*` (hero, board tabs, SDG tiles, cards, tables) and the research brief's `.brief-*` classes in `globals.css`, plus `.pill-tabs` and `.btn-ondark`; imported by `styles.css` after `scout.css` |
+| `tokens/base.css` | The hand-written classes in `globals.css`: `.btn`, `.card`, `.tag`, `.pill`, `.seg`, `.input`, `.dialog`, `.toast`, `.eyebrow`, `.page`, `.measure`, `.reading`, `.nav-link`, plus the list-page classes every list page shares (`.bucket-card`, `.filter-row`, `.filter`, `.search-box`, `.list-*`) and Ask's answer, trace and composer classes (`.answer-*`, `.trace-*`, `.composer-*`) |
+| `tokens/scout.css` | Sangam Scout's classes in `globals.css`, from "Import workspace" through "Import: the Review step", and the change check's `.check-*` and the Registry row's `.reg-check`; imported by `styles.css` after `base.css` |
+| `tokens/registry.css` | The Registry list's `.reg-*`, the CSO and funder profiles' `.profile-*` (hero, board tabs, SDG tiles, cards, tables), the research brief's `.brief-*` and the Giving charts' `.chart*` classes in `globals.css`, plus `.pill-tabs` and `.btn-ondark`; imported by `styles.css` after `scout.css` |
 | `tokens/registry-row.css` | The Registry row's population chips (`.reg-tag[data-tone="population"]`), `.reg-row-line`, `.reg-row-label`, `.reg-more` and the filtered tag's edge (`.reg-tag[data-active]`) in `globals.css`; imported by `styles.css` after `registry.css` |
 | `tokens/site.css` | The Nav's `.nav-links` and phone menu (`.nav-menu-button`, `.nav-menu`, `.nav-menu-link`) and Home's `.home-step*` classes in `globals.css`; imported by `styles.css` after `registry.css` |
 | `tokens/workspace.css` | The Ask workspace's use-case screens in `globals.css`: Funder Match's `.fm-*`, RFP Watch's `.rfp-*`, Sangam Pitch's `.pr-*` and Media & Signals' `.story-*` (the story card a Registry profile's "In the news" also uses); imported by `styles.css` last |
@@ -68,6 +68,7 @@ from the components above, with sample data.
 | `Profile.jsx` | `app/registry/[slug]/page.tsx`, `app/registry/funders/[slug]/page.tsx`, `features/registry/profile/*` (CSO and funder) |
 | `AskWorkspace.jsx` | `features/ask/preview/AskPreview.tsx`, `features/ask/components/*`, `features/ask/views/*`: the chat, Funder Match, Proposals (Sangam Pitch), RFP Watch, Media & Signals, Doc Vault and All Chats |
 | `Import.jsx`, `importData.js`, `import.html` | Sangam Scout at `/import`: `features/ingest/ImportPage.tsx`, `ScoutChat.tsx`, `components/*` (thread, run strip, rail and step bar use the `.scout-*` and `.import-*` classes; the Review and Done cards are still recreated inline) |
+| `ChangeCheck.jsx` | the staff change check for one researched record: `features/ingest/components/ChangeCheck.tsx`, `lib/changeCheck.ts` |
 | `index.html`, `import.html` | the routing and navbar behaviour in `app/` and `components/layout/` |
 
 ## How to sync
@@ -81,19 +82,18 @@ design system for this PR" is enough of a prompt, given this file and `.design-s
 
 1. **Find what changed.** `git diff master --stat -- frontend/app/globals.css frontend/components frontend/features`,
    then use the tables above to name the design-system files it touches.
-2. **Read those files from the project.** The `DesignSync` tool's `get_file` (run `/design-login`
-   once). Save them under a scratch folder, keeping their paths.
+2. **Read those files from the artifact.** The `Artifact` tool's `read` with `paths`, which saves
+   each one under a scratch folder at its served path (`project/...`).
 3. **Edit them to match.** Tokens: copy values. Components: change the `.jsx`, and its `.d.ts`
    and `.prompt.md` when the props or the guidance change. Screens: the matching UI-kit file.
    Use tokens (`var(--fs-sm)`, `var(--radius-surface)`, `var(--color-accent-750)`), never
    literal sizes, radii or colours. A new component needs all three files plus a place in a
    group card (`components/<group>/<group>.card.html`) and a line in `readme.md`.
-4. **Upload.** `DesignSync` `finalize_plan` (one approval), then `write_files`: first
-   `_ds_needs_recompile` (`{"by":"design-sync-cli"}`), then the changed files, then
-   `_ds_needs_recompile` again, each as its own call (one batch can't hold the same path
-   twice). Don't write `_ds_bundle.js`, `_ds_manifest.json` or
-   `_adherence.oxlintrc.json`; Claude Design rebuilds them the next time the project is opened.
-5. **Check.** Open the project, look at the cards you touched and at
+4. **Publish.** One `Artifact` publish to the artifact's `url`, with `root` set to the scratch
+   folder and `files` mapping each changed path to itself (`text/css` for CSS, `text/plain` for
+   `.jsx`, `.html`, `.md` and `.json`). A new UI-kit file also goes in `project/manifest.json`'s
+   `files` and the kit's `README.md`. Don't write `_ds_bundle.js` or `_ds_manifest.json`.
+5. **Check.** Open the artifact, look at the cards you touched and at
    `ui_kits/sangam-web/index.html`, and say in the PR which design-system files changed.
 
 **Design system → repo** (a design decision made there first):
@@ -104,7 +104,7 @@ design system for this PR" is enough of a prompt, given this file and `.design-s
 3. Make the repo's components look like the reference.
 4. `npm run lint` and `npm run build` in `frontend/`, then `make smoke`.
 
-Writing to a design-system project needs its owner's agreement.
+Writing to the design system needs its owner's agreement.
 
 ## The rules in force
 
