@@ -72,6 +72,13 @@ def pick(traces: list[Trace], n: int, seed: int = 0) -> list[tuple[Trace, str]]:
     return [(t, reasons[t.id]) for t in sorted(traces, key=lambda t: t.start) if t.id in reasons]
 
 
+def checked(response: httpx.Response) -> dict:
+    """Langfuse explains a 400 in the body, which raise_for_status drops."""
+    if response.is_error:
+        sys.exit(f"Langfuse {response.status_code} on {response.request.url}: {response.text[:500]}")
+    return response.json()
+
+
 class Langfuse:
     def __init__(self) -> None:
         public, secret = os.environ.get("LANGFUSE_PUBLIC_KEY"), os.environ.get("LANGFUSE_SECRET_KEY")
@@ -81,14 +88,10 @@ class Langfuse:
         self.http = httpx.Client(base_url=host, auth=(public, secret), timeout=60)
 
     def get(self, path: str, **params: Any) -> dict:
-        response = self.http.get(f"/api/public/{path}", params=params)
-        response.raise_for_status()
-        return response.json()
+        return checked(self.http.get(f"/api/public/{path}", params=params))
 
     def post(self, path: str, body: dict) -> dict:
-        response = self.http.post(f"/api/public/{path}", json=body)
-        response.raise_for_status()
-        return response.json()
+        return checked(self.http.post(f"/api/public/{path}", json=body))
 
     def pages(self, path: str, **params: Any) -> Iterator[dict]:
         cursor = None
@@ -138,7 +141,7 @@ def collect(langfuse: Any, spec: dict[str, Any], since: str) -> list[Trace]:
     for tool in langfuse.pages("v2/observations", filter=failed, **within):
         if tool["traceId"] in traces:
             traces[tool["traceId"]].flags.add("tool_failed")
-    for score in langfuse.pages("v3/scores", name=spec["audit_score"], value=0, environment=ENVIRONMENT,
+    for score in langfuse.pages("v3/scores", name=spec["audit_score"], value=0, dataType="NUMERIC", environment=ENVIRONMENT,
                                 fromTimestamp=since, fields="details,subject"):
         meta = score.get("metadata") or {}
         check = (json.loads(meta) if isinstance(meta, str) else meta).get("check")
