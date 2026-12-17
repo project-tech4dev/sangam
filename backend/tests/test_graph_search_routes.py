@@ -2,7 +2,7 @@
 
 import json
 import os
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -753,3 +753,34 @@ async def test_home_database_asks_the_server(monkeypatch):
     monkeypatch.setattr(neo4j.AsyncGraphDatabase, "driver", lambda uri, auth: FakeDriver())
     settings = Settings(neo4j_uri="bolt://n", neo4j_user="u", neo4j_password="p")
     assert await graphiti._home_database(settings) == "instance-db"
+
+
+def test_traced_is_a_no_op_without_langfuse():
+    with graphiti.traced("graph_add_episode", inputs={"episode": "n"}, session_id="s") as done:
+        done({"facts": 1})
+    assert graphiti._openai(Settings(openai_api_key="k")) is None
+
+
+def test_the_graph_gets_langfuses_openai_client_when_tracing_is_set():
+    settings = Settings(openai_api_key="k", langfuse_public_key="pk", langfuse_secret_key="sk")
+    assert type(graphiti._openai(settings)).__module__ == "langfuse.openai"
+
+
+async def test_each_episode_is_traced_with_what_it_dropped(monkeypatch):
+    seen = {}
+
+    @contextmanager
+    def traced(name, *, inputs, session_id):
+        seen.update(name=name, inputs=inputs, session_id=session_id)
+        yield lambda output: seen.update(output=output)
+
+    async def fake_extract(client, pool, **kwargs):
+        return {"entities": [{"name": "A"}], "facts": ["f"], "dropped_facts": ["X: y"], "unmapped": ["Theme: z"]}
+
+    monkeypatch.setattr(graphiti, "traced", traced)
+    monkeypatch.setattr(graph_search, "_extract", fake_extract)
+    await graph_search.extract(None, None, name="doc#1", text="abc", source_description="d", group_id="g",
+                               vocab={}, mark={"sangam_source": "source-archive/doc"})
+    assert seen["name"] == "graph_add_episode" and seen["session_id"] == "source-archive/doc"
+    assert seen["inputs"]["chars"] == 3
+    assert seen["output"] == {"entities": 1, "facts": 1, "dropped_facts": ["X: y"], "unmapped": ["Theme: z"]}

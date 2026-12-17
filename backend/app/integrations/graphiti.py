@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from typing import Any
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -30,15 +33,20 @@ async def open_graph(settings: Settings):
     # Imported lazily so the app still boots if graph deps are missing.
     from graphiti_core import Graphiti
     from graphiti_core.driver.neo4j_driver import Neo4jDriver
+    from graphiti_core.cross_encoder.openai_reranker_client import OpenAIRerankerClient
+    from graphiti_core.embedder.openai import OpenAIEmbedder
     from graphiti_core.llm_client import LLMConfig, OpenAIClient
 
     graphiti = None
     try:
         database = await _home_database(settings)
         driver = Neo4jDriver(settings.neo4j_uri, settings.neo4j_user, settings.neo4j_password, database=database)
+        openai = _openai(settings)
         llm = OpenAIClient(config=LLMConfig(api_key=settings.openai_api_key, model=settings.graph_model,
-                                            small_model=settings.graph_small_model))
-        graphiti = Graphiti(graph_driver=driver, llm_client=llm)
+                                            small_model=settings.graph_small_model), client=openai)
+        clients = {"embedder": OpenAIEmbedder(client=openai),
+                   "cross_encoder": OpenAIRerankerClient(client=openai)} if openai else {}
+        graphiti = Graphiti(graph_driver=driver, llm_client=llm, **clients)
         await graphiti.build_indices_and_constraints()
     except Exception as exc:  # noqa: BLE001 - the graph is optional; a bad connection must not stop the app
         logger.warning("Knowledge graph disabled: could not open %s: %s", settings.neo4j_uri, exc)
@@ -48,6 +56,46 @@ async def open_graph(settings: Settings):
     client = graphiti
     logger.info("Knowledge graph ready: neo4j=%s database=%s", settings.neo4j_uri, database)
     return graphiti
+
+
+def _openai(settings: Settings) -> Any:
+    """Langfuse's OpenAI client when tracing is set, so each extraction call shows its time, tokens and cost."""
+    if not settings.langfuse_enabled:
+        return None
+    try:
+        from langfuse.openai import AsyncOpenAI
+
+        return AsyncOpenAI(api_key=settings.openai_api_key)
+    except Exception:  # noqa: BLE001 - telemetry must never take the graph down
+        logger.warning("Langfuse OpenAI client unavailable; the graph runs untraced", exc_info=True)
+        return None
+
+
+def ensure_tracing(settings: Settings) -> bool:
+    """Build the masked Langfuse client before any graph call: the first client built wins, unmasked or not."""
+    if not settings.langfuse_enabled:
+        return False
+    from app.integrations.tracing import configure_langfuse
+
+    return configure_langfuse(settings)
+
+
+@contextmanager
+def traced(name: str, *, inputs: dict[str, Any], session_id: str) -> Iterator[Callable[[Any], None]]:
+    """One Langfuse trace around graph work no agent runs; yields a setter for its output."""
+    if not ensure_tracing(get_settings()):
+        yield lambda _output: None
+        return
+    from langfuse import get_client, propagate_attributes
+
+    from app.integrations.tracing import flush_traces
+
+    try:
+        with get_client().start_as_current_observation(name=name, as_type="span", input=inputs) as span, \
+                propagate_attributes(session_id=session_id, trace_name=name, tags=["graph"]):
+            yield lambda output: span.update(output=output)
+    finally:
+        flush_traces()
 
 
 async def _home_database(settings: Settings) -> str:

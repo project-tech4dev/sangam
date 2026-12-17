@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from app.core.extract import extract_pdf_text
-from app.integrations import storage
+from app.integrations import graphiti, storage
 from app.integrations.graph_ontology import edge_allowed, entity_type, extraction_kwargs
 from app.repositories.graph_catalog import link_nodes, reconcile_closed, vocabulary
 
@@ -38,6 +38,19 @@ async def search(client, *, query: str, group_id: str | None, limit: int, types:
 
 async def extract(client, pool, *, name: str, text: str, source_description: str, group_id: str,
                   vocab: dict[str, list[str]], mark: dict | None = None) -> dict:
+    """One trace per episode, grouped by document, so Langfuse shows each chunk's and each file's time and cost."""
+    inputs = {"episode": name, "group_id": group_id, "chars": len(text), "source": source_description}
+    with graphiti.traced("graph_add_episode", inputs=inputs,
+                         session_id=(mark or {}).get("sangam_source") or name) as done:
+        result = await _extract(client, pool, name=name, text=text, source_description=source_description,
+                                group_id=group_id, vocab=vocab, mark=mark)
+        done({"entities": len(result["entities"]), "facts": len(result["facts"]),
+              "dropped_facts": result["dropped_facts"], "unmapped": result["unmapped"]})
+    return result
+
+
+async def _extract(client, pool, *, name: str, text: str, source_description: str, group_id: str,
+                   vocab: dict[str, list[str]], mark: dict | None = None) -> dict:
     """add_episode under the ontology, drop facts it does not allow, fold entities into the catalog, then stamp mark."""
     from graphiti_core.edges import EntityEdge
     from graphiti_core.nodes import EpisodeType
