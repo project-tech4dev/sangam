@@ -94,9 +94,11 @@ def traced(name: str, *, inputs: dict[str, Any], session_id: str) -> Iterator[Ca
         if ensure_tracing(get_settings()):
             from langfuse import get_client, propagate_attributes
 
+            from app.integrations.tracing import GRAPH_TAG
+
             span = stack.enter_context(get_client().start_as_current_observation(
                 name=name, as_type="span", input=inputs))
-            stack.enter_context(propagate_attributes(session_id=session_id, trace_name=name, tags=["graph"]))
+            stack.enter_context(propagate_attributes(session_id=session_id, trace_name=name, tags=[GRAPH_TAG]))
 
             def set_output(output: Any) -> None:
                 try:

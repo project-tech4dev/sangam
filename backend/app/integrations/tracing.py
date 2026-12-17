@@ -46,6 +46,10 @@ AUDIT_HOOK = "answer_audit.after_agent"
 # The Anthropic SDK traces each call itself; LangChain already records it, so its copy doubled the cost
 # and, having no parent, showed up as a trace of its own.
 _DUPLICATE_SCOPES = ("com.anthropic.",)
+# langfuse.openai patches the OpenAI SDK process-wide, so an agent's call is recorded twice; only graph work keeps its copy.
+_OPENAI_WRAPPER_SPANS = ("OpenAI-generation", "OpenAI-embedding")
+_TRACE_TAGS = "langfuse.trace.tags"
+GRAPH_TAG = "graph"
 
 
 def masking_enabled() -> bool:
@@ -123,7 +127,14 @@ def export_span(span: Any) -> bool:
         is_default_export_span(span)
         and not _EMPTY_HOOK.match(span.name or "")
         and not scope.startswith(_DUPLICATE_SCOPES)
+        and not _untagged_openai_call(span)
     )
+
+
+def _untagged_openai_call(span: Any) -> bool:
+    if span.name not in _OPENAI_WRAPPER_SPANS:
+        return False
+    return GRAPH_TAG not in (getattr(span, "attributes", None) or {}).get(_TRACE_TAGS, ())
 
 
 # A model call outside any graph names itself here, e.g. `source-check/judge`, through with_config's metadata.
