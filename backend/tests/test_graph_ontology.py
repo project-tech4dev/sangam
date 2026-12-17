@@ -70,6 +70,14 @@ def test_every_extraction_excludes_the_untyped_default():
         ("MEMBER_OF", ["Funder"], ["Network"], True),
         ("MEMBER_OF", ["Person"], ["Network"], False),
         ("PARTNERS_WITH", ["Organization"], ["Network"], False),
+        ("FUNDS", ["Funder"], ["Network"], True),
+        ("FUNDS", ["GovernmentBody"], ["Network"], True),
+        ("FUNDS", ["Organization"], ["Network"], True),
+        ("WORKS_IN", ["Network"], ["Location"], True),
+        ("FOCUSES_ON", ["Network"], ["Theme"], True),
+        ("FUNDS", ["Network"], ["Organization"], False),
+        ("FUNDS", ["Funder"], ["Funder"], True),
+        ("FUNDS", ["GovernmentBody"], ["Funder"], True),
     ],
 )
 def test_edge_allowed(name, source, target, allowed):

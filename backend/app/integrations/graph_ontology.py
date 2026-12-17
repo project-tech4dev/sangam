@@ -72,7 +72,8 @@ class Person(BaseModel):
 
 
 class Funds(BaseModel):
-    """A funder, government body or intermediary organisation gives money to an organisation or a programme."""
+    """A funder, government body or intermediary organisation gives money to an organisation, a network or a
+    programme."""
 
     amount_inr: float | None = Field(None, description="amount in rupees; convert lakh and crore")
     fiscal_year: str | None = Field(None, description="e.g. FY2023-24")
@@ -92,14 +93,14 @@ class Implements(BaseModel):
 
 
 class WorksIn(BaseModel):
-    """An organisation, funder, government body or programme is based in or works in a place."""
+    """An organisation, funder, government body, network or programme is based in or works in a place."""
 
     role: str | None = Field(None, description="headquartered for a head or registered office, operates for "
                                                "where the work happens")
 
 
 class FocusesOn(BaseModel):
-    """An organisation, funder or programme works on a theme."""
+    """An organisation, funder, network or programme works on a theme."""
 
 
 class Serves(BaseModel):
@@ -163,6 +164,8 @@ _PARTNERS = {(a, b): ["PARTNERS_WITH"] for a in _BODIES for b in _BODIES}
 
 EDGE_TYPE_MAP: dict[tuple[str, str], list[str]] = {
     **_PARTNERS,
+    ("Funder", "Funder"): ["FUNDS", "PARTNERS_WITH"],
+    ("GovernmentBody", "Funder"): ["FUNDS", "PARTNERS_WITH"],
     ("Funder", "Organization"): ["FUNDS", "PARTNERS_WITH"],
     ("GovernmentBody", "Organization"): ["FUNDS", "PARTNERS_WITH"],
     ("Organization", "Organization"): ["FUNDS", "PARTNERS_WITH"],
@@ -187,8 +190,11 @@ EDGE_TYPE_MAP: dict[tuple[str, str], list[str]] = {
     ("Theme", "Theme"): ["PART_OF"],
     ("Person", "Organization"): ["LEADS"],
     ("Person", "Funder"): ["LEADS"],
-    ("Organization", "Network"): ["MEMBER_OF"],
-    ("Funder", "Network"): ["MEMBER_OF"],
+    ("Organization", "Network"): ["FUNDS", "MEMBER_OF"],
+    ("Funder", "Network"): ["FUNDS", "MEMBER_OF"],
+    ("GovernmentBody", "Network"): ["FUNDS"],
+    ("Network", "Location"): ["WORKS_IN"],
+    ("Network", "Theme"): ["FOCUSES_ON"],
 }
 
 INSTRUCTIONS = """\
@@ -218,7 +224,7 @@ tables, metrics, dates, money amounts, documents, events, products, generic noun
 - A Network is a coalition, alliance, forum, collective or consortium whose main role is to bring member
   organisations together. A registered NGO that also convenes others is an Organization. An organisation or
   funder that belongs to, founded or hosts a network is MEMBER_OF it; set role to member, founder or
-  secretariat.
+  secretariat. A network can also receive a grant (FUNDS), work in a place and focus on a theme.
 - A Person is only a named leader (founder, director, CEO, trustee, programme lead) of an organisation or funder.
 Relationships may only be FUNDS, PARTNERS_WITH, RUNS, IMPLEMENTS, WORKS_IN, FOCUSES_ON, SERVES, LOCATED_IN,
 PART_OF, LEADS or MEMBER_OF, between the entity kinds their descriptions name. Do not record any other kind."""
