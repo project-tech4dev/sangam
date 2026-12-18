@@ -42,9 +42,9 @@ class Settings(BaseSettings):
     neo4j_user: str = "neo4j"
     neo4j_password: str = ""
     openai_api_key: str = ""
-    # Graphiti's OpenAI models, named here because its own small default (gpt-4.1-nano) is retired.
+    # Graphiti's OpenAI models: its own small default (gpt-4.1-nano) is retired, so its current nano stands in.
     graph_model: str = "gpt-5.5"
-    graph_small_model: str = "gpt-5.5"
+    graph_small_model: str = "gpt-5.4-nano"
 
     # Langfuse tracing (agent runs → traces/generations/costs). Enabled only
     # when both keys are set; the SDK reads LANGFUSE_* from the environment.

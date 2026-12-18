@@ -86,7 +86,7 @@ async def test_open_graph_builds_indices_and_sets_the_client(monkeypatch):
 
 def test_graph_models_default_when_blank():
     s = Settings(graph_model="", graph_small_model=" ")
-    assert (s.graph_model, s.graph_small_model) == ("gpt-5.5", "gpt-5.5")
+    assert (s.graph_model, s.graph_small_model) == ("gpt-5.5", "gpt-5.4-nano")
 
 
 async def test_search_without_a_graph_says_why(monkeypatch):
