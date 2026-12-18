@@ -133,7 +133,6 @@ async def test_funder_facts(pool):
     assert len(facts.footprint) == 1 and facts.footprint[0].state == w["state"] and facts.footprint[0].districts == 2
     assert [s.amount for s in facts.spend] == [100]
     assert facts.csr_years[0].total_spent == 7
-    assert facts.stated[0].note == "tribal belt" and facts.stated[0].state == w["state"]
     assert [e.content_md for e in facts.eligibility] == ["- NGOs only"]
     assert [d.title for d in facts.documents] == ["Funder AR"]
     assert [r.title for r in facts.open_calls] == ["Open call"]

@@ -73,5 +73,5 @@ export const funderIdentity = (over: Partial<FunderIdentity> = {}): FunderIdenti
 export const funderProfile = (over: Partial<FunderProfile> = {}): FunderProfile => ({
   ...facts, funder: funderIdentity(), partners: page([]), spend: [], csr_years: [], india_money: [], filings: [],
   projects: [], project_counts: { projects: 0, counted: 0, loans: 0, untyped: 0, share_unknown: 0 }, has_placed_spend: false,
-  footprint: [], stated: [], eligibility: [], open_calls: [], ...over,
+  footprint: [], eligibility: [], open_calls: [], ...over,
 });

@@ -311,16 +311,6 @@ class FootprintState(ReadModel):
     source_url: str | None = None
 
 
-class StatedPlace(ReadModel):
-    name: str
-    kind: str | None = None
-    state: str | None = None
-    role: str | None = None
-    note: str | None = None
-    source_name: str | None = None
-    source_url: str | None = None
-
-
 class EligibilityDoc(ReadModel):
     id: int
     title: str | None = None
@@ -384,7 +374,6 @@ class FunderFacts(ProfileFacts):
     projects: list[ProjectLine] = Field(default_factory=list)
     project_counts: ProjectCounts = Field(default_factory=ProjectCounts)
     footprint: list[FootprintState] = Field(default_factory=list)
-    stated: list[StatedPlace] = Field(default_factory=list)
     eligibility: list[EligibilityDoc] = Field(default_factory=list)
     open_calls: list[OpenCall] = Field(default_factory=list)
     has_placed_spend: bool = False    # any CSR spend line names a state, so the spend map has something to draw
