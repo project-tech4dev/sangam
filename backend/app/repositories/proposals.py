@@ -65,6 +65,15 @@ async def match_for(pool: Any, org_id: int, funder_id: int) -> dict | None:
         )).fetchone()
 
 
+async def has_run(pool: Any, org_id: int) -> bool:
+    """Whether the org has any saved Funder Match run."""
+    async with pool.connection() as conn:
+        row = await (await conn.execute(
+            "SELECT EXISTS (SELECT 1 FROM funder_matches WHERE org_id = %s) AS held", (org_id,)
+        )).fetchone()
+        return row["held"]
+
+
 async def funder_form(pool: Any, funder_id: int) -> dict | None:
     """The newest proposal form Sangam holds for this funder."""
     async with pool.connection() as conn:

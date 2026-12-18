@@ -72,6 +72,17 @@ async def insert_run(pool: Any, org_id: int, run_id: UUID, run_by: UUID | None, 
     return {"run_id": run_id, "run_at": run_at}
 
 
+async def prune_runs(pool: Any, org_id: int, rubric_version: str, keep: int = 2) -> None:
+    """Delete all but the org's latest `keep` runs under this rubric; details go with them by cascade."""
+    async with pool.connection() as conn:
+        await conn.execute(
+            """DELETE FROM funder_matches WHERE org_id = %(org)s AND rubric_version = %(rubric)s AND run_id IN (
+                 SELECT run_id FROM funder_matches WHERE org_id = %(org)s AND rubric_version = %(rubric)s
+                 GROUP BY run_id ORDER BY max(run_at) DESC OFFSET %(keep)s)""",
+            {"org": org_id, "rubric": rubric_version, "keep": keep},
+        )
+
+
 async def hide(pool: Any, org_id: int, funder_id: int) -> None:
     """Hide a funder for the org's team; hiding twice keeps the first row."""
     async with pool.connection() as conn:
@@ -84,6 +95,12 @@ async def hide(pool: Any, org_id: int, funder_id: int) -> None:
         )
 
 
+async def hidden_ids(pool: Any, org_id: int) -> set[int]:
+    async with pool.connection() as conn:
+        cur = await conn.execute("SELECT funder_id FROM funder_match_hidden WHERE org_id = %s", (org_id,))
+        return {r["funder_id"] for r in await cur.fetchall()}
+
+
 async def restore(pool: Any, org_id: int, funder_id: int) -> None:
     async with pool.connection() as conn:
         await conn.execute("DELETE FROM funder_match_hidden WHERE org_id = %s AND funder_id = %s", (org_id, funder_id))
@@ -92,7 +109,9 @@ async def restore(pool: Any, org_id: int, funder_id: int) -> None:
 async def _latest_run(conn: Any, org_id: int) -> dict | None:
     """The org's latest run, the one before it, and how many runs came earlier."""
     runs = await (await conn.execute(
-        """SELECT run_id, max(run_at) AS run_at, max(rubric_version) AS rubric_version, count(*) AS funders_checked
+        """SELECT run_id, max(run_at) AS run_at, max(rubric_version) AS rubric_version,
+                  -- A run keeps only its fits, so the count checked is stored with them; older runs kept every row.
+                  coalesce(max((card->'run'->>'checked')::int), count(*)) AS funders_checked
            FROM funder_matches WHERE org_id = %s GROUP BY run_id ORDER BY run_at DESC""",
         (org_id,),
     )).fetchall()

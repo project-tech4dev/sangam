@@ -495,8 +495,7 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
   points through `_by_place`, and is discounted only for breadth. The better of that and v4's result wins, so none
   scores lower. A quick-scanned funder keeps v4's rule: its filing is unknown, not absent. A theme-fit unfiled funder
   with no place keeps 0 on geography (theme alone never ranks) and carries `look: place_unknown` in `card`, a pointer
-  that changes no score; Funder Match lists those under Place unknown, and drops the Low card: a typed search spans
-  every visible tier instead.
+  that changes no score; Funder Match lists those under Place unknown, and drops the Low card.
   A US foundation's 990-PF grants (`irs990pf`) count as presence too: their place is the grantee's address, not where
   the work ran, so a share of them would read as spend in Delhi, Mumbai and Bengaluru.
   Design: [match-v5](../features-plans/funder-match/2026-12-12-match-v5-non-filed-funders.md).
@@ -515,6 +514,10 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
   ([FCRA](FCRA.md)).
 - **A saved run is written by the people responsible for the org** — staff, or the org's admins and stewards — and no
   role may update or delete one.
+- **A saved run keeps only what Funder Match lists.** Strong, medium and Place unknown rows are saved, each with the
+  run's tier counts in `card.run`; weak and unscored funders were 80% of the table and no screen showed them, and Ask's
+  `compare_fit(org_id, funder_ids)` judges any of them live. `run_and_save` then prunes the org to its latest two runs
+  per rubric (the score change needs the one before), as the owner; a failed prune is logged, never fails the run.
 - **Anyone signed in may run `compare_fit` in chat.** Staff and the org's admins and stewards read as the owner; anyone
   else reads as the caller under RLS, so a hidden funder or an internal line (`is_public = false`, staff-only) never
   reaches them. Their score can therefore differ from a steward's, lower or higher: a funder whose only Assam spend or only line to

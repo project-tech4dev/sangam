@@ -285,7 +285,9 @@ for running ~35 open-ended queries per subagent.
 
 **A saved run is written by the people responsible for the org.** `POST /api/funder-matches/runs?org=`
 and `make match` both call `app/matching/service.py::run_and_save`: it reads as the owner, so every
-runner judges the same inputs, and writes every funder's row in one transaction as the writer. The route
+runner judges the same inputs, and writes the run in one transaction as the writer: only strong, medium and
+Place unknown rows, each carrying the run's totals in `card.run`, since Ask judges any other funder by name. It then
+deletes all but the org's latest two runs per rubric, as the owner, since no role may delete one. The route
 writes as the caller, and `0042_funder_matches`' RLS lets only staff and the org's stewards and admins
 insert (`app.my_match_org_ids()`), with `run_by` their own id; members read. No role may update or delete
 a run. In chat, `compare_fit` runs for anyone signed in: staff and those stewards and admins read as the owner,

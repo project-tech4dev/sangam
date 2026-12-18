@@ -106,6 +106,7 @@ class SavedRun:
     run_at: Any
     org_name: str
     rows: list[dict]  # one per funder: funder_id, funder_name, funder_type, score, card, detail
+    totals: dict | None = None  # the whole run's tier counts, since it keeps only the fits; None before it did
 
 
 async def saved_run(pool: AsyncConnectionPool, caller: tuple[str, str], org_id: int, rubric_version: str,
@@ -117,7 +118,7 @@ async def saved_run(pool: AsyncConnectionPool, caller: tuple[str, str], org_id: 
         await set_caller(conn, *caller)
         # One detail row tells whether the run predates `recorded`: a run's rows are written together.
         run = await (await conn.execute(
-            """SELECT m.run_id, m.run_at, o.name, d.detail ? 'recorded' AS recorded
+            """SELECT m.run_id, m.run_at, o.name, d.detail ? 'recorded' AS recorded, m.card->'run' AS totals
                FROM funder_matches m JOIN orgs o ON o.id = m.org_id JOIN funder_match_details d ON d.match_id = m.id
                WHERE m.org_id = %s AND m.rubric_version = %s ORDER BY m.run_at DESC LIMIT 1""",
             (org_id, rubric_version))).fetchone()
@@ -134,7 +135,7 @@ async def saved_run(pool: AsyncConnectionPool, caller: tuple[str, str], org_id: 
             JOIN funder_match_details d ON d.match_id = m.id
             WHERE m.run_id = %(run)s AND {WHERE.format(col='m.funder_id')}""",
                            {"run": run["run_id"], "ids": funder_ids})
-    return SavedRun(run["run_at"], run["name"], rows)
+    return SavedRun(run["run_at"], run["name"], rows, run["totals"])
 
 
 DESCRIBED = "the organisation as described"
