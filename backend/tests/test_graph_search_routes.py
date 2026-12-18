@@ -2,7 +2,7 @@
 
 import json
 import os
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -753,3 +753,112 @@ async def test_home_database_asks_the_server(monkeypatch):
     monkeypatch.setattr(neo4j.AsyncGraphDatabase, "driver", lambda uri, auth: FakeDriver())
     settings = Settings(neo4j_uri="bolt://n", neo4j_user="u", neo4j_password="p")
     assert await graphiti._home_database(settings) == "instance-db"
+
+
+def test_traced_is_a_no_op_without_langfuse():
+    with graphiti.traced("graph_add_episode", inputs={"episode": "n"}, session_id="s") as done:
+        done({"facts": 1})
+    assert graphiti._openai(Settings(openai_api_key="k")) is None
+
+
+def test_the_graph_gets_langfuses_openai_client_when_tracing_is_set(monkeypatch):
+    import langfuse.openai as lf_openai
+
+    class Stub:
+        def __init__(self, api_key):
+            self.api_key = api_key
+
+    monkeypatch.setattr(lf_openai, "AsyncOpenAI", Stub)
+    monkeypatch.setattr(graphiti, "ensure_tracing", lambda settings: True)
+    assert graphiti._openai(Settings(openai_api_key="k")).api_key == "k"
+
+
+def test_the_graph_stays_untraced_until_the_masked_client_is_built(monkeypatch):
+    monkeypatch.setattr(graphiti, "ensure_tracing", lambda settings: False)
+    assert graphiti._openai(Settings(openai_api_key="k")) is None
+
+
+def test_a_langfuse_fault_never_stops_the_graph(monkeypatch):
+    import langfuse
+
+    class BrokenClient:
+        def start_as_current_observation(self, **kwargs):
+            raise RuntimeError("sdk fault")
+
+    monkeypatch.setattr(graphiti, "ensure_tracing", lambda settings: True)
+    monkeypatch.setattr(langfuse, "get_client", lambda: BrokenClient())
+    with graphiti.traced("graph_add_episode", inputs={}, session_id="s") as done:
+        done({"facts": 1})
+
+
+def test_a_failing_span_update_is_swallowed(monkeypatch):
+    import langfuse
+
+    class Span:
+        def update(self, **kwargs):
+            raise RuntimeError("sdk fault")
+
+    class Client:
+        @contextmanager
+        def start_as_current_observation(self, **kwargs):
+            yield Span()
+
+    @contextmanager
+    def attributes(**kwargs):
+        yield
+
+    monkeypatch.setattr(graphiti, "ensure_tracing", lambda settings: True)
+    monkeypatch.setattr(langfuse, "get_client", lambda: Client())
+    monkeypatch.setattr(langfuse, "propagate_attributes", attributes)
+    with graphiti.traced("graph_add_episode", inputs={}, session_id="s") as done:
+        done({"facts": 1})
+
+
+def test_traced_lets_an_extraction_error_through(monkeypatch):
+    monkeypatch.setattr(graphiti, "ensure_tracing", lambda settings: False)
+    with pytest.raises(ValueError), graphiti.traced("graph_add_episode", inputs={}, session_id="s"):
+        raise ValueError("extraction failed")
+
+
+async def test_flushing_traces_runs_off_the_event_loop(monkeypatch):
+    import threading
+
+    from app.integrations import tracing
+
+    seen = []
+    monkeypatch.setattr(graphiti, "get_settings", lambda: Settings(langfuse_public_key="pk", langfuse_secret_key="sk"))
+    monkeypatch.setattr(tracing, "flush_traces", lambda: seen.append(threading.current_thread()))
+    await graphiti.flush_traces()
+    assert seen and seen[0] is not threading.main_thread()
+
+
+async def test_flushing_is_skipped_without_langfuse(monkeypatch):
+    from app.integrations import tracing
+
+    monkeypatch.setattr(graphiti, "get_settings", lambda: Settings())
+    monkeypatch.setattr(tracing, "flush_traces", lambda: pytest.fail("flushed without Langfuse"))
+    await graphiti.flush_traces()
+
+
+async def test_each_episode_is_traced_with_what_it_dropped(monkeypatch):
+    seen = {}
+
+    @contextmanager
+    def traced(name, *, inputs, session_id):
+        seen.update(name=name, inputs=inputs, session_id=session_id)
+        yield lambda output: seen.update(output=output)
+
+    async def fake_extract(client, pool, **kwargs):
+        return {"entities": [{"name": "A"}], "facts": ["f"], "dropped_facts": ["X: y"], "unmapped": ["Theme: z"]}
+
+    async def no_flush():
+        return None
+
+    monkeypatch.setattr(graphiti, "traced", traced)
+    monkeypatch.setattr(graphiti, "flush_traces", no_flush)
+    monkeypatch.setattr(graph_search, "_extract", fake_extract)
+    await graph_search.extract(None, None, name="doc#1", text="abc", source_description="d", group_id="g",
+                               vocab={}, mark={"sangam_source": "source-archive/doc"})
+    assert seen["name"] == "graph_add_episode" and seen["session_id"] == "source-archive/doc"
+    assert seen["inputs"]["chars"] == 3
+    assert seen["output"] == {"entities": 1, "facts": 1, "dropped_facts": ["X: y"], "unmapped": ["Theme: z"]}
