@@ -235,7 +235,7 @@ export function DocumentsCard() {
           </select>
         </Field>
         <Field label="Prefix">
-          <input className={inputClass} placeholder="orgs/12/" value={prefix} onChange={(e) => setPrefix(e.target.value)} />
+          <input className={inputClass} placeholder="orgs/12/ or entities/projonmo.md" value={prefix} onChange={(e) => setPrefix(e.target.value)} />
         </Field>
         <Field label="Files">
           <input
