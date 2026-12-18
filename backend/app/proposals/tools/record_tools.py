@@ -27,7 +27,13 @@ async def read_match() -> str:
         match = await repo.match_for(get_pool(), p.org_id, p.funder_id)
         if match is None or match["id"] != (p.work.get("match") or {}).get("id"):
             saved = p.work.get("match") or {}
-            note = "" if match is None else " A newer run exists; this proposal keeps the one it started from."
+            if match is not None:
+                note = " A newer run exists; this proposal keeps the one it started from."
+            elif await repo.has_run(get_pool(), p.org_id):  # a run keeps only fits, so the funder dropped out
+                note = (" The latest run no longer lists this funder (under 55 or not scored); this proposal keeps"
+                        " the one it started from.")
+            else:
+                note = ""
             return f"The saved match [score:{saved.get('id')}] scored {saved.get('score')}/100.{note}"
         return match_text(match)
     except Exception as exc:

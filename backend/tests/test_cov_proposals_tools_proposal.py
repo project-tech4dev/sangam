@@ -261,15 +261,23 @@ class TestMatch:
         monkeypatch.setattr(repo, "match_for", match_for)
         assert (await rec.read_match.ainvoke({})).startswith("Funder Match [score:5]")
 
-    @pytest.mark.parametrize("held, note", [
-        (None, ""), ({**MATCH, "id": 6}, " A newer run exists; this proposal keeps the one it started from.")])
-    async def test_a_missing_or_newer_run_keeps_the_proposals_own(self, opened, monkeypatch, held, note):
+    @pytest.mark.parametrize("held, run, note", [
+        (None, False, ""),
+        (None, True, (" The latest run no longer lists this funder (under 55 or not scored); this proposal keeps"
+                      " the one it started from.")),
+        ({**MATCH, "id": 6}, True, " A newer run exists; this proposal keeps the one it started from.")])
+    async def test_a_missing_or_newer_run_keeps_the_proposals_own(self, opened, monkeypatch, held, run, note):
         opened(proposal())
 
         async def match_for(pool, org_id, funder_id):
             return held
 
+        async def has_run(pool, org_id):
+            assert org_id == 7
+            return run
+
         monkeypatch.setattr(repo, "match_for", match_for)
+        monkeypatch.setattr(repo, "has_run", has_run)
         assert await rec.read_match.ainvoke({}) == f"The saved match [score:5] scored 72/100.{note}"
 
     async def test_read_org_record(self, opened, monkeypatch):

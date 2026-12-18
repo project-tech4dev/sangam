@@ -199,6 +199,14 @@ class TestListRoute:
         body = (await _get(monkeypatch, KABIL, RUN, [row])).json()
         assert body["counts"] == {"strong": 1, "medium": 0, "weak": 850, "not_scored": 49, "hidden": 0}
 
+    async def test_a_hidden_weak_or_unscored_funder_counts_only_as_hidden(self, monkeypatch):
+        totals = {"checked": 900, "strong": 1, "medium": 0, "weak": 850, "not_scored": 49}
+        rows = [_row(7, 80), {**_row(8, 40), "hidden": True}, {**_row(9, None), "hidden": True}]
+        for r in rows:
+            r["card"]["run"] = totals
+        body = (await _get(monkeypatch, KABIL, RUN, rows)).json()
+        assert body["counts"] == {"strong": 1, "medium": 0, "weak": 849, "not_scored": 48, "hidden": 2}
+
     async def test_a_v2_row_has_no_floor_and_no_checks(self, monkeypatch):
         [m] = (await _get(monkeypatch, KABIL, RUN, [_row(1, 86)])).json()["matches"]
         assert (m["card"]["judged"], m["card"]["checks"], m["tier"], m["held_back"]) == (None, [], "strong", False)

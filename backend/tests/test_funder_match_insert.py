@@ -10,7 +10,7 @@ from psycopg.errors import InsufficientPrivilege
 from psycopg.rows import dict_row
 
 from app.matching.rubric import RUBRIC_VERSION
-from app.repositories import funder_matches, matching
+from app.repositories import funder_matches, matching, proposals
 from app.repositories.funder_matches import insert_run
 from tests.conftest import DSN
 
@@ -223,3 +223,11 @@ async def test_the_hidden_funders_are_read_for_one_org(world):
     await conn.execute("INSERT INTO funder_match_hidden (org_id, funder_id) VALUES (%s, %s), (%s, %s)",
                        (org, funders[0], org, funders[2]))
     assert await funder_matches.hidden_ids(_OwnerPool(conn), org) == {funders[0], funders[2]}
+
+
+async def test_an_org_has_a_run_once_one_is_saved(world):
+    conn, org, _, funders = world
+    owner = _OwnerPool(conn)
+    assert await proposals.has_run(owner, org) is False
+    await insert_run(owner, org, uuid4(), None, RUBRIC_VERSION, _rows(funders[:1]))
+    assert await proposals.has_run(owner, org) is True
