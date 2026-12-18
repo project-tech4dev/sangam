@@ -75,8 +75,8 @@ class Person(BaseModel):
 
 
 class Funds(BaseModel):
-    """A funder, government body or intermediary organisation gives money to an organisation, a network or a
-    programme."""
+    """A funder, government body or intermediary organisation gives money to an organisation, government body,
+    network or programme."""
 
     amount_inr: float | None = Field(None, description="amount in rupees; convert lakh and crore")
     fiscal_year: str | None = Field(None, description="e.g. FY2023-24")
@@ -181,6 +181,9 @@ _PARTNERS = {(a, b): [*_BODY_LINKS] for a in _BODIES for b in _BODIES}
 EDGE_TYPE_MAP: dict[tuple[str, str], list[str]] = {
     **_PARTNERS,
     ("Funder", "Funder"): ["FUNDS", *_BODY_LINKS],
+    ("Funder", "GovernmentBody"): ["FUNDS", *_BODY_LINKS],
+    ("GovernmentBody", "GovernmentBody"): ["FUNDS", *_BODY_LINKS],
+    ("Organization", "GovernmentBody"): ["FUNDS", *_BODY_LINKS],
     ("GovernmentBody", "Funder"): ["FUNDS", *_BODY_LINKS],
     ("Funder", "Organization"): ["FUNDS", *_BODY_LINKS],
     ("GovernmentBody", "Organization"): ["FUNDS", *_BODY_LINKS],
