@@ -216,3 +216,10 @@ async def test_a_run_saved_with_every_row_counts_its_rows(world):
     conn, org, _, funders = world
     await insert_run(_OwnerPool(conn), org, uuid4(), None, RUBRIC_VERSION, _rows(funders))
     assert (await funder_matches._latest_run(conn, org))["funders_checked"] == 3
+
+
+async def test_the_hidden_funders_are_read_for_one_org(world):
+    conn, org, _, funders = world
+    await conn.execute("INSERT INTO funder_match_hidden (org_id, funder_id) VALUES (%s, %s), (%s, %s)",
+                       (org, funders[0], org, funders[2]))
+    assert await funder_matches.hidden_ids(_OwnerPool(conn), org) == {funders[0], funders[2]}

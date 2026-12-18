@@ -20,16 +20,16 @@ logger = logging.getLogger(__name__)
 TIERS = ("strong", "medium", "weak", "not_scored")
 
 
-def _kept(m: Match) -> bool:
-    return m.tier in ("strong", "medium") or m.look == "place_unknown"
+def _kept(m: Match, keep: set[int]) -> bool:
+    return m.tier in ("strong", "medium") or m.look == "place_unknown" or m.funder_id in keep
 
 
-def rows(matches: list[Match], funders: list[FunderProfile]) -> list[dict]:
-    """The rows a run keeps: fits and Place unknown, each stamped with the run's totals; Ask judges the rest by name."""
+def rows(matches: list[Match], funders: list[FunderProfile], keep: set[int] = frozenset()) -> list[dict]:
+    """The rows a run keeps: fits, Place unknown and `keep` (hidden funders, so they stay restorable), with the run's totals."""
     tiers = Counter(m.tier for m in matches)
     totals = {"checked": len(matches), **{t: tiers.get(t, 0) for t in TIERS}}
     # A run with no fit keeps its best row, so its date and totals are still saved.
-    kept = [m for m in matches if _kept(m)] or sorted(
+    kept = [m for m in matches if _kept(m, keep)] or sorted(
         matches, key=lambda m: -1 if m.score is None else m.score["of_100"], reverse=True)[:1]
     # Whether the funder has any place or theme, so a saved unscored funder reads as a non-fit or as unknown.
     recorded = {f.id: has_places_or_themes(f) for f in funders}
@@ -61,7 +61,9 @@ async def run_and_save(reader: AsyncConnectionPool, writer: Any, org_id: int, ru
     if org is None:
         raise LookupError(f"no organisation with id {org_id}")
     matches = [match(org, f, places) for f in funders]
-    saved = await funder_matches.insert_run(writer, org_id, uuid4(), run_by, RUBRIC_VERSION, rows(matches, funders))
+    hidden = await funder_matches.hidden_ids(reader, org_id)
+    saved = await funder_matches.insert_run(writer, org_id, uuid4(), run_by, RUBRIC_VERSION,
+                                            rows(matches, funders, hidden))
     try:  # as the owner: no role may delete a run under RLS
         await funder_matches.prune_runs(reader, org_id, RUBRIC_VERSION)
     except Exception:  # the run is saved; the next one prunes again

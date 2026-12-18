@@ -41,6 +41,11 @@ def test_every_kept_row_carries_the_run_totals():
     assert all(r["card"]["run"] == totals for r in kept)
 
 
+def test_a_hidden_funder_is_kept_whatever_it_scores():
+    kept = service.rows(_matches(), FUNDERS, keep={WEAK.id, UNSCORED.id})
+    assert [r["funder_id"] for r in kept] == [STRONG.id, MEDIUM.id, PLACE_UNKNOWN.id, WEAK.id, UNSCORED.id]
+
+
 def test_a_run_with_no_fit_still_keeps_its_best_row():
     kept = service.rows(_matches([UNSCORED, WEAK]), [UNSCORED, WEAK])
     assert [r["funder_id"] for r in kept] == [WEAK.id]
@@ -57,6 +62,10 @@ async def _run(monkeypatch, prune):
         calls["inserted"] = (pool, [r["funder_id"] for r in rows])
         return {"run_id": run_id, "run_at": "now"}
 
+    async def hidden_ids(pool, org_id):
+        calls["hidden_read"] = pool
+        return {WEAK.id}
+
     async def prune_runs(pool, org_id, rubric_version):
         calls["pruned"] = (pool, org_id, rubric_version)
         await prune()
@@ -65,16 +74,18 @@ async def _run(monkeypatch, prune):
     monkeypatch.setattr(service, "match", lambda o, f, p: match(o, f, p, today=TODAY))
     monkeypatch.setattr(funder_matches, "insert_run", insert_run)
     monkeypatch.setattr(funder_matches, "prune_runs", prune_runs)
+    monkeypatch.setattr(funder_matches, "hidden_ids", hidden_ids)
     out = await service.run_and_save("owner", "caller", 9, uuid4())
     return out, calls
 
 
-async def test_a_run_saves_as_the_writer_and_prunes_as_the_owner(monkeypatch):
+async def test_a_run_keeps_hidden_funders_saves_as_the_writer_and_prunes_as_the_owner(monkeypatch):
     async def fine():
         return None
 
     out, calls = await _run(monkeypatch, fine)
-    assert calls["inserted"] == ("caller", [STRONG.id, MEDIUM.id, PLACE_UNKNOWN.id])
+    assert calls["inserted"] == ("caller", [STRONG.id, MEDIUM.id, PLACE_UNKNOWN.id, WEAK.id])
+    assert calls["hidden_read"] == "owner"
     assert calls["pruned"] == ("owner", 9, RUBRIC_VERSION)
     assert out["funders_checked"] == 5
     assert out["tiers"] == {"strong": 1, "medium": 1, "weak": 2, "not_scored": 1}

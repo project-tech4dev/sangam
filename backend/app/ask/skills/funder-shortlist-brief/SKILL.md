@@ -18,10 +18,12 @@ at the top.
    reply's order. Never re-order by your own reading. Past the first ten,
    strong and medium fits come as one-line entries: write those as one line too.
 3. **Weak fits** (tier weak): one line each, the score and its first `!` card
-   line, as the reply's one-line entries give them.
+   line, as the reply's one-line entries give them. When the reply says funders
+   under 55 are not saved with the run, give weak fits as the header's count only,
+   and say any of them can be judged by name.
 4. **Not scored:** "nothing in common earns points" as a count, naming them when
-   short; then the funders with nothing recorded, said as unknown, never as a
-   poor fit.
+   short and listed; then the funders with nothing recorded, said as unknown,
+   never as a poor fit.
 5. **Not judged:** the criteria on the `unknown across` line that were unknown
    for most funders, once, e.g. "funding size: none of these funders publishes
    a grant range".

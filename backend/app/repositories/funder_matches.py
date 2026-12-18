@@ -95,6 +95,12 @@ async def hide(pool: Any, org_id: int, funder_id: int) -> None:
         )
 
 
+async def hidden_ids(pool: Any, org_id: int) -> set[int]:
+    async with pool.connection() as conn:
+        cur = await conn.execute("SELECT funder_id FROM funder_match_hidden WHERE org_id = %s", (org_id,))
+        return {r["funder_id"] for r in await cur.fetchall()}
+
+
 async def restore(pool: Any, org_id: int, funder_id: int) -> None:
     async with pool.connection() as conn:
         await conn.execute("DELETE FROM funder_match_hidden WHERE org_id = %s AND funder_id = %s", (org_id, funder_id))
