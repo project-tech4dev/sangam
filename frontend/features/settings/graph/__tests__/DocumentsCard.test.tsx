@@ -56,7 +56,7 @@ describe("DocumentsCard", () => {
   it("streams from the chosen bucket, prefix, limit and group", async () => {
     replay([]);
     render(<DocumentsCard />);
-    await userEvent.type(screen.getByPlaceholderText("orgs/12/"), "orgs/12/");
+    await userEvent.type(screen.getByPlaceholderText(/^orgs\/12\//), "orgs/12/");
     const limit = screen.getByRole("spinbutton");
     await userEvent.clear(limit);
     await userEvent.type(limit, "3");
