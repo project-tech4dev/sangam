@@ -143,6 +143,28 @@ async def test_list_all_walks_folders_and_pages(serve, monkeypatch):
     ]
 
 
+async def test_list_all_of_one_file_lists_only_that_file(serve):
+    def handler(request):
+        body = json.loads(request.content)
+        assert (body["prefix"], body["search"]) == ("entities", "projonmo.md")
+        return httpx.Response(200, json=[
+            {"name": "projonmo-mosonie.md", "id": "1", "metadata": {"size": 5}, "updated_at": "a"},
+            {"name": "projonmo.md", "id": "2", "metadata": {"size": 9}, "updated_at": "b"},
+        ])
+
+    seen = serve(handler)
+    assert await storage.list_all("source-archive", "entities/projonmo.md") == [
+        {"key": "entities/projonmo.md", "size": 9, "updated_at": "b"}]
+    assert len(seen) == 1
+
+
+async def test_list_all_of_a_missing_file_is_empty(serve):
+    serve(lambda r: httpx.Response(200, json=[{"name": "projonmo-mosonie.md", "id": "1"}]))
+    assert await storage.list_all("source-archive", "entities/projonmo.md") == []
+    serve(lambda r: httpx.Response(500))
+    assert await storage.list_all("source-archive", "entities/projonmo.md") == []
+
+
 async def test_list_all_stops_on_a_non_list_page(serve):
     serve(lambda r: httpx.Response(200, json={"error": "x"}))
     assert await storage.list_all("b") == []
