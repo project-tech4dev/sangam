@@ -286,15 +286,6 @@ GROUP BY 1, 2
 ORDER BY 1 DESC, 3 DESC, 2
 """
 
-_STATED = f"""
-SELECT l.name, l.kind, {STATE_OF} AS state, fl.role, {public_text('fl.note')} AS note, {source('fl')}
-FROM funder_locations fl
-JOIN locations l ON l.id = fl.location_id
-LEFT JOIN locations lp ON lp.id = l.parent_id
-WHERE fl.funder_id = %(id)s
-ORDER BY fl.role, l.name
-"""
-
 _ELIGIBILITY = f"""
 SELECT id, title, {public_text('content_md')} AS content_md, {source('d')}
 FROM documents d WHERE funder_id = %(id)s AND doc_type = 'funder_eligibility' AND is_public
@@ -407,7 +398,6 @@ async def funder_facts(pool: Any, owner_pool: Any, slug_or_id: str) -> FunderFac
             "projects": await _all(conn, _PROJECTS, p),
             "project_counts": await (await conn.execute(_PROJECT_COUNTS, p)).fetchone(),
             "footprint": await _all(conn, _FOOTPRINT, p),
-            "stated": await _all(conn, _STATED, p),
             "eligibility": await _all(conn, _ELIGIBILITY, p),
             "open_calls": await _all(conn, _OPEN_CALLS, p),
             "partners": await group_page(conn, "funder", funder["id"], offset=0, limit=FIRST_PAGE),

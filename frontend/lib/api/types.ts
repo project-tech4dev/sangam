@@ -238,10 +238,6 @@ export type FootprintState = {
   fiscal_year: string; state: string | null; districts: number; district_names: string[];
   source_name: string | null; source_url: string | null;
 };
-export type StatedPlace = {
-  name: string; kind: string | null; state: string | null; role: string | null; note: string | null;
-  source_name: string | null; source_url: string | null;
-};
 export type EligibilityDoc = {
   id: number; title: string | null; content_md: string | null; source_name: string | null; source_url: string | null;
 };
@@ -310,7 +306,7 @@ export type FunderProfile = ProfileFacts & {
   domain_spend?: DomainSpend[]; theme_spend?: ThemeSpend[];
   india_money: IndiaMoneyYear[]; filings: Filing[]; projects: ProjectLine[]; project_counts: ProjectCounts;
   has_placed_spend: boolean; // any CSR spend line names a state, so the spend map has something to draw
-  footprint: FootprintState[]; stated: StatedPlace[]; eligibility: EligibilityDoc[]; open_calls: OpenCall[];
+  footprint: FootprintState[]; eligibility: EligibilityDoc[]; open_calls: OpenCall[];
 };
 
 /** GET /api/orgs|funders/{slug}/brief — a signed link to the research brief, with the entity's own slug. */
