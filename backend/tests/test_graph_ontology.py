@@ -78,6 +78,16 @@ def test_every_extraction_excludes_the_untyped_default():
         ("FUNDS", ["Network"], ["Organization"], False),
         ("FUNDS", ["Funder"], ["Funder"], True),
         ("FUNDS", ["GovernmentBody"], ["Funder"], True),
+        ("AFFILIATE_OF", ["Funder"], ["Funder"], True),
+        ("AFFILIATE_OF", ["Organization"], ["Funder"], True),
+        ("AFFILIATE_OF", ["GovernmentBody"], ["GovernmentBody"], True),
+        ("AFFILIATE_OF", ["Funder"], ["Network"], False),
+        ("AFFILIATE_OF", ["Person"], ["Funder"], False),
+        ("IMPLEMENTS", ["Organization"], ["Program"], True),
+        ("IMPLEMENTS", ["Funder"], ["Program"], False),
+        ("MEMBER_OF", ["Network"], ["Network"], True),
+        ("MEMBER_OF", ["GovernmentBody"], ["Network"], True),
+        ("LEADS", ["Person"], ["Network"], True),
     ],
 )
 def test_edge_allowed(name, source, target, allowed):

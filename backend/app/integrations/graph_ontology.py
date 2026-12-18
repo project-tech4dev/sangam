@@ -9,15 +9,18 @@ DEFAULT_GROUP = "sangam"  # the catalog is synced here, so documents added here 
 
 class Organization(BaseModel):
     """A civil-society organisation that delivers work on the ground: an NGO, CSO, trust, society, Section 8
-    company, cooperative, self-help group federation or community institution. Not a body whose main role is
-    giving money (that is a Funder), not a government body, not a for-profit company."""
+    company, cooperative, self-help group federation or community institution, or a non-government hospital,
+    school, college, university or research institute. Not a body whose main role is giving money (that is a
+    Funder), not a government body, not a for-profit company."""
 
-    org_kind: str | None = Field(None, description="ngo, trust, society, section8, cooperative, cbo or other")
+    org_kind: str | None = Field(None, description="ngo, trust, society, section8, cooperative, cbo, hospital, "
+                                                   "school, university, research or other")
 
 
 class Funder(BaseModel):
-    """A non-government body that gives money to organisations or programmes: a company's CSR arm, a
-    philanthropic foundation, a grant-making trust, or a bilateral or multilateral agency."""
+    """A non-government body that gives money to organisations or programmes: a company's CSR arm, a company
+    spending its own CSR money, a philanthropic foundation, a grant-making trust, or a bilateral or multilateral
+    agency."""
 
     funder_kind: str | None = Field(None, description="csr, foundation, trust, bilateral, multilateral or other")
 
@@ -77,6 +80,7 @@ class Funds(BaseModel):
 
     amount_inr: float | None = Field(None, description="amount in rupees; convert lakh and crore")
     fiscal_year: str | None = Field(None, description="e.g. FY2023-24")
+    funding_type: str | None = Field(None, description="grant, in_kind or loan, only when the text says")
 
 
 class PartnersWith(BaseModel):
@@ -89,14 +93,16 @@ class Runs(BaseModel):
 
 
 class Implements(BaseModel):
-    """An organisation, funder or programme implements or converges with a government scheme."""
+    """An organisation, funder or programme implements or converges with a government scheme, or an
+    organisation delivers a programme another body runs or funds."""
 
 
 class WorksIn(BaseModel):
     """An organisation, funder, government body, network or programme is based in or works in a place."""
 
     role: str | None = Field(None, description="headquartered for a head or registered office, operates for "
-                                               "where the work happens")
+                                               "where the work happens, priority for a place a funder says it "
+                                               "focuses on")
 
 
 class FocusesOn(BaseModel):
@@ -118,15 +124,23 @@ class PartOf(BaseModel):
 
 
 class Leads(BaseModel):
-    """A person leads, founded or governs an organisation or funder."""
+    """A person leads, founded or governs an organisation, funder or network."""
 
     role: str | None = Field(None, description="their role, e.g. founder, CEO, trustee")
 
 
 class MemberOf(BaseModel):
-    """An organisation or funder is a member, founder or secretariat of a network."""
+    """An organisation, funder, government body or smaller network is a member, founder or secretariat of a
+    network."""
 
     role: str | None = Field(None, description="member, founder or secretariat")
+
+
+class AffiliateOf(BaseModel):
+    """One body belongs to the same group as another: a company's foundation, a grant-making arm, a subsidiary,
+    or a sister trust. The source is the arm or subsidiary, the target its parent or sister."""
+
+    role: str | None = Field(None, description="arm, subsidiary or same_group")
 
 
 ENTITY_TYPES: dict[str, type[BaseModel]] = {
@@ -157,21 +171,23 @@ EDGE_TYPES: dict[str, type[BaseModel]] = {
     "PART_OF": PartOf,
     "LEADS": Leads,
     "MEMBER_OF": MemberOf,
+    "AFFILIATE_OF": AffiliateOf,
 }
 
 _BODIES = ("Organization", "Funder", "GovernmentBody")
-_PARTNERS = {(a, b): ["PARTNERS_WITH"] for a in _BODIES for b in _BODIES}
+_BODY_LINKS = ["PARTNERS_WITH", "AFFILIATE_OF"]
+_PARTNERS = {(a, b): [*_BODY_LINKS] for a in _BODIES for b in _BODIES}
 
 EDGE_TYPE_MAP: dict[tuple[str, str], list[str]] = {
     **_PARTNERS,
-    ("Funder", "Funder"): ["FUNDS", "PARTNERS_WITH"],
-    ("GovernmentBody", "Funder"): ["FUNDS", "PARTNERS_WITH"],
-    ("Funder", "Organization"): ["FUNDS", "PARTNERS_WITH"],
-    ("GovernmentBody", "Organization"): ["FUNDS", "PARTNERS_WITH"],
-    ("Organization", "Organization"): ["FUNDS", "PARTNERS_WITH"],
+    ("Funder", "Funder"): ["FUNDS", *_BODY_LINKS],
+    ("GovernmentBody", "Funder"): ["FUNDS", *_BODY_LINKS],
+    ("Funder", "Organization"): ["FUNDS", *_BODY_LINKS],
+    ("GovernmentBody", "Organization"): ["FUNDS", *_BODY_LINKS],
+    ("Organization", "Organization"): ["FUNDS", *_BODY_LINKS],
     ("Funder", "Program"): ["FUNDS", "RUNS"],
     ("GovernmentBody", "Program"): ["FUNDS", "RUNS"],
-    ("Organization", "Program"): ["FUNDS", "RUNS"],
+    ("Organization", "Program"): ["FUNDS", "RUNS", "IMPLEMENTS"],
     ("GovernmentBody", "Scheme"): ["RUNS"],
     ("Organization", "Scheme"): ["IMPLEMENTS"],
     ("Funder", "Scheme"): ["IMPLEMENTS"],
@@ -190,9 +206,11 @@ EDGE_TYPE_MAP: dict[tuple[str, str], list[str]] = {
     ("Theme", "Theme"): ["PART_OF"],
     ("Person", "Organization"): ["LEADS"],
     ("Person", "Funder"): ["LEADS"],
+    ("Person", "Network"): ["LEADS"],
     ("Organization", "Network"): ["FUNDS", "MEMBER_OF"],
     ("Funder", "Network"): ["FUNDS", "MEMBER_OF"],
-    ("GovernmentBody", "Network"): ["FUNDS"],
+    ("GovernmentBody", "Network"): ["FUNDS", "MEMBER_OF"],
+    ("Network", "Network"): ["MEMBER_OF"],
     ("Network", "Location"): ["WORKS_IN"],
     ("Network", "Theme"): ["FOCUSES_ON"],
 }
@@ -204,8 +222,13 @@ tables, metrics, dates, money amounts, documents, events, products, generic noun
 "the project") and acronyms you cannot expand.
 - Use each entity's full official name: "Pratham Education Foundation", not "Pratham" or "the Foundation",
   when the full name appears anywhere in the text.
-- A company's CSR arm, or a foundation or trust that gives grants, is a Funder, even if it also runs
-  programmes itself.
+- A company's CSR arm, a company spending its own CSR money, or a foundation or trust that gives grants, is a
+  Funder, even if it also runs programmes itself.
+- A non-government hospital, school, college, university or research institute that receives money or does
+  the work is an Organization; a government one is a GovernmentBody.
+- When one body is another's foundation, grant-making arm, subsidiary or sister trust (e.g. a company and its
+  foundation), record the arm AFFILIATE_OF its parent; set role to arm, subsidiary or same_group. Never record
+  that as FUNDS or PARTNERS_WITH.
 - A ministry, department, state mission or society (e.g. "Assam State Rural Livelihood Mission"), district
   administration or panchayat is a GovernmentBody, never an Organization or a Funder. The national scheme it
   carries out (e.g. DAY-NRLM) is a Scheme.
@@ -216,18 +239,23 @@ tables, metrics, dates, money amounts, documents, events, products, generic noun
   Put how many are reached (e.g. "12,000 households") on SERVES as reach.
 - Locations are countries, Indian states and union territories, districts, blocks, cities and villages. Use
   current spellings (Odisha, not Orissa). Never a street address or a building. On WORKS_IN set role:
-  headquartered for a head or registered office, operates for where the work happens.
+  headquartered for a head or registered office, operates for where the work happens, priority for a place a
+  funder says it focuses on.
 - Money is never an entity: put an amount on the FUNDS relationship, in rupees (1 lakh = 100000,
-  1 crore = 10000000).
-- An implementing partner of a funder PARTNERS_WITH it; a grant is FUNDS. Both may hold.
+  1 crore = 10000000). Set funding_type to grant, in_kind or loan only when the text says which.
+- An implementing partner of a funder PARTNERS_WITH it; a grant is FUNDS. Both may hold. An organisation that
+  delivers a programme another body runs or funds IMPLEMENTS that programme.
 - When money passes through an intermediary ("A funds C through B"), record A FUNDS B and B FUNDS C.
 - A Network is a coalition, alliance, forum, collective or consortium whose main role is to bring member
   organisations together. A registered NGO that also convenes others is an Organization. An organisation or
   funder that belongs to, founded or hosts a network is MEMBER_OF it; set role to member, founder or
-  secretariat. A network can also receive a grant (FUNDS), work in a place and focus on a theme.
-- A Person is only a named leader (founder, director, CEO, trustee, programme lead) of an organisation or funder.
+  secretariat. A government body, or a smaller network, can be MEMBER_OF a network too. A network can also
+  receive a grant (FUNDS), work in a place and focus on a theme.
+- A Person is only a named leader (founder, director, CEO, trustee, convenor, programme lead) of an
+  organisation, funder or network.
 Relationships may only be FUNDS, PARTNERS_WITH, RUNS, IMPLEMENTS, WORKS_IN, FOCUSES_ON, SERVES, LOCATED_IN,
-PART_OF, LEADS or MEMBER_OF, between the entity kinds their descriptions name. Do not record any other kind."""
+PART_OF, LEADS, MEMBER_OF or AFFILIATE_OF, between the entity kinds their descriptions name. Do not record any
+other kind."""
 
 OPEN_LIST = {
     "Theme": "any recognised development sector",

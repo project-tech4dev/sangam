@@ -37,15 +37,20 @@ async def search_graph(query: str, types: list[EntityType] | None = None) -> str
     The graph holds only these entity types: Organization, Funder,
     GovernmentBody, Program, Scheme, Location, Theme, PopulationGroup, Network
     and Person (Scheme, Theme and PopulationGroup are Sangam's taxonomy); and
-    only these relationships: FUNDS, PARTNERS_WITH, RUNS, IMPLEMENTS, WORKS_IN
-    (role headquartered or operates), FOCUSES_ON, SERVES, LOCATED_IN, PART_OF,
-    LEADS, MEMBER_OF (role member, founder or secretariat).
+    only these relationships: FUNDS (with funding_type grant, in_kind or loan
+    when stated), PARTNERS_WITH, RUNS, IMPLEMENTS (an organisation delivering a
+    programme another body runs or funds, or work on a scheme), WORKS_IN (role
+    headquartered, operates, or priority for a funder's stated focus),
+    FOCUSES_ON, SERVES, LOCATED_IN, PART_OF, LEADS, MEMBER_OF (role member,
+    founder or secretariat) and AFFILIATE_OF (role arm, subsidiary or
+    same_group: a company and its foundation, or two trusts of one group).
     Pass `types` to keep only facts between those entity types, e.g.
     ["Funder", "Organization"] for who funds or partners with whom,
     ["Organization", "GovernmentBody"] for government partnerships,
     ["Organization", "Network"] for which coalitions an organisation shares
     with others, or ["Person", "Organization"] for organisations that share a
-    founder or trustee. Money passed through an intermediary is two FUNDS facts
+    founder or trustee, or ["Funder"] for which funders belong to one group.
+    Money passed through an intermediary is two FUNDS facts
     (funder → intermediary → organisation).
 
     Use this for connection/relationship questions; use db_query for factual
