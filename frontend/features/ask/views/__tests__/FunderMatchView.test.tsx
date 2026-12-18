@@ -113,11 +113,14 @@ describe("FunderMatchView", () => {
     expect(screen.queryByRole("button", { name: /Gone/ })).toBeNull();
   });
 
-  it("says how many more funders score under 55", async () => {
+  it("says funders under 55 aren't kept and Ask Sangam can explain one", async () => {
     route(list());
     render(<FunderMatchView orgs={ORGS} nav={nav} />);
     await screen.findByRole("button", { name: /Axis/ });
-    expect(screen.getByText("2 more funders score under 55. Search by name to see why one doesn't fit.")).toHaveClass("muted");
+    expect(
+      screen.getByText("Funders scoring under 55 aren't kept. Ask Sangam can tell you why any one of them doesn't fit."),
+    ).toHaveClass("muted");
+    expect(screen.queryByText(/more funders score under 55/)).toBeNull();
   });
 
   it("a typed search lists matching funders from every tier, including under 55", async () => {

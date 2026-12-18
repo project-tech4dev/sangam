@@ -55,7 +55,7 @@ class TestRows:
 
     def test_a_row_notes_whether_the_funder_has_any_place_or_theme(self):
         bare = FunderProfile(id=11, name="Bare Trust", funder_type=None, india_csr=False)
-        rows = service.rows([match(ORG, NOTHING, PLACES), match(ORG, bare, PLACES)], [NOTHING, bare])
+        rows = [service.rows([match(ORG, f, PLACES)], [f])[0] for f in (NOTHING, bare)]
         assert [r["detail"]["recorded"] for r in rows] == [True, False]
 
     def test_the_place_unknown_flag_is_saved_on_the_card(self):
