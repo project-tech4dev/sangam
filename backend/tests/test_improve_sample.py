@@ -1,3 +1,4 @@
+from improve.notes import gather
 from improve.sample import Trace, collect, pick, queue
 
 
@@ -104,3 +105,17 @@ class TestQueue:
         paths = [p for p, _ in lf.posts]
         assert paths[:3] == ["score-configs", "score-configs", "annotation-queues"]
         assert lf.posts[2][1]["scoreConfigIds"] == ["new-1", "new-2"] and added == 2
+
+
+class TestNotes:
+    def test_reads_labels_text_and_comments_and_lists_fails_first(self):
+        lf = FakeLangfuse({"v3/scores": [
+            {"name": "pass_fail", "value": "Pass", "subject": {"id": "a"}},
+            {"name": "pass_fail", "value": "Fail", "subject": {"id": "b"}, "comment": "named the wrong funder"},
+            {"name": "open_coding", "value": "counted grants, not funders", "subject": {"id": "c"}},
+            {"name": "pass_fail", "value": 0, "subject": {"id": "c"}},
+        ]}, existing={"annotation-queues/q1/items": [{"status": "COMPLETED"}, {"status": "PENDING"}]})
+        status, notes = gather(lf, "q1")
+        assert status == {"COMPLETED": 1, "PENDING": 1}
+        assert [(n.trace_id, n.verdict, n.text) for n in notes] == [
+            ("b", "Fail", "named the wrong funder"), ("c", "Fail", "counted grants, not funders"), ("a", "Pass", "")]

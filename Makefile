@@ -1,6 +1,6 @@
 .PHONY: help up down logs bench-registry wiki wiki-update wiki-fix wiki-preview seed locations-seed taxonomy-seed graph-seed match link-partners csr-funder-data foreign-funder-data pool-load pool-worker ngo-pool-load ngo-pool-worker source-check calls-pull calls-match news-pull news-visibility news-seed smoke client-docs brief-refresh foreign-load staff-source db-clean db-reset db-backup db-upgrade \
         db-init-remote db-push-remote migrate migrate-status psql db-url checkpoint-sizes prune-checkpoints audit-review \
-        dev-backend dev-frontend frontend-reinstall evals improve-sample
+        dev-backend dev-frontend frontend-reinstall evals improve-sample improve-notes
 
 SHELL := /bin/bash
 
@@ -244,6 +244,10 @@ improve-sample:  ## Pick up to N=100 production traces of AGENT=ask to read [WEE
 	@set -a; [ -f .env ] && . ./.env; set +a; \
 	cd backend && .venv/bin/python -m improve.sample --agent $(or $(AGENT),ask) --weeks $(or $(WEEKS),6) \
 	--n $(or $(N),100) --seed $(or $(SEED),0) $(if $(YES),--yes,)
+
+improve-notes:  ## Print a person's notes from this month's open-coding queue of AGENT=ask [MONTH=YYYY-MM]; reads only
+	@set -a; [ -f .env ] && . ./.env; set +a; \
+	cd backend && .venv/bin/python -m improve.notes --agent $(or $(AGENT),ask) $(if $(MONTH),--month $(MONTH),)
 
 improve-ask-gate:  ## Ask fix branch vs base, BRANCH=<ref> [LEVEL=l1|l2|l3 TARGETS= CASES= RUNS= REUSE=<dir> BASELINE=1 BASE= EVAL_MODEL= ENV=staging] (COSTS MONEY)
 	@test -n "$(BRANCH)" || { echo "BRANCH=<fix branch> is required; BRANCH=origin/master is the A/A run"; exit 1; }
