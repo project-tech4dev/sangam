@@ -293,6 +293,19 @@ def test_each_ask_arm_pins_its_web_setting():
     assert not arms.SCANS & {t.name for t in arms.TOOLS["ask-v2"]}
 
 
+def test_a_web_arm_offers_the_server_web_tools_so_must_call_can_require_them():
+    from app.core.config import Settings
+
+    settings = Settings(model="anthropic:claude-opus-5-5", research_model="anthropic:claude-sonnet-5-5")
+    assert {"web_search", "web_fetch"} <= set(arms.offered("ask-web", settings))
+    assert not {"web_search", "web_fetch"} & set(arms.offered("ask-v2-quick", settings))
+    assert arms.offered("web", settings) == []
+    out = {"stats": {"tool_calls": {"db_query": 3}}}
+    assert failures({"must_call": ["web_search"]}, {**out, "offered": arms.offered("ask-web", settings)}) == [
+        "the run never called web_search"]
+    assert failures({"must_call": ["web_search"]}, {**out, "offered": arms.offered("ask-v2", settings)}) == []
+
+
 async def test_scans_keep_nothing_in_the_eval_and_are_restored():
     from app.repositories import quick_scan
 

@@ -10,7 +10,17 @@ from typing import Any
 import pytest
 
 from app.core.config import Settings
-from tests.evals.arms import ARMS, SETTINGS, TOOLS, WEB_MODEL, WEB_RESUMES, run_ask, run_web, scans_unsaved
+from tests.evals.arms import (
+    ARMS,
+    SETTINGS,
+    TOOLS,
+    WEB_MODEL,
+    WEB_RESUMES,
+    offered,
+    run_ask,
+    run_web,
+    scans_unsaved,
+)
 from tests.evals.claims import CHECK_MODEL, check
 from tests.evals.compare import split
 from tests.evals.conftest import DSN, agent_pool, load_analyst_cases
@@ -98,7 +108,7 @@ def _make_task(arm: str, settings: Settings, users: dict):
             "usd": usd,
             "check_usd": check_usd,
             # What the arm was given, so a rescore does not hold a missing tool against it.
-            "offered": sorted(t.name for t in TOOLS.get(arm, [])),
+            "offered": offered(arm, settings),
         }
         return {**output, "failures": failures(case, output)}
 
