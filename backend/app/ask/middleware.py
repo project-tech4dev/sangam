@@ -204,7 +204,7 @@ def answer_audit(model_spec: str):
     @after_agent(name="answer_audit")
     def _audit(state, runtime):
         last = state["messages"][-1] if state["messages"] else None
-        if isinstance(last, AIMessage) and last.content in (_GIVE_UP, _CAPPED, _WEB_STOPPED, _EMPTY, THINKING_LOST):
+        if isinstance(last, AIMessage) and last.content in CANNED_STOPS:
             return  # a canned stop, not an answer: scoring it would mix runaway turns into answer quality
         verdict = audit_turn(state["messages"], model_spec)
         if verdict is None:
@@ -229,6 +229,8 @@ WEB_RESUMES = 3
 _WEB_STOPPED = ("I searched the web as far as one question allows and did not finish. Could you ask a narrower "
                 "question, or one part of it at a time?")
 _EMPTY = "I have no answer to give to that. Could you put the question another way?"
+# Replies that are a stop, not an answer: the audit skips them and the improvement loop reads them as failures.
+CANNED_STOPS = (_GIVE_UP, _CAPPED, _WEB_STOPPED, _EMPTY, THINKING_LOST)
 
 
 def _without_web(message: SystemMessage | None) -> SystemMessage | None:
