@@ -1,11 +1,5 @@
 """The weekly review of an agent's production traces, run by sangam-improve's observe workflow.
-
-    python -m improve.weekly --agent ask --out <dir> [--days 7 --n 60 --passes 10 --cap 60] [--plant] [--yes]
-
-Free without --yes: the sample, context signals and a cost estimate. With --yes it runs the reviewer, writes each
-verdict to Langfuse as a `review_llm` score, queues the flagged traces and random passes for a person, and writes
-into --out: <date>.json (findings, kept private), <date>.md (the report) and serious-<date>.json (for urgent issues).
-"""
+Free without --yes; with it, reviewer scores go to Langfuse, a queue to a person, and the report to --out."""
 
 from __future__ import annotations
 
@@ -70,8 +64,8 @@ def passes(rows: list[dict], skip: list[str], n: int, seed: str) -> list[str]:
 def score_body(row: dict) -> dict:
     r = row["review"]
     # A fixed id makes Langfuse replace the score on a re-run rather than add a second one.
-    return {"id": f"{SCORE}-{row['id']}", "traceId": row["id"], "name": SCORE, "value": 1 if r["useful"] else 0, "dataType": "NUMERIC",
-            "environment": ENVIRONMENT, "comment": r["first_failure"][:1000],
+    return {"id": f"{SCORE}-{row['id']}", "traceId": row["id"], "name": SCORE,
+            "value": 1 if r["useful"] else 0, "dataType": "NUMERIC", "environment": ENVIRONMENT, "comment": r["first_failure"][:1000],
             "metadata": {"category": r["category"], "severity": r["severity"], "quote": r["quote"],
                          "hard_part": r["hard_part"], "model": REVIEW_MODEL}}
 
@@ -87,6 +81,9 @@ def summary(date: str, rows: list[dict], traces: dict[str, Trace], spent: float)
     return {
         "date": date, "reviewed": len(reviewed), "useful": len(useful), "spent": spent,
         "categories": dict(Counter(r["review"]["category"] for r in reviewed if r["review"]["category"] != "none")),
+        # What recurrence counts: ordinary failures, not minor notes on useful answers nor serious ones (always shown).
+        "failures": dict(Counter(r["review"]["category"] for r in reviewed
+                                 if not r["review"]["useful"] and r["review"]["severity"] != "serious")),
         "serious": sum(r["review"]["severity"] == "serious" for r in reviewed),
         "median_peak_context": int(statistics.median(peaks)) if peaks else 0,
         "over_long": sum(p > LONG for p in peaks),
@@ -113,7 +110,7 @@ def recurring(this: dict, past: list[dict]) -> list[tuple[str, int, int]]:
     seen = Counter()
     span = Counter()
     for week in weeks:
-        for category, n in week["categories"].items():
+        for category, n in week.get("failures", {}).items():
             seen[category] += n
             span[category] += 1
     return sorted(((c, seen[c], span[c]) for c in seen if seen[c] >= 3 and span[c] >= 2), key=lambda x: -x[1])
@@ -127,7 +124,7 @@ def trend(name: str, now: Any, past: list[Any], fmt: str) -> str:
     if not known:
         return f"- {name}: {format(now, fmt)} (no earlier weeks yet)"
     mid = statistics.median(known)
-    mid = round(mid) if fmt == "d" else mid  # the median of two counts can fall between them
+    mid = round(mid) if all(isinstance(p, int) for p in known) else mid  # two counts' median can fall between them
     return f"- {name}: {format(now, fmt)} (last {len(known)} weeks' median {format(mid, fmt)})"
 
 
@@ -156,7 +153,7 @@ def report(this: dict, past: list[dict], rows: list[dict], link: str, cap: float
               "Not measured yet: precision and recall per type come from your labels in the queue (M2).", "",
               "## 6. Spend", ""]
     month = this["date"][:7]
-    so_far = round(this["spent"] + sum(p["spent"] for p in past if p["date"].startswith(month)), 2)
+    so_far = round(this["spent"] + month_spent(past, this["date"]), 2)
     lines += [f"- this week: ${this['spent']:.2f}", f"- {month} so far: ${so_far:.2f}",
               f"- left under the ${cap:.0f} cap: ${max(cap - so_far, 0):.2f}", "", "## 7. Context and cost", ""]
     recent = past[-HISTORY_WEEKS:]
@@ -177,6 +174,10 @@ def report(this: dict, past: list[dict], rows: list[dict], link: str, cap: float
         lines.append("- largest contexts: " + ", ".join(
             f"[{r['id'][:8]}]({link.format(r['id'])}) {r['signals']['peak_context']:,}" for r in worst))
     return "\n".join(lines) + "\n"
+
+
+def month_spent(past: list[dict], date: str) -> float:
+    return round(sum(p["spent"] for p in past if p["date"].startswith(date[:7])), 2)
 
 
 def trace_link(langfuse: Any) -> str:
@@ -204,31 +205,43 @@ def main(argv: list[str] | None = None) -> int:
     prompts = {t.id: prompt(t) for t in turns}
     print(f"{len(traces)} production traces since {since[:10]}; reviewing {len(picked)}"
           + (" and the planted test" if args.plant else ""))
+    cost = estimate(list(prompts.values()))
     if not args.yes:
-        print(f"dry run: the reviewer would cost about ${estimate(list(prompts.values()))}; --yes runs it")
+        print(f"dry run: the reviewer would cost about ${cost}; --yes runs it")
         return 0
+    past = history(args.out, date)
+    # A second run on the same day keeps the first run's spend, which its file would otherwise overwrite.
+    today = args.out / f"{date}.json"
+    earlier = json.loads(today.read_text())["summary"]["spent"] if today.exists() else 0.0
+    if month_spent(past, date) + earlier + cost > args.cap:
+        print(f"stopped: ${month_spent(past, date) + earlier:.2f} spent this month, ${cost} more would pass the "
+              f"${args.cap:.0f} cap")
+        return 1
+    link = trace_link(langfuse)
     reviews, spent = asyncio.run(review_all(prompts))
+    spent = round(spent + earlier, 2)
     rows = [{"id": t.id, "release": t.release, "signals": signals(t),
              "review": r.model_dump() if isinstance(r := reviews[t.id], Review) else r} for t in turns]
     this = summary(date, rows, traces, spent)
     args.out.mkdir(parents=True, exist_ok=True)
     # Written before Langfuse is touched: the reviews are paid for, and a write error must not lose them.
-    (args.out / f"{date}.json").write_text(json.dumps(
-        {"agent": args.agent, "model": REVIEW_MODEL, "summary": this, "rows": rows,
-         "turns": [asdict(t) for t in turns]}, ensure_ascii=False, indent=1, default=str))
+    today.write_text(json.dumps({"agent": args.agent, "model": REVIEW_MODEL, "summary": this, "rows": rows},
+                                ensure_ascii=False, indent=1))
+    # Full turns hold users' chat text: the workflow keeps them as an expiring artifact, never in git.
+    (args.out / f"findings-{date}.json").write_text(json.dumps(
+        [asdict(t) for t in turns], ensure_ascii=False, indent=1, default=str))
     serious = [{"id": r["id"], "planted": r["id"] == PLANTED, **r["review"]} for r in rows
                if isinstance(r.get("review"), dict) and r["review"]["severity"] == "serious"]
     (args.out / f"serious-{date}.json").write_text(json.dumps(serious, ensure_ascii=False, indent=1))
+    (args.out / f"{date}.md").write_text(report(this, past, rows, link, args.cap))
     real = [r for r in rows if r["id"] != PLANTED]
     for row in real:
         if isinstance(row.get("review"), dict):
             langfuse.post("scores", score_body(row))
     to_read = flagged(real, {t.id: t.flags for t in picked})
-    sample = passes(real, to_read, args.passes, date)
     week = f"{now:%G-W%V}"
+    sample = passes(real, to_read, args.passes, week)
     _, added = queue(langfuse, args.agent, [(traces[i], "") for i in to_read + sample], week)
-    past = history(args.out, date)
-    (args.out / f"{date}.md").write_text(report(this, past, rows, trace_link(langfuse), args.cap))
     print(f"useful {this['useful']} of {this['reviewed']}; serious {len(serious)}; reviewer ${spent}; "
           f"queue {week}: {added} added ({len(to_read)} flagged, {len(sample)} random passes)")
     return 0

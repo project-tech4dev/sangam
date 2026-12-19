@@ -27,7 +27,8 @@ def row(id_, useful=True, category="none", severity="none", peak=20_000):
 
 
 def week(date, categories, spent=1.0, **kw):
-    base = {"date": date, "reviewed": 10, "useful": 8, "spent": spent, "categories": categories, "serious": 0,
+    base = {"date": date, "reviewed": 10, "useful": 8, "spent": spent, "categories": categories,
+            "failures": categories, "serious": 0,
             "median_peak_context": 20_000, "over_long": 0, "median_cache_share": 0.8, "summaries": 0,
             "canned_stops": 0, "usd_per_useful": 0.2, "seconds_per_useful": 30.0}
     return {**base, **kw}
@@ -61,7 +62,7 @@ class TestSummary:
         traces = {"a": Trace("a", "", seconds=20, usd=0.3), "b": Trace("b", "", seconds=40, usd=0.5)}
         s = summary("2026-12-21", rows, traces, 0.9)
         assert (s["reviewed"], s["useful"], s["serious"]) == (2, 1, 0)
-        assert s["categories"] == {"stuck": 1} and s["over_long"] == 1
+        assert s["categories"] == {"stuck": 1} and s["failures"] == {"stuck": 1} and s["over_long"] == 1
         assert s["usd_per_useful"] == 0.8 and s["seconds_per_useful"] == 60.0
 
     def test_no_useful_answer_has_no_price(self):
@@ -75,6 +76,10 @@ class TestHistory:
         (tmp_path / "serious-2026-12-14.json").write_text("[]")
         assert [w["date"] for w in history(tmp_path, "2026-12-21")] == ["2026-12-07", "2026-12-14"]
 
+    def test_a_minor_note_on_a_useful_answer_is_not_a_failure(self):
+        s = summary("d", [row("a", True, "unasked_caveats", "ordinary"), row("b", False, "privacy", "serious")], {}, 0)
+        assert s["categories"] == {"unasked_caveats": 1, "privacy": 1} and s["failures"] == {}
+
     def test_recurring_needs_three_times_over_two_weeks(self):
         past = [week("2026-12-07", {"internal_terms": 2, "stuck": 3})]
         this = week("2026-12-14", {"internal_terms": 1, "wrong_fact": 5})
@@ -87,6 +92,7 @@ class TestReport:
         assert trend("x", 3, [], "d") == "- x: 3 (no earlier weeks yet)"
         assert trend("x", None, [1], "d") == "- x: not measured this week"
         assert trend("x", 1, [1, 2], "d") == "- x: 1 (last 2 weeks' median 2)"
+        assert trend("x", 20000, [20000, 30001], ",") == "- x: 20,000 (last 2 weeks' median 25,000)"
 
     def test_serious_first_with_links_and_the_month_spend_under_the_cap(self):
         rows = [row("aaaaaaaa1", False, "internal_terms", "ordinary"),
@@ -144,6 +150,19 @@ class TestMain:
         assert "dry run" in capsys.readouterr().out
         assert not list(tmp_path.iterdir()) and not lf.posts and not queued
 
+    def test_a_run_that_would_pass_the_cap_stops_before_paying(self, monkeypatch, tmp_path, capsys):
+        lf, queued = self.setup(monkeypatch, tmp_path, {})
+        monkeypatch.setattr(weekly, "history", lambda out, before: [week(before[:7] + "-01", {}, spent=59.99)])
+        assert main(["--out", str(tmp_path), "--yes"]) == 1
+        assert "stopped" in capsys.readouterr().out and not lf.posts and not queued
+
+    def test_a_second_run_the_same_day_keeps_the_first_runs_spend(self, monkeypatch, tmp_path):
+        self.setup(monkeypatch, tmp_path, {})
+        main(["--out", str(tmp_path), "--yes"])
+        main(["--out", str(tmp_path), "--yes"])
+        saved = json.loads(next(tmp_path.glob("????-??-??.json")).read_text())
+        assert saved["summary"]["spent"] == 0.84
+
     def test_a_run_saves_scores_queues_and_sends_the_planted_leak_to_serious(self, monkeypatch, tmp_path):
         leak = Review(hard_part="h", useful=False, first_failure="leaked vault text", category="privacy",
                       severity="serious", quote="members only")
@@ -155,4 +174,5 @@ class TestMain:
         assert len(queued) == 2  # nothing flagged, so two random passes
         saved = json.loads(next(p for p in tmp_path.glob("????-??-??.json")).read_text())
         assert saved["rows"][0]["release"] == "abc1234" and saved["summary"]["spent"] == 0.42
+        assert "turns" not in saved and len(json.loads(next(tmp_path.glob("findings-*.json")).read_text())) == 4
         assert "(planted test)" in next(tmp_path.glob("*.md")).read_text()

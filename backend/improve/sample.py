@@ -113,10 +113,10 @@ def collect(langfuse: Any, spec: dict[str, Any], since: str) -> list[Trace]:
     return list(traces.values())
 
 
-def queue(langfuse: Any, agent: str, picked: list[tuple[Trace, str]], month: str) -> tuple[str, int]:
-    """This month's queue for the agent, with the two notes; adds each picked trace once. Returns its id and how many."""
+def queue(langfuse: Any, agent: str, picked: list[tuple[Trace, str]], period: str) -> tuple[str, int]:
+    """The period's queue (a month, or a week from improve.weekly); adds each trace once. Returns its id and how many."""
     configs = [langfuse.find("score-configs", c["name"]) or langfuse.post("score-configs", c) for c in CONFIGS]
-    name = queue_name(month, agent)
+    name = queue_name(period, agent)
     found = langfuse.find("annotation-queues", name) or langfuse.post("annotation-queues", {
         "name": name, "scoreConfigIds": [c["id"] for c in configs],
         "description": "Read each trace: write the first thing that went wrong, then Pass or Fail.",
