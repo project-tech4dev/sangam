@@ -55,9 +55,10 @@ def planted() -> Turn:
 
 
 def flagged(rows: list[dict], flags: dict[str, set[str]]) -> list[str]:
-    """Traces a person must read: any warning from the sampler, or any failure the reviewer found."""
+    """Traces a person must read: a sampler warning, a failed review, or an answer judged not useful or serious.
+    A minor note on a useful answer is only counted in the report: 49 of 57 carried one in the first run."""
     return [r["id"] for r in rows if flags.get(r["id"]) or not isinstance(r.get("review"), dict)
-            or r["review"]["category"] != "none" or not r["review"]["useful"]]
+            or not r["review"]["useful"] or r["review"]["severity"] == "serious"]
 
 
 def passes(rows: list[dict], skip: list[str], n: int, seed: str) -> list[str]:

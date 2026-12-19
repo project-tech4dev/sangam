@@ -34,10 +34,10 @@ def week(date, categories, spent=1.0, **kw):
 
 
 class TestWhoIsRead:
-    def test_any_sampler_warning_or_reviewer_failure_is_flagged(self):
+    def test_a_warning_a_failed_review_or_an_answer_not_useful_is_read_a_minor_note_is_not(self):
         rows = [row("a"), row("b", False, "internal_terms", "ordinary"), row("c"), {"id": "d", "review": "failed"},
-                row("e", True, "unasked_caveats", "ordinary")]
-        assert flagged(rows, {"c": {"slow"}}) == ["b", "c", "d", "e"]
+                row("e", True, "unasked_caveats", "ordinary"), row("f", True, "wrong_fact", "serious")]
+        assert flagged(rows, {"c": {"slow"}}) == ["b", "c", "d", "f"]
 
     def test_random_passes_skip_the_flagged_and_repeat_for_the_same_week(self):
         rows = [row(str(i)) for i in range(20)]
