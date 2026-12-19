@@ -64,7 +64,7 @@ weekly cron (Mon) + daily serious-only cron + manual button
      reviewer runs once on each trace that has no `review_llm` score yet (about 35 a week, so cheap)
        → `review_llm` score: useful? first failure, severity, quote
      serious (wrong fact · privacy · security) ──► urgent issue now + run [2] now, once per trace
-       (a trace with a score or an open urgent issue is skipped, so Monday's run doesn't repeat the daily one)
+       (a trace with a `review_llm` score or an open urgent issue is skipped; `answer_audit` and other scores don't count, so Monday's run doesn't repeat the daily one)
      queue for you: all flagged + web-use flags + the 10 random passes (the sample picks the queue, not what gets reviewed)
         │
         ▼
@@ -79,6 +79,8 @@ weekly cron (Mon) + daily serious-only cron + manual button
         ▼
  [3] record + report   fresh VM · deterministic script · commits to the private repo only
      validates the artifact, appends a ledger record, writes the weekly report issue
+     every model-written field (the reviewer's quote, chains, hypothesis, suggested change) has links and images
+     stripped or escaped before it goes into an issue, because GitHub fetches image URLs when an issue or its email is opened
 
 you: label the queue · read the report · pick what to try → gate by hand (as today) → merge → Deploy
 ```
@@ -144,7 +146,7 @@ How it's checked in code: the record step rejects a diagnosis that leaves out `p
 - **Change:**
   - `sample.py --since 7d` with passes included, plus a daily serious-only run (`--since 1d`) that feeds the urgent path.
   - The reviewer script: one call per trace, fixed schema. The main question is "was this useful to the person, and if not, what was the first thing that went wrong"; it also records severity and a quote. Codebook seeded from T1–T4, plus serious categories for wrong facts, privacy and security.
-  - `review_llm` scores, your queue, the urgent issue for serious cases, and report sections 1, 5, 6 and 7.
+  - `review_llm` scores, your queue, the urgent issue for serious cases, and report sections 1, 5, 6 and 7. The issue writer strips links and images from model-written text.
   - Context signals per trace, read from Langfuse usage data with no extra LLM call:
     - input tokens per model call, by step;
     - the largest tool result;
@@ -155,7 +157,7 @@ How it's checked in code: the record step rejects a diagnosis that leaves out `p
     - cost and seconds per useful answer.
 - **Exit:**
   - Two weekly reports produced unattended, with both queues labelled by you.
-  - A planted serious case (a replayed trace with a privacy leak, marked as a test, with none of the sampler's flags set) opens an urgent issue in the next daily run, and not a second one on Monday.
+  - A planted serious case (a replayed trace with a privacy leak, marked as a test, with none of the sampler's flags set) opens an urgent issue in the next daily run, and not a second one on Monday. A planted markdown image URL in that trace's text does not appear as an image or link in the issue.
 
 **M2: measure the reviewer** (no extra cost)
 - **Problem:** we don't know when to trust the reviewer's verdicts.
