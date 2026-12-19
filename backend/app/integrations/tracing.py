@@ -48,6 +48,11 @@ AUDIT_HOOK = "answer_audit.after_agent"
 _DUPLICATE_SCOPES = ("com.anthropic.",)
 
 
+def release() -> str | None:
+    """The commit a trace came from: set by hand, baked into the AWS image, or Vercel's."""
+    return os.getenv("LANGFUSE_RELEASE") or os.getenv("SANGAM_RELEASE") or os.getenv("VERCEL_GIT_COMMIT_SHA")
+
+
 def masking_enabled() -> bool:
     """Whether to redact query results from the tool spans in a trace."""
     return os.getenv("LANGFUSE_MASK_TOOL_RESULTS", "").lower() in ("1", "true", "yes")
@@ -210,10 +215,10 @@ def _build_client(settings: Settings) -> bool:
             base_url=settings.langfuse_host,
             mask=mask_payload,
             should_export_span=export_span,
-            # Vercel sets these, so a deployed trace is filed under its environment and commit
+            # Vercel, or the AWS image, sets these, so a deployed trace is filed under its environment and commit
             # without anyone remembering LANGFUSE_TRACING_ENVIRONMENT / LANGFUSE_RELEASE.
             environment=os.getenv("LANGFUSE_TRACING_ENVIRONMENT") or os.getenv("VERCEL_ENV"),
-            release=os.getenv("LANGFUSE_RELEASE") or os.getenv("VERCEL_GIT_COMMIT_SHA"),
+            release=release(),
         )
         # Resources are shared per public key and the FIRST construction wins, so a client
         # built before this leaves masking silently off. Verified, not assumed.

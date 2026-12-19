@@ -3,7 +3,11 @@
 services:
   backend:
     image: ghcr.io/project-tech4dev/sangam-backend:${TAG:-latest}
-    build: ../../backend
+    build:
+      context: ../../backend
+      # Baked into the image, so every trace names the commit that answered, workers included.
+      args:
+        RELEASE: ${TAG:-}
     env_file: .env
     volumes:
       - ../../db:/srv/db:ro   # the migration runner reads db/migrations from here

@@ -14,7 +14,7 @@ from ag_ui.core.types import RunAgentInput
 
 from app.core.config import Settings
 from app.core.security import DEV_USER_ID, CallerScope, chat_proposal, chat_scope
-from app.integrations.tracing import TRACE_NAME, SessionScopedAGUIAgent, caller_trace, trace_config
+from app.integrations.tracing import TRACE_NAME, SessionScopedAGUIAgent, caller_trace, release, trace_config
 
 ENABLED = {"langfuse_public_key": "pk", "langfuse_secret_key": "sk"}
 
@@ -749,3 +749,17 @@ class TestTracedJob:
 
 async def _value(v):
     return v
+
+
+class TestRelease:
+    def test_a_hand_set_release_wins_then_the_image_then_vercel(self, monkeypatch):
+        for name in ("LANGFUSE_RELEASE", "SANGAM_RELEASE", "VERCEL_GIT_COMMIT_SHA"):
+            monkeypatch.delenv(name, raising=False)
+        assert release() is None
+        monkeypatch.setenv("VERCEL_GIT_COMMIT_SHA", "vercel1")
+        assert release() == "vercel1"
+        monkeypatch.setenv("SANGAM_RELEASE", "abc1234")
+        monkeypatch.setenv("LANGFUSE_RELEASE", "")  # an empty line in .env must not hide the image's
+        assert release() == "abc1234"
+        monkeypatch.setenv("LANGFUSE_RELEASE", "v0.6.0")
+        assert release() == "v0.6.0"
