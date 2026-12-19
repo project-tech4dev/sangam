@@ -35,6 +35,8 @@ def offered(arm: str, settings: Settings) -> list[str]:
     """Every tool the arm could call, so must_call holds a run only to tools it had."""
     web = arm in SETTINGS and settings.model_copy(update=SETTINGS[arm]).ask_web_enabled
     return sorted([t.name for t in TOOLS.get(arm, [])] + list(NATIVE_WEB if web else ()))
+
+
 WEB_MODEL = "claude-opus-5-5"
 # Ask's Opus runs at the model's default effort, which is medium on Opus 5.5.
 WEB_EFFORT = "medium"
