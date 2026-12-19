@@ -1,3 +1,5 @@
+import json
+from dataclasses import asdict
 from types import SimpleNamespace
 
 from improve.review import (
@@ -38,6 +40,10 @@ class TestTurn:
         assert t.contexts == [18000, 24000]  # cached tokens count as context
         assert t.cache_read == 33000
         assert t.web["web_search"] == 2
+
+    def test_a_turn_serializes_to_json(self):
+        t = turn("tr1", observations())
+        assert json.loads(json.dumps(asdict(t)))["web"] == {"web_search": 2, "web_fetch": 0}
 
     def test_a_summary_observation_is_noticed(self):
         rows = observations() + [{"id": "s", "parentObservationId": "root", "startTime": "2026-12-15T10:00:04Z",

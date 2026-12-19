@@ -60,7 +60,8 @@ class Turn:
     tools: list[tuple[str, str, str]] = field(default_factory=list)  # name, input, output (clipped)
     contexts: list[int] = field(default_factory=list)  # input tokens of each model call, cache included
     cache_read: int = 0
-    web: Counter = field(default_factory=Counter)
+    # A plain dict: dataclasses.asdict rebuilds a Counter from (key, value) pairs and counts the pairs.
+    web: dict[str, int] = field(default_factory=lambda: {"web_search": 0, "web_fetch": 0})
     summarized: bool = False
 
 
@@ -89,7 +90,8 @@ def turn(trace_id: str, observations: list[dict]) -> Turn:
             t.cache_read += sum(v or 0 for k, v in usage.items() if "cache_read" in k)
             out = text(o.get("output"))
             # Native web tools run inside the model call; their results are encrypted, only the calls show.
-            t.web.update(web_search=out.count("web_search_tool_result"), web_fetch=out.count("web_fetch_tool_result"))
+            for name in t.web:
+                t.web[name] += out.count(f"{name}_tool_result")
         if "ummariz" in (o.get("name") or ""):
             t.summarized = True
     return t
@@ -235,17 +237,18 @@ def main(argv: list[str] | None = None) -> int:
     for row in rows:
         r = reviews[row["id"]]
         row["review"] = r.model_dump() if isinstance(r, Review) else r
+    # Saved before anything is printed: the reviews are paid for, and a report bug must not lose them.
+    PRIVATE.mkdir(parents=True, exist_ok=True)
+    out = PRIVATE / f"{datetime.now(UTC):%Y-%m-%d}{'-labelled' if args.labelled else ''}.json"
+    out.write_text(json.dumps({"agent": args.agent, "model": REVIEW_MODEL, "spent": spent, "rows": rows,
+                               "verdicts": verdicts, "turns": [asdict(t) for t in turns]}, ensure_ascii=False,
+                              indent=1, default=str))
     useful = sum(1 for r in rows if isinstance(r["review"], dict) and r["review"]["useful"])
     print("\n".join(findings_report(rows)))
     if not args.labelled:
         print("\n".join(context_report(rows, useful, usd)[-1:]))
     if verdicts:
         print("\n".join(agreement(rows, verdicts)))
-    PRIVATE.mkdir(parents=True, exist_ok=True)
-    out = PRIVATE / f"{datetime.now(UTC):%Y-%m-%d}{'-labelled' if args.labelled else ''}.json"
-    out.write_text(json.dumps({"agent": args.agent, "model": REVIEW_MODEL, "spent": spent, "rows": rows,
-                               "verdicts": verdicts, "turns": [asdict(t) for t in turns]}, ensure_ascii=False,
-                              indent=1, default=str))
     print(f"reviewer cost ${spent}; findings with quotes in {out}")
     return 0
 
