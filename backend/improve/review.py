@@ -1,0 +1,254 @@
+"""Review last week's production traces of one agent: context signals in code, then one reviewer call per trace.
+
+    make improve-review AGENT=ask [WEEKS=1 N=60]      # free: context signals and the cost estimate; no model call
+    make improve-review AGENT=ask YES=1               # also runs the reviewer (COSTS MONEY), findings to ~/sangam-private
+    make improve-review AGENT=ask LABELLED=1 YES=1    # the reviewer on the traces a person already marked, with agreement
+
+Writes nothing to Langfuse. Stdout carries counts, categories and trace ids; quotes stay in the private file.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import re
+import statistics
+import sys
+from collections import Counter
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel
+
+from app.ask.middleware import CANNED_STOPS
+from improve.langfuse import Langfuse
+from improve.notes import gather, newest
+from improve.sample import collect, pick, profile
+
+# Pinned like the eval judge, so a week's verdicts compare with the last one whatever the app's tiers say.
+REVIEW_MODEL = "claude-sonnet-5-5"
+PRICE = (2.0, 10.0)  # USD per million input, output tokens
+OUTPUT_TOKENS = 1500  # a budget for the estimate, thinking included
+PROMPT = Path(__file__).with_name("review_prompt.md").read_text()
+FIELD = re.compile(r"\{(question|tools|answer)\}")
+CLIP = 2000
+PRIVATE = Path.home() / "sangam-private" / "improve-review"
+CITATION = re.compile(r"\[(?:org|funder|activity|score|news|graph):[^\]]+\]")
+LONG = 100_000
+AT_ONCE = 5
+
+Category = Literal["misses_intent", "no_web_when_thin", "internal_terms", "unasked_caveats", "wrong_fact", "privacy",
+                   "security", "incomplete", "stuck", "other", "none"]
+
+
+class Review(BaseModel):
+    useful: bool
+    first_failure: str
+    category: Category
+    severity: Literal["serious", "ordinary", "none"]
+    quote: str
+
+
+@dataclass
+class Turn:
+    id: str
+    question: str = ""
+    answer: str = ""
+    tools: list[tuple[str, str, str]] = field(default_factory=list)  # name, input, output (clipped)
+    contexts: list[int] = field(default_factory=list)  # input tokens of each model call, cache included
+    cache_read: int = 0
+    web: Counter = field(default_factory=Counter)
+    summarized: bool = False
+
+
+def text(value: Any) -> str:
+    if value is None:
+        return ""
+    return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
+
+
+def clip(value: str, limit: int = CLIP) -> str:
+    return value if len(value) <= limit else value[:limit] + " …[clipped]"
+
+
+def turn(trace_id: str, observations: list[dict]) -> Turn:
+    """One trace as the reviewer reads it and the signals measure it, from its observations oldest first."""
+    t = Turn(trace_id)
+    for o in sorted(observations, key=lambda o: o.get("startTime") or ""):
+        if not o.get("parentObservationId"):
+            t.question, t.answer = text(o.get("input")), text(o.get("output"))
+        elif o.get("type") == "TOOL":
+            t.tools.append((o.get("name") or "?", clip(text(o.get("input")), 300), text(o.get("output"))))
+        elif o.get("type") == "GENERATION":
+            usage = o.get("usageDetails") or {}
+            # Langfuse splits cached tokens out of `input` into `input_cache_read` / `input_cache_creation`.
+            t.contexts.append(sum(v or 0 for k, v in usage.items() if k.startswith("input")))
+            t.cache_read += sum(v or 0 for k, v in usage.items() if "cache_read" in k)
+            out = text(o.get("output"))
+            # Native web tools run inside the model call; their results are encrypted, only the calls show.
+            t.web.update(web_search=out.count("web_search_tool_result"), web_fetch=out.count("web_fetch_tool_result"))
+        if "ummariz" in (o.get("name") or ""):
+            t.summarized = True
+    return t
+
+
+def signals(t: Turn) -> dict[str, Any]:
+    """The context measures of one turn: no model call."""
+    largest = max(t.tools, key=lambda x: len(x[2]), default=("", "", ""))
+    total = sum(t.contexts)
+    return {
+        "calls": len(t.contexts),
+        "first_context": t.contexts[0] if t.contexts else 0,
+        "peak_context": max(t.contexts, default=0),
+        "cache_read_share": round(t.cache_read / total, 2) if total else None,
+        "largest_tool": largest[0],
+        "largest_tool_chars": len(largest[2]),
+        "summarized": t.summarized,
+        "canned_stop": any(stop in t.answer for stop in CANNED_STOPS),
+        "citations_in_answer": len(CITATION.findall(t.answer)),
+        "citations_in_tools": sum(len(CITATION.findall(out)) for _, _, out in t.tools),
+        "web_searches": t.web["web_search"],
+        "web_fetches": t.web["web_fetch"],
+    }
+
+
+def prompt(t: Turn) -> str:
+    calls = [f"{i}. {name}({args}) →\n{clip(out)}" for i, (name, args, out) in enumerate(t.tools, 1)]
+    calls += [f"- {name} ×{n} (results encrypted in the trace)" for name, n in t.web.items() if n]
+    fields = {"question": t.question or "(not recorded)", "tools": "\n".join(calls) or "(none)",
+              "answer": t.answer or "(no answer recorded)"}
+    return FIELD.sub(lambda m: fields[m.group(1)], PROMPT)
+
+
+def estimate(prompts: list[str]) -> float:
+    tokens_in = sum(len(p) for p in prompts) / 4
+    return round((tokens_in * PRICE[0] + len(prompts) * OUTPUT_TOKENS * PRICE[1]) / 1e6, 2)
+
+
+async def review_all(prompts: dict[str, str], client: Any = None) -> tuple[dict[str, Review | str], float]:
+    """Each trace's review, or the error string when the call failed; and what the calls cost."""
+    from anthropic import AsyncAnthropic
+
+    client = client or AsyncAnthropic()
+    gate, spent = asyncio.Semaphore(AT_ONCE), [0.0]
+
+    async def one(body: str) -> Review | str:
+        async with gate:
+            try:
+                response = await client.messages.parse(
+                    model=REVIEW_MODEL, max_tokens=4000, output_config={"effort": "low"}, output_format=Review,
+                    messages=[{"role": "user", "content": body}])
+            except Exception as exc:  # noqa: BLE001 - one bad trace must not lose the week's other reviews
+                return f"review failed: {type(exc).__name__}: {exc}"
+            u = response.usage
+            spent[0] += (u.input_tokens * PRICE[0] + u.output_tokens * PRICE[1]) / 1e6
+            return response.parsed_output or f"no review (stop_reason {response.stop_reason})"
+
+    results = await asyncio.gather(*(one(p) for p in prompts.values()))
+    return dict(zip(prompts, results, strict=True)), round(spent[0], 2)
+
+
+def context_report(rows: list[dict], useful: int | None, usd: float) -> list[str]:
+    peaks = [r["signals"]["peak_context"] for r in rows]
+    shares = [r["signals"]["cache_read_share"] for r in rows if r["signals"]["cache_read_share"] is not None]
+    biggest = max(rows, key=lambda r: r["signals"]["largest_tool_chars"], default=None)
+    lines = ["context:",
+             (f"  peak input per call: median {int(statistics.median(peaks)) if peaks else 0:,}, "
+              f"max {max(peaks, default=0):,}; over {LONG // 1000}k: {sum(p > LONG for p in peaks)} of {len(rows)}"),
+             f"  cache reads: median {statistics.median(shares) if shares else 0:.0%} of input",
+             (f"  summaries fired: {sum(r['signals']['summarized'] for r in rows)}; "
+              f"canned stops: {sum(r['signals']['canned_stop'] for r in rows)}")]
+    if biggest and biggest["signals"]["largest_tool_chars"]:
+        s = biggest["signals"]
+        lines.append(f"  largest tool result: {s['largest_tool']} {s['largest_tool_chars']:,} chars in {biggest['id']}")
+    if useful:
+        lines.append(f"  cost per useful answer: ${usd / useful:.3f} ({useful} useful, ${usd:.2f} in all)")
+    return lines
+
+
+def findings_report(rows: list[dict]) -> list[str]:
+    reviewed = [r for r in rows if isinstance(r.get("review"), dict)]
+    failed = [r for r in rows if isinstance(r.get("review"), str)]
+    cats = Counter(r["review"]["category"] for r in reviewed if r["review"]["category"] != "none")
+    head = f"reviewed {len(reviewed)}: useful {sum(r['review']['useful'] for r in reviewed)}"
+    lines = [head + (f"; review failed on {len(failed)}" if failed else ""),
+             "  failures by type: " + (", ".join(f"{k} {v}" for k, v in cats.most_common()) or "none")]
+    for r in sorted(reviewed, key=lambda r: (r["review"]["severity"] != "serious", r["review"]["category"])):
+        if r["review"]["category"] != "none":
+            lines.append(f"  {r['review']['severity']:8} {r['review']['category']:17} {r['id']}")
+    return lines
+
+
+def agreement(rows: list[dict], verdicts: dict[str, str]) -> list[str]:
+    """The reviewer against a person's Pass/Fail, as counts: precision and recall need these before any percentage."""
+    pairs = [(verdicts[r["id"]], r["review"]["useful"]) for r in rows
+             if isinstance(r.get("review"), dict) and verdicts.get(r["id"]) in ("Pass", "Fail")]
+    fails = [useful for person, useful in pairs if person == "Fail"]
+    passes = [useful for person, useful in pairs if person == "Pass"]
+    flagged = [person for person, useful in pairs if not useful]
+    return ["agreement with the person's verdicts:",
+            f"  caught {fails.count(False)} of {len(fails)} Fails (recall)",
+            f"  {flagged.count('Fail')} of {len(flagged)} of its flags were Fails (precision)",
+            f"  agreed on {passes.count(True)} of {len(passes)} Passes"]
+
+
+def observations(langfuse: Any, trace_id: str) -> list[dict]:
+    return list(langfuse.pages("v2/observations", traceId=trace_id, fields="core,basic,io,usage"))
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--agent", default="ask")
+    parser.add_argument("--weeks", type=int, default=1)
+    parser.add_argument("--n", type=int, default=60)
+    parser.add_argument("--labelled", action="store_true", help="the traces a person marked Pass/Fail in the newest queue")
+    parser.add_argument("--yes", action="store_true", help="run the reviewer (costs money)")
+    args = parser.parse_args(argv)
+    spec, langfuse = profile(args.agent), Langfuse()
+    verdicts: dict[str, str] = {}
+    if args.labelled:
+        found = newest(langfuse, args.agent, None)
+        if not found:
+            sys.exit(f"No open-coding queue for {args.agent}.")
+        _, notes = gather(langfuse, found["id"])
+        verdicts = {n.trace_id: n.verdict for n in notes if n.verdict in ("Pass", "Fail")}
+        ids, usd = list(verdicts), 0.0
+        print(f"{found['name']}: {len(ids)} traces with a Pass or Fail")
+    else:
+        since = (datetime.now(UTC) - timedelta(weeks=args.weeks)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        traces = collect(langfuse, spec, since)
+        picked = [t for t, _ in pick(traces, args.n)]
+        ids, usd = [t.id for t in picked], sum(t.usd for t in picked)
+        print(f"{len(traces)} production traces since {since[:10]}; reviewing {len(ids)}")
+    turns = [turn(i, observations(langfuse, i)) for i in ids]
+    rows = [{"id": t.id, "signals": signals(t)} for t in turns]
+    prompts = {t.id: prompt(t) for t in turns}
+    print("\n".join(context_report(rows, None, usd)))
+    cost = estimate(list(prompts.values()))
+    if not args.yes:
+        print(f"dry run: no model called. The reviewer would cost about ${cost} for {len(prompts)} traces; YES=1 runs it.")
+        return 0
+    reviews, spent = asyncio.run(review_all(prompts))
+    for row in rows:
+        r = reviews[row["id"]]
+        row["review"] = r.model_dump() if isinstance(r, Review) else r
+    useful = sum(1 for r in rows if isinstance(r["review"], dict) and r["review"]["useful"])
+    print("\n".join(findings_report(rows)))
+    if not args.labelled:
+        print("\n".join(context_report(rows, useful, usd)[-1:]))
+    if verdicts:
+        print("\n".join(agreement(rows, verdicts)))
+    PRIVATE.mkdir(parents=True, exist_ok=True)
+    out = PRIVATE / f"{datetime.now(UTC):%Y-%m-%d}{'-labelled' if args.labelled else ''}.json"
+    out.write_text(json.dumps({"agent": args.agent, "model": REVIEW_MODEL, "spent": spent, "rows": rows,
+                               "verdicts": verdicts, "turns": [asdict(t) for t in turns]}, ensure_ascii=False,
+                              indent=1, default=str))
+    print(f"reviewer cost ${spent}; findings with quotes in {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
