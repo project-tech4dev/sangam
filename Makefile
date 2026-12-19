@@ -252,7 +252,7 @@ improve-notes:  ## Print a person's notes from this month's open-coding queue of
 improve-review:  ## Review last week's production traces of AGENT=ask: context signals free; YES=1 runs the reviewer (COSTS MONEY) [WEEKS=1 N=60 LABELLED=1]
 	@set -a; [ -f .env ] && . ./.env; set +a; \
 	cd backend && .venv/bin/python -m improve.review --agent $(or $(AGENT),ask) --weeks $(or $(WEEKS),1) \
-	--n $(or $(N),60) $(if $(LABELLED),--labelled,) $(if $(YES),--yes,)
+	--n $(or $(N),60) $(if $(LABELLED),--labelled,) $(if $(SHAPE),--shape,) $(if $(YES),--yes,)
 
 improve-ask-gate:  ## Ask fix branch vs base, BRANCH=<ref> [LEVEL=l1|l2|l3 TARGETS= CASES= RUNS= REUSE=<dir> BASELINE=1 BASE= EVAL_MODEL= ENV=staging] (COSTS MONEY)
 	@test -n "$(BRANCH)" || { echo "BRANCH=<fix branch> is required; BRANCH=origin/master is the A/A run"; exit 1; }

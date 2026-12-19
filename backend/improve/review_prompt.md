@@ -31,7 +31,8 @@ Two limits of this record, so they are not mistaken for failures:
 - The person may have saved preferences in earlier chats ("CSR funders only"). Their text is redacted here. When
   the setup says they exist, an answer that applies "your earlier preference" is not inventing one.
 - Earlier messages of this chat are shown, clipped; an answer may rely on what was said there.
-- no_web_when_thin applies only when web search was available to this person.
+- no_web_when_thin applies only when web search was available. When the setup says "unknown", count it only if
+  the answer itself offers to search the web (Ask without web search never offers that).
 - Tool outputs are clipped to keep this short; "…[clipped]" marks where.
 
 Quote the answer's words that show the failure (under 30 words), or "" when there is none.

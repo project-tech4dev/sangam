@@ -90,13 +90,21 @@ def content(message: Any) -> str:
 
 def setting(t: Turn, prompt_in: Any) -> None:
     """What the first model call was given beyond this question: the chat so far, saved preferences, web or not."""
+    if isinstance(prompt_in, str):  # Langfuse keeps a model call's messages as one JSON string
+        try:
+            prompt_in = json.loads(prompt_in)
+        except ValueError:
+            return
     messages = prompt_in.get("messages") if isinstance(prompt_in, dict) else prompt_in
     if not isinstance(messages, list):
         return
     roles = [(m.get("role") or m.get("type") or "") if isinstance(m, dict) else "" for m in messages]
     system = [content(m) for m, r in zip(messages, roles, strict=True) if r == "system"]
-    if system:
-        t.web_offered = not any(NO_WEB in s for s in system)
+    # Traces clip the system prompt, so rule 23 often is not there to read; a past web call also shows it was offered.
+    if any(NO_WEB in s for s in system):
+        t.web_offered = False
+    elif any("23. The web" in s for s in system) or "server_tool_use" in text(messages):
+        t.web_offered = True
     t.memory = MEMORY_REDACTED in text(messages)
     asked = [i for i, r in enumerate(roles) if r in ("user", "human")]
     said = []
@@ -128,6 +136,8 @@ def turn(trace_id: str, observations: list[dict]) -> Turn:
             # Native web tools run inside the model call; their results are encrypted, only the calls show.
             for name in t.web:
                 t.web[name] += out.count(f"{name}_tool_result")
+                if t.web[name]:
+                    t.web_offered = True
         if "ummariz" in (o.get("name") or ""):
             t.summarized = True
     return t
@@ -237,6 +247,18 @@ def agreement(rows: list[dict], verdicts: dict[str, str]) -> list[str]:
             f"  agreed on {passes.count(True)} of {len(passes)} Passes"]
 
 
+def shape(value: Any, depth: int = 0) -> Any:
+    """A value's structure with its text replaced by lengths, to see a trace's format without its words."""
+    if depth > 5:
+        return "…"
+    if isinstance(value, dict):
+        return {k: (v if k in ("role", "type", "name") and isinstance(v, str) else shape(v, depth + 1))
+                for k, v in list(value.items())[:12]}
+    if isinstance(value, list):
+        return [shape(v, depth + 1) for v in value[:4]] + ([f"… {len(value) - 4} more"] if len(value) > 4 else [])
+    return f"<str {len(value)}>" if isinstance(value, str) else value
+
+
 def observations(langfuse: Any, trace_id: str) -> list[dict]:
     return list(langfuse.pages("v2/observations", traceId=trace_id, fields="core,basic,io,usage"))
 
@@ -247,6 +269,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--weeks", type=int, default=1)
     parser.add_argument("--n", type=int, default=60)
     parser.add_argument("--labelled", action="store_true", help="the traces a person marked Pass/Fail in the newest queue")
+    parser.add_argument("--shape", action="store_true", help="print one trace's first model input as structure only")
     parser.add_argument("--yes", action="store_true", help="run the reviewer (costs money)")
     args = parser.parse_args(argv)
     spec, langfuse = profile(args.agent), Langfuse()
@@ -265,6 +288,23 @@ def main(argv: list[str] | None = None) -> int:
         picked = [t for t, _ in pick(traces, args.n)]
         ids, usd = [t.id for t in picked], sum(t.usd for t in picked)
         print(f"{len(traces)} production traces since {since[:10]}; reviewing {len(ids)}")
+    if args.shape:
+        first = next((o for o in sorted(observations(langfuse, ids[-1]), key=lambda o: o.get("startTime") or "")
+                      if o.get("type") == "GENERATION"), {})
+        raw = first.get("input")
+        parsed = raw
+        if isinstance(raw, str):
+            try:
+                parsed = json.loads(raw)
+            except ValueError:
+                parsed = None
+        markers = ["'role'", '"role"', "SystemMessage", "HumanMessage", "AIMessage", "content=", "'type'", '"type"',
+                   "system", "user", "human", "assistant", MEMORY_REDACTED, "23. The web", NO_WEB[:30]]
+        print(json.dumps({"name": first.get("name"), "parses_as_json": parsed is not None,
+                          "input": shape(parsed if parsed is not None else raw),
+                          "markers": {m: text(raw).count(m) for m in markers},
+                          "first_chars_masked": re.sub(r"[A-Za-z0-9]", "x", text(raw)[:160])}, indent=1))
+        return 0
     turns = [turn(i, observations(langfuse, i)) for i in ids]
     rows = [{"id": t.id, "signals": signals(t)} for t in turns]
     prompts = {t.id: prompt(t) for t in turns}

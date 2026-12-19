@@ -55,9 +55,24 @@ class TestTurn:
         assert t.earlier == ["person: Who funds KABIL?", "Ask: Tata Trusts."]
         assert t.memory and t.web_offered is True
 
+    def test_reads_messages_kept_as_a_json_string(self):
+        rows = observations()
+        rows[1]["input"] = json.dumps(rows[1]["input"])
+        t = turn("tr1", rows)
+        assert t.earlier == ["person: Who funds KABIL?", "Ask: Tata Trusts."] and t.memory
+
+    def test_a_clipped_system_prompt_leaves_web_unknown_unless_a_search_ran(self):
+        rows = observations()
+        rows[1]["input"][0]["content"][0]["text"] = "rules, clipped before rule 23"
+        rows[3]["output"] = ""
+        assert turn("tr1", rows).web_offered is None
+        rows[3]["output"] = "web_search_tool_result"
+        assert turn("tr1", rows).web_offered is True
+
     def test_the_no_web_rule_means_web_was_not_offered(self):
         rows = observations()
         rows[1]["input"][0]["content"][0]["text"] = NO_WEB
+        rows[3]["output"] = ""
         assert turn("tr1", rows).web_offered is False
 
     def test_a_trace_with_no_prompt_leaves_web_unknown(self):
