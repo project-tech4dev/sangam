@@ -42,7 +42,7 @@ It reports all of that weekly, so people move from finding failures to reviewing
    - **`sangam` master has no branch protection or rulesets** (`gh api` returns 404). That's fixed in M0 whatever we decide here.
 7. **Tool restrictions and file allowlists are not isolation.** The agent runs in a sandbox (M0, M3):
    - each job is its own fresh GitHub-hosted VM, which holds only the secrets that job declares;
-   - the agent runs inside a container whose outbound traffic goes only to the Anthropic API, Langfuse and the read-only database;
+   - the agent runs inside a container whose outbound traffic goes only to the Anthropic API and Langfuse only;
    - the container gets no GitHub write token and no held-out data.
 8. **Context management is judged by cost and speed per useful answer, not by tokens saved.**
    - A smaller context that makes answers worse counts as a regression.
@@ -66,11 +66,12 @@ weekly cron (Mon) + manual button
         │
         ▼
  [2] diagnose       fresh VM · Claude Code headless in a SANDBOX container
-     egress: Anthropic API, Langfuse, read-only DB only · no GitHub token · no held-out
-     reads: findings, ledger, dev cases, sangam checkout (read-only), DB as improve_ro
+     egress: Anthropic API, Langfuse only · no database · no GitHub token · no held-out
+     reads: findings, traces, ledger, dev cases, sangam checkout (read-only)
      consults ledger/experiments.jsonl first
-     out (artifact only): root-cause chain with each link's evidence (trace, query + rows,
+     out (artifact only): root-cause chain with each link's evidence (trace, Ask's query + rows,
           file:line) · category · hypothesis · a suggested change (described, not pushed)
+          · data checks it could not run (the SELECT + what each result would mean)
         │
         ▼
  [3] record + report   fresh VM · deterministic script · commits to the private repo only
@@ -123,7 +124,6 @@ How it's checked in code: the record step rejects a diagnosis that leaves out `p
   - `deploy.sh` sets `LANGFUSE_RELEASE=$TAG`.
   - A private repo.
   - An Anthropic workspace with a monthly spend limit.
-  - An `improve_ro` Postgres role: SELECT on catalog tables only, read-only by default, and able to act as `authenticated`/`anon` so caller-RLS still holds.
   - The held-out file moves into an environment secret that no phase-1 job declares.
   - A sandbox image: Claude Code plus an egress allowlist enforced by a proxy container on an internal Docker network.
   - An `IMPROVE_ENABLED` off switch.
@@ -133,9 +133,8 @@ How it's checked in code: the record step rejects a diagnosis that leaves out `p
   3. A required-reviewers rule returns 422 on the private repo, confirming we don't rely on it.
   4. `GITHUB_TOKEN` can't change workflow files.
   5. The Anthropic workspace refuses calls past its limit.
-  6. `improve_ro` refuses writes and `auth.*`.
-  7. From inside the sandbox, `curl` to any host off the allowlist fails, and no GitHub token or held-out secret is in its environment or filesystem.
-  8. New production traces carry a release.
+  6. From inside the sandbox, `curl` to any host off the allowlist fails, and no GitHub token or held-out secret is in its environment or filesystem.
+  7. New production traces carry a release.
 
 **M1: weekly observe, the urgent path, and a findings report** (about $3 a week)
 - **Problem:** failures are found only when a person reads traces, and a serious one can sit unseen for a month.
@@ -169,6 +168,7 @@ How it's checked in code: the record step rejects a diagnosis that leaves out `p
   - `experiments.jsonl`, migrated from existing issues.
   - The diagnose job: Claude Code headless running the revised skill in the M0 sandbox, read-only.
   - It writes chains in which every link carries checkable evidence, plus a category and a suggested change. Nothing is pushed.
+  - It works from traces only, with no database access. When a cause turns on what the data holds (wrong query, or the rows don't exist?), it marks the link "unverified: data check needed" with the exact SELECT and what each result would mean. A person runs it, or Claude does in a session with read-only Supabase access. A database role is added later only if M3's review shows diagnoses often stall on these checks.
 - **Exit:** the job diagnoses the December failures. You review each diagnosis against its evidence, without being told an expected answer, and record agree or disagree with a reason. The milestone is done when:
   - every link in every chain cites evidence you can open;
   - every diagnosis lists the ledger records it considered;
