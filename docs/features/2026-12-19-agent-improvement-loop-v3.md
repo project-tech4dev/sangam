@@ -64,7 +64,7 @@ weekly cron (Mon) + daily serious-only cron + manual button
      reviewer runs once on each trace that has no `review_llm` score yet (about 35 a week, so cheap)
        → `review_llm` score: useful? first failure, severity, quote
      serious (wrong fact · privacy · security) ──► urgent issue now + run [2] now, once per trace
-       (a non-serious trace with a `review_llm` score is skipped; a serious one is skipped only once its urgent issue exists and its diagnosis is recorded, so a failed step is retried by the next run; `answer_audit` and other scores don't count, so Monday's run doesn't repeat the daily one)
+       (a non-serious trace with a `review_llm` score is skipped; a serious one is skipped only once its urgent issue exists and its diagnosis is recorded, and every run also picks up serious traces whose escalation is still pending, whatever the window, up to 3 tries each, then flags them to a person; `answer_audit` and other scores don't count, so Monday's run doesn't repeat the daily one)
      queue for you: all flagged + web-use flags + the 10 random passes (the sample picks the queue, not what gets reviewed)
         │
         ▼
@@ -157,7 +157,7 @@ How it's checked in code: the record step rejects a diagnosis that leaves out `p
     - cost and seconds per useful answer.
 - **Exit:**
   - Two weekly reports produced unattended, with both queues labelled by you.
-  - A planted serious case (a replayed trace with a privacy leak, marked as a test, with none of the sampler's flags set) opens an urgent issue in the next daily run, and not a second one on Monday. With the issue step made to fail once, the next run retries it. A planted markdown image URL in that trace's text does not appear as an image or link in the issue.
+  - A planted serious case (a replayed trace with a privacy leak, marked as a test, with none of the sampler's flags set) opens an urgent issue in the next daily run, and not a second one on Monday. With the issue step made to fail once, the next daily run retries it even though the trace is outside its 1-day window. A planted markdown image URL in that trace's text does not appear as an image or link in the issue.
 
 **M2: measure the reviewer** (no extra cost)
 - **Problem:** we don't know when to trust the reviewer's verdicts.
