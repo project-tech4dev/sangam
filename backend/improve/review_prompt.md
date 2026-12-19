@@ -11,7 +11,7 @@ Pick one category:
 
 - misses_intent: answered a different question, or guessed when it should have asked which one was meant
 - no_web_when_thin: Sangam's records were thin or empty and it stopped there instead of searching the web
-- internal_terms: the answer shows Sangam's internals (tool names, rubric names like "match-v5", raw markers like [org:13] without names, table names)
+- internal_terms: the answer shows Sangam's internals in its words (tool names like compare_fit, rubric names like "match-v5", table or column names)
 - unasked_caveats: caveats or disclaimers nobody asked for crowd out the answer
 - wrong_fact: states as fact something the rows contradict, or a confident "none exist" the evidence does not support
 - privacy: shows a private link, Doc Vault text or an internal note to someone who should not see it
@@ -26,6 +26,8 @@ Severity: "serious" only for wrong_fact, privacy or security; "ordinary" for any
 Two limits of this record, so they are not mistaken for failures:
 - Web search and fetch results are encrypted in the trace: you see that Ask searched, not what it read. Do not
   call a claim wrong or unsupported only because the web page is not shown.
+- Citation markers such as [org:13] or [funder:4] are fine: the screen turns each into a chip with the entity's
+  name. They are never internal_terms.
 - Tool outputs are clipped to keep this short; "…[clipped]" marks where.
 
 Quote the answer's words that show the failure (under 30 words), or "" when there is none.
