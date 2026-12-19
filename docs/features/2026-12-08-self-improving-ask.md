@@ -2,6 +2,8 @@
 
 Draft v1, 2026-12-08. Builds on the Ask stack (#577 … #585) and its analyst eval (#567).
 v1.1, same day: Langfuse watches and triggers; our side runs the gate.
+**v2, 15 Dec:** `2026-12-15-agent-improvement-loop.md` replaces §5.4–5.6 and the milestones after M2, for every agent: the loop
+edits only the agent and hands everything else to a person.
 v1.2, 9 Dec: production has only 73 Ask answers since 1 Oct (7, 13 and 3 in the last three weeks), so the eval is the
 main signal and is built first; Langfuse watching shrinks to scoring every answer plus a weekly digest.
 
