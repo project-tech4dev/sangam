@@ -11,10 +11,9 @@ import argparse
 import sys
 from collections import Counter
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from typing import Any
 
-from improve.sample import Langfuse
+from improve.langfuse import Langfuse, queue_name
 
 
 @dataclass
@@ -30,17 +29,26 @@ def gather(langfuse: Any, queue_id: str) -> tuple[Counter, list[Note]]:
     notes: dict[str, Note] = {}
     for score in langfuse.pages("v3/scores", queueId=queue_id, fields="details,subject"):
         subject = score.get("subject") or {}
-        trace_id = subject.get("traceId") or subject.get("id")
+        if not (trace_id := subject.get("traceId") or subject.get("id")):
+            continue
         note = notes.setdefault(trace_id, Note(trace_id))
         # v3 puts a categorical score's label, and a text score's text, in `value`; a note may also sit in the comment.
         value = score.get("stringValue") or score.get("value")
         if score["name"] == "open_coding":
             note.text = " / ".join(filter(None, [str(value or "").strip(), (score.get("comment") or "").strip()]))
         elif score["name"] == "pass_fail":
-            note.verdict = value if isinstance(value, str) else ("Pass" if value == 1 else "Fail")
+            note.verdict = value if isinstance(value, str) else {1: "Pass", 0: "Fail"}.get(value, "")
             if score.get("comment") and not note.text:
                 note.text = score["comment"].strip()
     return status, sorted(notes.values(), key=lambda n: (n.verdict != "Fail", n.trace_id))
+
+
+def newest(langfuse: Any, agent: str, month: str | None) -> dict | None:
+    """That month's queue, or the agent's latest: a read begun in December may finish in January."""
+    if month:
+        return langfuse.find("annotation-queues", queue_name(month, agent))
+    mine = [q for q in langfuse.numbered("annotation-queues") if q["name"].endswith(queue_name("", agent))]
+    return max(mine, key=lambda q: q["name"], default=None)
 
 
 def report(status: Counter, notes: list[Note]) -> list[str]:
@@ -54,13 +62,13 @@ def report(status: Counter, notes: list[Note]) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--agent", default="ask")
-    parser.add_argument("--month", default=f"{datetime.now(UTC):%Y-%m}")
+    parser.add_argument("--month", help="YYYY-MM; the agent's newest queue when omitted")
     args = parser.parse_args(argv)
     langfuse = Langfuse()
-    name = f"{args.month} Open coding - {args.agent.title()}"
-    found = langfuse.find("annotation-queues", name)
+    found = newest(langfuse, args.agent, args.month)
     if not found:
-        sys.exit(f"No queue named {name!r}; make improve-sample YES=1 creates it.")
+        sys.exit(f"No open-coding queue for {args.agent}; make improve-sample YES=1 creates it.")
+    print(found["name"])
     print("\n".join(report(*gather(langfuse, found["id"]))))
     return 0
 

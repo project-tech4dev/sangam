@@ -1,4 +1,4 @@
-from improve.notes import gather
+from improve.notes import gather, newest
 from improve.sample import Trace, collect, pick, queue
 
 
@@ -45,7 +45,7 @@ class FakeLangfuse:
         self.rows, self.existing, self.posts = rows, existing or {}, []
 
     def pages(self, path, **params):
-        key = params.get("level") or params.get("type") or ("failed" if "filter" in params else None) or path
+        key = params.get("level") or ("failed" if "failed:" in params.get("filter", "") else None) or params.get("type") or path
         if params.get("isRootObservation"):
             key = "roots"
         return iter(self.rows.get(key, []))
@@ -79,12 +79,13 @@ class TestCollect:
             "v3/scores": [
                 {"subject": {"kind": "trace", "id": "a"}, "metadata": {"check": "grain"}},
                 {"subject": {"kind": "observation", "id": "o", "traceId": "b"}, "metadata": '{"check": "unsupported"}'},
+                {"subject": {"kind": "trace", "id": "b"}, "metadata": None},
             ],
         })
         got = {t.id: t for t in collect(lf, SPEC, "2026-11-01T00:00:00Z")}
         assert got["a"].seconds == 30 and got["a"].usd == 0.03
         assert got["a"].flags == {"error", "audit:grain"}
-        assert got["b"].flags == {"canned_stop", "tool_failed"}
+        assert got["b"].flags == {"canned_stop", "tool_failed", "unfinished", "audit"}
         assert set(got) == {"a", "b"}
 
 
@@ -98,6 +99,15 @@ class TestQueue:
         picked = pick(traces(3), 3)
         assert queue(lf, "ask", picked, "2026-12") == ("q1", 2)
         assert [p for p, _ in lf.posts] == ["annotation-queues/q1/items"] * 2
+
+    def test_a_trace_an_earlier_month_queued_is_not_queued_again(self):
+        lf = FakeLangfuse({}, existing={
+            "score-configs": [{"name": "open_coding", "id": "c1"}, {"name": "pass_fail", "id": "c2"}],
+            "annotation-queues": [{"name": "2026-12 Open coding - Ask", "id": "q1"},
+                                  {"name": "2027-01 Open coding - Ask", "id": "q2"}],
+            "annotation-queues/q1/items": [{"objectId": "t000"}, {"objectId": "t001"}],
+        })
+        assert queue(lf, "ask", pick(traces(3), 3), "2027-01") == ("q2", 1)
 
     def test_creates_the_configs_and_the_queue_when_missing(self):
         lf = FakeLangfuse({})
@@ -114,8 +124,20 @@ class TestNotes:
             {"name": "pass_fail", "value": "Fail", "subject": {"id": "b"}, "comment": "named the wrong funder"},
             {"name": "open_coding", "value": "counted grants, not funders", "subject": {"id": "c"}},
             {"name": "pass_fail", "value": 0, "subject": {"id": "c"}},
+            {"name": "pass_fail", "value": "Pass", "subject": {}},
         ]}, existing={"annotation-queues/q1/items": [{"status": "COMPLETED"}, {"status": "PENDING"}]})
         status, notes = gather(lf, "q1")
         assert status == {"COMPLETED": 1, "PENDING": 1}
         assert [(n.trace_id, n.verdict, n.text) for n in notes] == [
             ("b", "Fail", "named the wrong funder"), ("c", "Fail", "counted grants, not funders"), ("a", "Pass", "")]
+
+    def test_an_unknown_verdict_is_blank_not_fail(self):
+        lf = FakeLangfuse({"v3/scores": [{"name": "pass_fail", "value": None, "subject": {"id": "a"}}]})
+        assert [n.verdict for n in gather(lf, "q1")[1]] == [""]
+
+    def test_without_a_month_the_newest_queue_of_the_agent(self):
+        lf = FakeLangfuse({}, existing={"annotation-queues": [
+            {"name": "2026-12 Open coding - Ask", "id": "q1"}, {"name": "2027-01 Open coding - Ask", "id": "q2"},
+            {"name": "2027-02 Open coding - Scout", "id": "q3"}]})
+        assert newest(lf, "ask", None)["id"] == "q2"
+        assert newest(lf, "ask", "2026-12")["id"] == "q1"
