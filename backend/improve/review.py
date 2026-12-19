@@ -198,7 +198,11 @@ async def review_all(prompts: dict[str, str], client: Any = None) -> tuple[dict[
                 return f"review failed: {type(exc).__name__}: {exc}"
             u = response.usage
             spent[0] += (u.input_tokens * PRICE[0] + u.output_tokens * PRICE[1]) / 1e6
-            return response.parsed_output or f"no review (stop_reason {response.stop_reason})"
+            review = response.parsed_output
+            if review is None:
+                return f"no review (stop_reason {response.stop_reason})"
+            # The model let a wrong fact pass as useful in a run; a serious flaw is never useful, by rule.
+            return review.model_copy(update={"useful": False}) if review.severity == "serious" else review
 
     results = await asyncio.gather(*(one(p) for p in prompts.values()))
     return dict(zip(prompts, results, strict=True)), round(spent[0], 2)

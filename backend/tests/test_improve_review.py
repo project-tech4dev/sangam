@@ -133,6 +133,10 @@ def review(useful=False, category="wrong_fact", severity="serious") -> Review:
 
 
 class TestReviewAll:
+    async def test_a_serious_flaw_is_never_useful(self):
+        out, _ = await review_all({"a": "p1"}, client=FakeModel({"p1": review(useful=True)}))
+        assert out["a"].useful is False
+
     async def test_one_failed_call_keeps_the_others_and_costs_are_summed(self):
         model = FakeModel({"p1": review(), "p2": RuntimeError("overloaded")})
         out, spent = await review_all({"a": "p1", "b": "p2"}, client=model)
