@@ -42,6 +42,7 @@ PRIVATE = Path.home() / "sangam-private" / "improve-review"
 CITATION = re.compile(r"\[(?:org|funder|activity|score|news|graph):[^\]]+\]")
 LONG = 100_000
 AT_ONCE = 5
+SUMMARIZER_PROMPT = "List every page or document read, by its full URL"  # from app.agentkit.middleware's summary prompt
 
 Category = Literal["misses_intent", "no_web_when_thin", "internal_terms", "unasked_caveats", "wrong_fact", "privacy",
                    "security", "incomplete", "stuck", "other", "none"]
@@ -126,6 +127,11 @@ def turn(trace_id: str, observations: list[dict]) -> Turn:
             t.question, t.answer = text(o.get("input")), text(o.get("output"))
         elif o.get("type") == "TOOL":
             t.tools.append((o.get("name") or "?", clip(text(o.get("input")), 300), text(o.get("output"))))
+        elif o.get("type") == "GENERATION" and (
+            "answer_audit" in (o.get("name") or "") or SUMMARIZER_PROMPT in text(o.get("input"))
+        ):
+            # The judge and the summarizer are not Ask's own calls: they would skew the counts and the setup.
+            t.summarized = t.summarized or SUMMARIZER_PROMPT in text(o.get("input"))
         elif o.get("type") == "GENERATION":
             usage = o.get("usageDetails") or {}
             # Langfuse splits cached tokens out of `input` into `input_cache_read` / `input_cache_creation`.

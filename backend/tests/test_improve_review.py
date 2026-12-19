@@ -85,6 +85,19 @@ class TestTurn:
         assert turn("tr1", rows).summarized
 
 
+    def test_the_judge_and_the_summarizer_are_not_ask_model_calls(self):
+        extra = [
+            {"id": "j", "parentObservationId": "root", "startTime": "2026-12-15T10:00:00.5Z", "type": "GENERATION",
+             "name": "sangam_ask/answer_audit.after_agent", "usageDetails": {"input": 900}, "input": "judge this"},
+            {"id": "s", "parentObservationId": "root", "startTime": "2026-12-15T10:00:00.6Z", "type": "GENERATION",
+             "name": "sangam_ask/model", "usageDetails": {"input": 5000},
+             "input": [{"role": "user", "content": "List every page or document read, by its full URL"}]},
+        ]
+        t = turn("tr1", extra + observations())
+        assert t.contexts == [18000, 24000] and t.summarized
+        assert t.web_offered is True and t.earlier == ["person: Who funds KABIL?", "Ask: Tata Trusts."]
+
+
 class TestSignals:
     def test_measures_peak_cache_share_largest_tool_and_citations(self):
         s = signals(turn("tr1", observations()))
