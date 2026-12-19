@@ -51,6 +51,7 @@ class TestScore:
     def test_useful_is_one_and_the_reasons_go_in_metadata(self):
         body = score_body(row("t1", False, "wrong_fact", "serious"))
         assert body["traceId"] == "t1" and body["name"] == "review_llm" and body["value"] == 0
+        assert body["id"] == score_body(row("t1"))["id"] == "review_llm-t1"  # a re-run replaces, never adds
         assert body["metadata"]["category"] == "wrong_fact" and body["environment"] == "production"
 
 

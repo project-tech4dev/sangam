@@ -68,7 +68,8 @@ def passes(rows: list[dict], skip: list[str], n: int, seed: str) -> list[str]:
 
 def score_body(row: dict) -> dict:
     r = row["review"]
-    return {"traceId": row["id"], "name": SCORE, "value": 1 if r["useful"] else 0, "dataType": "NUMERIC",
+    # A fixed id makes Langfuse replace the score on a re-run rather than add a second one.
+    return {"id": f"{SCORE}-{row['id']}", "traceId": row["id"], "name": SCORE, "value": 1 if r["useful"] else 0, "dataType": "NUMERIC",
             "environment": ENVIRONMENT, "comment": r["first_failure"][:1000],
             "metadata": {"category": r["category"], "severity": r["severity"], "quote": r["quote"],
                          "hard_part": r["hard_part"], "model": REVIEW_MODEL}}
