@@ -24,7 +24,7 @@ It reports all of that weekly, so people move from finding failures to reviewing
    - Ordinary failures count as recurring only when they're seen at least 3 times across at least 2 weeks.
    - **But a single serious failure triggers an investigation at once:** a wrong fact stated with confidence, a privacy leak, or a security event.
      - Privacy example: a private link, Doc Vault text or an internal note reaching someone without the right role.
-     - Security example: Ask following an instruction found in a web page.
+     - Security example: Ask following an instruction found in a web page. A reviewer LLM can't be trusted to catch this: `web_search` pages reach the trace encrypted, and a `web_fetch` page can tell the reviewer the trace is fine. So every trace whose answer used `web_search` or `web_fetch` goes to your queue as a web-use flag, whatever the reviewer says, and the reviewer sees page text only as quoted data.
    - A serious failure skips the weekly wait. A daily serious-only run of the observe job opens an urgent issue within a day and runs a diagnosis.
    - Privacy and security failures always go to a person to fix, never to an autonomous experiment.
 2. **Proof of a fix in production will take months**, because the numbers are small. Example: 3 a week falling to 1 is within noise. That's why production validation waits for phase 2 and leads with a replay of the original failures.
@@ -36,13 +36,14 @@ It reports all of that weekly, so people move from finding failures to reviewing
    - Behaviour checks (length, internal terms, tools called) are only used to explain or guard. They never count as success.
 5. **Today's held-out set isn't protected.**
    - `compare.split()` hashes ids within the file the loop reads.
-   - This matters once experiments run on their own (phase 2). In phase 1 a person runs the gate, so it isn't urgent, but M0 still moves the held-out file out of the agent's reach.
+   - This matters once experiments run on their own (phase 2). In phase 1 a person runs the gate, so it isn't urgent, but M0 still keeps held-out cases out of the agent's reach.
+   - The gate keeps reading one private `ANALYST_CASES` file on the machine of the person who runs it, so L3 still runs its held-out phase. Phase 1 changes no gate code.
 6. **GitHub, verified.**
    - **Required reviewers on environments don't work in private repos on our Team plan** (GitHub docs). So spending is controlled by a hard spend cap on a dedicated Anthropic workspace plus an off switch, not a click per run.
    - **`sangam` master has no branch protection or rulesets** (`gh api` returns 404). That's fixed in M0 whatever we decide here.
 7. **Tool restrictions and file allowlists are not isolation.** The agent runs in a sandbox (M0, M3):
    - each job is its own fresh GitHub-hosted VM, which holds only the secrets that job declares;
-   - the agent runs inside a container whose outbound traffic goes only to the Anthropic API, and only with this project's key: the proxy injects the workspace key and refuses any request that carries another one (the API is shared, so a host allowlist alone would let injected text send trace data to someone else's workspace);
+   - the agent runs inside a container whose outbound traffic goes only to the Anthropic API, and only with this project's key: the proxy injects the workspace key and refuses any request that carries another one (the API is shared, so a host allowlist alone would let injected text send trace data to someone else's workspace). It also accepts only the request shape Claude Code needs: `POST /v1/messages`, with no server tools (`web_fetch`, `web_search`, code execution), no `mcp_servers` and no beta headers that enable them, because Anthropic's servers would make those outbound calls for the container;
    - the container gets no GitHub write token, no Langfuse keys (a project key can write and delete scores and traces) and no held-out data.
 8. **Context management is judged by cost and speed per useful answer, not by tokens saved.**
    - A smaller context that makes answers worse counts as a regression.
@@ -59,10 +60,12 @@ weekly cron (Mon) + daily serious-only cron + manual button
         │
         ▼
  [1] observe        fresh VM · script + one LLM call per trace · writes only Langfuse scores
-     sample.py --since 7d (daily serious-only run: --since 1d): flagged + slow/costly + 10 random passes
-     reviewer → `review_llm` score: useful? first failure, severity, quote
-     serious (wrong fact · privacy · security) ──► urgent issue now + run [2] now
-     queue for you: all flagged + the 10 random passes
+     sample.py --since 7d (daily serious-only run: --since 1d) lists every trace in the window
+     reviewer runs once on each trace that has no `review_llm` score yet (about 35 a week, so cheap)
+       → `review_llm` score: useful? first failure, severity, quote
+     serious (wrong fact · privacy · security) ──► urgent issue now + run [2] now, once per trace
+       (a trace with a score or an open urgent issue is skipped, so Monday's run doesn't repeat the daily one)
+     queue for you: all flagged + web-use flags + the 10 random passes (the sample picks the queue, not what gets reviewed)
         │
         ▼
  [2] diagnose       fresh VM · Claude Code headless in a SANDBOX container
@@ -84,7 +87,7 @@ you: label the queue · read the report · pick what to try → gate by hand (as
 
 | Part | Status | Phase 1 work |
 |---|---|---|
-| Langfuse client and sampler with flags (`backend/improve/langfuse.py`, `sample.py`) | **Exists** (PR #688) | **Modify:** add a `--since 7d` window, a random sample of passes, and send serious flags to the urgent path |
+| Langfuse client and sampler with flags (`backend/improve/langfuse.py`, `sample.py`) | **Exists** (PR #688) | **Modify:** add a `--since 7d` window, a random sample of passes for your queue, a web-use flag, and send serious reviews to the urgent path |
 | Notes reader (`backend/improve/notes.py`) | **Exists** | Reused to pull your labels for precision and recall |
 | Gate (`backend/tests/evals/gate.py` + `compare.py`, `report.py`) | **Exists** | Unchanged in phase 1. A person runs it |
 | Judge (`tests/evals/judge.py`), claim checker (`claims.py`), `answer_audit` | **Exist** | Not changed in phase 1. The judge's `usefulness` and `relevance` dimensions inform the reviewer's rubric |
@@ -124,7 +127,7 @@ How it's checked in code: the record step rejects a diagnosis that leaves out `p
   - `deploy.sh` sets `LANGFUSE_RELEASE=$TAG`.
   - A private repo.
   - An Anthropic workspace with a monthly spend limit.
-  - The held-out file moves into an environment secret that no phase-1 job declares.
+  - Held-out cases stay only in the private `ANALYST_CASES` file the person running the gate keeps. No file in the `sangam` checkout and no phase-1 job holds them; the diagnose job gets a dev-only export with the held-out ids removed.
   - A sandbox image: Claude Code plus an egress allowlist enforced by a proxy container on an internal Docker network. The proxy holds the workspace key and injects it, and refuses requests that carry any other key.
   - An `IMPROVE_ENABLED` off switch.
 - **Exit:** a checklist with evidence for each item.
@@ -133,7 +136,7 @@ How it's checked in code: the record step rejects a diagnosis that leaves out `p
   3. A required-reviewers rule returns 422 on the private repo, confirming we don't rely on it.
   4. `GITHUB_TOKEN` can't change workflow files.
   5. The Anthropic workspace refuses calls past its limit.
-  6. From inside the sandbox, `curl` to any host off the allowlist fails, a request to the Anthropic API with a different key is refused, and no GitHub token, Langfuse key or held-out secret is in its environment or filesystem.
+  6. From inside the sandbox, `curl` to any host off the allowlist fails, a request to the Anthropic API with a different key is refused, a request that sets `web_fetch`, `web_search` or `mcp_servers` is refused, and no GitHub token, Langfuse key or held-out secret is in its environment or filesystem.
   7. New production traces carry a release.
 
 **M1: weekly observe, the urgent path, and a findings report** (about $3 a week)
@@ -152,7 +155,7 @@ How it's checked in code: the record step rejects a diagnosis that leaves out `p
     - cost and seconds per useful answer.
 - **Exit:**
   - Two weekly reports produced unattended, with both queues labelled by you.
-  - A planted serious case (a replayed trace with a privacy leak, marked as a test) opens an urgent issue in the next daily run.
+  - A planted serious case (a replayed trace with a privacy leak, marked as a test, with none of the sampler's flags set) opens an urgent issue in the next daily run, and not a second one on Monday.
 
 **M2: measure the reviewer** (no extra cost)
 - **Problem:** we don't know when to trust the reviewer's verdicts.
@@ -193,7 +196,7 @@ How it's checked in code: the record step rejects a diagnosis that leaves out `p
 
 | Item | Per month |
 |---|---|
-| Observe and review, about 40 traces a week | ~$12 |
+| Observe and review, each trace once (daily and weekly runs together), about 40 traces a week | ~$12 |
 | Diagnoses, 3–5 recurring plus any serious ones | ~$10–25 |
 | Gate runs a person chooses to make (existing) | as today, ~$2 each at L1 |
 | **Phase 1 typical** | **~$25–40** |
@@ -203,7 +206,7 @@ How it's checked in code: the record step rejects a diagnosis that leaves out `p
 
 | You | The system |
 |---|---|
-| About 30–45 minutes a week: label the queue (flagged plus 10 random passes) | Reviews all of the week's traces and flags serious failures within a day |
+| About 30–45 minutes a week: label the queue (flagged, web-use flags and 10 random passes) | Reviews every trace once and flags serious failures within a day |
 | Read every serious-failure issue the same day | Diagnoses with evidence and checks the ledger |
 | Review each diagnosis: agree or disagree, with a reason | Writes the weekly report |
 | Choose what to test; run the gate (or ask me); merge; Deploy | Never edits `sangam`, graders or held-out data |
