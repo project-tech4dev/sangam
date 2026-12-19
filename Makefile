@@ -1,6 +1,6 @@
 .PHONY: help up down logs bench-registry wiki wiki-update wiki-fix wiki-preview seed locations-seed taxonomy-seed graph-seed match link-partners csr-funder-data foreign-funder-data pool-load pool-worker ngo-pool-load ngo-pool-worker source-check calls-pull calls-match news-pull news-visibility news-seed smoke client-docs brief-refresh foreign-load staff-source db-clean db-reset db-backup db-upgrade \
         db-init-remote db-push-remote migrate migrate-status psql db-url checkpoint-sizes prune-checkpoints audit-review \
-        dev-backend dev-frontend frontend-reinstall evals improve-sample improve-notes improve-review
+        dev-backend dev-frontend frontend-reinstall evals improve-sample improve-notes improve-review improve-releases
 
 SHELL := /bin/bash
 
@@ -253,6 +253,10 @@ improve-review:  ## Review last week's production traces of AGENT=ask: context s
 	@set -a; [ -f .env ] && . ./.env; set +a; \
 	cd backend && .venv/bin/python -m improve.review --agent $(or $(AGENT),ask) --weeks $(or $(WEEKS),1) \
 	--n $(or $(N),60) $(if $(LABELLED),--labelled,) $(if $(SHAPE),--shape,) $(if $(YES),--yes,)
+
+improve-releases:  ## Which releases answered AGENT=ask's production traces in the last DAYS=7; fails when the newest has none
+	@set -a; [ -f .env ] && . ./.env; set +a; \
+	cd backend && .venv/bin/python -m improve.releases --agent $(or $(AGENT),ask) --days $(or $(DAYS),7)
 
 improve-ask-gate:  ## Ask fix branch vs base, BRANCH=<ref> [LEVEL=l1|l2|l3 TARGETS= CASES= RUNS= REUSE=<dir> BASELINE=1 BASE= EVAL_MODEL= ENV=staging] (COSTS MONEY)
 	@test -n "$(BRANCH)" || { echo "BRANCH=<fix branch> is required; BRANCH=origin/master is the A/A run"; exit 1; }
