@@ -42,7 +42,7 @@ It reports all of that weekly, so people move from finding failures to reviewing
    - **`sangam` master has no branch protection or rulesets** (`gh api` returns 404). That's fixed in M0 whatever we decide here.
 7. **Tool restrictions and file allowlists are not isolation.** The agent runs in a sandbox (M0, M3):
    - each job is its own fresh GitHub-hosted VM, which holds only the secrets that job declares;
-   - the agent runs inside a container whose outbound traffic goes only to the Anthropic API;
+   - the agent runs inside a container whose outbound traffic goes only to the Anthropic API, and only with this project's key: the proxy injects the workspace key and refuses any request that carries another one (the API is shared, so a host allowlist alone would let injected text send trace data to someone else's workspace);
    - the container gets no GitHub write token, no Langfuse keys (a project key can write and delete scores and traces) and no held-out data.
 8. **Context management is judged by cost and speed per useful answer, not by tokens saved.**
    - A smaller context that makes answers worse counts as a regression.
@@ -125,7 +125,7 @@ How it's checked in code: the record step rejects a diagnosis that leaves out `p
   - A private repo.
   - An Anthropic workspace with a monthly spend limit.
   - The held-out file moves into an environment secret that no phase-1 job declares.
-  - A sandbox image: Claude Code plus an egress allowlist enforced by a proxy container on an internal Docker network.
+  - A sandbox image: Claude Code plus an egress allowlist enforced by a proxy container on an internal Docker network. The proxy holds the workspace key and injects it, and refuses requests that carry any other key.
   - An `IMPROVE_ENABLED` off switch.
 - **Exit:** a checklist with evidence for each item.
   1. Pushing to `sangam` master without a PR is refused.
@@ -133,7 +133,7 @@ How it's checked in code: the record step rejects a diagnosis that leaves out `p
   3. A required-reviewers rule returns 422 on the private repo, confirming we don't rely on it.
   4. `GITHUB_TOKEN` can't change workflow files.
   5. The Anthropic workspace refuses calls past its limit.
-  6. From inside the sandbox, `curl` to any host off the allowlist fails, and no GitHub token, Langfuse key or held-out secret is in its environment or filesystem.
+  6. From inside the sandbox, `curl` to any host off the allowlist fails, a request to the Anthropic API with a different key is refused, and no GitHub token, Langfuse key or held-out secret is in its environment or filesystem.
   7. New production traces carry a release.
 
 **M1: weekly observe, the urgent path, and a findings report** (about $3 a week)
