@@ -70,6 +70,7 @@ class Turn:
     earlier: list[str] = field(default_factory=list)  # "person: …" / "Ask: …", oldest first
     memory: bool = False  # saved preferences were in the prompt; traces redact their text
     web_offered: bool | None = None  # None when the trace holds no system prompt to tell
+    release: str = ""  # the deployed commit, so a diagnosis can tell a failed fix from one not yet live
 
 
 def text(value: Any) -> str:
@@ -124,6 +125,7 @@ def turn(trace_id: str, observations: list[dict]) -> Turn:
     for o in sorted(observations, key=lambda o: o.get("startTime") or ""):
         if not o.get("parentObservationId"):
             t.question, t.answer = text(o.get("input")), text(o.get("output"))
+            t.release = o.get("release") or ""
         elif o.get("type") == "TOOL":
             t.tools.append((o.get("name") or "?", clip(text(o.get("input")), 300), text(o.get("output"))))
         elif o.get("type") == "GENERATION":
