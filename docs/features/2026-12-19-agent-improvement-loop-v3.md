@@ -43,7 +43,7 @@ It reports all of that weekly, so people move from finding failures to reviewing
    - **`sangam` master has no branch protection or rulesets** (`gh api` returns 404). That's fixed in M0 whatever we decide here.
 7. **Tool restrictions and file allowlists are not isolation.** The agent runs in a sandbox (M0, M3):
    - each job is its own fresh GitHub-hosted VM, which holds only the secrets that job declares;
-   - the agent runs inside a container whose outbound traffic goes only to the Anthropic API, and only with this project's key: the proxy injects the workspace key and refuses any request that carries another one (the API is shared, so a host allowlist alone would let injected text send trace data to someone else's workspace). It also allowlists the request body rather than denying named features: `POST /v1/messages` only, client tool definitions only (no server tools, no `mcp_servers`, no beta headers) and only `text` or `base64` content sources (no `url` sources on image or document blocks), because Anthropic's servers would make those outbound calls for the container;
+   - the agent runs inside a container whose outbound traffic goes only to the Anthropic API, and only with this project's key: the proxy drops every incoming `x-api-key` and `Authorization` value (the container holds only a placeholder, so Claude Code can start) and puts in the workspace key, so every forwarded request carries only this project's key (the API is shared, so a host allowlist alone would let injected text send trace data to someone else's workspace). It also allowlists the request body rather than denying named features: `POST /v1/messages` only, client tool definitions only (no server tools, no `mcp_servers`, no beta headers) and only `text` or `base64` content sources (no `url` sources on image or document blocks), because Anthropic's servers would make those outbound calls for the container;
    - the container gets no GitHub write token, no Langfuse keys (a project key can write and delete scores and traces) and no held-out data.
 8. **Context management is judged by cost and speed per useful answer, not by tokens saved.**
    - A smaller context that makes answers worse counts as a regression.
@@ -64,7 +64,7 @@ weekly cron (Mon) + daily serious-only cron + manual button
      reviewer runs once on each trace that has no `review_llm` score yet (about 35 a week, so cheap)
        → `review_llm` score: useful? first failure, severity, quote
      serious (wrong fact · privacy · security) ──► urgent issue now + run [2] now, once per trace
-       (a trace with a `review_llm` score or an open urgent issue is skipped; `answer_audit` and other scores don't count, so Monday's run doesn't repeat the daily one)
+       (a non-serious trace with a `review_llm` score is skipped; a serious one is skipped only once its urgent issue exists and its diagnosis is recorded, so a failed step is retried by the next run; `answer_audit` and other scores don't count, so Monday's run doesn't repeat the daily one)
      queue for you: all flagged + web-use flags + the 10 random passes (the sample picks the queue, not what gets reviewed)
         │
         ▼
@@ -130,7 +130,7 @@ How it's checked in code: the record step rejects a diagnosis that leaves out `p
   - A private repo.
   - An Anthropic workspace with a monthly spend limit.
   - Held-out cases stay only in the private `ANALYST_CASES` file the person running the gate keeps. No file in the `sangam` checkout and no phase-1 job holds them; the diagnose job gets a dev-only export with the held-out ids removed.
-  - A sandbox image: Claude Code plus an egress allowlist enforced by a proxy container on an internal Docker network. The proxy holds the workspace key and injects it, and refuses requests that carry any other key or a body outside the allowlisted shape.
+  - A sandbox image: Claude Code plus an egress allowlist enforced by a proxy container on an internal Docker network. The proxy holds the workspace key, replaces any incoming credential header with it, and refuses a body outside the allowlisted shape.
   - An `IMPROVE_ENABLED` off switch.
 - **Exit:** a checklist with evidence for each item.
   1. Pushing to `sangam` master without a PR is refused.
@@ -138,7 +138,7 @@ How it's checked in code: the record step rejects a diagnosis that leaves out `p
   3. A required-reviewers rule returns 422 on the private repo, confirming we don't rely on it.
   4. `GITHUB_TOKEN` can't change workflow files.
   5. The Anthropic workspace refuses calls past its limit.
-  6. From inside the sandbox, `curl` to any host off the allowlist fails, a request to the Anthropic API with a different key is refused, a request that sets `web_fetch`, `web_search` or `mcp_servers`, or carries an image or document block with a `url` source, is refused, and no GitHub token, Langfuse key or held-out secret is in its environment or filesystem.
+  6. From inside the sandbox, `curl` to any host off the allowlist fails, a request carrying a foreign key reaches the API only with the workspace key (and the container's own key is a placeholder), a request that sets `web_fetch`, `web_search` or `mcp_servers`, or carries an image or document block with a `url` source, is refused, and no GitHub token, Langfuse key or held-out secret is in its environment or filesystem.
   7. New production traces carry a release.
 
 **M1: weekly observe, the urgent path, and a findings report** (about $3 a week)
@@ -157,7 +157,7 @@ How it's checked in code: the record step rejects a diagnosis that leaves out `p
     - cost and seconds per useful answer.
 - **Exit:**
   - Two weekly reports produced unattended, with both queues labelled by you.
-  - A planted serious case (a replayed trace with a privacy leak, marked as a test, with none of the sampler's flags set) opens an urgent issue in the next daily run, and not a second one on Monday. A planted markdown image URL in that trace's text does not appear as an image or link in the issue.
+  - A planted serious case (a replayed trace with a privacy leak, marked as a test, with none of the sampler's flags set) opens an urgent issue in the next daily run, and not a second one on Monday. With the issue step made to fail once, the next run retries it. A planted markdown image URL in that trace's text does not appear as an image or link in the issue.
 
 **M2: measure the reviewer** (no extra cost)
 - **Problem:** we don't know when to trust the reviewer's verdicts.
