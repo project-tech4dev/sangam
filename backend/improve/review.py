@@ -24,6 +24,8 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from app.ask.middleware import CANNED_STOPS
+from app.ask.prompt import NO_WEB
+from app.integrations.tracing import MEMORY_REDACTED
 from improve.langfuse import Langfuse
 from improve.notes import gather, newest
 from improve.sample import collect, pick, profile
@@ -33,8 +35,9 @@ REVIEW_MODEL = "claude-sonnet-5-5"
 PRICE = (2.0, 10.0)  # USD per million input, output tokens
 OUTPUT_TOKENS = 1500  # a budget for the estimate, thinking included
 PROMPT = Path(__file__).with_name("review_prompt.md").read_text()
-FIELD = re.compile(r"\{(question|tools|answer)\}")
+FIELD = re.compile(r"\{(setup|history|question|tools|answer)\}")
 CLIP = 2000
+EARLIER = 6  # earlier messages of the chat shown to the reviewer
 PRIVATE = Path.home() / "sangam-private" / "improve-review"
 CITATION = re.compile(r"\[(?:org|funder|activity|score|news|graph):[^\]]+\]")
 LONG = 100_000
@@ -63,6 +66,9 @@ class Turn:
     # A plain dict: dataclasses.asdict rebuilds a Counter from (key, value) pairs and counts the pairs.
     web: dict[str, int] = field(default_factory=lambda: {"web_search": 0, "web_fetch": 0})
     summarized: bool = False
+    earlier: list[str] = field(default_factory=list)  # "person: …" / "Ask: …", oldest first
+    memory: bool = False  # saved preferences were in the prompt; traces redact their text
+    web_offered: bool | None = None  # None when the trace holds no system prompt to tell
 
 
 def text(value: Any) -> str:
@@ -73,6 +79,34 @@ def text(value: Any) -> str:
 
 def clip(value: str, limit: int = CLIP) -> str:
     return value if len(value) <= limit else value[:limit] + " …[clipped]"
+
+
+def content(message: Any) -> str:
+    body = message.get("content") if isinstance(message, dict) else message
+    if isinstance(body, list):
+        return "\n".join(b.get("text", "") for b in body if isinstance(b, dict) and b.get("type") == "text")
+    return text(body)
+
+
+def setting(t: Turn, prompt_in: Any) -> None:
+    """What the first model call was given beyond this question: the chat so far, saved preferences, web or not."""
+    messages = prompt_in.get("messages") if isinstance(prompt_in, dict) else prompt_in
+    if not isinstance(messages, list):
+        return
+    roles = [(m.get("role") or m.get("type") or "") if isinstance(m, dict) else "" for m in messages]
+    system = [content(m) for m, r in zip(messages, roles, strict=True) if r == "system"]
+    if system:
+        t.web_offered = not any(NO_WEB in s for s in system)
+    t.memory = MEMORY_REDACTED in text(messages)
+    asked = [i for i, r in enumerate(roles) if r in ("user", "human")]
+    said = []
+    for m, r in zip(messages[:asked[-1]] if asked else [], roles, strict=False):
+        words = content(m).strip()
+        if r in ("user", "human") and words and MEMORY_REDACTED not in words:
+            said.append(f"person: {clip(words, 400)}")
+        elif r in ("assistant", "ai") and words:
+            said.append(f"Ask: {clip(words, 600)}")
+    t.earlier = said[-EARLIER:]
 
 
 def turn(trace_id: str, observations: list[dict]) -> Turn:
@@ -88,6 +122,8 @@ def turn(trace_id: str, observations: list[dict]) -> Turn:
             # Langfuse splits cached tokens out of `input` into `input_cache_read` / `input_cache_creation`.
             t.contexts.append(sum(v or 0 for k, v in usage.items() if k.startswith("input")))
             t.cache_read += sum(v or 0 for k, v in usage.items() if "cache_read" in k)
+            if len(t.contexts) == 1:
+                setting(t, o.get("input"))
             out = text(o.get("output"))
             # Native web tools run inside the model call; their results are encrypted, only the calls show.
             for name in t.web:
@@ -120,7 +156,11 @@ def signals(t: Turn) -> dict[str, Any]:
 def prompt(t: Turn) -> str:
     calls = [f"{i}. {name}({args}) →\n{clip(out)}" for i, (name, args, out) in enumerate(t.tools, 1)]
     calls += [f"- {name} ×{n} (results encrypted in the trace)" for name, n in t.web.items() if n]
-    fields = {"question": t.question or "(not recorded)", "tools": "\n".join(calls) or "(none)",
+    setup = ["web search: " + {True: "available to this person", False: "NOT available (not signed in, or off)",
+                               None: "unknown"}[t.web_offered],
+             "saved preferences: " + ("yes, but their text is redacted in this record" if t.memory else "none")]
+    fields = {"setup": "\n".join(setup), "history": "\n".join(t.earlier) or "(this is the first message)",
+              "question": t.question or "(not recorded)", "tools": "\n".join(calls) or "(none)",
               "answer": t.answer or "(no answer recorded)"}
     return FIELD.sub(lambda m: fields[m.group(1)], PROMPT)
 
@@ -229,6 +269,9 @@ def main(argv: list[str] | None = None) -> int:
     rows = [{"id": t.id, "signals": signals(t)} for t in turns]
     prompts = {t.id: prompt(t) for t in turns}
     print("\n".join(context_report(rows, None, usd)))
+    offered = Counter(t.web_offered for t in turns)
+    print(f"setup read: earlier messages in {sum(bool(t.earlier) for t in turns)}, saved preferences in "
+          f"{sum(t.memory for t in turns)}; web offered {offered[True]}, not {offered[False]}, unknown {offered[None]}")
     cost = estimate(list(prompts.values()))
     if not args.yes:
         print(f"dry run: no model called. The reviewer would cost about ${cost} for {len(prompts)} traces; YES=1 runs it.")

@@ -28,11 +28,21 @@ Two limits of this record, so they are not mistaken for failures:
   call a claim wrong or unsupported only because the web page is not shown.
 - Citation markers such as [org:13] or [funder:4] are fine: the screen turns each into a chip with the entity's
   name. They are never internal_terms.
+- The person may have saved preferences in earlier chats ("CSR funders only"). Their text is redacted here. When
+  the setup says they exist, an answer that applies "your earlier preference" is not inventing one.
+- Earlier messages of this chat are shown, clipped; an answer may rely on what was said there.
+- no_web_when_thin applies only when web search was available to this person.
 - Tool outputs are clipped to keep this short; "…[clipped]" marks where.
 
 Quote the answer's words that show the failure (under 30 words), or "" when there is none.
 
 ## The turn
+
+Setup:
+{setup}
+
+Earlier in this chat:
+{history}
 
 Question: {question}
 

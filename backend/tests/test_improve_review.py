@@ -2,6 +2,7 @@ import json
 from dataclasses import asdict
 from types import SimpleNamespace
 
+from app.ask.prompt import NO_WEB
 from improve.review import (
     CLIP,
     Review,
@@ -22,7 +23,11 @@ def observations() -> list[dict]:
          "input": "Which funders support education in Assam?", "output": "None exist [funder:4]."},
         {"id": "g1", "parentObservationId": "root", "startTime": "2026-12-15T10:00:01Z", "type": "GENERATION",
          "name": "ChatAnthropic", "usageDetails": {"input": 2000, "input_cache_read": 15000, "input_cache_creation": 1000,
-                                                    "output": 300}, "output": {"content": []}},
+                                                    "output": 300}, "output": {"content": []},
+         "input": [{"role": "system", "content": [{"type": "text", "text": "rules... 23. The web. Search when thin."}]},
+                   {"role": "user", "content": "[memory redacted]"},
+                   {"role": "user", "content": "Who funds KABIL?"}, {"role": "assistant", "content": "Tata Trusts."},
+                   {"role": "user", "content": "Which funders support education in Assam?"}]},
         {"id": "t1", "parentObservationId": "root", "startTime": "2026-12-15T10:00:02Z", "type": "TOOL",
          "name": "db_query", "input": {"sql": "SELECT 1"}, "output": "x" * (CLIP + 500) + " [funder:4] [org:9]"},
         {"id": "g2", "parentObservationId": "root", "startTime": "2026-12-15T10:00:03Z", "type": "GENERATION",
@@ -44,6 +49,20 @@ class TestTurn:
     def test_a_turn_serializes_to_json(self):
         t = turn("tr1", observations())
         assert json.loads(json.dumps(asdict(t)))["web"] == {"web_search": 2, "web_fetch": 0}
+
+    def test_reads_the_chat_so_far_saved_preferences_and_web(self):
+        t = turn("tr1", observations())
+        assert t.earlier == ["person: Who funds KABIL?", "Ask: Tata Trusts."]
+        assert t.memory and t.web_offered is True
+
+    def test_the_no_web_rule_means_web_was_not_offered(self):
+        rows = observations()
+        rows[1]["input"][0]["content"][0]["text"] = NO_WEB
+        assert turn("tr1", rows).web_offered is False
+
+    def test_a_trace_with_no_prompt_leaves_web_unknown(self):
+        t = turn("tr1", observations()[:1])
+        assert t.web_offered is None and t.earlier == [] and not t.memory
 
     def test_a_summary_observation_is_noticed(self):
         rows = observations() + [{"id": "s", "parentObservationId": "root", "startTime": "2026-12-15T10:00:04Z",
@@ -71,6 +90,9 @@ class TestPrompt:
         assert "x" * (CLIP + 1) not in body
         assert "web_search ×2 (results encrypted" in body
         assert "Which funders support education in Assam?" in body
+        assert "person: Who funds KABIL?" in body
+        assert "web search: available to this person" in body
+        assert "saved preferences: yes, but their text is redacted" in body
 
     def test_a_turn_with_no_tools_says_so(self):
         assert "Tool calls, in order:\n(none)" in prompt(turn("tr1", observations()[:1]))
