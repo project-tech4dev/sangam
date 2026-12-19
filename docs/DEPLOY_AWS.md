@@ -248,6 +248,7 @@ LANGFUSE_SECRET_KEY=
 LANGFUSE_HOST=https://cloud.langfuse.com
 LANGFUSE_TRACING_ENVIRONMENT=aws
 # No LANGFUSE_RELEASE: deploy.sh bakes the commit into the image, and each trace records it.
+# Check a deploy with `make improve-releases TRACE_ENV=aws` (the default queries "production").
 ```
 
 ```bash

@@ -22,3 +22,13 @@ def test_exit_is_zero_only_when_the_newest_trace_is_stamped(monkeypatch):
     assert main(["--agent", "ask"]) == 0
     monkeypatch.setattr("improve.releases.roots", lambda *a: found[:1])
     assert main(["--agent", "ask"]) == 1
+
+
+def test_environment_option_reaches_the_query(monkeypatch):
+    seen = []
+    monkeypatch.setattr("improve.releases.Langfuse", lambda: None)
+    monkeypatch.setattr("improve.releases.roots", lambda *a: seen.append(a[-1]) or [])
+    assert main(["--environment", "aws"]) == 1
+    assert seen == ["aws"]
+    main([])
+    assert seen[-1] == "production"

@@ -254,9 +254,9 @@ improve-review:  ## Review last week's production traces of AGENT=ask: context s
 	cd backend && .venv/bin/python -m improve.review --agent $(or $(AGENT),ask) --weeks $(or $(WEEKS),1) \
 	--n $(or $(N),60) $(if $(LABELLED),--labelled,) $(if $(SHAPE),--shape,) $(if $(YES),--yes,)
 
-improve-releases:  ## Which releases answered AGENT=ask's production traces in the last DAYS=7; fails when the newest has none
+improve-releases:  ## Which releases answered AGENT=ask's traces (TRACE_ENV=production; aws for the AWS deploy) in the last DAYS=7; fails when the newest has none
 	@set -a; [ -f .env ] && . ./.env; set +a; \
-	cd backend && .venv/bin/python -m improve.releases --agent $(or $(AGENT),ask) --days $(or $(DAYS),7)
+	cd backend && .venv/bin/python -m improve.releases --agent $(or $(AGENT),ask) --days $(or $(DAYS),7) $(if $(TRACE_ENV),--environment $(TRACE_ENV),)
 
 improve-ask-gate:  ## Ask fix branch vs base, BRANCH=<ref> [LEVEL=l1|l2|l3 TARGETS= CASES= RUNS= REUSE=<dir> BASELINE=1 BASE= EVAL_MODEL= ENV=staging] (COSTS MONEY)
 	@test -n "$(BRANCH)" || { echo "BRANCH=<fix branch> is required; BRANCH=origin/master is the A/A run"; exit 1; }
