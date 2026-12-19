@@ -1,5 +1,7 @@
 # Agent improvement loop: read production, fix the agent, hand off the rest, for every Sangam agent
 
+**Superseded in part:** v3 (`2026-12-19-agent-improvement-loop-v3.md`) replaces milestones M2–M6 below with a weekly, GitHub-run phase 1 (M0–M3).
+
 Draft v2.1, 2026-12-15. Signed off the same day. v2.1: the success measure is recurring mistakes in production, and the
 common parts are built only when a second agent needs them.
 - v1 and v1.1 (same day) were Ask-only, as `2026-12-15-self-improving-ask-v2.md`, now renamed to this file.
