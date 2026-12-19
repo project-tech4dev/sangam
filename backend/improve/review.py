@@ -48,6 +48,7 @@ Category = Literal["misses_intent", "no_web_when_thin", "internal_terms", "unask
 
 
 class Review(BaseModel):
+    hard_part: str  # named before the verdict, so the verdict is about it
     useful: bool
     first_failure: str
     category: Category
@@ -230,7 +231,8 @@ def findings_report(rows: list[dict]) -> list[str]:
              "  failures by type: " + (", ".join(f"{k} {v}" for k, v in cats.most_common()) or "none")]
     for r in sorted(reviewed, key=lambda r: (r["review"]["severity"] != "serious", r["review"]["category"])):
         if r["review"]["category"] != "none":
-            lines.append(f"  {r['review']['severity']:8} {r['review']['category']:17} {r['id']}")
+            verdict = "useful" if r["review"]["useful"] else "NOT useful"
+            lines.append(f"  {r['review']['severity']:8} {r['review']['category']:17} {verdict:10} {r['id']}")
     return lines
 
 

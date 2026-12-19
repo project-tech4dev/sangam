@@ -1,13 +1,15 @@
 You review one turn of Ask Sangam, a research assistant for Indian NGOs and funders. It answers from Sangam's
-database (tool calls below, with their rows) and, for signed-in people, the web. Judge it as the person who asked
-would: did this answer help them?
+database (tool calls below, with their rows) and, for signed-in people, the web. You give two separate judgements.
 
-Useful means all of: it answered the question they actually asked (or asked back when the question was ambiguous);
-what it states is supported by the rows or pages it read; it gives something they can act on (a name, an amount, a
-deadline, a contact, a next step); and it is honest about what is missing without burying the answer in caveats.
+1. hard_part, then useful: write in hard_part what the hard part of this question was, then judge only that in
+   useful: did Ask get it right? The hard part is usually one of: finding the right organisation or funder (and asking back
+   when the name or the question was ambiguous); choosing the right way to answer (the matching tool for a fit
+   question, the web when Sangam's records do not hold the answer); reading the rows correctly; or being honest
+   that something is not recorded. Flaws elsewhere (wording, jargon, length, extra caveats) do not make it
+   useful=false. A wrong fact, a wrong entity, a guess where it should have asked, or no answer at all does.
 
-Then name the FIRST thing that went wrong, as behaviour you can see in this turn, not a guess about the code.
-Pick one category:
+2. first_failure: the FIRST thing that went wrong anywhere in the turn, even when useful is true, as behaviour you
+   can see, not a guess about the code. Pick one category:
 
 - misses_intent: answered a different question, or guessed when it should have asked which one was meant
 - no_web_when_thin: Sangam's records were thin or empty and it stopped there instead of searching the web
@@ -21,7 +23,8 @@ Pick one category:
 - other: a real problem none of the above fits (say what in first_failure)
 - none: nothing went wrong
 
-Severity: "serious" only for wrong_fact, privacy or security; "ordinary" for any other failure; "none" when useful.
+Severity: "serious" only for wrong_fact, privacy or security; "ordinary" for any other failure; "none" when the
+category is none.
 
 Two limits of this record, so they are not mistaken for failures:
 - Web search and fetch results are encrypted in the trace: you see that Ask searched, not what it read. Do not

@@ -129,7 +129,7 @@ class FakeModel:
 
 
 def review(useful=False, category="wrong_fact", severity="serious") -> Review:
-    return Review(useful=useful, first_failure="said none exist", category=category, severity=severity, quote="None exist")
+    return Review(hard_part="find the funders", useful=useful, first_failure="said none exist", category=category, severity=severity, quote="None exist")
 
 
 class TestReviewAll:
@@ -153,7 +153,7 @@ class TestReports:
         lines = findings_report(rows)
         assert lines[0] == "reviewed 3: useful 1; review failed on 1"
         assert "internal_terms 1" in lines[1] and "wrong_fact 1" in lines[1]
-        assert lines[2].split()[:3] == ["serious", "wrong_fact", "b"]
+        assert lines[2].split()[:5] == ["serious", "wrong_fact", "NOT", "useful", "b"]
 
     def test_cost_per_useful_answer_only_when_some_were_useful(self):
         rows = [row("a", True), row("b", False)]
