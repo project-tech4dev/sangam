@@ -86,14 +86,15 @@ One PR each, a stop for review after each.
 ### M1: every trace names the release that answered it ($0)
 - **Problem:** "fixed on master, needs Deploy" needs to know which commit answered. *Example:* the jargon fix was
   already on master, and a session went into diagnosing it again.
-- **Change:** `tracing.release()` reads `LANGFUSE_RELEASE`, then `SANGAM_RELEASE` (baked into the AWS image from
-  `TAG`), then Vercel's sha; `CANNED_STOPS` in `app/ask/middleware.py` for the reviewer. Copied from #690.
+- **Change:** `tracing.release()` reads `SANGAM_RELEASE` (the full sha, baked into the AWS image by `deploy-aws.yml`
+  and `deploy.sh`), then `LANGFUSE_RELEASE`, then Vercel's sha, so one commit is one release whichever path deployed
+  it. Copied from #690, plus the CI build arg #690 missed.
 - **Exit:** merged and Deployed; a production Ask trace after the Deploy carries the deployed commit as its release.
 
 ### M2: the daily review and the weekly issue (~$1 a week)
 - **Problem:** failures are found only when someone reads traces. *Example:* a member-only line reaching a non-member
   would sit unseen until someone opened that chat.
-- **Change:** `backend/improve/` copied from #688/#689/#691 without the queue, random passes, trust rule or long
+- **Change:** `CANNED_STOPS` in `app/ask/middleware.py`; `backend/improve/` copied from #688/#689/#691 without the queue, random passes, trust rule or long
   report. `improve.yml` in the private repo (renamed from `observe.yml`): daily, review every unscored trace, write
   `review_llm`, open an urgent issue per serious one; Mondays, a short issue (counts by category with trace links,
   context signals, spend under the cap). Links and images stripped from model text.
