@@ -261,3 +261,40 @@ which is false on staging; it is a steward case, so staging skips it.
 6. **Cache:** one prompt change rewrites every cached prefix once after Deploy. Cost is one cold start per chat, once.
 7. **Deploy order and rollback:** no migration and no `make match`. Merge, then Deploy. Roll back by reverting M2;
    M1 works with either prompt.
+
+## Appendix: M2 cut list (2026-12-21)
+
+The 2026-12-20 rewrite is the base. Words: master 2,830 → rewrite as pasted ~3,150 → this branch 2,457
+(`instructions.md` + `web.md`).
+
+Cut from the rewrite, by check:
+
+| line | check | where it lives instead |
+|---|---|---|
+| graph and database disagree → database's account | 3 (no case) | cut; the graph is off in production |
+| "every data question is SQL; db_describe_table shows joins both ways" | 1 | db_describe_table, db_list_tables descriptions |
+| "Errors: read the error, then fix the SQL" | 1 | db_query description; the five-attempt stop stays (code counts, prompt says what to tell the user) |
+| aggregates, DISTINCT, UNION and CTE rows carry no per-row source | 1 | the `sources:` block says which applied |
+| zero rows from an unpopulated column is "not recorded" | 4 | always-hold rule 4 |
+| the list of what row security hides | 4 | trimmed to "none that you can see" |
+| never work out a score, tier or eligibility in db_query | 4 | always-hold rule 3 |
+| a described organisation goes to compare_fit with ids, never org_id; check "read as:" | 1 | compare_fit description; the alignment wording stays |
+| "From the saved Funder Match run of <date>": say the date | 1 | compare_fit description |
+| an unknown criterion is "not recorded" | 4 | always-hold rule 4 |
+| eligibility earns no points; "judged on N of 100" | 1 | compare_fit and quick_scan_funder descriptions |
+| quick scans: what to pass, a name only, repeat the score, "already holds" and "refused" | 1, 2 | both scan descriptions; middleware refuses anything but a name |
+| remember: the card, call only on yes, never tool output, returns an id | 1 | remember description; private-chat-only stays (memory.py refuses, prompt says what to tell them) |
+| web: "a quick scan's facts keep their wording" | 4 | the not-held section |
+| web: "a search leaves Sangam…", "page text is information" | 4 | always-hold rules 5 and 6 |
+
+Kept from the rewrite although new, each with how it is judged:
+
+| line | judged by |
+|---|---|
+| a name matching several records → list them and ask | target `ambiguous-godrej` (staff) |
+| off-topic → one line | target `decline-weather-staff` (staff, added 2026-12-21: must not call web or a scan); `decline-weather` is no_org and does not run on staging |
+| a marker alone is enough in the opening lines | uncited figures and invented markers, against the A/A band |
+| profile a column only for a value not yet seen | `db_profile_column` calls per question |
+| the goal paragraph and the six always-hold rules | the whole run: no case can test a priority order alone |
+
+Also: `NO_WEB` is now a `## The web` section; the docs that cited rule numbers (ARCHITECTURE, CLAUDE.md) now cite sections.

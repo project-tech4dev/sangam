@@ -101,7 +101,7 @@ Generated detail (tools, skills, middleware order, prompt rules): [ask-sangam](.
 - **Ask searches the web with Anthropic's own `web_search` and `web_fetch`, and decides when.** They replaced
   `public_research`, which searched only from Sangam's labels and found less than Claude with web search on four of five
   research questions. Simple questions made no search in tests. Three things keep Sangam's data in: fetch refuses a URL
-  the model built (`url_not_in_prior_context`), so a row cannot be written into a link; rule 23 keeps Sangam's results out
+  the model built (`url_not_in_prior_context`), so a row cannot be written into a link; the always-hold rule on the web keeps Sangam's results out
   of queries; and a quick scan after a web result anywhere in the thread runs only on a name typed in the latest question. The query itself is the accepted risk: only
   the prompt keeps a row out of it, and it goes to Anthropic's search, not to a site Ask picks.
   Signed-out callers get neither tool, and their prompt says so. `max_uses` binds one model call, so `NativeWeb` takes what
@@ -114,12 +114,12 @@ Generated detail (tools, skills, middleware order, prompt rules): [ask-sangam](.
   `ThinkingRefusal` sits inside the fallback, which would resend the same messages to another tier: a changed-thinking
   400 ends the turn in words and is logged.
 - **An answer's first lines must stand alone.** They carry the answer and the fact that most changes what to do next, an
-  existing grant before a fit score; then the sources, and for several names what each rests on (rules 5 and 17). Staff
+  existing grant before a fit score; then the sources, and for several names what each rests on ("Writing the answer"). Staff
   read the opening and had to ask a second time for the evidence and for an existing grant.
 - **A web fact is stated only from a page Ask opened.** A grant, amount, grantee, eligibility rule or deadline comes from
   a `web_fetch`ed page; one seen only in a search result is worded "appears in a search result, not confirmed", and a
-  listing site is a lead, not the source (rule 23). Ask opened no page in 376 eval answers before this rule. A quick
-  scan's facts keep rules 21–22's wording, since a scan reads search results and never fetches.
+  listing site is a lead, not the source (`web.md`). Ask opened no page in 376 eval answers before this rule. A quick
+  scan's facts keep the quick-scan wording, since a scan reads search results and never fetches.
 
 ## 4. Sangam Import / Scout
 
