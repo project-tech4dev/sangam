@@ -133,9 +133,12 @@ def review(useful=False, category="wrong_fact", severity="serious") -> Review:
 
 
 class TestReviewAll:
-    async def test_a_serious_flaw_is_never_useful(self):
-        out, _ = await review_all({"a": "p1"}, client=FakeModel({"p1": review(useful=True)}))
-        assert out["a"].useful is False
+    async def test_severity_follows_the_category_whatever_the_model_said(self):
+        model = FakeModel({"p1": review(True, "wrong_fact", "ordinary"), "p2": review(True, "privacy", "ordinary"),
+                           "p3": review(True, "internal_terms", "serious"), "p4": review(True, "none", "ordinary")})
+        out, _ = await review_all({k: f"p{i}" for i, k in enumerate("abcd", 1)}, client=model)
+        assert [(r.severity, r.useful) for r in out.values()] == [
+            ("ordinary", False), ("serious", False), ("ordinary", True), ("none", True)]
 
     async def test_one_failed_call_keeps_the_others_and_costs_are_summed(self):
         model = FakeModel({"p1": review(), "p2": RuntimeError("overloaded")})
@@ -152,12 +155,12 @@ def row(id_, useful, category="none", severity="none"):
 
 class TestReports:
     def test_findings_put_serious_first_and_count_failed_reviews(self):
-        rows = [row("a", False, "internal_terms", "ordinary"), row("b", False, "wrong_fact", "serious"),
+        rows = [row("a", False, "internal_terms", "ordinary"), row("b", False, "privacy", "serious"),
                 row("c", True), {"id": "d", "signals": {}, "review": "review failed: x"}]
         lines = findings_report(rows)
         assert lines[0] == "reviewed 3: useful 1; review failed on 1"
-        assert "internal_terms 1" in lines[1] and "wrong_fact 1" in lines[1]
-        assert lines[2].split()[:5] == ["serious", "wrong_fact", "NOT", "useful", "b"]
+        assert "internal_terms 1" in lines[1] and "privacy 1" in lines[1]
+        assert lines[2].split()[:5] == ["serious", "privacy", "NOT", "useful", "b"]
 
     def test_cost_per_useful_answer_only_when_some_were_useful(self):
         rows = [row("a", True), row("b", False)]

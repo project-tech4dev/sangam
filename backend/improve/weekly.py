@@ -140,6 +140,9 @@ def report(this: dict, past: list[dict], rows: list[dict], link: str, cap: float
                      f"{r['review']['first_failure']}")
     if not serious:
         lines.append("- no serious failure")
+    if wrong := [r for r in reviewed if r["review"]["category"] == "wrong_fact" and r["id"] != PLANTED]:
+        lines += ["", "Wrong facts (no urgent issue; first in your queue):"]
+        lines += [f"- [{r['id'][:8]}]({link.format(r['id'])}) {r['review']['first_failure']}" for r in wrong]
     if rec := recurring(this, past):
         lines += ["", "Recurring (3+ times across 2+ weeks):"]
         lines += [f"- {c}: {n} times over {w} weeks" for c, n, w in rec]

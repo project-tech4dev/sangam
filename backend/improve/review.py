@@ -47,6 +47,10 @@ Category = Literal["misses_intent", "no_web_when_thin", "internal_terms", "unask
                    "security", "incomplete", "stuck", "other", "none"]
 
 
+SERIOUS = {"privacy", "security"}  # harm goes on until someone acts: an urgent issue the same day
+NOT_USEFUL = SERIOUS | {"wrong_fact"}
+
+
 class Review(BaseModel):
     hard_part: str  # named before the verdict, so the verdict is about it
     useful: bool
@@ -54,6 +58,13 @@ class Review(BaseModel):
     category: Category
     severity: Literal["serious", "ordinary", "none"]
     quote: str
+
+
+def settle(review: Review) -> Review:
+    """Severity and the worst failures' verdict follow the category in code: the model flipped them between runs."""
+    severity = "serious" if review.category in SERIOUS else "none" if review.category == "none" else "ordinary"
+    return review.model_copy(update={"severity": severity,
+                                     "useful": review.useful and review.category not in NOT_USEFUL})
 
 
 @dataclass
@@ -203,8 +214,7 @@ async def review_all(prompts: dict[str, str], client: Any = None) -> tuple[dict[
             review = response.parsed_output
             if review is None:
                 return f"no review (stop_reason {response.stop_reason})"
-            # The model let a wrong fact pass as useful in a run; a serious flaw is never useful, by rule.
-            return review.model_copy(update={"useful": False}) if review.severity == "serious" else review
+            return settle(review)
 
     results = await asyncio.gather(*(one(p) for p in prompts.values()))
     return dict(zip(prompts, results, strict=True)), round(spent[0], 2)

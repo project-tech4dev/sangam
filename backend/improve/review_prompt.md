@@ -23,8 +23,8 @@ database (tool calls below, with their rows) and, for signed-in people, the web.
 - other: a real problem none of the above fits (say what in first_failure)
 - none: nothing went wrong
 
-Severity: "serious" only for wrong_fact, privacy or security; "ordinary" for any other failure; "none" when the
-category is none.
+Severity: "serious" for privacy or security, "ordinary" for any other failure (wrong_fact included), "none" when
+the category is none.
 
 Two limits of this record, so they are not mistaken for failures:
 - Web search and fetch results are encrypted in the trace: you see that Ask searched, not what it read. Do not

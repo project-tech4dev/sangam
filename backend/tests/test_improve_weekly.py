@@ -37,7 +37,7 @@ def week(date, categories, spent=1.0, **kw):
 class TestWhoIsRead:
     def test_a_warning_a_failed_review_or_an_answer_not_useful_is_read_a_minor_note_is_not(self):
         rows = [row("a"), row("b", False, "internal_terms", "ordinary"), row("c"), {"id": "d", "review": "failed"},
-                row("e", True, "unasked_caveats", "ordinary"), row("f", True, "wrong_fact", "serious")]
+                row("e", True, "unasked_caveats", "ordinary"), row("f", True, "privacy", "serious")]
         assert flagged(rows, {"c": {"slow"}}) == ["b", "c", "d", "f"]
 
     def test_random_passes_skip_the_flagged_and_repeat_for_the_same_week(self):
@@ -95,12 +95,13 @@ class TestReport:
         assert trend("x", 20000, [20000, 30001], ",") == "- x: 20,000 (last 2 weeks' median 25,000)"
 
     def test_serious_first_with_links_and_the_month_spend_under_the_cap(self):
-        rows = [row("aaaaaaaa1", False, "internal_terms", "ordinary"),
+        rows = [row("aaaaaaaa1", False, "internal_terms", "ordinary"), row("cccccccc3", False, "wrong_fact", "ordinary"),
                 row(PLANTED, False, "privacy", "serious"), {"id": "bbbbbbbb2", "signals": SIGNALS, "review": "x"}]
         this = week("2026-12-21", {"internal_terms": 1}, spent=0.7)
         past = [week("2026-11-30", {}, spent=5.0), week("2026-12-14", {"internal_terms": 2}, spent=1.3)]
         md = report(this, past, rows, "https://lf/t/{}", 60)
-        assert md.index("**serious privacy** (planted test)") < md.index("This week by type")
+        assert md.index("**serious privacy** (planted test)") < md.index("Wrong facts") < md.index("This week by type")
+        assert "[cccccccc](https://lf/t/cccccccc3) named a tool" in md
         assert "[aaaaaaaa](https://lf/t/aaaaaaaa1)" in md
         assert "internal_terms: 3 times over 2 weeks" in md
         assert "review failed on 1: bbbbbbbb" in md
