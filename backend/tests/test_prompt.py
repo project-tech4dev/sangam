@@ -61,7 +61,9 @@ def test_retry_budget_in_the_prompt_matches_the_middleware():
     the model either gives up early or is cut off"""
     from app.ask.middleware import MAX_SQL_ATTEMPTS
 
-    assert f"After {MAX_SQL_ATTEMPTS} failed attempts" in SYSTEM_PROMPT
+    words = {3: "three", 4: "four", 5: "five", 6: "six"}
+    said = rf"after ({MAX_SQL_ATTEMPTS}|{words.get(MAX_SQL_ATTEMPTS, MAX_SQL_ATTEMPTS)}) failed attempts"
+    assert re.search(said, SYSTEM_PROMPT, re.IGNORECASE)
 
 
 def test_the_prompt_lists_every_table():
@@ -73,4 +75,4 @@ def test_the_prompt_lists_every_table():
 
 
 def test_the_prompt_forbids_engineering_words_in_answers():
-    assert "never name a tool, table, column, id, code or rubric version" in SYSTEM_PROMPT
+    assert "never name a tool, table, column, id, code or rubric version" in SYSTEM_PROMPT.lower()

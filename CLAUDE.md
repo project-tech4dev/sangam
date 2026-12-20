@@ -343,7 +343,7 @@ counts only from the funder's own site or a page that is not a directory or the 
 place found is unknown on geography, not 0. `web_search` and `web_fetch` (`NATIVE_WEB`, on unless `ASK_WEB=off`) run
 inside the model call: Ask picks its own queries and pages, fetch opens only a URL the person gave or a result returned
 (`url_not_in_prior_context`), `NativeWeb` gives them only to signed-in callers and spends each one's `max_uses` once per
-question, and a `compat:` model runs without them. With no web tools rule 23 becomes `NO_WEB` (`app/ask/prompt.py`). Sangam Import's `search_public_sources`
+question, and a `compat:` model runs without them. The web section is its own file, `app/ask/web.md`, and with no web tools it is swapped whole for `NO_WEB` (`app/ask/prompt.py`), so no code depends on its wording. Sangam Import's `search_public_sources`
 (`research_tools.make_web_search`) and the news pipeline call Tavily too, so `tavily_api_key` matters.
 
 **The SQL tools let the model write its own SELECT, behind four layers.** Full design in
