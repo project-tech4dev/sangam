@@ -9,7 +9,7 @@ import pytest
 from tests.evals import gate, judge
 from tests.evals.compare import flips, noise, per_funder, split, verdict
 from tests.evals.gate import L2_SET, level_cases, main, merge, phase_cases, reused, shards
-from tests.evals.report import expected
+from tests.evals.report import expected, invented_markers, uncited_figures
 
 
 def out(supported=3, unsupported=0, failures=(), usd=0.40, seconds=30):
@@ -405,3 +405,38 @@ def test_a_target_needing_a_planted_persona_is_refused_on_a_shared_database(monk
     with pytest.raises(SystemExit):
         main(["--branch", "fix", "--base", "base", "--targets", "c0", "--yes"])
     assert "planted persona" in capsys.readouterr().err
+
+
+def answered(answer, *tool_texts, web=""):
+    evidence = [{"source": "tool:db_query", "text": t} for t in tool_texts]
+    evidence += [{"source": "https://example.org", "text": web}] if web else []
+    return {**out(), "answer": answer, "evidence": evidence}
+
+
+def test_a_marker_counts_as_invented_only_when_no_tool_returned_it_or_its_id():
+    rows = "[funder:194] Zoho | 7 | 8500000 | [377107,498323]\n[activity:460026] AstraZeneca"
+    said = "Zoho [funder:194] spent 85 lakh [activity:377107]; AstraZeneca [activity:460026]; Tata [funder:9]."
+    assert invented_markers(answered(said, rows)) == ["[funder:9]"]
+    # Text on a web page is not a tool result, so a marker found only there is still invented.
+    assert invented_markers(answered("Tata [funder:9].", rows, web="[funder:9]")) == ["[funder:9]"]
+
+
+def test_a_figure_needs_its_own_marker_unless_it_is_labelled_computed():
+    answer = ("## Top 3 funders\n"
+              "Zoho spent 85 lakh in FY2024-25 [activity:377107]. It ran from 2018 to 2022.\n"
+              "1. Record the target population.\n"
+              "Together they spent 3 crore, computed by Sangam from the rows cited above.\n"
+              "| Funder | Lines |\n|---|---|\n| Zoho [funder:194] | 7 |\n| Tata | 4 |")
+    assert uncited_figures(answered(answer)) == ["It ran from 2018 to 2022.", "| Tata | 4 |"]
+    assert uncited_figures(answered("Sangam holds nothing on this funder.")) == []
+
+
+def test_the_verdict_reports_measures_for_both_sides_without_checking_them():
+    bare = answered("Zoho spent 85 lakh. Tata [funder:9].", "[funder:194] Zoho")
+    result = verdict([run(c0=bare)] * 2, [run(c0=FAILING)] * 2, set())
+    base, branch = result["measures"]["base"], result["measures"]["branch"]
+    assert (base["invented_markers"], base["uncited_figures"]) == (0.1, 0.1)
+    assert (branch["invented_markers"], branch["uncited_figures"]) == (0, 0)
+    assert set(base) == {"invented_markers", "uncited_figures", "tool_calls", "web_calls", "model_calls",
+                         "p90_seconds"}
+    assert "measures" not in result["checks"]

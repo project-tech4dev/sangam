@@ -48,6 +48,28 @@ def leads(output: dict[str, Any]) -> set[str]:
     return {funder_key(c["funder"]) for c in output.get("claims", []) if c["verdict"] == "supported"} - {""}
 
 
+MARKER = re.compile(r"\[(org|funder|activity|score|news|mca|graph):([0-9a-f]+)\]")
+LINK = re.compile(r"https?://")
+
+
+def invented_markers(output: dict[str, Any]) -> list[str]:
+    """Answer markers no tool returned, as a marker or as a bare id (an aggregate's `ids` column counts)."""
+    tools = " ".join(e.get("text") or "" for e in output.get("evidence", []) if e["source"].startswith("tool:"))
+    returned, ids = set(MARKER.findall(tools)), set(re.findall(r"\b[0-9a-f]+\b", tools))
+    said = set(MARKER.findall(output.get("answer", "")))
+    return sorted(f"[{k}:{i}]" for k, i in said if (k, i) not in returned and i not in ids)
+
+
+def uncited_figures(output: dict[str, Any]) -> list[str]:
+    """Sentences and table rows stating a number with no marker, link or 'computed' label, as the prompt requires."""
+    parts = re.split(r"\n|(?<=[^\d\s][.!?])\s+(?=[A-Z*])", output.get("answer", ""))
+    # A list's own numbering ("1. Record ...") is not a figure.
+    bodies = [re.sub(r"^\s*(\d+[.)]|[-*])\s+", "", s).strip() for s in parts]
+    return [s for s in bodies
+            if re.search(r"\d", s) and not s.startswith("#") and not re.fullmatch(r"[\s|:-]*", s)
+            and not (MARKER.search(s) or LINK.search(s) or "computed" in s.lower())]
+
+
 def summarize(results: dict[str, dict[str, dict[str, Any]]]) -> dict[str, dict[str, Any]]:
     """{arm: {case id: output}} to {arm: figures}; only-leads compare each arm with the web arm."""
     web = results.get("web", {})

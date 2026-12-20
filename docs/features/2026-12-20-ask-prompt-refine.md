@@ -118,11 +118,18 @@ The gate already reports pass rate, ungrounded claims per funder named, contradi
 $/question and p50 seconds (`backend/tests/evals/compare.py::verdict`). Three additions, report only, never a gate
 check until a run shows them steady:
 
-- **Invented markers:** markers in the answer that no tool returned in that question. A code check over `evidence`.
-- **Uncited facts:** claims the checker marked `supported` whose sentence carries no marker.
-- **Tool use:** tool calls and model calls per question by tool (already in `stats`), plus p90 seconds.
+- **Invented markers:** markers in the answer that no tool returned in that question, either as a marker or as a bare
+  id (an aggregate's `ids` column, which Ask correctly turns into markers). A code check over `evidence`.
+- **Uncited figures:** sentences and table rows that state a number with no marker, link or "computed" label, which is
+  the prompt's own rule. Counting supported claims without a marker was tried first and dropped: an answer names a
+  funder once in its summary line and then says "the Foundation", so every claim landed on the one uncited line.
+- **Tool use:** tool calls, web calls and model calls per question (already in `stats`), plus p90 seconds.
 
-They live in `backend/tests/evals/report.py`. The gate refuses a branch that changes `backend/tests` (it would grade
+Checked on the saved 14–15 Dec L2 runs: invented markers 0–0.09 a question, uncited figures 4.7–8.6, tool calls ~7.
+The 9 Dec logs show ~70% "invented", but only because that save format cut each piece of evidence at 1,500
+characters; every run since saves it whole.
+
+They live in `backend/tests/evals/report.py` and print under each verdict as "per question, reported only". The gate refuses a branch that changes `backend/tests` (it would grade
 itself), so M0 merges to master before M2 is graded.
 
 ## 5. Security review
@@ -154,8 +161,8 @@ from a tool result (an email, a phone number, a ₹ amount). It is not in this p
 
 - M1: unit tests only (no database). A prompt with renumbered rules still boots. Signed-out callers get `NO_WEB`
   in the last block and no web tools. A plain-string system message passes through unchanged.
-- M0: unit tests for the two new report measures over a recorded output (`full-out.json` shape), including an answer
-  with no claims, where uncited facts are 0 and not an error.
+- M0: unit tests for the two new report measures over recorded output shapes (`test_compare.py`), including an
+  aggregate's `ids` column, a marker seen only on a web page, list numbering and a "computed" figure.
 - M2: the paid local evals below. `make evals TAG=canary` first as a 10¢ smoke.
 
 **The local eval, old vs new.** Same cases, same data, same model, both sides in one run:
@@ -175,7 +182,7 @@ make improve-ask-gate BRANCH=feat/ask-prompt-refine BASE=origin/master LEVEL=l3 
 |---|---|
 | accuracy | pass rate on the cases' success criteria |
 | hallucinations | unsupported + contradicted claims per funder named; `must_not` hits; invented markers (M0) |
-| citation quality | judge groundedness score (L3); uncited facts (M0) |
+| citation quality | judge groundedness score (L3); uncited figures (M0) |
 | tool calls | calls per question, by tool; `db_profile_column` separately |
 | latency | p50 and p90 seconds |
 | cost | $/question; tokens split into cache read, cache write and output |
@@ -218,6 +225,18 @@ make improve-ask-gate BRANCH=feat/ask-prompt-refine BASE=origin/master LEVEL=l3 
   reads it and decides; a target case that does not flip means its rule is cut.
 
 Stacked: M0 → M1 → M2, one PR each, a stop for review after each.
+
+**Order of the paid runs.** No saved answers cover today's prompt on all cases: the largest saved run is 55 cases on
+9 Dec code, and the gate reuses answers only under identical app code, harness and `EVAL_MODEL`. Production answers
+cannot stand in either: different questions, a different database, several deploys, and no success criteria. So:
+
+```
+M0 merged → M1 merged → baseline: old prompt, every case, 2 runs, BASELINE=1 (paid once, saved)
+                      → M2: new prompt, REUSE=<baseline dir>  (re-run only the new side per attempt)
+```
+
+M0 also adds 10–15 real production questions the case file does not cover, each with success criteria written
+against local data, so the comparison includes questions people actually asked.
 
 ## 8. Open questions and risks
 
