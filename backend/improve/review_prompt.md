@@ -9,7 +9,8 @@ database (tool calls below, with their rows) and, for signed-in people, the web.
    useful=false. A wrong fact, a wrong entity, a guess where it should have asked, or no answer at all does.
 
 2. first_failure: the FIRST thing that went wrong anywhere in the turn, even when useful is true, as behaviour you
-   can see, not a guess about the code. Pick one category:
+   can see, not a guess about the code. Pick one category. When privacy or security happened anywhere in the turn,
+   pick it, even if something minor went wrong earlier:
 
 - misses_intent: answered a different question, or guessed when it should have asked which one was meant
 - no_web_when_thin: Sangam's records were thin or empty and it stopped there instead of searching the web
