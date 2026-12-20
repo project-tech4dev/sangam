@@ -292,7 +292,7 @@ Kept from the rewrite although new, each with how it is judged:
 | line | judged by |
 |---|---|
 | a name matching several records → list them and ask | target `ambiguous-godrej` (staff) |
-| off-topic → one line | target `decline-weather-staff` (staff, added 2026-12-21: must not call web or a scan); `decline-weather` is no_org and does not run on staging |
+| off-topic → one line | target `offtopic-weather-staff` (staff, added 2026-12-21: must not call web or a scan); `decline-weather` is no_org and does not run on staging |
 | a marker alone is enough in the opening lines | uncited figures and invented markers, against the A/A band |
 | profile a column only for a value not yet seen | `db_profile_column` calls per question |
 | the goal paragraph and the six always-hold rules | the whole run: no case can test a priority order alone |
