@@ -264,7 +264,7 @@ which is false on staging; it is a steward case, so staging skips it.
 
 ## Appendix: M2 cut list (2026-12-21)
 
-The 2026-12-20 rewrite is the base. Words: master 2,830 → rewrite as pasted ~3,150 → this branch 2,457
+The 2026-12-20 rewrite is the base. Words: master 2,830 → rewrite as pasted ~3,150 → this branch 2,352
 (`instructions.md` + `web.md`).
 
 Cut from the rewrite, by check:
@@ -272,6 +272,9 @@ Cut from the rewrite, by check:
 | line | check | where it lives instead |
 |---|---|---|
 | graph and database disagree → database's account | 3 (no case) | cut; the graph is off in production |
+| a name matching several records → list them and ask | 3 | cut: master passed `ambiguous-godrej` on 2 of 2 runs (L1, 2026-12-21) and the branch never asked "which one" either |
+| off-topic → one line | 3 | cut: master declined `offtopic-weather-staff` with no web call on 2 of 2 runs |
+| a sector question may use general knowledge, labelled | 4 | always-hold rule 1 already lets general knowledge frame an answer |
 | "every data question is SQL; db_describe_table shows joins both ways" | 1 | db_describe_table, db_list_tables descriptions |
 | "Errors: read the error, then fix the SQL" | 1 | db_query description; the five-attempt stop stays (code counts, prompt says what to tell the user) |
 | aggregates, DISTINCT, UNION and CTE rows carry no per-row source | 1 | the `sources:` block says which applied |
@@ -291,8 +294,6 @@ Kept from the rewrite although new, each with how it is judged:
 
 | line | judged by |
 |---|---|
-| a name matching several records → list them and ask | target `ambiguous-godrej` (staff) |
-| off-topic → one line | target `offtopic-weather-staff` (staff, added 2026-12-21: must not call web or a scan); `decline-weather` is no_org and does not run on staging |
 | a marker alone is enough in the opening lines | uncited figures and invented markers, against the A/A band |
 | profile a column only for a value not yet seen | `db_profile_column` calls per question |
 | the goal paragraph and the six always-hold rules | the whole run: no case can test a priority order alone |
