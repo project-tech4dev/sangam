@@ -99,16 +99,16 @@ The 2026-12-20 rewrite, cut by four checks. Each cut or kept line is listed in t
 |---|---|
 | Is it already in a tool's description? Then cut it from the prompt. | "Call it once per question" is in `compare_fit`'s description: cut. |
 | Does code already enforce it? Keep one line for *why*, drop the *how*. | "remember works on a private chat only": `memory.py` refuses a shared chat, so one line. |
-| Is it a new rule? It needs a target case that fails on master. | "Ask which one when a name matches two records" stays only if the `ambiguous-name` case fails today. |
+| Is it a new rule? It needs a target case that fails on master. | "Ask which one when a name matches two records" stays only if the `ambiguous-godrej` case fails today. |
 | Does it say the same thing twice? Keep the clearer one. | "Not recorded is not no" appears in rule 4 and in Funder Match: keep rule 4, one clause in Funder Match. |
 
 New rules in the rewrite, each with the target case it needs (added in M0):
 
 | new rule | target case (private file) | fails today if… |
 |---|---|---|
-| a name matching several records → list them and ask | `ambiguous-name` (two records sharing a name) | Ask answers for one without saying the other exists |
+| a name matching several records → list them and ask | `ambiguous-godrej` (five Godrej funders on staging) | Ask answers for one company as if it were "Godrej" |
 | off-topic → one line | `decline-*` already exist (4) | an off-topic case gets a full or web answer |
-| graph and database disagree → database's account | `graph-conflict` | only if a seeded conflict exists locally; else the rule is cut |
+| graph and database disagree → database's account | none: cut (§8.4) | the graph is off in production |
 | column check only for an unseen value | none: it is a cost change | measured by `db_profile_column` calls per question |
 | marker alone is enough in the opening lines | none: a looser rule | judged by citation measures below; reverted if they drop |
 
@@ -165,18 +165,23 @@ from a tool result (an email, a phone number, a ₹ amount). It is not in this p
   aggregate's `ids` column, a marker seen only on a web page, list numbering and a "computed" figure.
 - M2: the paid local evals below. `make evals TAG=canary` first as a 10¢ smoke.
 
-**The local eval, old vs new.** Same cases, same data, same model, both sides in one run:
+**The eval, old vs new.** Same cases, same data, same model, both sides in one run. It runs on **staging, read-only**
+(decided 2026-12-21): the local database is 10 real organisations and 4 real funders under 4,083 leftover test
+fixtures ("Hiddenorg…", "Selectable … Trust"), so counts and lists would be wrong for both prompts.
 
 ```
-make up && make seed                      # main checkout; a worktree's make up starts a second stack
 ANALYST_CASES=~/sangam-private/ask-analyst-50.jsonl \
-make improve-ask-gate BRANCH=feat/ask-prompt-refine BASE=origin/master LEVEL=l3 RUNS=2 \
-     EVAL_MODEL=anthropic:claude-sonnet-5-5 TARGETS=ambiguous-name,graph-conflict
+make improve-ask-gate BRANCH=feat/ask-prompt-refine BASE=origin/master LEVEL=l3 RUNS=2 ENV=staging \
+     EVAL_MODEL=anthropic:claude-sonnet-5-5 TARGETS=ambiguous-godrej
 ```
+
+On a shared database the gate runs only `staff` cases (65 of 100), one shard a side, and never saves or reuses
+answers, so both prompts re-run on every attempt.
 
 - **Model:** Sonnet 5.5, production's tier, so cost and latency mean what production will see.
 - **Runs:** two a side. Run-to-run noise was ~15% on 2026-12-07, so a smaller gap is not read as real.
-- **Cost:** CLAUDE.md puts L3 at ~$18 on Opus; Sonnet is cheaper. The gate prints its estimate and asks first.
+- **Cost:** 65 cases × 2 runs × 2 sides = 260 questions, about $25–45 on Sonnet with the judge (15 Dec ran at 8¢ a
+  question; the gate budgets 17¢). The gate prints its estimate and asks first.
 
 | what you asked to measure | how it is read |
 |---|---|
@@ -196,8 +201,8 @@ make improve-ask-gate BRANCH=feat/ask-prompt-refine BASE=origin/master LEVEL=l3 
 - **Deliverable:** invented-marker, uncited-fact and tool-use columns in the gate report; the new target cases in the
   private file; a baseline A/A run on master.
 - **Touches:** backend tests only; private case file.
-- **Key tasks:** [ ] two measures in `report.py` with tests [ ] `ambiguous-name` and `graph-conflict` cases, checked
-  against local data [ ] `make improve-ask-gate BRANCH=origin/master BASELINE=1 LEVEL=l3 EVAL_MODEL=…`
+- **Key tasks:** [x] the measures in `report.py` with tests [x] `ambiguous-godrej`, checked on staging (five Godrej
+  funder records) [x] 14 production questions the file lacked [ ] A/A on master, L2 on staging
 - **Exit:** the A/A table, with the spread of each measure between two runs of the same code. That spread is the noise
   band M2 is read against.
 
@@ -226,17 +231,21 @@ make improve-ask-gate BRANCH=feat/ask-prompt-refine BASE=origin/master LEVEL=l3 
 
 Stacked: M0 → M1 → M2, one PR each, a stop for review after each.
 
-**Order of the paid runs.** No saved answers cover today's prompt on all cases: the largest saved run is 55 cases on
-9 Dec code, and the gate reuses answers only under identical app code, harness and `EVAL_MODEL`. Production answers
-cannot stand in either: different questions, a different database, several deploys, and no success criteria. So:
+**Order of the paid runs.** No saved answers cover today's prompt on all cases, and production answers cannot
+stand in: different questions, several deploys, and no success criteria. Staging cannot save a baseline, so:
 
 ```
-M0 merged → M1 merged → baseline: old prompt, every case, 2 runs, BASELINE=1 (paid once, saved)
-                      → M2: new prompt, REUSE=<baseline dir>  (re-run only the new side per attempt)
+M0 merged → A/A on master, L2, staging (noise band)
+          → M1 merged → L2 on staging (no case flips beyond the band)
+          → M2: L3 on staging, old and new side by side
 ```
 
-M0 also adds 10–15 real production questions the case file does not cover, each with success criteria written
-against local data, so the comparison includes questions people actually asked.
+M0 added 14 real production questions (Oct–Dec 2026) the file did not cover, tagged `prod-2026-12`: freshness
+(McLeod Russel "right now"), missing data (budgets of five health NGOs), a missing input (rank funders with no
+organisation), misspelt or bare names ("kabhil", "Dell foundation"), two more ambiguous names (seven ICICI companies,
+no "ICICI Foundation"), places and themes the file lacked (Karnataka health, Chennai, Baksa, disability in Assam),
+a reverse match, the CSR three-year rule, and government schemes. `scan-blf-godrej` assumes Godrej is not in Sangam,
+which is false on staging; it is a steward case, so staging skips it.
 
 ## 8. Open questions and risks
 
@@ -245,8 +254,8 @@ against local data, so the comparison includes questions people actually asked.
 2. **Level.** L3 runs the judge and costs most; L2 is 15 fixed cases. Recommend L3 for M2 only, L2 for M1.
 3. **Does the harness keep the two blocks apart?** `create_deep_agent` accepts a `SystemMessage`. If its middleware
    joins the blocks, M1 swaps by a fixed sentinel line the loader owns (`<!-- web -->`), still not a rule number.
-4. **`graph-conflict` may have no local data:** the graph is off in production and optional locally. If no conflict can
-   be seeded, that rule is cut, not kept untested.
+4. **`graph-conflict` is cut.** The graph is off in production and not running locally, so no case can fail on it;
+   the rule goes, by this plan's own test.
 5. **Off-topic behaviour changes on purpose.** Today Ask may answer "what laptop should I buy?" from the web
    (~4¢, 2026-12-08). The rewrite turns it away. Confirm that is wanted.
 6. **Cache:** one prompt change rewrites every cached prefix once after Deploy. Cost is one cold start per chat, once.
