@@ -45,10 +45,17 @@ It closes two holes:
 - `SUPABASE_URL` empty: everyone is staff.
 - `DEV_AUTH` on: anyone sending `Bearer dev` is staff.
 
-## 3. `security.py` stays as it is
+## 3. A second check in `security.py`
 
-`resolve_principal` keeps returning `DEV_USER` when sign-in is off, which is still right locally. The startup
-check makes sure a deployed backend never gets that far.
+`resolve_principal` returns `DEV_USER`, or a `@local.test` user, only when `allow_dev_user` is on. Without it,
+sign-in off means anonymous, and `Bearer dev` is checked like any other token (401). The startup check is the
+loud signal; this is the backstop for a server that starts without running `lifespan`.
+
+| Place today | Today | After |
+|---|---|---|
+| Sign-in off (`SUPABASE_URL` empty) | `DEV_USER` | `DEV_USER` only with `allow_dev_user`, otherwise anonymous |
+| Sign-in off + `Bearer dev:<email>` | `@local.test` user | only with `allow_dev_user`, otherwise anonymous |
+| Sign-in on + `DEV_AUTH` + `Bearer dev` | `DEV_USER` | only with `allow_dev_user`, otherwise verified as a normal token (401) |
 
 ## 4. Turn the switch on for local development only
 
@@ -70,9 +77,20 @@ New, in `backend/tests/test_cov_core_lifespan.py`:
 3. `SUPABASE_URL` empty, switch on: starts normally (local dev still works).
 4. `SUPABASE_URL` set, `DEV_AUTH` off, switch off: starts normally (production).
 
-Existing tests to adjust: `test_the_lifespan_opens_everything_and_closes_it` and
-`test_no_flush_when_no_agent_was_built` build `Settings(...)` with no `SUPABASE_URL`, so they get
-`allow_dev_user=True`. Other unit tests don't start the app (`client_for` has no lifespan) and aren't affected.
+New, in `backend/tests/test_security.py`:
+
+5. Sign-in off, switch off: a request is anonymous, not the dev user.
+6. `DEV_AUTH` on, switch off: `Bearer dev` gets 401.
+
+Existing tests to adjust, each turning the switch on:
+
+- `test_the_lifespan_opens_everything_and_closes_it` and `test_no_flush_when_no_agent_was_built`
+  (`test_cov_core_lifespan.py`) build `Settings(...)` with no `SUPABASE_URL`.
+- `test_auth_off_means_the_dev_user` (`test_security.py`).
+- The `Bearer dev:admin@local.test` test in `test_proposal_agent.py`.
+
+Other unit tests don't start the app (`client_for` has no lifespan), and the evals pass `DEV_USER` directly, so
+neither is affected.
 
 ## 6. Docs
 
@@ -86,7 +104,7 @@ Existing tests to adjust: `test_the_lifespan_opens_everything_and_closes_it` and
 - Start a backend with `SUPABASE_URL=` and no switch: it refuses to start with the message above.
 - Add `ALLOW_DEV_USER=1`: it starts as the dev user, so local mode still works.
 - `make up`: works as before.
-- `pytest tests/test_cov_core_lifespan.py`: the four new cases pass.
+- `pytest tests/test_cov_core_lifespan.py tests/test_security.py`: the six new cases pass.
 
 ## Before deploying
 
