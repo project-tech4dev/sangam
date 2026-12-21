@@ -242,6 +242,7 @@ Which PR brought each remaining migration: `0011`–`0019` #58 · `0020` #61 · 
 - 2026-11-10 · (unmerged) · `0056`: a `documents` row may only name a file in its own org's vault folder, and the file link, the vault reader and Pitch's form reader refuse one that does not (#329).
 - 2026-11-10 · (unmerged) · Scout's `save_research` saves an NGO's research only for staff or a steward of the NGO it writes to (by match or slug), and `funder_dossier` applies RLS on the owner pool: private contacts, documents and registrations to staff and their own org, private `funder_activity` lines and hidden funders to staff (#328).
 - 2026-11-10 · #395 · `/api/copilotkit`'s `agent/connect` and `agent/stop` replay or stop a run only for the thread's owner, asked of the new `GET /api/threads/{id}/owned` (204 yours or unclaimed, 404 anyone else's, staff included) (#189).
+- 2026-12-21 · #694 · The staff dev user needs `ALLOW_DEV_USER`, set only by local config: without it an empty `SUPABASE_URL` or `DEV_AUTH` refuses to boot, and sign-in off answers anonymous (#693).
 
 ## Frontend and design system
 

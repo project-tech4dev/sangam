@@ -617,7 +617,9 @@ settings are load-bearing in ways the Langfuse docs do not advertise:
 **Auth verifies Supabase tokens, and `SUPABASE_URL` turns it on.** `backend/app/core/security.py::get_principal`
 checks the access token against the project's JWKS and finds or creates the `users` row for it;
 no header is anonymous. With `SUPABASE_URL` empty every request is the seeded dev user, and
-`DEV_AUTH=1` accepts `Bearer dev` locally — which `make smoke` sends, so it needs that set.
+`DEV_AUTH=1` accepts `Bearer dev` locally — which `make smoke` sends, so it needs that set. Both need
+`ALLOW_DEV_USER` (set by docker-compose and `make dev-backend`, never deployed): without it either one refuses
+to boot, and a request that reaches `resolve_principal` anyway is anonymous, never the staff dev user.
 `require_user`/`require_principal` (401) gate saving, editing, Funder Match, news and chat, and a chat someone else owns is 404 to post in, staff included (they read it over REST). Import (Scout) is for
 staff and stewards only (`require_scout`, on the `/ingest` agent route and every `/api/ingest` route): its tools run on the owner pool, so they check `chat_scope` themselves
 (`app/ingest/caller.py`), and its pipeline routes keep `require_staff` (403). The frontend sends the token from `lib/api/auth-headers.ts` (browser)

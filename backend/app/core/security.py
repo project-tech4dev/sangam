@@ -1,8 +1,8 @@
 """Who is calling: a Supabase access token verified against the project's JWKS, or the dev user.
 
-With SUPABASE_URL unset every request is the seeded dev user. With it set, a request with no
-Authorization header is anonymous, a valid Supabase access token is that user, `Bearer dev` is the
-dev user when DEV_AUTH is on (local only), and anything else is 401.
+With SUPABASE_URL unset every request is the seeded dev user, only where ALLOW_DEV_USER is on (else anonymous).
+With it set, a request with no Authorization header is anonymous, a valid Supabase access token is that user,
+`Bearer dev` is the dev user when DEV_AUTH and ALLOW_DEV_USER are on (local only), and anything else is 401.
 
 AuthMiddleware decides this once per request and leaves it on the request: get_principal and the gates
 read it, and PoolDep runs the request's queries as that caller (anon or authenticated).
@@ -91,6 +91,8 @@ async def resolve_principal(authorization: str | None) -> CurrentUser:
     """Who an Authorization header is. Runs as the owner: it writes users rows no caller may write."""
     settings = get_settings()
     if not settings.auth_enabled:
+        if not settings.allow_dev_user:
+            return ANONYMOUS
         if settings.dev_auth and authorization and authorization.startswith("Bearer dev:"):
             return await _local_test_user(authorization.removeprefix("Bearer dev:"))
         return DEV_USER
@@ -100,7 +102,7 @@ async def resolve_principal(authorization: str | None) -> CurrentUser:
     scheme, _, token = authorization.partition(" ")
     if scheme.lower() != "bearer" or not token:
         raise _unauthorized("Malformed Authorization header")
-    if settings.dev_auth and token == "dev":
+    if settings.dev_auth and settings.allow_dev_user and token == "dev":
         return DEV_USER
 
     try:

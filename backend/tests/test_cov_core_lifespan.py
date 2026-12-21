@@ -236,7 +236,7 @@ def boot(monkeypatch):
 async def test_the_lifespan_opens_everything_and_closes_it(boot):
     pool, seen = boot
     app = FastAPI()
-    settings = Settings(langfuse_public_key="pk", langfuse_secret_key="sk")
+    settings = Settings(langfuse_public_key="pk", langfuse_secret_key="sk", allow_dev_user=True)
     async with ls.build_lifespan(settings)(app):
         assert db_pool.pool is pool and pool.opened and seen["verified"] is pool
         assert app.state.checkpointer == "saver" and app.state.agents is None and app.state.settings is settings
@@ -250,11 +250,34 @@ async def test_the_lifespan_opens_everything_and_closes_it(boot):
 async def test_no_flush_when_no_agent_was_built(boot, monkeypatch):
     pool, seen = boot
     monkeypatch.setattr(ls, "_process_age", lambda: None)
-    monkeypatch.setattr(ls, "get_settings", lambda: Settings(langfuse_public_key="pk", langfuse_secret_key="sk"))
+    monkeypatch.setattr(ls, "get_settings", lambda: Settings(langfuse_public_key="pk", langfuse_secret_key="sk", allow_dev_user=True))
     async with ls.build_lifespan()(FastAPI()):
         pass
     assert seen["flushed"] == 0 and pool.closed
 
+
+
+@pytest.mark.parametrize("supabase_url, dev_auth, allow, refused", [
+    ("", False, False, "SUPABASE_URL is empty"),
+    ("https://proj.supabase.co", True, False, "DEV_AUTH is on"),
+    ("", True, True, None),
+    ("https://proj.supabase.co", False, False, None),
+])
+def test_the_boot_refuses_a_reachable_dev_user_without_the_switch(supabase_url, dev_auth, allow, refused):
+    settings = Settings(_env_file=None, supabase_url=supabase_url, dev_auth=dev_auth, allow_dev_user=allow)
+    if refused:
+        with pytest.raises(RuntimeError, match=refused):
+            ls.refuse_open_auth(settings)
+    else:
+        ls.refuse_open_auth(settings)
+
+
+async def test_a_refused_boot_opens_nothing(boot):
+    pool, seen = boot
+    with pytest.raises(RuntimeError, match="SUPABASE_URL is empty"):
+        async with ls.build_lifespan(Settings(_env_file=None, supabase_url=""))(FastAPI()):
+            pass
+    assert not pool.opened and "verified" not in seen
 
 
 LOCAL_DB = "postgresql://sangam:sangam@localhost:5433/sangam"
