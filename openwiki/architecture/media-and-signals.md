@@ -4,6 +4,8 @@ title: Media & Signals
 description: How Sangam pulls news with Tavily, classifies each link per organisation, groups links into stories, applies visibility bars, optionally re-checks borderline matches with a verifier agent, stores the result, and serves it through REST routes, the Media & Signals view, Registry profiles and the Ask news-brief skill.
 tags: [news, media-signals, ingest, tavily, verifier, visibility, rls]
 sources:
+  - id: openwiki-source-d357db499054d15df9667b0f
+    resource: repo://backend/app/api/routes/funder_activity.py
   - id: openwiki-source-91785d98839df33f9eae6ec6
     resource: repo://backend/app/api/routes/news_runs.py
   - id: openwiki-source-74ad089b5ef170229a50f82f
@@ -44,8 +46,14 @@ sources:
     resource: repo://backend/app/ingest/runner.py
   - id: openwiki-source-2df755596e53353deddeb8d3
     resource: repo://backend/app/ingest/tools/pipeline_tools.py
+  - id: openwiki-source-cc3c1521645c7cd5ddbba9b2
+    resource: repo://backend/app/repositories/funder_activity.py
   - id: openwiki-source-a68ab3b1d774c1be72fdfbca
     resource: repo://backend/app/repositories/news_stories.py
+  - id: openwiki-source-c8f7829d0945cc90d5457972
+    resource: repo://backend/app/schemas/funder_activity.py
+  - id: openwiki-source-941f6b8e3ee738aed3d7040a
+    resource: repo://backend/tests/test_funder_activity.py
   - id: openwiki-source-7adeb3b803ca479b163219dc
     resource: repo://backend/tests/test_news_chat_pull.py
   - id: openwiki-source-a37913aa398e1b2e6a5ec293
@@ -74,17 +82,17 @@ sources:
     resource: repo://frontend/features/registry/profile/OrgProfileTabs.tsx
   - id: openwiki-source-012f2c78e3b1446dfc35803f
     resource: repo://Makefile
-generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-21T13:34:21.062Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-12-09T09:16:22.239Z
+    at: 2026-12-21T13:34:21.062Z
 ---
 
 # Media & Signals
 
 Media & Signals turns web news about Registry organisations and funders into **stories** that readers can filter and cite. The backbone is fixed code in `backend/app/ingest/news/`. Model calls are used only where judgement is needed: scoring one link against one subject, grouping links into stories, writing a headline, and (optionally) re-reading a borderline match. The visibility bars, the watermarks and deduplication stay in code. The design record is `docs/features/2026-10-12-media-signals-agentic.md`. Where it differs from the code, this page follows the code.
 
-Related pages: [Sangam Import and Scout](sangam-import-scout.md) (the agent that starts a pull), [Ask Sangam](ask-sangam.md) (the `news-brief` skill and the SQL catalog), [Data and migrations](data-and-migrations.md) (migration `0044_news.sql`) and [Frontend](frontend.md).
+Related pages: [Sangam Import and Scout](sangam-import-scout.md) (the agent that starts a pull), [Ask Sangam](ask-sangam.md) (the `news-brief` skill, the SQL catalog and the citation lookups), [Data and migrations](data-and-migrations.md) (migration `0044_news.sql`), [Frontend](frontend.md) and [RFP Watch](rfp-watch.md) (the open calls shown on the funder Mandate tab).
 
 ## Entry points
 
@@ -219,14 +227,15 @@ Row-level security makes each reader see only what the bars allow. Signed-out re
 
 `backend/app/ask/tools/sql/catalog.py` is the allowlist for Ask's `db_query`. It catalogues `news_stories`, `news_links`, `news_story_entities`, `news_story_locations` and `news_story_tags`, with `news_stories.id` and `story_id` columns citing `[news:N]`. `news_link_scores` and `news_watch` are in `KNOWN_EXCLUDED` as pipeline state, and so are `ingest_runs` and `ingest_run_items`. Verifier evidence in the score `jsonb` is therefore not reachable from Ask. `tests/test_sql_catalog.py` pins the five catalogued news tables, the `[news:N]` cite on `news_story_entities.story_id`, and the exclusion of `news_link_scores` and `news_watch`. The `ingest_runs` and `ingest_run_items` exclusions are declared in `KNOWN_EXCLUDED` but not pinned by name there. The catalog also attaches defect notes: a topic story names no organisation, so zero stories for an org does not mean nothing was said, news reaches back 90 days at most, and `visibility = 'hidden'` rows should be left out. Column notes tell Ask to say High, Medium or Low for `match` and `confidence` rather than quote the numbers. `news_links.url` is declared as that table's provenance link, since it does not use the usual `source_url` name.
 
-The `news-brief` skill (`backend/app/ask/skills/news-brief/SKILL.md`, loaded via rule 13 of `ask/instructions.md`) reads `news_story_entities` joined to `news_stories`. It uses only `visibility = 'public'`, `is_news` stories from the last 30 days by default. It reports zero results as "Nothing on <name> in Sangam's news since <date>", where the date is the latest `news_links.fetched_at`, and never says "no news". For a story with a negative stance, or a topic of `fcra` or `governance`, it gives the story's main link (`news_links.url` where `id = main_link_id`) as it is beside the line, so the reader can check the article. Ask cannot read the page, so the skill never says what the article cites. It writes three to five lines, each ending in `[news:N]`. It states match and confidence as High, Medium or Low, never as numbers.
+The `news-brief` skill (`backend/app/ask/skills/news-brief/SKILL.md`, named in the "Matching funders to an organisation" section of `ask/instructions.md` as the procedure for what has changed in one organisation's or funder's news) reads `news_story_entities` joined to `news_stories`. It uses only `visibility = 'public'`, `is_news` stories from the last 30 days by default. It reports zero results as "Nothing on <name> in Sangam's news since <date>", where the date is the latest `news_links.fetched_at`, and never says "no news". For a story with a negative stance, or a topic of `fcra` or `governance`, it gives the story's main link (`news_links.url` where `id = main_link_id`) as it is beside the line, so the reader can check the article. Ask cannot read the page, so the skill never says what the article cites. It writes three to five lines, each ending in `[news:N]`. It states match and confidence as High, Medium or Low, never as numbers.
 
 ## REST routes
 
 - `GET /ingest/news-runs/plan` (staff only, writes nothing) takes `names` and `feeds`. It returns subjects, newcomers, searches, checks, cost, matched and unmatched names, and feed labels. Names that match nothing plan nothing, not everyone.
 - `GET /news/stories` (`routes/news_stories.py`, SQL in `repositories/news_stories.py`) takes `bucket` (`org`, `funder` or `general`), `area` (`mine`, `north_east`, `all`; it defaults to `all` for staff and `mine` for everyone else), filters (`topic`, `sentiment`, `source`, `since`, `q`) and a keyset `cursor`, with `limit` from 1 to 50. It runs as the caller, so RLS applies. It orders by match, then confidence, then date, returns counts for all three buckets (capped at 501, shown as "500+"), and adds `last_pull`. `last_pull` is the latest finished news run, read through the owner pool because `ingest_runs` is not readable as the caller. The `org` bucket shows only the caller's organisations unless the caller is staff. The `general` bucket shows listed topic stories filtered by "my area". In the `org` and `funder` buckets the sentiment filter is that organisation's own stance.
 - `GET /orgs/{slug}/news` and `GET /funders/{slug}/news` are the public profile feeds. They return only `public` entity links of news stories, newest first, for any organisation.
-- The profile endpoints `GET /orgs/{slug_or_id}/profile` and `GET /funders/{slug_or_id}/profile` (`routes/profiles.py`) embed the same `entity_news` read as `news`, plus press and social `stories` counts from `public_sql.story_counts`. A failed news read leaves that list empty rather than failing the profile.
+- The profile endpoints `GET /orgs/{slug_or_id}/profile` and `GET /funders/{slug_or_id}/profile` (`routes/profiles.py`) serve one request per profile page. The facts, including the press and social `stories` counts from `public_sql.story_counts`, come from `profile_facts`. The route adds the same `entity_news` read (up to 50 items, as the caller) as `news`, plus the research `brief` link, fetched concurrently. A failed news read leaves that list empty rather than failing the profile, and a failed brief lookup is just no link. `GET /funders/{slug_or_id}/spend-map` in the same file serves the Giving tab's map and is not news.
+- `GET /funder-activity?ids=...` (`routes/funder_activity.py`, `repositories/funder_activity.py`) is not a news route, although it sits beside these. It is the lookup behind Ask's `[activity:N]` citation chips: any signed-in user can pass 1 to 100 `ids`, and it returns pages of `ActivityLineOut` rows (funder, kind, fiscal year, amount, partner, programme, place, source) for lines where `funder_activity.is_public` is true. It reads every kind (`spend`, `footprint`, `partner`, `programme`), unlike the partner-only lines on the funder profile. See [Ask Sangam](ask-sangam.md) for how `useCitedIndex` calls it. `[news:N]` markers have no equivalent lookup.
 - `POST /news/stories/{id}/hide` (staff) sets one entity link to `hidden` and stamps who and when. It needs exactly one of `org_id` or `funder_id` (otherwise 422), and answers 404 when no such link exists.
 
 Background and hidden stories reach no list, not even staff's. A malformed cursor is a 400.
@@ -234,7 +243,7 @@ Background and hidden stories reach no list, not even staff's. A malformed curso
 ## UI surfaces
 
 - The Media & Signals view (`frontend/features/ask/views/media/MediaView.tsx` and `StoryCard.tsx`) shows the three buckets, filters, search and the last pull date. Staff can hide a wrong match from the card.
-- The Registry profile tab "News & social" shows only public stories. `OrgProfileTabs.tsx` and `FunderProfileTabs.tsx` (in `frontend/features/registry/profile/`) mount `NewsSocial.tsx` with `profile.news` and `profile.stories`. It splits stories into press and social by `channel`. Press items list the main link and "Also reported by" copies. Social posts are grouped by platform, with a six-month bar chart of posts per month. Headers use the SQL counts, not the length of the listed stories. The older `InTheNews.tsx` and `ProfileTabs.tsx` no longer exist.
+- The Registry profile tab "News & social" shows only public stories. `OrgProfileTabs.tsx` (Overview, Programmes & places, Funding, News & social, Research & sources) and `FunderProfileTabs.tsx` (in `frontend/features/registry/profile/`) mount `NewsSocial.tsx` with `profile.news`, `profile.stories` and the record's name. The funder tabs are Mandate, Giving, Reach, News & social and Research & sources, with a "Partners · N" tab inserted after Giving only when the funder has partners. The active tab lives in the URL through `useUrlTab`, and an old `?tab=partners` link opens Giving when there are no partners. The Mandate tab receives `profile.open_calls` (see [RFP Watch](rfp-watch.md)). It splits stories into press and social by `channel`. Press items list the main link and "Also reported by" copies. Social posts are grouped by platform, with a six-month bar chart of posts per month. Headers use the SQL counts, not the length of the listed stories. The older `InTheNews.tsx` and `ProfileTabs.tsx` no longer exist.
 - The Scout approval card (`frontend/features/ingest/components/ImportApproval.tsx`) is rendered through `useInterrupt` while the agent is paused on `run_import_now`. It has three variants chosen from the paused call's `sources`: a news card ("Pull the latest news?") when `tavily_news` is named, an open-calls card when `funder_calls` is named, and a generic "Write this import to the catalog?" card otherwise. Only the news card calls the plan route. Its `NewsLine` fetches `/api/ingest/news-runs/plan` with the paused call's `funders` and `feeds`, and shows who is covered (everyone, matched names, topic feeds, unmatched names), the searches, any checks and the cost. If that fetch fails it says so and notes that approving still runs the pull. The open-calls card computes its own line from the funder names, with no plan endpoint.
 
 ## Tests
