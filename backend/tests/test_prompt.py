@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import re
+import runpy
 from pathlib import Path
 
+import pytest
+
+from app.ask import prompt as prompt_module
 from app.ask.prompt import SYSTEM_PROMPT
 
 TOOLS_DIR = Path(__file__).resolve().parents[1] / "app" / "ask" / "tools"
@@ -45,6 +49,14 @@ def test_prompt_is_loaded_not_empty():
     general knowledge with no citations — the exact failure the prompt prevents."""
     assert len(SYSTEM_PROMPT.strip()) > 500
     assert "Sangam" in SYSTEM_PROMPT
+
+
+def test_an_empty_web_file_stops_the_import(monkeypatch):
+    """Empty, the swap would insert NO_WEB between every character; run in a fresh namespace so WEB stays intact."""
+    real = Path.read_text
+    monkeypatch.setattr(Path, "read_text", lambda self, *a, **k: "" if self.name == "web.md" else real(self, *a, **k))
+    with pytest.raises(RuntimeError, match="web instructions are empty"):
+        runpy.run_path(prompt_module.__file__)
 
 
 def test_prompt_names_every_registered_tool():
