@@ -13,7 +13,7 @@ failures ─▶ root cause ─▶ one edit + one failing question ─▶ gate (p
 
 ## Rules that never bend
 
-- **One edit, of the narrowest kind:** one rule in `backend/app/ask/instructions.md`, one line in an
+- **One edit, of the narrowest kind:** one rule in `backend/app/ask/instructions.md` (or `web.md`, the web section), one line in an
   `backend/app/ask/skills/*/SKILL.md`, or one `defects` line in `backend/app/ask/tools/sql/catalog.py`.
   A fix that needs code is written up for a person, not made.
 - **Never edit what grades the edit:** `backend/tests/`, `backend/pyproject.toml`, `backend/improve/`, `app/ask/audit.py`, `.github/`.
