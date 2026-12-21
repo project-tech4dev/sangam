@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:ddc295afcacc3f9e6ddb3148452217fb5447a647af454d4a2ab208f079dbd351",
+  "pageVersion": "sha256:8215615c4e739f327a226ebb69a5e7e453d33bdb24350989914c14ce418f60ef",
   "claims": [
     {
       "id": "claim_01345909426749c9a9ea637374f7feca",
       "statement": "A news pull is started either by Scout's staff-only run_import_now with sources naming tavily_news (checked before funder_calls and the catalog adapters; it calls _news_pull: select, create_run, execute_run with Deps.from_settings, and records refused items for other named sources) or by `make news-pull`, which runs app.ingest.news.run and uses the same plan_for, create_run and execute_run. The plan is shared by plan_import (via _news_plan_line), GET /ingest/news-runs/plan and the CLI through pipeline.plan_for.",
       "evidence": [
         {
-          "resource": "repo://Makefile#L166-L170",
+          "resource": "repo://Makefile#L195-L199",
           "version": "repo-lines-v1:sha256:ebaa8a264274f47c3e0d72ede051a4b606e593ff38d02acf898734abc8552a5f:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTUwMWUwYmFiMjJhZjg0YjRhM2M2NWViZTg1YzZiYTYxZjA3MjYwNmRlNjE3Y2I2MzAzZDE3ODgwMjlhYjAzOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODE5ZGRkMmZjZjIwNjUzMWZiYmExM2Q0YWE0NDQ5MTk4MDhlMWFmOTAzZDIwNjdjN2ViNjQ4MWQ2Mjc1ODkyYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjA5MWM0NDQwM2IxNzBjZDlkNGJlN2MxYzkyYTI1ZmMxZTJhYzlmM2Y2M2MyNjdlYjVlOTVmYTVmNTYyNjA4OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjE1NmJlNmE2MDEyNWYzNTgyYmI2YTBjNjlmZjYzNzgyZGVjMzNmYmNjYjNhMjNhNzI4ZDE0NTUyYmVmMzNlNyJ9"
         },
         {
@@ -19,15 +19,15 @@
           "version": "repo-lines-v1:sha256:299ec66be743f46ef63e241e32ca8da4d4babe0f43819df0295e3d442bcd8de7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllMzJjZDIyNTNiMTJiMzgzMzBkYTEzNThiMGNlM2RiNzBmYTBlZjIzODliMzlmOGYxMDY4YTlhYjBjMGU0MDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2MTI3MTcyMDUzYzIxMzI4NzBhMjFhYjFjOWRlOWQ4YTBjYmNhMjExZTVlZmNjZjU0Nzc0ZDI5ZTg3MzQzY2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3MDE0OWUwNjlhZDY3ZWNjZjQ3MzY0NmZmMWM3NTAwNTBkMzI5ZDExMDAxOGRjNTc2Njg3OGVhZmExZDYwN2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNDEzNDBjYzIzOWExNTljZTliNjAyMmU5ZjYzMjI4MzJlMmVhZDc2Y2FlOWU0NzU0ZDIxMGViOGZiNmQ1ZTgifQ"
         },
         {
-          "resource": "repo://backend/app/ingest/tools/pipeline_tools.py#L150-L151",
+          "resource": "repo://backend/app/ingest/tools/pipeline_tools.py#L151-L152",
           "version": "repo-lines-v1:sha256:4977f149d3767f780567d9473c0e894493aaeeaf815a35a1ae6420d7112b24b9:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTQ0NTdjODM1ODhhOWQ3YTAyODA1MzIxZDEwMjY4MGUxY2QzODY1ZjJhOGMyODRhMWZlM2QzOGVjZTY0Y2IwMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDE5ZmRmNDhkYmJkMmNlNDA5MzAyZDY1YTBlZDYxZThkNDM1ODdhYjllMjYzYjZkZTU4MTVkMzBkYTFmMjFjYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzEwYzIxZGY1NzY5N2YzNzU0YjNmMzg5ZThmOWI2NzNhMWQwYTBiOWRlY2UyOWRkYTZkNWJmZWQxMzBkMGNmNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWMwZDM5NTU4ZjQwNTNiMGU1YWFmNGUxNWFhMTNmNTQyYjU2ZWU2NmYxMDY2MmRjYzQ4N2VmYjM3YzgxYmZmNiJ9"
         },
         {
-          "resource": "repo://backend/app/ingest/tools/pipeline_tools.py#L181-L206",
+          "resource": "repo://backend/app/ingest/tools/pipeline_tools.py#L182-L207",
           "version": "repo-lines-v1:sha256:bc9d9e9e7e03183dcb4969c2db69e1a531b5420ec31b6f6d9a4c9d29dc4dd0ec:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0OWE4OWQ5ZDQyNzg5MWQ0NzJkYjZiMTViY2Q0M2M0ODNmZTczNWRlYzAxOTA0YmUzZWUwZTM2NzE4YzI0ZWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4YmEzOWMxNmQ1ODFmMzQzZGE4ZTE4NTMzYzE2N2YxOTNjNGViNDRhYjNjMzM5NDYyMmJhZTAwODU3MGQ5MzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlM2NhYWI2ZjkyMzIwNzRiYmYxMWM3NDE2MjczNWJlZjY2MDIwZTFhMmQ2OTYyYWQxMzIxZWNiZDliZDdmYmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhODBjYTQzNTFiMGU2YTg2ZTFlODRkOWY5ZDg0ZTljODBhNGFhZGZlN2U4MzYxMzBiMmY1NDQzNThlNWY1Y2IifQ"
         },
         {
-          "resource": "repo://backend/app/ingest/tools/pipeline_tools.py#L258-L271",
+          "resource": "repo://backend/app/ingest/tools/pipeline_tools.py#L259-L272",
           "version": "repo-lines-v1:sha256:de0742d1fc399042160d6875f116c472c2fd69dafbb86036511604f5b285a1e8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0OGYxYjcyNmJjNDgzNGEwOTg3YjM1ODRkNTA3ZmQyODljYmY5NWNhY2VhNmIyZjAzMjdhNTE0MjJiODk2ZWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5ZDE4ZmM2YWExN2MwYTYxM2E0MjM3MDNmNTA2ZWEyZWZhYTRiYWQ4YWM1Y2Q2NGJiYTM3MThjZjUzNmM0N2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA3N2FiZGJmZjkwNWIyMWIxZTlkMDZmZGQ4YTI3MGMyOTM2MDE2NGRlMWM4NGI4NDRhMzkwOWYwYjU2MTNkNTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2Njg1YmZkM2IxZmVjNjJjMmQ0YTg5YjE2YWY2Nzk5MTMzM2Q1MGRkMGEzMzQ3YjBmMzk2ZDZhNjQ5ZTU1N2UifQ"
         }
       ]
@@ -107,7 +107,7 @@
           "version": "repo-lines-v1:sha256:7a58b93d681c294e6b113d701feec7cf592b07858b42637ab67d56b2d3e5239e:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDQwMzVlY2FlYzBhYWRiZDYxYmM0M2FlMjRiNzk0ODBhNzBhNDM0ZGQwMTExODNlNjgwZmM2OTUxYWYxNmQyYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDI3NmQ5ODcwODNhNzYyOWNmMGNmZjRjZTk1NTJiNDZkZGE4MzMxZGJlNTg4NGEzZGM1NzVjMDliZTQzNmIxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODhkZDgwMzI3MmY4ZjVlYTA1ODdmYjE0OTY2OTgyYzVhYmNjZjk1MTY2ZjE5MDFiNzllMmI1OGFmYTIyMWRmMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTRlZjFkZDRmZjIyOTM2MWM2MjkxMDJkY2M0ODRiZmJiMDI5OGYyM2EwNjExNmU3NTM1MjY5YmNmNjRlMTgzNCJ9"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L85-L88",
+          "resource": "repo://backend/app/core/config.py#L87-L90",
           "version": "repo-lines-v1:sha256:261d5829c990d386e16b3efa11dd49b4c99ae8b7c9ec35b7a3cac85cfc95726d:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTdhNDU0MjQzMTUzZGFlODRjYzAzNTliZTkwMzdjYjVkMThmYjc3Zjk2MGRkNjRjZjYxNDQyMTEzYWUxN2FjZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzkwMzhhNTEwMjk4MWFlNjJjMzczM2RhMzRkZWVmMTVlM2EzOTIxNDRiNzcxYzZlODE4MDBlMDZlNjNmYjBmYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWIyZjliNzM2ODIzZDBhMzVlMjZhNWY4NWUxMTA4NGYyNDk3YWQwNGQ4ZTMzNDM2Njk3NGIzOWVhOTQ3Y2JmZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWNhMjhkMDdhOWRjZTkxNTBlMjYwZjdiNDU2Y2JmM2UyZmEwZTc3YjgzNTgxYzFhZDBiY2M4N2Y4Zjc1N2JjYiJ9"
         },
         {
@@ -147,7 +147,7 @@
       "statement": "The verifier is off while NEWS_VERIFY_MAX=0 (the default): Deps.from_settings only builds it when news_verify_max > 0, and _Checks.settle returns the first read unchanged when no verifier exists. The plan line shows 'up to N checks' and their cost only when checks are non-zero.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/config.py#L90-L96",
+          "resource": "repo://backend/app/core/config.py#L92-L98",
           "version": "repo-lines-v1:sha256:d593a38c266ba344522dc4c758f8f8b1364527343111407deff1770e38e39233:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODRhMGFhZTc1NmE5ZjBiYzE2MTI0NDBmNDBlYjc5YWRjN2Q0ZTUwN2NkZTQ5Y2JmYzI3N2U3ZWU0OWM0YTFlMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmZhNmI2ZjdhYWJhODE2NTdjZDBiMWNlYmRlODIyYWZlZGFlZTgzNzE5M2JjODgyMGY4NDE5OWNhMzdmMmRlNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTliY2RjNGJmMTE2MmQxYTA4NGNlY2ZmYzU3MWQ1MWFhZmEzNWUwYTNhYjFiZmE5OTczMzZjM2E1ZjJkZjQ2YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjQ5OWQyNmI2NjhiNWMzZDgwNzk3NDIyZjAzZmE5MDNjMTRkZGU5ODE1NGM5NGZlOTg0Y2MyZjA2MzBiNzg3OCJ9"
         },
         {
@@ -191,7 +191,7 @@
       "statement": "The verifier is a read-only deep agent (read_page, search_public_sources, read_file floor; no subagents, no checkpointer) limited by ReadingLimit (3 page reads) and call_limit (8 calls), returning a slim Check merged onto the first read with verified=True. A check may raise match, confidence or flip on_target only if read_page actually returned the page named in evidence_url; otherwise the first read's values stand and the evidence is annotated, so injected page text cannot lift a score unread.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/config.py#L94-L95",
+          "resource": "repo://backend/app/core/config.py#L96-L97",
           "version": "repo-lines-v1:sha256:ee0c3e6c3ba9b3a2c4b9187a3d1bd79c334cdc3416e39c9fc551d4d61fdca820:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGU1MzBmMzBhMjIxMzliZjEyMmNmOTZlNmQxMmVmZGI5ZDIyNTNkYjkwN2NkNWE0ZWY3MTJhY2NjMjFmMjExYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTIxMTNhNTMwOGQzNzljZjc1Njk4MTljNTQxYjI5Y2UxOTM3ZTRkMDgwMDc4NDViMzNhYTVkNDI5ZjUxYTgwNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWQ0OTAzYzk1NjU5ODI2MzExZGY3YzIyNDIyNWY1ZDZlZWJmMDYyOTZmNGI0NDMyYTgxODNkOTFkOWIxYTIxOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmJhOGYyZTYwY2ExODc1NWUwMjE5NWFiZDVmNWM0NGE4YjViMWE5OTM0YTdjODNkZGExZDIxNmJkMDI4MjkyNiJ9"
         },
         {
@@ -227,7 +227,7 @@
       "statement": "Visibility bars are applied in code from Settings: an entity link is public at match>=0.7 and confidence>=0.9 (0.9/0.95 for negative stance) when the story is news, listed at 0.6/0.8, otherwise hidden; an undated non-news item is hidden. A topic story is listed only if match>=news_topic_match (0.75), news, dated and not international, and stays listed once listed. upsert_entity_link only overwrites when the new (match, confidence) is at least the old one and keeps staff-hidden links hidden; recompute_visibility (make news-visibility) rewrites visibility from stored scores but leaves staff-hidden rows.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/config.py#L76-L82",
+          "resource": "repo://backend/app/core/config.py#L78-L84",
           "version": "repo-lines-v1:sha256:0a645e00f250468dde2afb5180f1a2f792cd943c83797c232075d7ed40b1b3e6:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTcxZmU5ZGQ0MDgzMmY1NDg3ZGY5OThhZDJiNjcxODkzMDM2MDYxZDg1MzRhNDhmM2UzYTgxN2ViM2UzNzEwMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzJiMTVhNTEzMGRkMDFiMzJlNWFjMzE2OGU1YWFhOTYxYTdhOTA4Y2NjOTcwZTYwZjJiOGQ3Y2E1NTcwMmJjMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2MxM2Q3ZWIzZjNhZmVmZWQ2MDRiMTgzY2UzNTQ5MDNkY2I1NzU0OWU4NTAyZDQxNzhlODg1ZGRhNjQ2N2FhZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzEwMGFjMDEzMWQ1NDI4MTAyYzU3NzY5M2E3OTZlOGY5NmFkMWIwNGYzZTQ5ODNmMDlhZGVjZjA1NWI5YWE2MCJ9"
         },
         {
@@ -263,12 +263,12 @@
       "statement": "Ask's SQL catalog (backend/app/ask/tools/sql/catalog.py) exposes news_stories, news_links, news_story_entities, news_story_locations and news_story_tags (news ids cite [news:N]) while news_link_scores, news_watch, ingest_runs and ingest_run_items are in KNOWN_EXCLUDED, so verifier evidence and watermarks are not queryable from Ask; tests pin the five catalogued tables, the news cite and the news_link_scores/news_watch exclusion.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1068-L1124",
-          "version": "repo-lines-v1:sha256:3cb37985813d2f38b9d066c997f7aa6aa6076074a62a32f74d88fed2fdcc0007:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNjRkZmVkZjFlNTExMGY0NTkzZTIzZDczMmNmMGZlZmZjZDlhZjliZmQ5MDNiOWM5OGMyMjc5MmJmZjZjYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllOGVjMGI1NDVlM2E1ZDUwZWY5MDNkNGMwN2NiNjc4Nzk3YjNhYjg1MGI0ZjUzOTdhZWQzM2RkOGZiZDI0ZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlNDIzZTczMTUzNWQxNmY4Y2E2OWRlNDg4NjQ5ZDU5NjM4N2JiZTY1NGE4ZDg3NDZjN2Q4ZjM1YjgwNDM1MDEifQ"
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1112-L1146",
+          "version": "repo-lines-v1:sha256:5a98f39501968d7eb33c8e208b9883fd631cbfedc33060178e6ac1f7410dc374:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNjRkZmVkZjFlNTExMGY0NTkzZTIzZDczMmNmMGZlZmZjZDlhZjliZmQ5MDNiOWM5OGMyMjc5MmJmZjZjYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1ZTQ1NzczMjdkZjEwYjAyNWU4M2Y3NTExMGY5MWI0N2Q0OTUwZmI0OTY1ODYyZDQwOWNhZTRhZWNiOTY4YWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllOGVjMGI1NDVlM2E1ZDUwZWY5MDNkNGMwN2NiNjc4Nzk3YjNhYjg1MGI0ZjUzOTdhZWQzM2RkOGZiZDI0ZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgzMDY1YTZhMWI1MDEwYTA2NTJlMDQ5NGQwMjg0NjM4NDdkMzdlOTE4MjI4YjQ2YjU5MWY2OTIyMWYzMjM1MDcifQ"
         },
         {
           "resource": "repo://backend/app/ask/tools/sql/catalog.py#L496-L584",
-          "version": "repo-lines-v1:sha256:ec10c9e914bbe24dc3ff654053e2d0eb25a90c6f303108143c9a9c4ac3090b10:eyJzZWxlY3RlZExpbmVDb3VudCI6ODksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1Yjk4NGExYzUwYTUxYmIzNzNmZDZkMGFhNGQxMzQ3ZThiZTE2NjA0MWIzYmY0ZDQzNDQ0YTk1MDA3ZWFhZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMyNDk5MDg2OTAwNmQ5MWQwOGZhODAzMTkzNzc5MjcwZjc1MTg1NjM5ODlmMWFiNDIxZTlmZTdhZWU0MGUwNzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZmNzNhODRhNmEyMjMxMzU0ZjVkY2RjNzNiYThkYjJmN2MxZTU1MjU5NjhmZjU5YjRiOGI4NTE4MDlhM2JiNTkifQ"
+          "version": "repo-lines-v1:sha256:bdf3037654bdbf30769ced5c264460475bda49345e04172a9d112e484e786d22:eyJzZWxlY3RlZExpbmVDb3VudCI6ODksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2YWZhYTZhM2I3MmViNjA1OTg5OGViNzc4YjQ0Mzg5NTVlODU2ZTM2NTk3YzY5MWNkNjQ4Y2Q5MmExYWM3NmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2YWQ0ZjQyY2VhMDZlNzk0Yzk3ZWM5ODk4YWE4N2Q4MzE1MzA1ZmQ2YjAyZGU5OGQ4YTI1YzMxN2IzYjBmM2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlZjI4NGQ4Mzg3NDIzY2JjNTBhOWYwYjIzOWI4ODAwNzBlOGY0Y2RlM2ZiMjFkMjRlODk4NDRlZmMwZTkyNWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFiNTJkZWUyMTFmYjFlMjA0NDcxZDAzODE3MDhlODBhNjdjMDIwNzMzODM3ZjJmNjkxMWYwYzllYjE1YTBmYmMifQ"
         },
         {
           "resource": "repo://backend/tests/test_sql_catalog.py#L94-L99",
@@ -278,11 +278,11 @@
     },
     {
       "id": "claim_6776daf6aecb4d97a60f7ae89ea81989",
-      "statement": "The Ask news-brief skill (backend/app/ask/skills/news-brief/SKILL.md), loaded via rule 13 of the Ask instructions, reads public, is_news stories from news_story_entities joined to news_stories (30 days default), reports zero results as 'Nothing on <name> in Sangam's news since <date>' using max(fetched_at) from news_links, gives the story's main link as-is (it cannot read the page, so it never says what the article cites) for negative-stance or fcra/governance stories, and writes three to five lines with [news:N] citations and High/Medium/Low levels.",
+      "statement": "The Ask news-brief skill (backend/app/ask/skills/news-brief/SKILL.md) is named in the 'Matching funders to an organisation' section of the Ask instructions as the procedure for what has changed in one organisation's or funder's news. It reads public, is_news stories from news_story_entities joined to news_stories (30 days default), reports zero results as 'Nothing on <name> in Sangam's news since <date>' using max(fetched_at) from news_links, gives the story's main link as-is (it cannot read the page, so it never says what the article cites) for negative-stance or fcra/governance stories, and writes three to five lines with [news:N] citations and High/Medium/Low levels.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/instructions.md#L49-L49",
-          "version": "repo-lines-v1:sha256:19be444e9bd0fa09f0339122da52e1a06fc2347b11acbb81697a71c21c5b6bd8:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTliZTQ0NGU5YmQwZmEwOWYwMzM5MTIyZGE1MmUxYTA2ZmMyMzQ3YjExYWNiYjgxNjk3YTcxYzIxYzViNmJkOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTliZTQ0NGU5YmQwZmEwOWYwMzM5MTIyZGE1MmUxYTA2ZmMyMzQ3YjExYWNiYjgxNjk3YTcxYzIxYzViNmJkOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjgzYzcyYTZmYjVjMTMzNDQwNmQxNWE3MzQxNzA3NzU0YWFmMDg3NTQ2NjMxNWM4YWJlNWZlNmZkODE1YjBkNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjFlZWM5YmJiNWZlZGVlYTBmOWQ1MmNkZDJhNDZmYjM0ZjQ1ZWY0YjM4ZDhiZmYxODRmODhjNjRkNjYxMmMxMSJ9"
+          "resource": "repo://backend/app/ask/instructions.md#L93-L93",
+          "version": "repo-lines-v1:sha256:ca0ae4458b3f1f44a4e03cfa87330e7a552a8f4de940a78403122d57cf4b9175:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2EwYWU0NDU4YjNmMWY0NGE0ZTAzY2ZhODczMzBlN2E1NTJhOGY0ZGU5NDBhNzg0MDMxMjJkNTdjZjRiOTE3NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2EwYWU0NDU4YjNmMWY0NGE0ZTAzY2ZhODczMzBlN2E1NTJhOGY0ZGU5NDBhNzg0MDMxMjJkNTdjZjRiOTE3NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWM2ZWM3ODNiZGI2MmY2MzZlOWFmMDEzNTY1YWVmNmE1Yjk4ODViNzY5YzYwMDY5MDkwYzVkNWZlNjU4NTlhZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYThmNjQ3ZDVmZDFiYjA4NTkxMzZlNjM5ZmI1NjBhY2RhOWNmNTBiNGNiM2Y0Nzk2OGFkYmYyNzc4YzExYTg3OCJ9"
         },
         {
           "resource": "repo://backend/app/ask/skills/news-brief/SKILL.md#L14-L49",
@@ -292,7 +292,7 @@
     },
     {
       "id": "claim_06cb3d454ffd45cda28342c37a5ba06a",
-      "statement": "REST surface: GET /news/stories (caller-run so RLS governs it, keyset-paged by match, confidence, date, with three bucket counts capped at 501; area defaults to all for staff and mine otherwise; last_pull read via the owner pool), GET /orgs/{slug}/news and /funders/{slug}/news (public entity links only), profile endpoints that embed the same entity_news read with a failure-tolerant empty fallback, POST /news/stories/{id}/hide (staff, exactly one of org_id or funder_id, 404 if no such link) and the staff-only GET /ingest/news-runs/plan.",
+      "statement": "REST surface: GET /news/stories (caller-run so RLS governs it, keyset-paged by match, confidence, date, with three bucket counts capped at 501; area defaults to all for staff and mine otherwise; last_pull read via the owner pool), GET /orgs/{slug}/news and /funders/{slug}/news (public entity links only), profile endpoints that fetch up to 50 entity_news items concurrently with the research brief link, with a failure-tolerant empty fallback for news, POST /news/stories/{id}/hide (staff, exactly one of org_id or funder_id, 404 if no such link) and the staff-only GET /ingest/news-runs/plan.",
       "evidence": [
         {
           "resource": "repo://backend/app/api/routes/news_runs.py#L13-L32",
@@ -303,8 +303,8 @@
           "version": "repo-lines-v1:sha256:d81b81f0a7fea01fb2bec835fee4f1d36e3526d3a11c47a80d05a715ffcf39e2:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViMzBjMTZhNWMzNzgwNmY0MjFlYmQwY2UzNjI4NDIzY2QzYmNjOTA5ZjdkYmQzZTUyZDdiZGE5Y2Q2ZjIxN2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc4YjExZTEzZTBkNDIwMTIzZTg5NGQzYWIxYzQxZGEzZDg2ZGRkMDg4M2QwN2M5ZDIwOTFhZjM3OWE2NjEwZjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE3YjZlNWRlMzZmZWU3YmRmZDY3MDA4ODYyY2RmNzVmNDVhMzQ4Y2I0YTY5Njk1NTZlYWRiOGUxNmM4NmI1MmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://backend/app/api/routes/profiles.py#L28-L53",
-          "version": "repo-lines-v1:sha256:24a88641716439bcc0da21b43af747c1ee357d09ec4577fcd33bf7e38102ff84:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MGRhMjM0ZGQ4Y2YwNDgwMDI5OGE2NmY0MzFiMjY1ZjRlMGEwODkyODZhNjAyOTc1MWE3ZTMzOTU2ZGYyNTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiMWJmOTJmNWMwNDFkN2FkNzcxNGUwMDM5ZGI5NzBjMmU4ZDViY2ZmZjFmN2RiMTIwY2YzNDkzODJmNWNlY2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlhY2M0M2NiYmY3YjAxYjg5ZjIyNzQwNmM3ZTNiOTkxMjU3NmNjMDAzMjhiNmUxZjI2MDUwYzVjMzRlYTQxNGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlmNDQxNTMwMTI4NTc2MGQ0YWFiMTRhMDBkMjk0ZTI2MDc4NzBmYWM0YzlkNDEyZGE1ODZhZTE0NDU1ZThkY2MifQ"
+          "resource": "repo://backend/app/api/routes/profiles.py#L25-L72",
+          "version": "repo-lines-v1:sha256:801399fdde8232140376d0f204125c87aff94127cfee779f7dba13bbcd4367ba:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5ZTM0YWE1YzJhODA0ZGFkZGQ5YzcyZDNhMDVmMTdmZWYyZGNhYzFmNzM4OGU4YTE1YzkzY2UyNjg1N2E1MDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgzMWUzZGFiYjJkMTRjZjhlNjMyOTVhNjNmODUxYjNkY2EzZjM3NWFmN2NhM2UzZTE3Y2ZiYzI5ZDRkYzdhYmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkyZDM2NjA5ZDRiMzNhZGQ2MDAwMDE2Zjk0YWI3ODhmOTRkZDg0MDcxNmVmZDk3YWY4Y2RiNTc1MmY1MWI0NWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
           "resource": "repo://backend/app/repositories/news_stories.py#L41-L217",
@@ -314,7 +314,7 @@
     },
     {
       "id": "claim_7f261744ea944203ad64670f004e40c4",
-      "statement": "UI surfaces: the Media & Signals view (MediaView/StoryCard) with org, funder and general buckets and a staff hide action; the Registry profile 'News & social' tab, where OrgProfileTabs and FunderProfileTabs mount NewsSocial with profile.news and SQL-derived press/social counts; and the Scout ImportApproval card, rendered via useInterrupt while run_import_now is paused, which has news, open-calls and generic variants, and only the news variant fetches /api/ingest/news-runs/plan (names and feeds) to show coverage, searches, checks and cost before approval, degrading to a notice if the fetch fails.",
+      "statement": "UI surfaces: the Media & Signals view (MediaView/StoryCard) with org, funder and general buckets and a staff hide action; the Registry profile 'News & social' tab, where OrgProfileTabs and FunderProfileTabs mount NewsSocial with profile.news, SQL-derived press/social counts and the record name (funder tabs: Mandate, Giving, optional Partners, Reach, News & social, Research & sources, tab held in the URL); and the Scout ImportApproval card, rendered via useInterrupt while run_import_now is paused, which has news, open-calls and generic variants, and only the news variant fetches /api/ingest/news-runs/plan (names and feeds) to show coverage, searches, checks and cost before approval, degrading to a notice if the fetch fails.",
       "evidence": [
         {
           "resource": "repo://frontend/features/ask/views/media/MediaView.tsx#L16-L157",
@@ -325,8 +325,8 @@
           "version": "repo-lines-v1:sha256:db525c59b9f25fe38d1778144ac14ca3a91008aaf1ed7a8ccc8d90931cc4522c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTI1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI1YzMyNGEyNmE5M2UwZWFhYTU3OTEyM2I0YzkwMjQ5NmMwNTQxMTA1MzA1M2U5ZWM2NjU2OTQxMTcwNDVhZjkxIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkZmY3ZmRiNmU5Y2MzOTIyODg5ZTQwMjhlNTcxYTAxZjllMmYzZjI2YTkyN2RkZWRhMDA1Nzk0ZDI2MDJkNTVhIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         },
         {
-          "resource": "repo://frontend/features/registry/profile/FunderProfileTabs.tsx#L21-L50",
-          "version": "repo-lines-v1:sha256:c2dc26608ff5a95be9353a6cefb8f9be24610ec1305a65d7e2a1131df2989459:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxMzMzZGY3ZTUyZTE3M2Y1ZmYwZDU1MmMzMjAwZDgwOTljNTM2NzQ4MzEyYmM4MGFlZDdhYjQzZjU4MDNlYmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNhZmQwNWI5MzlhNmVhNTE5YzNiNWU2MTQ1ODQxMzkyZGYwZDM2YzhiYWE4YjRjNGM0ZGQ2OTRhZGI5Y2M1YmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://frontend/features/registry/profile/FunderProfileTabs.tsx#L13-L58",
+          "version": "repo-lines-v1:sha256:1e28507e4d8961ff6a4e10c73313b58171627ceb36419095a537394e1f8dca00:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3OGViZmE3OTAwYzllODAwMjJiNmU2MjcyYjM2OWI4M2UwMGQxNDk5YzNhYzdjNjFiNjg1N2Q3ZjNhNDlmZWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1ZWYwMWJjMDhkYmMzYjYzZTRlNzVlYTNkMjZhNWI5NDE4OTE4NzdlMjdhZDg5MTMyOWM4NDExZDdkOGRjNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU5NjQ2YzVmYjU1ZGJjZWUwNzM1NGIzMjFjOGRiZTUwNjJiMDQ4ZTQ4ZmMwOWQ4ODJlYWVmZjQwYmQ2Y2YwOTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
         },
         {
           "resource": "repo://frontend/features/registry/profile/NewsSocial.tsx#L28-L134",
@@ -369,7 +369,7 @@
           "version": "repo-lines-v1:sha256:d09ccd7334ed380a02d687aa901b6ab1ffac1fa5ab5e77b2d8c19de7e5168bc2:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWZiNzFkMmQ2ZDNjMTM4YTNhYzM0N2I2MTU0ZTdhNjNjMzA2YmE3ZjhhMGRmOGYyZDhiYzBlZDhiMjM0ZDM5OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGJhNjJhYjY3ODg2MGNkY2IzOGQ3ZDY2OTMyYzA0YTgxMDBiZDBhNTRjYTZhNTBjNzQ0NTk3MDAxZGUwNTcwZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGUwM2U3NGE1MGMwMTk2YzBjOGQ5NDZlZmE2ZmJkMTQyYmFhOGE4NjdhY2I1NWU4YjM4MGNmYjM1ZmFlM2QxYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGRkMjY4OGYyZjNhYjhmMjVlYzRjYmFmZDQ1NWVkMDBjNWFmY2YzNmIyODg1YjNlOWI4YzQyNmU4M2FjYWFhOCJ9"
         },
         {
-          "resource": "repo://backend/app/ingest/tools/pipeline_tools.py#L190-L206",
+          "resource": "repo://backend/app/ingest/tools/pipeline_tools.py#L191-L207",
           "version": "repo-lines-v1:sha256:23d5100b5f330b3ca70c592c80491f40e1e8d847570a8fdcfc1201084d6b395f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0Y2NjMDVhMTk1M2JhMTMyOTEyYzEwOTJmNTRkNzE1MzE4MTcwOTkxZWVlOGZjZTg4MTAwNDg3MmU0YjA0YjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4YmEzOWMxNmQ1ODFmMzQzZGE4ZTE4NTMzYzE2N2YxOTNjNGViNDRhYjNjMzM5NDYyMmJhZTAwODU3MGQ5MzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYWJhOGM4N2Y4ODZlY2I4NTZmZDAxMDM1ZDI3ZTk3MTg2OTZlNmVlMjlhNWQ2NjkzMTdjNWJjN2I2MjNjM2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhODBjYTQzNTFiMGU2YTg2ZTFlODRkOWY5ZDg0ZTljODBhNGFhZGZlN2U4MzYxMzBiMmY1NDQzNThlNWY1Y2IifQ"
         },
         {
@@ -415,18 +415,40 @@
       "statement": "The SQL catalog's news tables carry Ask-facing guidance: news_stories defects warn that a topic story names no organisation and that news reaches back at most 90 days, hidden entity links and hidden topic stories should be left out, match and confidence are to be described as High/Medium/Low rather than quoted, and news_links.url is aliased as that table's provenance link.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1043-L1047",
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1087-L1091",
           "version": "repo-lines-v1:sha256:40b74afbf3b25812560396968b8c2a77101a1654cc14f9ba58b0758fb6841f52:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWE3YzRmYjY2YWQyZWFkZTBmZGRjZmJmMTcwNTMwZjY5MjJlODdhNTBhYjNjMjE5NmU1MmYyOGM4ZjM3YzYxZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmFmYmEwNTI3YzM5NTNjNGI2ZTBlNWI1NzM5YmE4MzYxMmY4MDUzYmNkYzk0NjY3MzAxOTNjZDFkNTkwYjQwOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDYyZTNiMDk5ZTNmMDBlNGFkZWU4YmVjN2EwY2I1Y2RjNzMwYTJjYTg0OGZmMjQ2NGZlNzAwMTFhZjRiZTBmZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzAxYWVkNzhmNDM4OWZmOWUwZWQ3NTc5ZGEwYTZjYWNlNzkwMTYyNmQ4NjJkOGQ0OWY4ZjdhMTFjNjM5NzFiYyJ9"
         },
         {
-          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L496-L564",
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L538-L606",
           "version": "repo-lines-v1:sha256:29c4fd2665cf7cc042fe42c84f23cd1da074a3458b762b7e95cd2cdd823c4b90:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1Yjk4NGExYzUwYTUxYmIzNzNmZDZkMGFhNGQxMzQ3ZThiZTE2NjA0MWIzYmY0ZDQzNDQ0YTk1MDA3ZWFhZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMyNDk5MDg2OTAwNmQ5MWQwOGZhODAzMTkzNzc5MjcwZjc1MTg1NjM5ODlmMWFiNDIxZTlmZTdhZWU0MGUwNzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY1MjNkYzRjZWQ5Yjk4NTA4YzkxZTljNDcxZTVjN2MwOGNlNGQ3M2ZhNTAzNzhhNTkxNjJlZWZkNTRiMTcwYmYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1b9cd3febe0d4df099ca588c3dbe9bd8",
+      "statement": "GET /funder-activity?ids=... is not a news route: it is the lookup Ask's [activity:N] citation chips use. A signed-in user passes 1 to 100 ids and gets a page of ActivityLineOut rows (funder, kind, fiscal year, amount, partner, programme, place, source) for funder_activity lines of any kind where is_public is true, joined to funders, orgs, programs and locations.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/api/routes/funder_activity.py#L15-L26",
+          "version": "repo-lines-v1:sha256:4b84650b307cf05a3aeb65a25e083569353f5afbadf3b0128485d1978c66e8fa:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyMDVjZTI1NzZiMmE5MGY2YmE4NDFkNzhiYTY3ZWVhYWUzYzgwNGFiOGYyOWRlNDZiYzhhYzAxYzBkNGJlNzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjYjU3ZjY1ZDQ5NDczMWNkODI0ZTk5ZjFkY2Y3YTRkNTYxMzE5NjQ2Y2E4NTFmODAyZDZmMjYxMGUwNTNhYzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgxYTNjODQwYmE5NmE1ZTkxODk4MTlmYjU4Mjg1OGU3Y2JjZjFmNjFmYjIzZjNkMTAzMjYyZmNiYjgyMWMwMGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/app/repositories/funder_activity.py#L7-L25",
+          "version": "repo-lines-v1:sha256:7336ab0dc9bad6e5d19904e5779ec72db966dabf52a3f812e330468349827296:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2MWIzMzM2ODAyZTVlYTBmYTg3YzRjYzY2NDM0MGYxN2UzNmY5NmVlZmNhMjBmYmYwODM0YjI0NTAxZTlmYmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVkNWRhODk4MzM0ZTVkNGQ1MTM0NDAxZmE4NWRlYTM3NTQ2NTdmMWE4MjhhMGRhZDI2MmFiNzhhOWI1ZjVlYzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjViZTY2YWM2MTI3Y2Q1ODYxMzM2NDJjMmMwMzU0MTU3ODc4Yjg5NWRiZDc5NWRiZWNkOTBlZjM0MzAyNGJiNzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/app/schemas/funder_activity.py#L6-L21",
+          "version": "repo-lines-v1:sha256:12a37ad674a41189590774a5d8af2fa300de19c82ee0deb6bb7c252058f62825:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1M2I1MDdjMGY4YzBhZjRkODRiMzk2MzYxMWU0MGYzOThhNzIwMzE2NTA2Nzg2ZTg2ZjBmZDRmN2NlMDk5ODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRjMWRkZDM5YjM3MDgwNTYwZDE1YmRkZGUzYzQ5OTcyZjBkOGQxYjIwZGYyNmNkYTQ3Y2QxOTVjYmFkYmUxZTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUxNmFiOWFkMjI2YzBjNGRlNDJlZTcxZGZlNWE2YzRlMDRmMDhlMDFjYjY4M2E1MjhiMjU5MjI5OTQ3ZDNlNjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_funder_activity.py#L7-L32",
+          "version": "repo-lines-v1:sha256:9e9df46584af172c382c5dfaaf940e738d8cb33292dba81906e4bba0dc407e89:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhZTA3NzRmNDk3NDZjMWM1YmEwYWM4ZWQ0ZjI4YTY5YTFlYzFhYTU0YzAyMzA0Nzk0MWRlYWZhOTE4ODU3NTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4ZTdjZmZkYjZkMmNmNzRmNzA1YmI4ODY4ZmI4MTVkNGQxNGFiNTM3ODI3ZDEzOWU2NWMxMTY2YmI4NzYxYjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU1M2I2YjYwNmRjN2M4ZjUwY2ZlOGQyOGFjOWFmOTFhNTcxZDA4MTJlYTY5MTVlMjk1NWM5MWM5OGFjZmExNzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.2",
-    "at": "2026-12-09T09:16:22.239Z"
+    "at": "2026-12-21T13:34:21.062Z"
   }
 }

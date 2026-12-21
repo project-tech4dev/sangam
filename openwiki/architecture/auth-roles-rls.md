@@ -36,14 +36,16 @@ sources:
     resource: repo://backend/app/ingest/caller.py
   - id: openwiki-source-6d3f929e07c0db621e62c112
     resource: repo://backend/app/ingest/catalog/autosave.py
+  - id: openwiki-source-fb3fa8fb8ac4a60ccbeed7a5
+    resource: repo://backend/app/ingest/pool/job.py
+  - id: openwiki-source-2254c70745b0740356800a41
+    resource: repo://backend/app/ingest/pool/resave.py
   - id: openwiki-source-743bfe424fe58517ff750c74
     resource: repo://backend/app/ingest/pool/worker.py
   - id: openwiki-source-5ca431fb0f110b9a36d2d445
     resource: repo://backend/app/ingest/tools/catalog_tools.py
   - id: openwiki-source-2df755596e53353deddeb8d3
     resource: repo://backend/app/ingest/tools/pipeline_tools.py
-  - id: openwiki-source-51e6adf4243b3601b40e5803
-    resource: repo://backend/app/ingest/tools/research_tools.py
   - id: openwiki-source-55002f5b1d39cf35fd6d60e2
     resource: repo://backend/app/main.py
   - id: openwiki-source-0fc683b5c9f0801e9edbf645
@@ -58,6 +60,8 @@ sources:
     resource: repo://backend/app/repositories/ask_memory.py
   - id: openwiki-source-697868bd3a418ce8115944eb
     resource: repo://backend/app/repositories/documents.py
+  - id: openwiki-source-92830c579a4b35108978ae40
+    resource: repo://backend/app/repositories/funder_matches.py
   - id: openwiki-source-3abf34cc8ec9bdd9fd5c27d3
     resource: repo://backend/app/repositories/matching.py
   - id: openwiki-source-1157f5d2ae5aa2bccc1057d0
@@ -134,10 +138,10 @@ sources:
     resource: repo://frontend/lib/supabase/middleware.ts
   - id: openwiki-source-06ab5e05c59e3ddb17628f5f
     resource: repo://frontend/proxy.ts
-generated: { by: "openwiki/0.7.2", at: "2026-12-09T09:16:22.239Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-21T13:34:21.062Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-12-09T09:16:22.239Z
+    at: 2026-12-21T13:34:21.062Z
 ---
 
 # Auth, Roles and RLS
@@ -168,15 +172,18 @@ It skips non-HTTP scopes and the open paths `/health`, `/docs`, `/docs/oauth2-re
 
 ### Auth modes
 
-`resolve_principal` is driven by `SUPABASE_URL` and `DEV_AUTH` (`Settings.auth_enabled` is simply `bool(supabase_url)`).
+`resolve_principal` is driven by `SUPABASE_URL`, `DEV_AUTH` and `ALLOW_DEV_USER` (`Settings.auth_enabled` is simply `bool(supabase_url)`). `ALLOW_DEV_USER` (`Settings.allow_dev_user`, default off) is the switch that lets the staff dev user exist at all. Docker compose and `make dev-backend` set it for local work, and it must never be set on a deployed host.
 
 | Configuration | Result |
 |---|---|
-| `SUPABASE_URL` unset | Every request is the seeded `DEV_USER` (staff). This is the local default. The one exception is a local test sign-in, below. |
-| `SUPABASE_URL` unset, `DEV_AUTH` on, header `Bearer dev:<email>` | A seeded `@local.test` user looked up by email (it must already have an `auth_user_id`), so each role can be tried without Supabase. Any other email domain, or an unknown email, is 401. |
+| `SUPABASE_URL` unset, `ALLOW_DEV_USER` off | `ANONYMOUS`. The staff dev user is never reachable without the switch. |
+| `SUPABASE_URL` unset, `ALLOW_DEV_USER` on | Every request is the seeded `DEV_USER` (staff). This is the local default. The one exception is a local test sign-in, below. |
+| `SUPABASE_URL` unset, `ALLOW_DEV_USER` and `DEV_AUTH` on, header `Bearer dev:<email>` | A seeded `@local.test` user looked up by email (it must already have an `auth_user_id`), so each role can be tried without Supabase. Any other email domain, or an unknown email, is 401. |
 | Set, no `Authorization` header | `ANONYMOUS` (`id=None`) |
-| Set, `Bearer dev` and `DEV_AUTH` on | `DEV_USER`. Local only: the setting comment says never to set it when deployed. `.env.example` ships `DEV_AUTH=false`. |
+| Set, `Bearer dev`, with `DEV_AUTH` and `ALLOW_DEV_USER` on | `DEV_USER`. Local only: the setting comment says never to set it when deployed. `.env.example` ships `DEV_AUTH=false`. Without `ALLOW_DEV_USER` the token is verified like any other and fails with 401. |
 | Set, any other bearer token | Verified as a Supabase access token. A malformed header or invalid token is 401 (with `WWW-Authenticate: Bearer`). |
+
+The lifespan fails closed: `refuse_open_auth` refuses to boot when `ALLOW_DEV_USER` is off and either `SUPABASE_URL` is empty or `DEV_AUTH` is on. A missing variable on a deployed host is therefore an outage someone sees, not a site where every request is staff.
 
 Token verification (`verify_token`) fetches the project's JWKS from `<SUPABASE_URL>/auth/v1/.well-known/jwks.json` through a cached `PyJWKClient`, run in a thread. It accepts `ES256` and `RS256`, requires audience `authenticated` and issuer `<SUPABASE_URL>/auth/v1`, and requires the `exp`, `sub`, `aud` and `iss` claims. Beyond that, `sub` must be a UUID and the token must carry an email. If not, the result is 401.
 
@@ -249,10 +256,13 @@ Other Ask code reads `agent_caller` the same way, so it also runs as the caller:
 **Owner pool (`OwnerPoolDep` and `get_pool()`).** The owner ignores grants and RLS. It is used by:
 
 - **Identity code:** `resolve_principal`, `_own_thread`, `request_scope`, the chat-access dependencies, and `threads.can_open`. `saved_messages` calls it because checkpoints are closed to callers, so access is decided before anything is read.
-- **Agent tools that are not Ask Sangam's SQL:** all Import tools in `app/ingest/tools/*`, the proposal agent's tools, readers and context (`app/proposals/*`), and the organisation-record side of `app/ask/tools/matching_tools.py`. They run outside any request and call `get_pool()`. In `matching_tools.py`, `compare_fit(org_id=…)` and `quick_scan_funder(org_id=…)` check `matching.may_run(get_pool(), chat_user_id.get(), org_id)` (staff, or an admin or steward of that org; a missing user is refused) and then `matching.load` the org and funders as the owner. `quick_scan_org` checks `matching.may_scan` (staff, or an admin or steward of any org), and the quick-scan caches and taxonomy reads also use the owner pool. The profile-mode reads are the exception, and run as the caller (see above).
+- **Agent tools that are not Ask Sangam's SQL:** all Import tools in `app/ingest/tools/*`, the proposal agent's tools, readers and context (`app/proposals/*`), and the organisation-record side of `app/ask/tools/matching_tools.py`. They run outside any request and call `get_pool()`. In `matching_tools.py`:
+  - `compare_fit(org_id=…)` first asks `matching.may_run(get_pool(), chat_user_id.get(), org_id)` (staff, or an admin or steward of that org; a missing user is refused). Only a caller who passes reads on the owner pool: the org's latest saved Funder Match run is used if there is one (`matching.saved_run`, which itself runs `set_caller`), otherwise `matching.load` judges live as the owner. A signed-in caller who fails `may_run` is not refused. `matching.load(…, caller=agent_caller)` reads the org and funders under RLS as them, marks the org `restricted` unless they are staff or in the org, and skips the saved run, since it was judged on every record. A caller with no identity or `anon` is refused.
+  - `quick_scan_funder(org_id=…)` is stricter: it requires `matching.may_run` and then `matching.load`s the org and funders as the owner. `quick_scan_org` checks `matching.may_scan` (staff, or an admin or steward of any org), and the quick-scan caches and taxonomy reads also use the owner pool.
+  - The profile-mode reads are the exception, and run as the caller (see above).
 - **Import and its REST surface:** the router's staff-only list routes (runs, queue, source proposals) take `PoolDep`, because the Import tables are staff-only under RLS. `routes/ingest.py` uses `OwnerPoolDep` for research listing, undo and delete, for thread messages and `ask-live`, and for the Import overview's research list. It pairs it with `request_scope` to filter in Python. Import writes the catalog as the owner.
-- **Matching:** `matching.may_run` and the read side of a saved run. `service.run_and_save(reader, writer, org_id, run_by)` reads the org and funders on `reader` as the owner, so every runner judges the same inputs, and writes the run on `writer` under that writer's RLS. The route `POST /funder-matches/runs` takes both `PoolDep` and `OwnerPoolDep`, checks `may_run`, then passes the owner as reader and the caller pool as writer with `run_by = principal.id`, so the `0042` insert policy still applies. The `make match` CLI (`app/matching/run.py`) opens its own `make_pool` (from `app/db/checkpointer.py`, max 2 connections), passes that owner pool as both reader and writer, and saves runs with `run_by = NULL`. It retries an org once on `psycopg.OperationalError` and continues past a failing org.
-- **The funder pool worker**: a separate process, covered in [Funder pool worker user](#funder-pool-worker-user).
+- **Matching:** `matching.may_run` and the owner-side reads of a stored organisation. `service.run_and_save(reader, writer, org_id, run_by)` reads the org, its funders and its hidden funder ids on `reader` as the owner, so every runner judges the same inputs, and inserts the run on `writer` under that writer's RLS. It then prunes older runs on `reader`, as the owner, because no role may delete a run under RLS; a failed prune is logged and the saved run stands. The route `POST /funder-matches/runs` takes both `PoolDep` and `OwnerPoolDep`, finds the org on the caller pool and answers 403 unless `found["may_run"]` (the SQL `app.my_match_org_ids()` or staff), then passes the owner as reader and the caller pool as writer with `run_by = principal.id`, so the `0042` insert policy still applies. The `make match` CLI (`app/matching/run.py`) opens its own `make_pool` (from `app/db/checkpointer.py`, max 2 connections), passes that owner pool as both reader and writer, and saves runs with `run_by = NULL`. It retries an org once on `psycopg.OperationalError` and continues past a failing org.
+- **The funder pool worker**: a separate process, covered in [Funder pool worker user](#funder-pool-worker-user). The one-off `python -m app.ingest.pool.resave` script does the same (own pool, assigned to `db_pool.pool`, saves as the worker).
 - **Other owner reads or writes:** the news routes that read `ingest_runs` or hide stories, the proposal chat's saved-messages route, `POST /proposals/{id}/research` (which checks edit rights on the caller pool, then builds `chat_scope` from the owner pool so the background readers see the same caller a chat turn would), and the seeds.
 
 **Because RLS does not apply on the owner pool, each of these paths has to check scope itself.** The mechanism is `CallerScope`.
@@ -287,13 +297,13 @@ See [Sangam Import and Scout](./sangam-import-scout.md) and [Ask Sangam](./ask-s
 
 The funder pool worker (`python -m app.ingest.pool.worker`, started by `make pool-worker` or the `pool-worker` compose service) is a background process with no HTTP request, no `AuthMiddleware` and no Supabase token. It still has to run Scout, whose tools expect a caller. The worker supplies one in two parts: a database user and a Python scope. See [Funder pool](./funder-pool.md) for the queue itself.
 
-**The user row (migration 0069).** `0069_funder_pool_worker_user.sql` inserts one `users` row with id `00000000-0000-0000-0000-000000000002`, email `funder-pool-worker@sangam.invalid` and display name `Funder pool worker`. It is `ON CONFLICT (id) DO NOTHING`, so re-running it is harmless. `is_staff` is not set, so the row is **not staff in RLS**. Its `auth_user_id` is its own id (the same trick as the dev user's in 0026), which no Supabase sign-up can be given, and `.invalid` mail cannot be verified, so nobody can sign in as it. `worker.WORKER_USER_ID` repeats the id in Python, and `db/scripts/truncate_all.sql` re-inserts the same row after a reset. The migration's stated purpose is that the worker's automatic saves record who made them.
+**The user row (migration 0069).** `0069_funder_pool_worker_user.sql` inserts one `users` row with id `00000000-0000-0000-0000-000000000002`, email `funder-pool-worker@sangam.invalid` and display name `Funder pool worker`. It is `ON CONFLICT (id) DO NOTHING`, so re-running it is harmless. `is_staff` is not set, so the row is **not staff in RLS**. Its `auth_user_id` is its own id (the same trick as the dev user's in 0026), which no Supabase sign-up can be given, and `.invalid` mail cannot be verified, so nobody can sign in as it. `job.WORKER` (in `app/ingest/pool/job.py`) repeats the id in Python, and `db/scripts/truncate_all.sql` re-inserts the same row after a reset. The migration's stated purpose is that the worker's automatic saves record who made them.
 
 **How the worker obtains a connection.** It does not use `PoolDep`, `CallerPool` or `agent_caller`. `main()` builds its own pool with `make_pool(settings.database_url)`, opens it, and assigns it to `db_pool.pool`, so Scout's tools reach it through `get_pool()` exactly as they do in the API process. That is the owner pool: it connects with whatever role `DATABASE_URL` names, the same setting the backend image uses, and RLS does not apply to it. The worker clears `db_pool.pool` on shutdown. Queue operations (`queue.claim`, `queue.finish`, `job.process`) take connections straight from the same pool.
 
-**How the worker is "the caller".** `Scout.research` sets `chat_scope` to `CallerScope(user_id=WORKER_USER_ID, is_staff=True)` before each row. Inside Scout the worker is therefore **staff**, so every `staff_only` and `can_research_org` check passes, while the saved rows carry the worker's user id, for example `entity_research.researched_by` taken from `caller.user_id`. A non-null `user_id` also matters because `autosave` returns without doing anything when `caller.user_id is None`. The two views differ on purpose: Python grants staff powers to Scout's tools (because the tools run on the owner pool and trust `CallerScope`), while Postgres sees an ordinary non-staff user row that nobody can authenticate as. Nothing in the worker's code path switches to the `authenticated` role.
+**How the worker is "the caller".** `job.WORKER` is `CallerScope(user_id=<the 0069 id>, is_staff=True)`, and `Scout.research` sets `chat_scope` to it before each row. Inside Scout the worker is therefore **staff**, so every `staff_only` and `can_research_org` check passes, while the saved rows carry the worker's user id, for example `entity_research.researched_by` taken from `caller.user_id`. The pool job itself also calls `autosave(slug, WORKER, …)` to fill a placeholder funder, and `resave` reuses `WORKER` the same way. A non-null `user_id` matters because `autosave` returns without doing anything when `caller.user_id is None` or `scout_auto_save` is off. The two views differ on purpose: Python grants staff powers to Scout's tools (because the tools run on the owner pool and trust `CallerScope`), while Postgres sees an ordinary non-staff user row that nobody can authenticate as. Nothing in the worker's code path switches to the `authenticated` role.
 
-The worker also fixes what Scout may read. Its `SOURCES` answer to the `choose_sources` pause is web plus the library, with no vault org, vault documents or staff paths, so a pooled funder's research never draws on private org documents or staff spreadsheets. Any other pause raises an error rather than being answered.
+`main()` is parameterised by a `PoolSpec` (the funder pool by default), but the identity setup above is the same for any pool built on it. The worker also fixes what Scout may read. Its `SOURCES` answer to the `choose_sources` pause is web plus the library, with no vault org, vault documents or staff paths, so a pooled funder's research never draws on private org documents or staff spreadsheets. Any other pause raises an error rather than being answered.
 
 ## Who can write proposals
 
@@ -315,7 +325,7 @@ Deleting a proposal follows the same rule (admin, steward or staff) since 0052, 
 
 The rule is enforced in three places that must agree:
 
-1. **Postgres RLS** on the caller pool. The proposals REST router takes `PoolDep`, and `repo.get` computes `can_edit` in SQL from `app.my_match_org_ids()` and `app.is_staff()`. `_editable` answers 403 (`You can read this proposal. Ask your organisation's admin to make changes.`) when it is false. Creating a proposal also requires `may_run` on the org (admin, steward or staff), else 403.
+1. **Postgres RLS** on the caller pool. The proposals REST router takes `PoolDep`, and `repo.get` computes `can_edit` in SQL from `app.my_match_org_ids()` and `app.is_staff()`. `_editable` answers 403 (`You can read this proposal. Ask your organisation's admin to make changes.`) when it is false. Creating a proposal first needs an org the caller can read (else 404) and then `may_run` on it (admin, steward or staff), else 403; the funder must also be on the org's latest Funder Match run (else 409).
 2. **`proposal_chat_access`** for the `/proposal` AG-UI route. The only valid thread id is `proposal-<proposal id>-<your user id>`, so each person has a private chat per proposal. It answers 404 when the thread id does not parse, names another user, or the proposal's org is unreadable to the caller (a stranger never learns it exists), and 403 when the caller can read but not edit (a member). Only then does it claim the thread (recording `use_case="proposal"` and the org) and set `chat_user_id`, `chat_scope` and `chat_proposal`.
 3. **`require_edit`** in the proposal tools. The tools run on the owner pool and read the proposal fresh each call (`context.current`), with `can_edit` from `scope.can_edit_proposal`. Every tool that changes the proposal asks `require_edit` first and returns a `REFUSED` message for a reader. The comments in the proposals repository state it plainly: chat access and `require_edit` decide who gets there, not RLS. Tools that read documents also filter by the org id themselves.
 
@@ -389,11 +399,11 @@ Treat these as unfinished, not as current behaviour:
 - **Phase 2 items** (the plan's Part 2): a full per-route and per-table test matrix, grant and revoke functions with an audit log, screens for My organizations / org members / staff users, re-linking a recreated account with the same email, and email-domain matching or join requests. The `app.add_org_member`-style functions in 0028 exist and are tested, but the plan still lists the management screens as later work.
 - Rollout (plan step 9) means running migrations first, then deploying the backend with `SUPABASE_URL` set and `DEV_AUTH` unset, then the frontend, then marking staff accounts. The plan is still marked draft.
 
-Ask Sangam running as the caller (plan step 8) is now built via `ask_access`, `agent_caller` and the executor, and Ask memory and profile-mode matching follow it. Two caveats remain. The SQL catalog still tells the model that row security filters what it sees, so an empty result means "none you can see", never "none exist". And the other agents (Import, the proposal agent, and matching tools working on a stored organisation) still use the owner pool and rely on `CallerScope` and `may_run` checks.
+Ask Sangam running as the caller (plan step 8) is now built via `ask_access`, `agent_caller` and the executor, and Ask memory and profile-mode matching follow it. Two caveats remain. The SQL catalog still tells the model that row security filters what it sees, so an empty result means "none you can see", never "none exist". And the other agents (Import, the proposal agent, and matching tools working on a stored organisation for a caller who passes `may_run`) still use the owner pool and rely on `CallerScope` and `may_run` checks.
 
 ## Tests
 
-- `backend/tests/test_security.py` runs `AuthMiddleware` in a small app with a locally generated ES256 key and a patched JWKS. It covers a valid token resolving the user row and role `authenticated`, an expired or malformed token returning 401, no header giving `anon`, auth off giving the dev user, and open paths skipping verification.
+- `backend/tests/test_security.py` runs `AuthMiddleware` in a small app with a locally generated ES256 key and a patched JWKS. It covers a valid token resolving the user row and role `authenticated`, an expired or malformed token returning 401, no header giving `anon`, auth off giving the dev user only with `allow_dev_user` (otherwise `anon`), `Bearer dev` working only with both `dev_auth` and `allow_dev_user`, and open paths skipping verification.
 - `backend/tests/test_access.py` covers the route and chat gates with the principal and thread claims faked: signed-out saving is 401, Import routes need staff or steward (`require_scout`), a new thread is claimed and the run knows who asked, `chat_scope` carries the caller's org roles, `ask_access` sets `agent_caller` to `authenticated` while `chat_access` leaves it unset, someone else's thread is 404 even for staff, free-question metering (only a caller outside every org is counted, the question past the limit is 429, Import chats are never metered, a limit of 0 lifts it, and a Save-card answer to a paused `remember` is free while a look-alike body, a resume with no interrupt, or no checkpointer is counted), and `CallerScope` predicates for member, steward, staff and nobody.
 - `backend/tests/test_proposal_agent.py` covers `proposal_chat_access`: admin and steward may run their own chat (the run learns the proposal id), a member gets 403, a stranger 404, malformed or other-proposal thread ids 404, and two editors get separate chats that neither can open from the other. It also checks that proposal tools refuse a reader before touching the database.
 - `backend/tests/test_permission_table.py` builds the real app and fails when a route uses a gate (`get_current_user`, `require_user`, `require_principal`, `require_staff`, `require_scout`, `chat_access`, `ask_access`, `proposal_chat_access`, including those wired through `AGENT_ACCESS`) that the "Who may do what" table in `docs/ARCHITECTURE.md` does not name. It also fails when a route has no gate and is not in the explicit open list (`/health`, `/me`, and the org and funder news routes), and when the table's columns are not `anon`, `member`, `admin`, `steward`, `staff`, `gate`. A new route therefore cannot ship ungated by accident.
@@ -402,7 +412,7 @@ Ask Sangam running as the caller (plan step 8) is now built via `ask_access`, `a
 - `backend/tests/test_deleted_documents.py` (integration) proves every delete of a `documents` row is logged with the whole row in `deleted_documents`, and that a vault delete whose file removal is refused (`FileNotRemoved`) logs nothing.
 - `backend/tests/test_import_roles.py` covers Import by role on `CallerScope` with no database: the staff-only tools (`plan_import`, `run_import_now`, `import_run_summary`, `pending_resolutions`, `read_source_rows`, `read_workbook`, `record_registry_check`, `publish_brief`) return `REFUSED` for a member, a steward and a run with no caller before reaching the database, and a member cannot save NGO research or add to someone else's research (a member may replace another user's quick-scan draft from Ask). It also covers saving and promoting research by role: anyone signed in may save a funder, an NGO needs its steward (a new NGO is the team's to add), a member promotes one slug at a time, and `without_private` removes staff-spreadsheet and vault findings for non-staff.
 - `backend/tests/test_ask_memory_rls.py` (integration) builds callers with `_db_identity` and checks `ask_memory` under RLS: org memory is read by its members but written only by its stewards and admins, a member's personal note is theirs alone, staff and strangers see none of it, a shared (team) chat is shown only its own org's rows, the per-person cap holds, and an edit cannot move a row to another author.
-- `backend/tests/test_funder_pool_flow.py` includes a check that `Scout.research` runs with a staff `chat_scope` whose `user_id` is `WORKER_USER_ID`.
+- `backend/tests/test_funder_pool_flow.py` includes a check that `Scout.research` runs with `chat_scope` set to `job.WORKER`, a staff scope for the worker's user id, and that a filled placeholder is saved as `job.WORKER`.
 - `backend/tests/test_rls.py` is an integration suite against the compose Postgres on `localhost:5433`, in one rolled-back transaction. It builds orgs A and B, a hidden org, one person per role and private rows. It then asserts per-role visibility for contacts, documents, chunks, proposals, hidden orgs, threads and Import tables. For proposals it checks that members of other orgs and signed-out callers see nothing, that only admins, stewards and staff can insert or update (members are refused), and that every role in the org uploads to its Doc Vault. For uploads it also checks that a member or staff user can name a file only under `org-vault/<own org id>/` (other orgs' folders, a prefix lookalike such as `<id>0`, `source-archive/` and `staff-sources/` raise `InsufficientPrivilege`). For deletes it checks that only staff remove a vault upload, that even staff remove nothing but a private org-owned `vault_upload` (zero rows otherwise), and that a signed-out delete raises. It also tests steward read-only behaviour elsewhere, member-write isolation, the org-member management functions, the last-admin rule, and match-run saving.
 
 For running these suites, see [Testing overview](../testing/overview.md). For how migrations are applied, see [Data and Migrations](./data-and-migrations.md).
@@ -419,4 +429,4 @@ For running these suites, see [Testing overview](../testing/overview.md). For ho
 - A new agent or Import tool that touches private data on the owner pool must check `scope()` (or `chat_scope`) itself. A new agent route needs an entry in `AGENT_ACCESS`.
 - A new background process that runs agent tools (like the pool worker) has no middleware: it must open its own pool, assign `db_pool.pool`, and set `chat_scope` itself. Give it its own `users` row (as 0069 does) rather than reusing the dev user or leaving `user_id` empty, and keep that row out of `is_staff` unless Postgres policies must treat it as staff.
 - A new test or fixture that wipes `users` must keep the worker row, as `db/scripts/truncate_all.sql` does.
-- Never set `DEV_AUTH` in a deployed environment.
+- Never set `DEV_AUTH` or `ALLOW_DEV_USER` in a deployed environment.

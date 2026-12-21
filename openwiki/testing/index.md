@@ -1,3 +1,4 @@
 # Files
 
+- [Evals (real model calls)](evals.md) - How the eval harness in backend/tests/evals works. It covers the golden cases, the analyst arms, the claim checker and rubric judge, the --run-evals gating, the compare/rescore verdict code, the improve-ask gate and the improve-ask loop. These evals call real models and cost real money.
 - [Testing overview](overview.md) - How the backend test suite is split into unit tests (no database), integration tests (compose Postgres on :5433) and evals (real model calls that cost money, including the analyst eval with its experiment arms, claim checker and rubric judge), how the frontend Vitest suite and the per-component Codecov thresholds work, how CI and dependency review check every PR (CI never deploys), which fakes the unit tests use, and which tests pin the system's architecture, security, tool-surface, audit, proposal-copilot, source-check refresh, funder-pool and foreign-funder-data invariants.

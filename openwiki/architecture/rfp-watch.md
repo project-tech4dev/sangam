@@ -78,8 +78,6 @@ sources:
     resource: repo://frontend/features/ingest/components/ImportApproval.tsx
   - id: openwiki-source-43adf5265fe8e731c1f8b3a1
     resource: repo://frontend/features/ingest/lib/access.ts
-  - id: openwiki-source-6bf6d354f51516d87dde1796
-    resource: repo://frontend/features/ingest/lib/toolLabels.ts
   - id: openwiki-source-9e86dbac2cec46334e85282e
     resource: repo://frontend/features/ingest/ScoutChat.tsx
   - id: openwiki-source-5aab7733935be9ebdc565c78
@@ -88,12 +86,14 @@ sources:
     resource: repo://frontend/lib/api/rest.ts
   - id: openwiki-source-f92593a15af29a6fd1dcc83a
     resource: repo://frontend/lib/supabase/middleware.ts
+  - id: openwiki-source-56c8c240c17d0ab0ca7b7ae6
+    resource: repo://frontend/lib/toolLabels.json
   - id: openwiki-source-012f2c78e3b1446dfc35803f
     resource: repo://Makefile
-generated: { by: "openwiki/0.7.2", at: "2026-12-04T09:10:24.969Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-21T13:34:21.062Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-12-04T09:10:24.969Z
+    at: 2026-12-21T13:34:21.062Z
 ---
 
 # RFP Watch (open calls)
@@ -140,7 +140,9 @@ One pull from page discovery to the screen. Any step that cannot proceed for a f
 | Pick | `extract.pick_page` + `prompts/pick.md` | The model returns one candidate URL or null (annual reports, CSR policies, news and single-project pages are not calls pages); a URL it was not given is discarded. |
 | Read | `pull.read_page` | `check_url` (from `ingest/reading/access.py`: robots.txt and the source registry) first, then a fetch through `guarded_client` with the importer's user agent. PDFs are refused; HTML goes through `trafilatura`; under 200 characters of text counts as unreadable ("may need a browser to render"). A pinned feed is parsed as RSS items into plain lines. |
 | Extract | `extract.extract_calls` + `prompts/extract.md` | One structured-output call per page (first 30,000 characters). It lists calls with title, deadline, optional `url`, rupee band, states, domains, themes (codes from the fixed taxonomy; unknown codes are dropped) and eligibility lines. The prompt excludes procurement tenders, jobs, programme descriptions and always-open forms, asks for at most three themes, reads rupee bands only (no currency conversion), and says to use only what the page states (a month-only or missing date stays null, a passed date is still listed so the pull can report it). Titles under four characters are dropped. The version tag is `PROMPT_VERSION = "calls-v1"`. |
-| Write | `pull._write` → `writer_funder.write_rfp` | Deduplicates on `(funder_id, title, deadline)` and keeps provenance (`source_url`, `source_name`, `fetched_at`, `content_hash`, `extractor_version`). Rows are written as `open`, and on a match the call's link, status, rupee band, eligibility and provenance columns (`RFP_UPDATABLE`) are refreshed through the shared `upsert`; the pull passes no document. `write_rfp` attaches the first place (`rfp_locations`) and first theme (`rfp_tags`, primary, inferred); `_write` adds further places to `rfp_locations` and further themes to `rfp_tags` as secondary, inferred tags. Themes also add the call's `domain` tags, so a call with no theme still reaches orgs in its field. |
+| Write | `pull._write` → `writer_funder.write_rfp` | Deduplicates on `(funder_id, title, deadline)` and keeps provenance (`source_url`, `source_name`, `fetched_at`, `content_hash`, `extractor_version`). Rows are written as `open`, and on a match the call's link, status, rupee band, eligibility and provenance columns (`RFP_UPDATABLE`) are refreshed through the shared `upsert`; the pull passes no document. `_tag_ids` collects the call's theme tags **and** its `domain` tags (so a call with no theme still reaches orgs in its field), ordered domain tags first, then by id. `write_rfp` attaches the first place (`rfp_locations`, role `funds`) and the first tag in that order (`rfp_tags`, primary, inferred, tagged by `EXTRACTOR_TAGGER`); `_write` adds further places to `rfp_locations` and further tags to `rfp_tags` as secondary, inferred tags. In practice the primary tag is therefore a domain tag whenever the call has one. |
+
+`write_rfp` also honours the import gate (`GATE` in `catalog/writer.py`): under a planning gate, or when the upsert is asked, skipped, kept or held, it returns without an `rfp_id` and attaches no place or tag. The calls pull never sets a gate, so its writes always go through and `_write` always has an id to attach places and tags to.
 
 Date handling follows the Indian calendar (`Asia/Kolkata`). A call with **no deadline** is only reported as "no date", and one whose deadline has **passed** is only reported as "past deadline"; neither is written. Only calls due today or later become `rfps` rows.
 
@@ -251,7 +253,7 @@ The pull needs `TAVILY_API_KEY` for discovery (a missing key is reported, not fa
 - The report lines from `pull.run` are returned for the supervisor to relay; the supervisor never sees page text. The approval card is the confirmation, so there is no `CONFIRM` equivalent.
 - Like the other agent tools, it never raises: any exception comes back as a `run_import_now failed: …` string.
 
-On the frontend, `ScoutChat` has the card, `access.ts` limits it to staff, `ImportApproval` renders the "Check open calls?" card with a cost line, and `toolLabels.ts` labels the step "Open calls · <funders>". The agent's side is in `ingest/instructions.md` ("the adapter path"). For the broader Scout turn see [Sangam Import / Scout](sangam-import-scout.md) and [Import turn](../workflows/import-turn.md).
+On the frontend, `ScoutChat` has the card, `access.ts` limits it to staff, `ImportApproval` renders the "Check open calls?" card with a cost line, and the step has no calls-specific label: `run_import_now` is labelled `label(run_import_now, 'Importing', '{funders} · {years}')` in `pipeline_tools.py`, and `make tool-labels` copies the labels into `frontend/lib/toolLabels.json` (read by `lib/stepLabels.ts`), so a pull shows as "Importing · <funders>" (the empty `years` part is dropped). The agent's side is in `ingest/instructions.md` ("the adapter path"). For the broader Scout turn see [Sangam Import / Scout](sangam-import-scout.md) and [Import turn](../workflows/import-turn.md).
 
 ## Invariants and cautions
 

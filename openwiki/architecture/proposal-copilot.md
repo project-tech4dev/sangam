@@ -12,6 +12,8 @@ sources:
     resource: repo://backend/app/core/lifespan.py
   - id: openwiki-source-b52886aad1fc413e4e030f22
     resource: repo://backend/app/core/security.py
+  - id: openwiki-source-d3051292b073d1143bbd0103
+    resource: repo://backend/app/core/untrusted.py
   - id: openwiki-source-0c2810df96342c5efec98a57
     resource: repo://backend/app/proposals/agent.py
   - id: openwiki-source-628a2e38fb40efe8ac4140f8
@@ -72,6 +74,8 @@ sources:
     resource: repo://backend/tests/test_proposal_agent.py
   - id: openwiki-source-5ff85a7bb8427d7a0a840b09
     resource: repo://backend/tests/test_proposal_delete.py
+  - id: openwiki-source-3171911a670810234e4cc17c
+    resource: repo://backend/tests/test_proposal_facts.py
   - id: openwiki-source-f3633e1748b944ae1929d8a8
     resource: repo://backend/tests/test_proposal_form.py
   - id: openwiki-source-899c8be49aae16febe309b1e
@@ -94,10 +98,10 @@ sources:
     resource: repo://frontend/features/ask/views/proposals/FactList.tsx
   - id: openwiki-source-d953d84f5b5f8a6eb807001c
     resource: repo://frontend/features/ask/views/proposals/steps.ts
-generated: { by: "openwiki/0.7.2", at: "2026-12-09T09:16:22.239Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-21T13:34:21.062Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-12-09T09:16:22.239Z
+    at: 2026-12-21T13:34:21.062Z
 ---
 
 # Proposal Copilot (Sangam Pitch)
@@ -234,7 +238,7 @@ Facts live in `work.facts` (ids `k1`, `k2`, …), cited in text as `⟦k7⟧`. T
 
 A fact with the same origin, source, subject and value returns the existing id, so a retried turn adds nothing. New facts arrive `proposed`; the person confirms them on screen. Ids are allocated inside the row lock.
 
-**Public research facts get a stricter check.** While a public-research run is active, `PUBLIC_RUN` is set and `add_facts` also calls `facts.off_page`. It accepts only `web` facts for sections A2, A3, A4, A14 and F1 (`PUBLIC_SECTIONS`), requires a `topic` (`problem`, `place`, `government`, `sdg` or `elsewhere`), requires an `as_of` year, refuses Wikipedia as a source, requires the cited link to be a page the run read, requires the quote to appear on that page (compared through `facts.norm`), and requires every number in the value to be in the quote. Accepted facts are stamped `found_by: "public"` (and the id of the research ask, when there is one), which the screen uses to label them "From secondary research, not checked" and to tell them from the funder reader's web facts. See [Secondary research](#secondary-research).
+**Public research facts get a stricter check.** While a public-research run is active, `PUBLIC_RUN` is set and `add_facts` also calls `facts.off_page`. It accepts only `web` facts for sections A2, A3, A4, A14 and F1 (`PUBLIC_SECTIONS`), requires a `topic` (`problem`, `place`, `government`, `sdg` or `elsewhere`), requires an `as_of` year, refuses Wikipedia and every other host on `app/core/untrusted.py`'s deny list (social networks, YouTube, company-data aggregators; news sites are not on it) as a source, requires the cited link to be a page the run read, requires the quote to appear on that page (compared through `facts.norm`), and requires every number in the value to be in the quote. Accepted facts are stamped `found_by: "public"` (and the id of the research ask, when there is one), which the screen uses to label them "From secondary research, not checked" and to tell them from the funder reader's web facts. See [Secondary research](#secondary-research).
 
 ## Questions: one at a time, by rule
 
@@ -272,7 +276,7 @@ Secondary research (the old "public research", now its own card in step 3, Make 
 - **Off without a search key.** `BUILT.public` is created only when `settings.tavily_api_key` is set. Without it `pending(public=True)` is never reached: `read_files(public=True)` answers that it is not available, `POST /research` answers 503, and nothing fails.
 - **Started by a button, not a chat message.** `POST /proposals/{id}/research` (step 2 or later, 202) claims the run and `readers.search` runs it in a held background task, so neither the chat declining to retry nor its stream ending can stop it. The agent can also start it with `read_files(public=True, ask, focus, sites, deeper)`. A `Busy` is a 409.
 - **Supervisor and researchers.** The supervisor only splits the work and launches one `public-researcher` per angle, all at once. The researcher subagent runs in `isolated` mode, so it carries `tool_errors`, `RunSources` and `PublicGuard` itself. `ResearchProgress` hands each researcher the whole run's task and writes each one's line (`running`, `done`, `failed`) to `readers.public.slices`, which the card shows. A failed progress write never fails the research.
-- **A brief beside the facts.** In the same run, `brief.write` makes one model call with Anthropic's own server-side web search (15 uses) and fetch (5 uses, 15,000 tokens per page), kept on `readers.public.brief`. It runs outside the URL checks and `PublicGuard`, so its task never names the org. A brief that overflows the context is rewritten with search alone, and a failed brief never fails the search.
+- **A brief beside the facts.** In the same run, `brief.write` makes one model call with Anthropic's own server-side web search (15 uses) and fetch (5 uses, 15,000 tokens per page), kept on `readers.public.brief`. It runs outside the URL checks and `PublicGuard`, so its task never names the org (`brief_task` also drops any listed place, theme or programme that contains the org's name). A brief that overflows the context is rewritten with search alone, and a failed brief never fails the search.
 - **Task from public data only.** `public_task` is built from the registry's public rows (places, themes, programmes, SDGs, capped at 8 each) and the sections public facts can serve. It never includes a file or the fact list, so private figures cannot reach a search. With no place on record it asks for state-level or India-wide searches.
 - **Never search for the org.** `PublicGuard` refuses a `search_public_sources` call whose query names the org on a word boundary, so a longer word containing the name is allowed.
 - **Quote must be on a page it read.** `PublicGuard` keeps the text of every `read_page` result (with link labels stripped, since a link's label is not a quote) and of PDFs from `fetch_document` plus `read_document_pages` in the run's `PublicRun.pages`, keyed by `page_key` (no scheme, `www.` or trailing slash). A `read_document_pages` call with `find` returns snippets and is not kept, so a quote from one cannot pass. It records the hosts it could not open (shown on screen), except when the failure was Sangam's own full disk. `add_facts` then applies `facts.off_page` against that text.
@@ -390,7 +394,7 @@ Backend tests cover the code-only safeguards and run without model calls:
 
 - `tests/test_proposals_work.py`, `test_proposals_repo_save.py`: allowed paths, atomic apply, `rev` conflicts, logging, the save lock.
 - `tests/test_proposal_agent.py`: the own-chat access rules (member 403, stranger 404), `advance_step`, context blocks, and the nine-tools-plus-`read_file` set.
-- `tests/test_proposal_facts.py`: tiers, question rules, per-origin fact checks.
+- `tests/test_proposal_facts.py`: tiers, question rules, per-origin fact checks, and the public-research `off_page` rules (quote on the page read, year, topic, numbers in the quote, Wikipedia and other untrusted hosts refused, news allowed, `found_by` and ask stamping).
 - `tests/test_proposal_readers.py`: file and funder readers carry no web or ask tool, per-file source isolation, pending and Busy logic, the two independent locks, and secondary research (supervisor with one researcher subagent, not built without a search key, task holds no file figures, `PublicGuard` org-name refusal, whole-word matching, page keeping under a normalised key, `find` snippets not kept, and unopened hosts).
 - `tests/test_proposal_research.py`, `test_proposal_research_progress.py`, `test_proposal_brief.py`: five steps and the step gates, asks, angles, reset, researcher progress lines, the brief.
 - `tests/test_proposal_form.py`: form outline, fill refusals, limits and report.

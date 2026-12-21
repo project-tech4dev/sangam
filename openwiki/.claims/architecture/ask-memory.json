@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:a265250baa86050a9798d7e6434cbc6ea70fa3c417a475fa60c0b756cba01112",
+  "pageVersion": "sha256:a25ae10d596337e37731e51e7d2107959b5a7592f81af08b5562a5e16d5cb11d",
   "claims": [
     {
       "id": "claim_3e1ebde23d964daead3599b0449eb8b5",
@@ -45,8 +45,12 @@
       "statement": "ask_memory is in the SQL catalog's KNOWN_EXCLUDED set, so db_query can never read it; only the AskMemory middleware reads it, as the caller.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1070-L1081",
-          "version": "repo-lines-v1:sha256:4261865021278363941b9f465f7673fc507b3e232e1e1797dfb49b48c538cc41:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRmYTE3Y2E2ZmI5ODZiMTAwYTEyOWU5YjAxMjJlOTg4MDIxMTc0MWM2NTI5ZjMwNTJlMGY2MmJhNWU2NjgyZmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2YzE4YzU4NzMxM2UxMGI4YzIzOWRmOTljOWFiOWU2OTc1MzJiMDk4N2ExOTgyYTY1MzQ5ZTQyODQ0MTVkMWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQzYTY3M2ExZjY5NmE4MDU4MTBkMzkzNThkOTdmOTU2NTAwNjIzNzUxYTZlYTRmYjNmZTE3YjRlY2IzYjE1MzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBhZTA4OGY5ZDEzN2Q1ZDIxODRhNjg3NWE5NWMxMDU0NWZhNjI1M2ZlMGE1YWFiOTQ2NjNkZmNiYTVkYzk4ZjIifQ"
+          "resource": "repo://backend/app/ask/memory.py#L100-L109",
+          "version": "repo-lines-v1:sha256:5ed7004717796eee99c14451f5b515f441492f10df1a3ac1004025c483394d13:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4MjQ1NDE2NWYwMDJlNjUyNTY3Y2Q0N2E5MTU3NmZlMDVjOGIwMzcwZTIyMjA3M2ZhNzNkZjVhNzU0NGYzODYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxNjJmYmFhYjI2M2IxNDUyYzI4MThkYjNiNDllYjU4MWMwYzZiOWQyOGMyOThjNmJlMDA4MGNjN2UzNzAzYzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllMmExMzI5OWQ0NzIxNjYzNzU1ZTVlYWE2YjFlZmEzYzE1ODdlZTM2ODNlOTY4MWE4MDM1NjA3OTdmNjY2NmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYyZTk1ZmQ0ZDk3YzQzY2ZiODI1YTZjMTgzZTI0Nzk5ZTViYzQzNmVkMjQzOTVkNmRkZjk3YTUwYTM1ODUxMGMifQ"
+        },
+        {
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1112-L1127",
+          "version": "repo-lines-v1:sha256:41d9b58967dcc6fcfdb8d436b957b6516340cecfb54e356ca2731dc63325ce9d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNjRkZmVkZjFlNTExMGY0NTkzZTIzZDczMmNmMGZlZmZjZDlhZjliZmQ5MDNiOWM5OGMyMjc5MmJmZjZjYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2YzE4YzU4NzMxM2UxMGI4YzIzOWRmOTljOWFiOWU2OTc1MzJiMDk4N2ExOTgyYTY1MzQ5ZTQyODQ0MTVkMWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllOGVjMGI1NDVlM2E1ZDUwZWY5MDNkNGMwN2NiNjc4Nzk3YjNhYjg1MGI0ZjUzOTdhZWQzM2RkOGZiZDI0ZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBhZTA4OGY5ZDEzN2Q1ZDIxODRhNjg3NWE5NWMxMDU0NWZhNjI1M2ZlMGE1YWFiOTQ2NjNkZmNiYTVkYzk4ZjIifQ"
         }
       ]
     },
@@ -105,8 +109,8 @@
       "statement": "The AskMemory middleware injects memory by overriding each model request (prepending one HumanMessage block) rather than writing to graph state, so no checkpoint holds it; build_agent registers it in the Ask middleware stack.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/agent.py#L83-L95",
-          "version": "repo-lines-v1:sha256:07a2038db184cdec38ca0ca0b19dc8314dc39d340f60dcd87ecc701703599711:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5YTI3N2U1MGQ0NTJlMDIwYTgzOWU3YjgwY2ZkN2IzNGIwOGM0ODQ5ZmVlNTBlNmJlMjNkZWEzNjg2N2Q5Y2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkZDI0NDU4MmI2ZmIwM2QyM2I4NDE1YWJlY2QzNDZiMGM5ZjQ2NmI2Zjc1MmIwNjgxODljZTdlOWEyZGMzNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImViMjRkYzUzNmNmZmFlOTE1NmVmZjM0NjFhMzRkMWI5OWQ2OTg1ZGQwMDI4ZTM2NWIzMWI3NGRhOWNiNmFmNDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA5MmNmZmNhMzE2NmE2MWRiNjY0NjdhYWMxYzkyODJlNzgwMDIyODAxYTg1N2VhZGFjYzhiNTRjNjMwMjVkYzIifQ"
+          "resource": "repo://backend/app/ask/agent.py#L89-L103",
+          "version": "repo-lines-v1:sha256:b670177e95b7d96d9867de739508ee4d8f962d25da8def90f451b0e7efea0db2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5YTI3N2U1MGQ0NTJlMDIwYTgzOWU3YjgwY2ZkN2IzNGIwOGM0ODQ5ZmVlNTBlNmJlMjNkZWEzNjg2N2Q5Y2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkZDI0NDU4MmI2ZmIwM2QyM2I4NDE1YWJlY2QzNDZiMGM5ZjQ2NmI2Zjc1MmIwNjgxODljZTdlOWEyZGMzNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImViMjRkYzUzNmNmZmFlOTE1NmVmZjM0NjFhMzRkMWI5OWQ2OTg1ZGQwMDI4ZTM2NWIzMWI3NGRhOWNiNmFmNDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA5MmNmZmNhMzE2NmE2MWRiNjY0NjdhYWMxYzkyODJlNzgwMDIyODAxYTg1N2VhZGFjYzhiNTRjNjMwMjVkYzIifQ"
         },
         {
           "resource": "repo://backend/app/ask/memory.py#L84-L110",
@@ -179,11 +183,11 @@
       "statement": "remember is the single human-approved write: it is in TOOLS and in INTERRUPT_ON with allowed decisions approve, edit and reject, so the run pauses for the person's Save, Edit or No before the tool runs.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/agent.py#L105-L116",
+          "resource": "repo://backend/app/ask/agent.py#L113-L124",
           "version": "repo-lines-v1:sha256:7cad0394532316a5bc822c0fa8036684e7bb086d3587c6f9f8bde49fb6e525f6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViYzNiZjc3NjFlODY5YmY0YWYyMzQwZjRkMDEwODBmYjhiM2VjNGMwOTBhZTllNWJjMTAzNzZkMzhlNDE4NGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc3YWIxZTg3ZmUwMjFhZWI0MDQ1OWJjZTQwNzU2OTIyYjcwOWM5OGU4M2RlODk4ZDM5ZWU4MDRhODRkMjk0Y2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBhMzM1NDIyYTY4OGMxNjM5M2E3ZjBhZDQwMzJiN2E4ZDJiYjEyYzgxYTM3YTFiNWMxMGFmZDdhYjlhYzM1YWMifQ"
         },
         {
-          "resource": "repo://backend/app/ask/agent.py#L38-L57",
+          "resource": "repo://backend/app/ask/agent.py#L44-L63",
           "version": "repo-lines-v1:sha256:1f91aa5454452ce1e9a6e1fbaa95b7e6b24ad6e0a77ea6ba37dab577060b163a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1OTgwNDE1OTQwODFjNmMyOTMyODdlYzRjMzdmNWE5ZmE4NmQxNjhhMGYyOTc3YWYzNjE1MzFlNmNmYWJiNjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmNzc5NGU5ZjkyMTVlN2FmZGNjMDc2YzdiNWFiY2M0NDc3MDJhZDFhYmJlMjg5MWZjODI1ZTM4MzNmMTU3YzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFkOWJiMmQyOWI3OTM3MTRlMDNiZTMzM2Q0MDNjNThmNzAzOGFmYTc3ZDJiMWFjYjE4YjI2MWI5MTk4MjhkOTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiNTQ0OTU1YjRhN2UzNzdlZWVmZDViNzMwZjUxZTY3NTIwMDg3YzU1NDUzYzY2ZTAyMzgwODQ1NjA3ODA1NzIifQ"
         }
       ]
@@ -193,7 +197,7 @@
       "statement": "The remember tool re-validates after approval and returns errors as strings: it refuses anonymous callers, normalises whitespace and requires 1 to 500 characters, refuses shared chats, reports RLS refusal for non-steward org saves and the 50-memory cap, and on success returns the row id and kind but not the text.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/tools/memory_tools.py#L14-L52",
+          "resource": "repo://backend/app/ask/tools/memory_tools.py#L15-L53",
           "version": "repo-lines-v1:sha256:ad791c654a7950694933b6f075d316380e293886d7c3b5c0fcdcdb1cf3ce61af:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwZDY2MDI0YTI1NDMwZGQ4MzYzY2RhNTEzNjJkNDFhYmI3NzhhOTMzYTA0OWI5MWRjOWUxMTEyZjUzMTJmMzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwYzI2M2U1MzY0NjEzY2JkMjE5YTk5ZjU4M2I1ZWNmM2QyNWZlMzM1YTZhYzkwM2UzMDJiNjI3MzdjNzAxMDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIyMDYzYWM2MDJlMGNkZjA4ODE2NmQ2ZTAwNTE3ZjdkODBhNmIzNGZjNmNkZTZkODBjNDQ5NDdmZGRhMzI1YTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
@@ -207,7 +211,7 @@
       "statement": "The server's free-question gate treats a resume as the Save card's answer only if it contains exactly approve, bare reject, or an edit of remember with args limited to kind, text (at most 500) and org_id, and the thread has a pending interrupt; such a resume does not count against the free-question limit.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/security.py#L295-L355",
+          "resource": "repo://backend/app/core/security.py#L297-L357",
           "version": "repo-lines-v1:sha256:206e8acda1bc9406ef55f6cf02ffb42f12b4cb8e7d1040e415dc15f144709914:eyJzZWxlY3RlZExpbmVDb3VudCI6NjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4YjcwYjU2YTcwZjk1YmM2OTUxNjVlMjM0MmJiZDdhNDliZjZkZDkwMDMyZjFjZGVlMzg4OWE4NmZmMDFkZGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0NWM4ZTg3NDk4YTNlZThjYmZmNTk5ZDYxNzBlNTFiZjcwOWRiZDBjZjdkYjJhNTVhZDJjZWY5ZDI0MzAxZTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFhN2E4NDFlZTRkOGQ5YjY2ODRmMDM4ZmZiODM4ZjZjZjllNGZiYTlmZDFkYjE1NzdjODY0NWZlZjdmZTRkZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJhODI4M2I2MzYxOTZkMTVlMzMxMWJiNWI1NGUzYTVkZTM3YjAzZDc0YmE3YTkyNjI1NGZmN2I2NjY3ZDM0NzEifQ"
         }
       ]
@@ -267,15 +271,15 @@
       "statement": "Ask's TOOLS list in agent.py holds nine tools (db_list_tables, db_describe_table, db_profile_column, db_query, search_graph, compare_fit, quick_scan_funder, quick_scan_org, remember), plus Anthropic web_search and web_fetch when ask_web_enabled and read_file and ls from the trimmed filesystem middleware; this matches CLAUDE.md's 'exactly nine tools' and contradicts the older 'seven tools' wording.",
       "evidence": [
         {
-          "resource": "repo://CLAUDE.md#L255-L259",
+          "resource": "repo://CLAUDE.md#L258-L262",
           "version": "repo-lines-v1:sha256:051f6a0460a47be6726d66bc8626ae1ab2eadf28de7cb92d5fe2544e257c5afa:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTQzZTc2MTVkNGNmMjQ0ZjU5NmI5ZGUzNTI5MjBjY2Q2NDRkNzJkY2I0YWE1YzMyYTc1ZWY0OGI4ODEyZTI2OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWUzYmZjY2ViMzYzNTA2ZmMyMDIyN2Y4NDRlMWZlM2QzZDhkYTI0MDUwN2Y5MTg5Njk4YmE2ODlkNzJhZGQ5NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWQ3NzY5MDI4MDYxYzVjYmQ1YzZlOWVlNjI1ZjY3YzFjZjRlZWZmNjY1ZDI1MWNjZTZlZmYxMmJlZTlkZWNkNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmY1OGIwMjcxNzcxNmFkYzJhODZjZmFkNTY5OWJlODNiOWE0NDI2YWI4OTZkNmUwMzZmZDU5OTg1MmU1OTZhZiJ9"
         },
         {
-          "resource": "repo://backend/app/ask/agent.py#L34-L57",
+          "resource": "repo://backend/app/ask/agent.py#L40-L63",
           "version": "repo-lines-v1:sha256:b756eeddb227faf4ae8c70a1260f59d74235909046e387b109c60076d72a524c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyZDgxNDdjYjUxOTg4ZGQxNDg0ZjU2MTc1YjE5NDI2NzI1MTc5MWJhMjA0ZTdhYTVmZmIzMzYwOTJjMDk3ZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmNzc5NGU5ZjkyMTVlN2FmZGNjMDc2YzdiNWFiY2M0NDc3MDJhZDFhYmJlMjg5MWZjODI1ZTM4MzNmMTU3YzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE3N2FiY2ExY2Y5YzE1NWE2YTA5ZDQwZWFiY2NlZDEyZDFhYTE3YjY2ODFjMzg4YWMyNzVhMDNkZTc2YTVlNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiNTQ0OTU1YjRhN2UzNzdlZWVmZDViNzMwZjUxZTY3NTIwMDg3YzU1NDUzYzY2ZTAyMzgwODQ1NjA3ODA1NzIifQ"
         },
         {
-          "resource": "repo://backend/app/ask/agent.py#L96-L103",
+          "resource": "repo://backend/app/ask/agent.py#L104-L111",
           "version": "repo-lines-v1:sha256:ad0ba0c40dd7165d4ea74a917f4452a01cc662d8e8c35bd6d89d136d0e63d85f:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjA2ZDFlZmQxMDAxZDUzZDFjMWU4NTVhM2QzOGVhZGM3MDJiZDNmMTVkZDY2Y2I4NjM3YmQzODYzMDdiMzBiZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTc5NWQ0NjViYzQ2OWJjYjRiMTJlMzljNjdhYmUyZTZhOWM0ODBlM2U0YWQ0MDYxMmIzMzZhZWJiYzBmNTZjNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGI1NjJmMTg0NDMzZmM0MWU5YTI2OWE5Y2E3OTUzMDNiMDVjYTUxNDNkYjg4YjI0NWFiMzUxMGY1ZTI4Mjg5NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODVlYmNjZDRkOTY4ZjIxZDNmZmI0ZDY3OTc0ZTUyOTgyMmIwMTA5OTBiYjc4MjVhMjAwNTMxNDM3MDViNDcyNiJ9"
         }
       ]
@@ -283,6 +287,6 @@
   ],
   "verification": {
     "by": "openwiki/0.7.2",
-    "at": "2026-12-09T09:16:22.239Z"
+    "at": "2026-12-21T13:34:21.062Z"
   }
 }

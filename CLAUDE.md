@@ -576,7 +576,7 @@ the honest cost.
 `funder-matching` (resolve the organisation → one `compare_fit` over the catalog),
 `funder-comparison` (named funders → one `compare_fit` with their ids), `funder-shortlist-brief`
 (the write-up), and `news-brief` (what changed in the news for one org or funder, cited `[news:N]`). The rules they lean on — compare_fit judges, call it once, an unknown is "not
-recorded" — stay in `instructions.md`, rules 12–16.
+recorded" — stay in `instructions.md`, under "Matching funders to an organisation".
 
 **Optional subsystems degrade, they do not crash.** The graph activates only when
 `NEO4J_URI` and an OpenAI key are both set (`Settings.graph_enabled`); `graphiti_core` is

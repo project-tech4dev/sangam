@@ -24,7 +24,7 @@ WEB = _WEB.read_text(encoding="utf-8").strip()
 # Empty, the swap below would insert NO_WEB between every character.
 if not WEB:
     raise RuntimeError(f"agent web instructions are empty: {_WEB}")
-NO_WEB = ("23. The web. You have no web search here. Answer from Sangam's records and the quick scans, "
+NO_WEB = ("## The web\n\nYou have no web search here. Answer from Sangam's records and the quick scans, "
           "and say plainly what they leave open.")
 
 

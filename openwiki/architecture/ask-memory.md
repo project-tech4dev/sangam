@@ -5,7 +5,7 @@ description: What Ask Sangam remembers about a signed-in caller across chats - t
 tags: [ask, memory, rls, middleware, human-in-the-loop, settings, privacy]
 verified:
   - by: openwiki/0.7.2
-    at: 2026-12-09T09:16:22.239Z
+    at: 2026-12-21T13:34:21.062Z
 sources:
   - id: openwiki-source-c1c39d4551e2a9756413fa86
     resource: repo://backend/app/api/routes/ask_memory.py

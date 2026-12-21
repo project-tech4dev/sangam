@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:1b2c2722004fc1f6570da5901c98f013c90e4fb26c0131e4252435adfa226921",
+  "pageVersion": "sha256:e7495cb28e7310169d4b69845e91ad60e16d74cf2a97c5ec7dded71c28db1023",
   "claims": [
     {
       "id": "claim_163b637ead7644f9b6ecbe76acd3baf7",
@@ -35,7 +35,7 @@
       "statement": "make migrate and make migrate-status run python -m app.db.migrate in a one-off backend container selected by ENV (local or staging); migrate-status passes --status and reports pending files without applying them. The runner reads db/migrations from the /srv/db mount.",
       "evidence": [
         {
-          "resource": "repo://Makefile#L176-L184",
+          "resource": "repo://Makefile#L205-L213",
           "version": "repo-lines-v1:sha256:7d98b676a011ce5ee36fdb1e41fb17658e7b5ba66678fb91daa97c87c398d1de:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmVjMDA5YzVlMmE2NWMwODM4NjA4ODU5NWUyMjJlNjkxMTIxYTM4OWQ3Y2Q3NDY3YTcyZjAwZDE5ZTRlMDE2MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTQxNGQ2MjNjYmNkYzM2OGE2NzkyOGViNjVmNTA2ZjdmOTNlZTlmMDIyNTU2Mjc5ZjBhNjY3NDA3ODc3MDQyZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTJhMDExM2Q3M2M1ZmFlZGE2Zjg4MDgwY2EyM2UwMWQ3YzcyNGJiNmQ1Y2JmZGM0MzM4Njk2YmJiMDJmNDk2MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjU1OWMyZDlkMTM4YTg0NDczZTdiZDcxZTQzZDAyNGViMTg0NGJjN2E3YWJkMGRlN2M0MTRmNzVkMTVlY2RjNSJ9"
         },
         {
@@ -43,7 +43,7 @@
           "version": "repo-lines-v1:sha256:d58825f4203ac9a5df564fca357a21cf8c985e1a8245fa0fac674264eb239964:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDU4ODI1ZjQyMDNhYzlhNWRmNTY0ZmNhMzU3YTIxY2Y4Yzk4NWUxYTgyNDVmYTBmYWM2NzQyNjRlYjIzOTk2NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDU4ODI1ZjQyMDNhYzlhNWRmNTY0ZmNhMzU3YTIxY2Y4Yzk4NWUxYTgyNDVmYTBmYWM2NzQyNjRlYjIzOTk2NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODdmNDg5YmUyYWM2OGI0MjIxMDQ0YTBmYzdmYjJjMGVmODQ3ZDY5OTYxMzFjNjZjYmFjMGY0ZWMxOWViNTM0NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmVhOWEzMWQwODg4MDRjZWZjODFiM2M0ZTc4MGYzYzI3ZGEwY2JmYTZjYjE2YzIwMjRhNGRkZmVhN2ZiYWQ1NyJ9"
         },
         {
-          "resource": "repo://docker-compose.yml#L135-L135",
+          "resource": "repo://docker-compose.yml#L139-L139",
           "version": "repo-lines-v1:sha256:5310b4c498ee69e9346c37a5efa4653cc3f361e98dbe4a58b4acf71910db44c7:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTMxMGI0YzQ5OGVlNjllOTM0NmMzN2E1ZWZhNDY1M2NjM2YzNjFlOThkYmU0YTU4YjRhY2Y3MTkxMGRiNDRjNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTMxMGI0YzQ5OGVlNjllOTM0NmMzN2E1ZWZhNDY1M2NjM2YzNjFlOThkYmU0YTU4YjRhY2Y3MTkxMGRiNDRjNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODkzOGYxMzIwYzg0OWMzNTYyYzhiODkxMGJmMjk3NTczYjVjNjM0YmUyN2I4ODhjYjY3MWYzODk1NTI0MGFkYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWI3OTIxZmUzOWQzYzYwY2MxYjU0ZDFmMGYzYTA1MDYxNDE1NjE0ZWM5ODJhYTQyYTNjZDdiYjgxNjNhYWU0NiJ9"
         }
       ]
@@ -67,7 +67,7 @@
       "statement": "make db-backup, db-reset, db-clean and db-upgrade are local-only (guarded by require_local); for staging the Makefile directs users to make migrate ENV=staging and the provider's snapshots, so a staging backup is taken outside the Makefile.",
       "evidence": [
         {
-          "resource": "repo://Makefile#L331-L378",
+          "resource": "repo://Makefile#L376-L423",
           "version": "repo-lines-v1:sha256:4d5e39dbb85883ddddb45e5500ce0653e82d6da468710c00f111f4ae31932b13:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyODFhYmRlNGJhMzk0YmJkZWI1MjE2NTE2Y2NiMTRkODc2MmYyYjg2MzkwNzQzZWVhZWJlYzBlYjJmMzg3MjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyYWY0OTEyNGMwNzA1YTVkZGUxMWZjMTI3YjMwYTZjZjgxNzkyOTkxMTNiMjc2YTZkYTg3MzhkYjBmOTA1Y2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyN2Q3OTZiY2M4YzE2MjY5YTEyMTdlMGYwY2Y0MjQwZTgxNzJjNzkyMDE1YzkzODA1ZTRjMDBkMzE3MjcyZDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI2ZTMxMjY0MGUyOTM0Mzg3ODAwMTY1ZjM3MzJlNGVkNjMyNDJmMWZhMjU5YjM2YjM2M2E4Mzk4MTIzNWFiMmEifQ"
         },
         {
@@ -115,7 +115,7 @@
       "statement": "Schema changes go only in a new db/migrations/*.sql file (db/init/02_schema.sql is the fresh-database baseline) together with the new table's RLS policies; reaching the Ask agent requires a line in backend/app/ask/tools/sql/catalog.py, which is a security decision; and the migration is recorded in docs/CHANGELOG.md followed by make wiki-update, with the rules themselves living in docs/ARCHITECTURE.md §7 and §8.",
       "evidence": [
         {
-          "resource": "repo://Makefile#L224-L225",
+          "resource": "repo://Makefile#L263-L264",
           "version": "repo-lines-v1:sha256:e1df074de2bc4985e5bc826f885c98f7e4f786675669ff958d7f4872131469e7:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWEyNDY1NDljNjRhNjA2OGY1NDAwNmYxOGUxYzBkODFjMTczNWE1ODg5ZGM0YjljN2M1ZjExZDZlMWU5YzI2MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDIzN2MwNDJiNmZmNmI1M2Q2ODMxNWYzNDM5MTAzMTMwMzY2YjcxMDg0ZGE0YjEwYjU0ZmNkZDYwNTU3MjU3NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmQ0ZmI5YTczZjI2NWMwOWI4ZmRmOWQ5NDExNTZmOTljYjY5OTBiNjE4OGQxZDM2YTYxYjIyNTk3NDZjODdkZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGM0NDcwMDk0YTE5NjllZDZkYzkwZmQyMjEyNTkyY2RmMjJiNzI3Y2M3YzNkYzk1MzkzYWM3MmNmOTU1NjQyOSJ9"
         },
         {
@@ -133,22 +133,26 @@
       "statement": "At backend boot, the lifespan's _verify_sql_catalog calls verify_against_db and raises RuntimeError if it reports any problem: a catalogued table or column absent from the database, or a catalogued column that authenticated cannot SELECT (or that anon can read only in part of a table). Extra live tables not in the catalog or KNOWN_EXCLUDED are only logged at INFO and extra columns are not checked, so a new table stays invisible to the agent until deliberately catalogued or excluded.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1157-L1203",
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1207-L1253",
           "version": "repo-lines-v1:sha256:ad0b56a446927d6382872a548a7246393d4e32eec72a605c1e506b1ae75d4cc2:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3YTMyOGIzYmNmNTEyNWMxZmRkNzg5MDRiZTI4MTliNzI0MjRmYjE0MmM0MjE4OGE3NmQwY2I1YmVhMjNiMmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3MWI0ZjAzNDJmMDc3ZDhjZDA3Y2ZkMDJlYzAwNDBiZTkxYzkxYTc1NWM5NTM5NmUxNTQ3Y2Q2MzA5YmEzMTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4N2IzMGM1YWM0NTA0YzdiNWRhMjEyZjYxN2JmNzA1MzAyYTIxYzhhOTNiZGU3YmRlYWJkYzc3ODI0ZTFmM2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://backend/app/core/lifespan.py#L233-L258",
+          "resource": "repo://backend/app/core/lifespan.py#L250-L275",
           "version": "repo-lines-v1:sha256:cf3b236c246d19b0f524d3cdd1f31896b3c85cc22de5c4eb74c8b857c061cfbb:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmYzlmYjNkMDcwNGQxYzMzZTI3YzZjZjdmMjM0YjNkNGM4N2UyZGMxOWZjM2EzZWEzZWY2YzQwNGNhNjJkNWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MDMyZTk2NGQwOTMyMzUxZTVkMTg1MjY5MjgxYjE3MWEzYTA5YjA4YjI4NmU2NjFlYTQ3MDMyM2M4MmViNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU5NjRmYjUzYjI3MjE2MzZkNDg0NjljZTdjNDNkOWU5YjJlODQ2NWQzNmNhZTI0ZjMwN2MzZWY0M2I3MDNjYTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     },
     {
       "id": "claim_7bc16f9c4a024d198af29fd93e9c787c",
-      "statement": "catalog.py runs _self_check() at import, rejecting catalogued tables with no columns or primary key, primary/foreign key columns not listed, foreign keys referencing tables or columns missing from the catalog, and columns with an unknown cites kind; KNOWN_EXCLUDED holds tables intentionally outside the catalog, including chat checkpoints, users, threads, org_members, proposals, funder_matches, vault_research, ask_memory, promotions, catalog_writes, deleted_documents, news pipeline state, ingest bookkeeping and schema_migrations.",
+      "statement": "catalog.py runs _self_check() at import, rejecting catalogued tables with no columns or primary key, primary/foreign key columns not listed, foreign keys referencing tables or columns missing from the catalog, and columns with an unknown cites kind (allowed: org, funder, activity, score, news, mca); KNOWN_EXCLUDED holds tables intentionally outside the catalog, including chat checkpoints, users, threads, org_members, proposals, funder_matches, vault_research, ask_memory, promotions, catalog_writes, deleted_documents, news pipeline state, ingest bookkeeping, funder and NGO pool queues, mca_csr_loads and schema_migrations.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1068-L1154",
-          "version": "repo-lines-v1:sha256:e43f025866772a84d90dd10660664091fdee4105ea4a4695fa566d33bcadc40a:eyJzZWxlY3RlZExpbmVDb3VudCI6ODcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNjRkZmVkZjFlNTExMGY0NTkzZTIzZDczMmNmMGZlZmZjZDlhZjliZmQ5MDNiOWM5OGMyMjc5MmJmZjZjYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5MDAzZTMxOTA0ZmY1Y2ZlOWJjMjdlYzcwYTZhMDFhZGZlOWU0MWJiYjJlMWVhNDI3YmFjM2ZkMmJiNzgyOTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllOGVjMGI1NDVlM2E1ZDUwZWY5MDNkNGMwN2NiNjc4Nzk3YjNhYjg1MGI0ZjUzOTdhZWQzM2RkOGZiZDI0ZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjYjllNWJjYjFjMjlmZWU0OTM1NjAyNWEyMGI0YmFmMGNjMWM0NDQ1ZjVhMTg0NjBmMzkxMjkyZjU3NWRkNTQifQ"
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1112-L1204",
+          "version": "repo-lines-v1:sha256:1dc08f150a02af7f48b89007ab486fbff3786d363341a57afbf5bb2af6561614:eyJzZWxlY3RlZExpbmVDb3VudCI6OTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNjRkZmVkZjFlNTExMGY0NTkzZTIzZDczMmNmMGZlZmZjZDlhZjliZmQ5MDNiOWM5OGMyMjc5MmJmZjZjYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5MDAzZTMxOTA0ZmY1Y2ZlOWJjMjdlYzcwYTZhMDFhZGZlOWU0MWJiYjJlMWVhNDI3YmFjM2ZkMmJiNzgyOTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllOGVjMGI1NDVlM2E1ZDUwZWY5MDNkNGMwN2NiNjc4Nzk3YjNhYjg1MGI0ZjUzOTdhZWQzM2RkOGZiZDI0ZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjYjllNWJjYjFjMjlmZWU0OTM1NjAyNWEyMGI0YmFmMGNjMWM0NDQ1ZjVhMTg0NjBmMzkxMjkyZjU3NWRkNTQifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_sql_catalog.py#L78-L80",
+          "version": "repo-lines-v1:sha256:c7736d664a16b9c31fb114cd3a527e2fc79e5a34865e7f4904310061025ba101:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmYwNGViZmM0YjA5MjhmYTJhYTU2NTY1YTI3NDRjZjcwMjc0NWJkMTExYWUzYmFkMzg1ODY4NjkxYTU0Njk1YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGY4MjBhMTdjOGIxODQxMjg3Y2YxOGNjZDYyM2Q1NjJlMmU2MGNhNzE0YjhmODVjZjE2MjYxZGY0NWEwODJiYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2I0ZDlmYjA1ZmNmMjVhNzI4OWMxOTgxZGUzNTlkZmRhYjc5MGZhYWJlMDc0NDU1YjI4ZmZjNzhmMzU5ZTRlNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDEwN2I1NjUxNjRiZjBmMTU4OTg1ZDVlMDY4NGQyYWE0ODU3YTZjY2YyOGExMGQxMDFmZDgyMTVmZGQyOTEzMiJ9"
         }
       ]
     },
@@ -161,18 +165,18 @@
           "version": "repo-lines-v1:sha256:85709706700941d6f0a0ca2232dc7bdaa57283847bf7919deda5db100b7153b9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1NGM4M2E2N2VjMzI4MjVjNTQ3ZmIwZDgzNTM3MGZiMTc2YTM0YjE1MjJlMTFkN2UzMmZhYmJiYWEyOTRmZDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmNDk5MmZmOGEyOWFmYTlhYzExMDMzZjc2M2FiZDdjNzVmN2E5OGU1NTNlMTE5ZGZhMzM5MzQ4ZTU2NzYzYjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFkNjk2MzJmNDZkZDI0NjJhZDc1MGEzNjA0MTVjYTE1YjRkZjk1MjdhMTE1NWQxZmRlMjlhODBiNTFmOGM3ZTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhjMTg3OTg2Yjc2ZDZiYzg2NWMwOTUzMjY4OWY2YmIxMDY5OTgzZjk2N2I3N2NlMDAzMTRjODdlY2M5YWY1NDkifQ"
         },
         {
-          "resource": "repo://backend/app/core/lifespan.py#L233-L243",
+          "resource": "repo://backend/app/core/lifespan.py#L250-L260",
           "version": "repo-lines-v1:sha256:e0750aeed68d96fbea82dd7a3ab07811e519dbb8b1f14a07339e739911a9a32e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmYzlmYjNkMDcwNGQxYzMzZTI3YzZjZjdmMjM0YjNkNGM4N2UyZGMxOWZjM2EzZWEzZWY2YzQwNGNhNjJkNWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MDMyZTk2NGQwOTMyMzUxZTVkMTg1MjY5MjgxYjE3MWEzYTA5YjA4YjI4NmU2NjFlYTQ3MDMyM2M4MmViNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU5NjRmYjUzYjI3MjE2MzZkNDg0NjljZTdjNDNkOWU5YjJlODQ2NWQzNmNhZTI0ZjMwN2MzZWY0M2I3MDNjYTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhjNDJkZjA0ZTNlY2QwNWFmZGMzNGMxYmJhNzFjOWYzOTllN2VmMzQxNjFkZWIyZTAxZWQxMmMzMmQwMWMzZTIifQ"
         }
       ]
     },
     {
       "id": "claim_8370a753f1404b839dc6739f968e7d2f",
-      "statement": "backend/tests/test_migration_integrity.py is an integration test against the live compose Postgres (TEST_DATABASE_URL or localhost:5433, skipped when unreachable) asserting preserved row counts and seeded content, the nine funder types and money_origin CHECKs from 0064, and a rolled-back replay of 0070's backfill and undo-log rewrite; it is not a general schema, RLS, grants or file-numbering test.",
+      "statement": "backend/tests/test_migration_integrity.py is an integration test against the live compose Postgres (TEST_DATABASE_URL or localhost:5433, skipped when unreachable) asserting preserved row counts and seeded content, the nine funder types and money_origin CHECKs from 0064, and rolled-back replays of 0070's backfill and undo-log rewrite and of 0085's source-name renames (run twice to show idempotence); it is not a general schema, RLS, grants or file-numbering test.",
       "evidence": [
         {
-          "resource": "repo://backend/tests/test_migration_integrity.py#L1-L117",
-          "version": "repo-lines-v1:sha256:e3c52ecfda16aa05a1848b9b254ca93812b9c99bbab719a064b503c0701361c9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI2N2E2YzdkMTg4OTQ4YjA1YzMzYzg0MzA3ZjUxYjRjZGVlMmM0MDJjNjgzYWY0NjcxNTk2MzM0NDhlNzNlZmViIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwZWI0M2UyYmM0MGUwNWM0ODk3NzBiZDRlZWYzZDY5OGEyODMwYjgzZDg4NTZlMzc2NTk5M2FhZTU2NTE5OTNhIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+          "resource": "repo://backend/tests/test_migration_integrity.py#L1-L149",
+          "version": "repo-lines-v1:sha256:15be7b581734b98fc6061b84f0d4a1c819ce2911b13a0e8e1da4a5bfaa5d8c1a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQ5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI2N2E2YzdkMTg4OTQ4YjA1YzMzYzg0MzA3ZjUxYjRjZGVlMmM0MDJjNjgzYWY0NjcxNTk2MzM0NDhlNzNlZmViIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1YWJhZjIwYzc3NmFjMWNmOTVmMmFiMWQ4ZjQwNWE2YTdhNzlmNGEzOWM1NGIwM2QyNDkyNjMzYzBjNDBiY2ZjIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         }
       ]
     },
@@ -181,7 +185,7 @@
       "statement": "0048_proposal_work.sql is the worked example for changing an existing table: it adds NOT NULL DEFAULT '{}' jsonb columns work and summary to proposals, changes write access with ALTER POLICY on proposals_insert, proposals_update and documents_insert, and ends with a DO-block guard that raises, rolling back the transaction, if any table readable by anon or authenticated lacks a read policy. proposals is in KNOWN_EXCLUDED, so no catalog change was needed.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1093-L1095",
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1139-L1141",
           "version": "repo-lines-v1:sha256:91c220abcd87fbcc882a22ec81254920da286dba4d984d39be123bc83d2c673f:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmRmMjg4ZTc5ZWY1ZWNkMGUwMDA2MjQ1NWIyODJmZmE5ZDUwZGE2YWFlYWViMGJiZTJkNTY3MDMzMGUwYjYwYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmM3YTViN2QyOTdmZmYxNGQzOGUzZGQ2ZjUwODNmNWRkYmZkNTQ1Y2VlZmU3YThlMjgzNzBiOWY4YmM5NWI1YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDIzZTgwZmIzYWNhNmUxODg1ODQ0YmJjOThiMDk0ZjFlMGIyNDk5ZTE2ZDEwNDY0ODBiNmQzNDEwMWEwYjQ0YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWM5NGI0M2NlYzIwZWU3OTZkZDhhZjdmMzAxZjU3ZjIyZjdiOWI2Y2NiYTJkODAwODVjMTFiMDY0ODlmZTZjMCJ9"
         },
         {
@@ -195,7 +199,7 @@
       "statement": "make db-clean runs db/scripts/truncate_all.sql, which truncates every public table except schema_migrations and restores the local dev user, so the schema and migration ledger survive and migrations are not replayed; it is local-only.",
       "evidence": [
         {
-          "resource": "repo://Makefile#L331-L340",
+          "resource": "repo://Makefile#L376-L385",
           "version": "repo-lines-v1:sha256:2e26053c74c5c984dec78985e57c67acd80d3eb8904e802723e9b3959296a54d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyODFhYmRlNGJhMzk0YmJkZWI1MjE2NTE2Y2NiMTRkODc2MmYyYjg2MzkwNzQzZWVhZWJlYzBlYjJmMzg3MjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhMDA5ZjE1NzBlOGYwNGQ2NzM1MjhiMTRiYzMxNjY3MjVjNjYyMTIzZGM5NzViMDRlZTBjMDYwZWUyODBkNzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyN2Q3OTZiY2M4YzE2MjY5YTEyMTdlMGYwY2Y0MjQwZTgxNzJjNzkyMDE1YzkzODA1ZTRjMDBkMzE3MjcyZDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdiNDBmNmQzNDkyOGY1NzNmOTEyYzIxZmFlNjBiYjA1OWYzMjNlOWNmODliZWY4MGVhNjA4MWYxYWYxYzlhN2EifQ"
         },
         {
@@ -209,7 +213,7 @@
       "statement": "0049_rfp_match_saved.sql widens the rfp_matches status CHECK constraint to flagged, saved, reviewed, dismissed by dropping and re-adding rfp_matches_status_check in one ALTER TABLE. It needs no new grant or policy because rfp_matches already has UPDATE granted to authenticated (0025) and an update policy (0027), and the catalog's status column lists the same four values.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L838-L856",
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L881-L899",
           "version": "repo-lines-v1:sha256:adcf2a4e343fd426dc92d1e4d3b39c643882123863597e50316f88ea1a34c1bd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1Yjk4NGExYzUwYTUxYmIzNzNmZDZkMGFhNGQxMzQ3ZThiZTE2NjA0MWIzYmY0ZDQzNDQ0YTk1MDA3ZWFhZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFjZTFmOTQyMTk2ZDFmZDgyMzNiNDFjYWJjYjRhZDYwYzhkMDY0ZTY4NWZmMGFhYWIwOWQzOGI2OGU3OGMyMTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk3OTBiYTQzMTdjNmJmNGRiNDhlNGEzOTk0OTQwYWUwNWMzMDBmMWUzY2YwZWY2MGNmYjkxNTZmODA1MjA2MjcifQ"
         },
         {
@@ -245,7 +249,7 @@
           "version": "repo-lines-v1:sha256:77f5e7018b3914e410ffd4573c7d40cc079e87e28e192ba8e6d2023c9a25f22d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRjNmNkOTM4NTIyZmVmOWM0ZDg5OTc3MDgzMmM2NzNiNjYxZmY1OGNmNDA5ZWUxYTdiOTFjZmM4MTdiYjc1ZjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUxMTllMDYwYmY5ZmM4OTU0Yzg2MGFkYjhkN2FkODRhYjlkNmZiZTExNjdjZGVkMTM2MzhiN2Q0YTc2YWNjNDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://backend/app/core/security.py#L385-L391",
+          "resource": "repo://backend/app/core/security.py#L387-L393",
           "version": "repo-lines-v1:sha256:8f7086e3beb54811d2174f939919c5cdce43506c2a3107ec728d98dd5ca7f660:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGJmYmZlYmZmZDUwMTY2NDdlYWMwMjRkOGUxNzk2ZTRjMDA0MGRhYmZjOWJiM2ViZDZkNWQ4YjAwMzA0YmIwZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2EzMjFhYTFjODU3NWFhOWZmZmM4OTg4MGY5NWNlNjAxOWEyYWY4OTJjNjZiNTIyNTZhODVhMjBjM2JjYWI1ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjhhODYzY2YzMzhlNjliNzcwMzZlZGM3MDAwZDlmNjRhMGY5ZThiNTNkNDc4YjhmNDEyNTk0YzJjMWM5OTY3NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2VjY2M4ZGM5MzkwNTdhMTZmYWFlNGJkZWY3ZDc4YzU4N2FmYmM1ODU1NWFhZDAwODA3NDgwZDZmYzc0ODUxZSJ9"
         },
         {
@@ -291,7 +295,7 @@
       "statement": "0053_deleted_documents.sql adds a staff-only deleted_documents log filled by an AFTER DELETE trigger on documents whose function app.log_document_delete() is SECURITY DEFINER (the caller-run deletes have no grant on the table) with REVOKE ALL from PUBLIC; the table has RLS with a staff-only SELECT policy and no grant to authenticated, and it is listed in the SQL catalog's KNOWN_EXCLUDED so the agent cannot read it.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1078-L1079",
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1122-L1123",
           "version": "repo-lines-v1:sha256:9d6991ccd76a6ec2eac7a9f4cd94a5986a56e6417864874ba471eb3ac236aac7:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjBjN2Y2YmM1N2ZlNGExZjc5ZTRhZDE5ZjcwMGU0YmI0MWViN2EyZmQzNTgzYjgyYTU4N2ViZjQzNzc0NGNkYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjlkMGU3ODFjMDM2NWM2YzI0YmJmODU3M2U3MTE2Mjg0ZmU1NmE1NmI5MDU0ZWE3MzgyZGFiYzI1OTFkZGQzOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzY4YjRmY2Q5ZGYwOTYxNTE4ZDVjMGIzZTgxYjRjMTcwMmU4ZmIxMTA3ZGE4ZDQzMGVkODdjNzAwNjg5NmI2YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGFlMDg4ZjlkMTM3ZDVkMjE4NGE2ODc1YTk1YzEwNTQ1ZmE2MjUzZmUwYTVhYWI5NDY2M2RmY2JhNWRjOThmMiJ9"
         },
         {
@@ -305,7 +309,7 @@
       "statement": "0054 and 0055 update storage.buckets.allowed_mime_types for org-vault and org-vault-local inside a DO block guarded by a check for the storage schema (absent on the local container, so it is skipped with a NOTICE); each replaces the whole array, 0055 adding the .pptx type, and the list must match storage.VAULT_TYPES, which test_storage.py enforces by reading 0055 by name.",
       "evidence": [
         {
-          "resource": "repo://backend/app/integrations/storage.py#L37-L37",
+          "resource": "repo://backend/app/integrations/storage.py#L36-L36",
           "version": "repo-lines-v1:sha256:cabb3fb99a87ab6b52965e6429f6beb23ca0cd26224928f00ccd6a91a950935a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2FiYjNmYjk5YTg3YWI2YjUyOTY1ZTY0MjlmNmJlYjIzY2EwY2QyNjIyNDkyOGYwMGNjZDZhOTFhOTUwOTM1YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2FiYjNmYjk5YTg3YWI2YjUyOTY1ZTY0MjlmNmJlYjIzY2EwY2QyNjIyNDkyOGYwMGNjZDZhOTFhOTUwOTM1YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmJiZDM4ZjdmYzJiZGI5MTNmMTcyMzc2MGFjMmZhNjQ2YTdkN2FkMjM1ZTdjNzhjNmU2NjU1ZWRiNWNmNWQ0MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWY0ODRkYzhhNDM1NzI3MTM2YjIyYzcyZWM0ZDA1ZjU2ZDM1MTdmODU0NTExMzdlYTJkNmU5YTgxY2YzN2NkNCJ9"
         },
         {
@@ -407,8 +411,12 @@
       "statement": "Staff-only evidence tables (source_snapshots 0058, source_checks 0059, source_check_runs 0062) each GRANT SELECT to authenticated, enable RLS and add a single FOR SELECT policy using (SELECT app.is_staff()), with nothing for anon; they are in KNOWN_EXCLUDED, as are the funder pool tables and funder_match_hidden, while open-data tables us_foundations and funder_filings are public (SELECT to anon, authenticated with USING (true)) and catalogued. Per-table migration tests check columns, constraints, RLS and privileges.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1103-L1119",
-          "version": "repo-lines-v1:sha256:ddefb8d2a20796782754429f64b774a3bb6612a5ef11272becdeac180c64606a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzMDY5YjQzZDAzYTI3NDZhZGU1M2ZkNDFlYzYwOTNhMTViY2I5MmEwZDk3OWIxNjJjNTNhN2EzZTc5M2U2YTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlZmNiMmQ1YTc0M2FhY2M1ZTBkMzI0NzI3YTE1YzY0NmNkOWFlYmNiODE1YTBkZjE5MDA4ZjM5NDA3MmFiMGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIxN2Y0ZjNhZWI0NmE3MTYwMzNkZGZmMjM1N2MwZmEzNGZjYzk1ODg3MmE3OTc3N2RiZTc4MmY0MTA3ZmFlMWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg4MGQ5MWEzNTIyYzc2ZmNkMzEyZDEwMDc1ZTUwZjYwNTM5YTgxM2Q1YmQ4YzBlZmU2NzlhNmFiN2M5MTc3NWQifQ"
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1025-L1043",
+          "version": "repo-lines-v1:sha256:022facad583570239a29754427d55a754163fb7aba47df2dc162419e1e201732:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1Yjk4NGExYzUwYTUxYmIzNzNmZDZkMGFhNGQxMzQ3ZThiZTE2NjA0MWIzYmY0ZDQzNDQ0YTk1MDA3ZWFhZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE3NTk0ODdhMjBkNGE0Yzg2ZWY5MDkxYjMxZTVkYzFhZWFiYmQwZmUzZTdkNzJjZDQ3MGViZjc1MDc0ZDlhZjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEyN2FjY2M1ZGU4MjFmY2VjNGI1Y2MyMzE3OTNhZWU3ZmJjNDhhZGZhMDExYjRjZTlmYzc3MzhhNTM2ODc2Y2UifQ"
+        },
+        {
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1112-L1174",
+          "version": "repo-lines-v1:sha256:8a96d4c199765641c617ae44ce7bfc975966dad5a7d3d0a64412af8f9cd53aae:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNjRkZmVkZjFlNTExMGY0NTkzZTIzZDczMmNmMGZlZmZjZDlhZjliZmQ5MDNiOWM5OGMyMjc5MmJmZjZjYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllOGVjMGI1NDVlM2E1ZDUwZWY5MDNkNGMwN2NiNjc4Nzk3YjNhYjg1MGI0ZjUzOTdhZWQzM2RkOGZiZDI0ZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlNDIzZTczMTUzNWQxNmY4Y2E2OWRlNDg4NjQ5ZDU5NjM4N2JiZTY1NGE4ZDg3NDZjN2Q4ZjM1YjgwNDM1MDEifQ"
         },
         {
           "resource": "repo://backend/tests/test_source_checks_migration.py#L32-L49",
@@ -465,7 +473,7 @@
       "statement": "0076_ask_memory.sql creates ask_memory as a person-owned table with no staff bypass: authenticated gets SELECT, INSERT, DELETE and UPDATE only on (text, updated_at) plus USAGE on the identity sequence; RLS reads a personal row (org_id NULL) by its author or any row of an org the caller belongs to (app.my_org_ids()), inserts must name the caller as user_id and org rows need app.my_match_org_ids(), and update/delete follow the same rule. thread_id has no foreign key, and the table is in the catalog's KNOWN_EXCLUDED so db_query never reads it.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1080-L1081",
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1126-L1127",
           "version": "repo-lines-v1:sha256:2800f572a6b89f0aef195c9cf6a46c2c67519484a12e4a46df2354852627b534:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTFjMWMwM2FhY2VjZTUxNjZmMjVkNjEzZWNmYzJhMWZjZTE0ZGE2NzBjMmE1NGQ3Y2RiMGEzNzI1MGMxYThhNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZjMThjNTg3MzEzZTEwYjhjMjM5ZGY5OWM5YWI5ZTY5NzUzMmIwOTg3YTE5ODJhNjUzNDllNDI4NDQxNWQxYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGE3YzNjY2E1ZjgzYjk3NDU2MTY2NGEyNDNjZDQyNTEwYzg2NjQ0NzQ2ODA5Y2JlNGJlOGEwZGFmMWM3NDJjNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGFlMDg4ZjlkMTM3ZDVkMjE4NGE2ODc1YTk1YzEwNTQ1ZmE2MjUzZmUwYTVhYWI5NDY2M2RmY2JhNWRjOThmMiJ9"
         },
         {
@@ -480,33 +488,45 @@
     },
     {
       "id": "claim_6289ffa8b02240c890a04937b1f5a9fb",
-      "statement": "The migration sequence currently ends at 0076_ask_memory.sql with no 0075 (its header says 0075 is taken on a branch), so the next free number is 0077; a gap is harmless because the runner only sorts filenames.",
+      "statement": "The migration sequence currently ends at 0085_plain_source_names.sql, so the next free number is 0086; 0075_source_class.sql now exists, filling the gap that 0076_ask_memory.sql's header (\"0075 is taken on a branch\") anticipated. A skipped number would be harmless because the runner only sorts filenames.",
       "evidence": [
         {
-          "resource": "repo://backend/app/db/migrate.py#L58-L120",
-          "version": "repo-lines-v1:sha256:e4487dacab145278c8c7e91a7e64b92d17b4af442ebab91341abb553c4250372:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiMzRkODBlNzQ1M2I3N2EyYzI5NTQwNTQ0YTM2M2YxZmQ0ZjZlNmM1NzRlMTM4MDZmM2ExYWQ1NGRhNzFhZDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVhMTY4MDljMDc1ZGIzMDllMDliYmM5YWI3ZWZlZTY5ZWZiNWY0MTliZDRkODkzMGQwMzgwNjYwMmRkMDJmZDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyZTAyMTQxODJjMjZjNWM1YWVhN2MyMzE3MjIxMDYwMWE2ZTMyYjZkY2ExMDQ2MWVjM2ZlNmQzM2Y0MTM1NjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNDEzNDBjYzIzOWExNTljZTliNjAyMmU5ZjYzMjI4MzJlMmVhZDc2Y2FlOWU0NzU0ZDIxMGViOGZiNmQ1ZTgifQ"
+          "resource": "repo://backend/app/db/migrate.py#L70-L70",
+          "version": "repo-lines-v1:sha256:01a1f2d211dba135d067263a4a1faa9fc7118b2b146e3034492dea59e12c36a9:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFhMWYyZDIxMWRiYTEzNWQwNjcyNjNhNGExZmFhOWZjNzExOGIyYjE0NmUzMDM0NDkyZGVhNTllMTJjMzZhOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFhMWYyZDIxMWRiYTEzNWQwNjcyNjNhNGExZmFhOWZjNzExOGIyYjE0NmUzMDM0NDkyZGVhNTllMTJjMzZhOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYThhZTY4NzZhMjg4ZjI4YTMyYzBkM2Y3NjQ1Y2ZhMDU2OGNkODcyNjFmM2M1YmM0NTZmNzExNTM0NzY5ZjU4NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTQ4MDg4YTM5MGEyN2FjNDgzNmM4YWYyOGI4OTVmNTBhYWUzZjgxZWQ5M2NhZGJlNzNjMDE5ZmE4OTA4N2E5YyJ9"
+        },
+        {
+          "resource": "repo://db/migrations/0075_source_class.sql#L1-L4",
+          "version": "repo-lines-v1:sha256:aadf84e62491a5efab4a2ba4b17e7c31262ac0f3a134e9f016343098726b08d3:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2ZjODY1MDU4Y2E0NDJkMjUxNWU0NzkxMGZiNTM3NzU3NjVkNGUwNWQ0NmY2YmE0ZDhhMmEwMzFlNWJhOGZhMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDc1ZjM2MDc1MGFjZDJiZTA5M2IxYzJjMTJmMDNjNDgzNjVhMWFiOTA0Yjk3ZWNhZDcwNmRiN2RjYTdlNzBkYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTY2NzRmN2IwM2Q3MmM2NmU0N2IwMDlmMTVhZWFjNDMyYWQ3NzA4MjZhMGQ5Y2M5NmQxMWRlNTJkYzQxMjQyZCJ9"
         },
         {
           "resource": "repo://db/migrations/0076_ask_memory.sql#L1-L2",
           "version": "repo-lines-v1:sha256:b576f12fcb61d1d26ff33d51c12130437369a68a2c77025bae93896311fa7794:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzA1OTA0ZjQ2OWYzYzIzMGRkMjFmNDE5NGNiNzVhZGVhYWU1NDlhNTFhYWIwZDRlMmFhNTAxMzBiNDFlYjc0ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWQ1ODY3MGRkNjFhZWZjNTEyZGQ3MTUwN2Y4NjIxN2NlY2MxOTgyOGNlOGZjMDI1NGE4OTZhMDU5MzIwNjBiZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjljMTc5YTE4MjA1YjMzMGE3ODU2MjAwZTJkYjQyYmI1YjQxYTc0NjA5ZjE0MGZmZWQ4Nzc4NWJjN2Q1YmJlNSJ9"
+        },
+        {
+          "resource": "repo://db/migrations/0085_plain_source_names.sql#L1-L10",
+          "version": "repo-lines-v1:sha256:02104eabd0b227afd9ac3ae9c4b38c73d8c706f2767fe8d60b09cebe083373bf:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlZGJkNzVjZDJkZWU4MTI0YzVkMDk5YjUyNjhiNzNmNjNjMzNkOWMwNGRiYmRlNmI1YzIxODU0NDRmZDZmMjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1NjAyMTdiMmM3Y2FlYTI3OGIzYmExZmZjMzkzMDA5N2E1MzM1NmJmMTM0OTY4ZTZjYjEzMGVkMzhiMTNjOTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE5YzNjODU5Mzc4ZDA3YzM2YTI4YjM4NDUyMTRkNTZiNDQyOTNhM2M3ZmJmNjE3OWI4MGNkNmYwOTRlYTk0ZmQifQ"
         }
       ]
     },
     {
       "id": "claim_db0d65beb2d34deaaba4a16ff50f0e9c",
-      "statement": "catalog.py currently has 39 Table(...) entries in _TABLES and 31 names in KNOWN_EXCLUDED; older notes' 37 allowlisted and 22 excluded figures are historical, and no test pins the totals, so counts must be re-derived from the file when either set changes.",
+      "statement": "catalog.py currently has 40 Table(...) entries in _TABLES and 35 names in KNOWN_EXCLUDED; older figures (37/22, and 39/31 in an earlier revision) are historical, and no test pins the totals, so counts must be re-derived from the file when either set changes.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1068-L1124",
-          "version": "repo-lines-v1:sha256:3cb37985813d2f38b9d066c997f7aa6aa6076074a62a32f74d88fed2fdcc0007:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNjRkZmVkZjFlNTExMGY0NTkzZTIzZDczMmNmMGZlZmZjZDlhZjliZmQ5MDNiOWM5OGMyMjc5MmJmZjZjYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllOGVjMGI1NDVlM2E1ZDUwZWY5MDNkNGMwN2NiNjc4Nzk3YjNhYjg1MGI0ZjUzOTdhZWQzM2RkOGZiZDI0ZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlNDIzZTczMTUzNWQxNmY4Y2E2OWRlNDg4NjQ5ZDU5NjM4N2JiZTY1NGE4ZDg3NDZjN2Q4ZjM1YjgwNDM1MDEifQ"
+          "resource": "repo://Makefile#L66-L70",
+          "version": "repo-lines-v1:sha256:895ef20219bcf843f11eac03ee6432794a073dc7d9e1fc038d6e61746e9b9063:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTJhNGNkYmI3ZGIwNjNmNzk3MDc2ZGFmYTYwZjY5MWQ0YTlmNDA1ZTA3Y2ExNDU0N2ZhMjM2NTBlNTIyMjhjMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTAyMTU0Nzc0ZGIzNmUwY2VmMWQ4YmU2NTJiYWMyNmNjZDdlZWRkYWNlZDU0MzQ2NzkxNWZmOTM5OGMxNWJmYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmU0MTc0ZDlmNGQ2N2JkZDZjMDk4OTAwNDQzODQ0MTM4Yzk2ODAwZjJmYTA4YTFjNzFhYWIzMjE3ZTgzMDAzNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2MzMDdjNDEyZmM3NTZmMThhMzk1ZTBhNThhYjlkZGU3OTBiMGM2MjRhNWNlZWY3Zjk5MWJmZTdkYjk2OGMzNyJ9"
         },
         {
-          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L62-L981",
-          "version": "repo-lines-v1:sha256:cda67fe5396689e2497bde1902df59c99d08c440e9483d697e73ff99c65d4762:eyJzZWxlY3RlZExpbmVDb3VudCI6OTIwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhNWI5ODRhMWM1MGE1MWJiMzczZmQ2ZDBhYTRkMTM0N2U4YmUxNjYwNDFiM2JmNGQ0MzQ0NGE5NTAwN2VhYWRjIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhNWI5ODRhMWM1MGE1MWJiMzczZmQ2ZDBhYTRkMTM0N2U4YmUxNjYwNDFiM2JmNGQ0MzQ0NGE5NTAwN2VhYWRjIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI5NDY4ODIxNzI4YzhiNzliMWRiZmRiMzdkM2FmYjkzODg5ZGM0ZDFlYzBmYWRlYWZhMjlmOGIyYTMwNDdjOTc0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIzN2FjZGMwN2I1NmZiNzMwYjYwODc5MTEzZWQyMGIyOGNhNjNhNTljODQzOWM3ODRjYzcxNjdjOTZhZDRkODJlIn0"
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1112-L1174",
+          "version": "repo-lines-v1:sha256:8a96d4c199765641c617ae44ce7bfc975966dad5a7d3d0a64412af8f9cd53aae:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNjRkZmVkZjFlNTExMGY0NTkzZTIzZDczMmNmMGZlZmZjZDlhZjliZmQ5MDNiOWM5OGMyMjc5MmJmZjZjYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllOGVjMGI1NDVlM2E1ZDUwZWY5MDNkNGMwN2NiNjc4Nzk3YjNhYjg1MGI0ZjUzOTdhZWQzM2RkOGZiZDI0ZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlNDIzZTczMTUzNWQxNmY4Y2E2OWRlNDg4NjQ5ZDU5NjM4N2JiZTY1NGE4ZDg3NDZjN2Q4ZjM1YjgwNDM1MDEifQ"
         },
         {
-          "resource": "repo://backend/tests/test_sql_catalog.py#L100-L115",
-          "version": "repo-lines-v1:sha256:8ebf83908707485f8326706226c7ca72f55a41a34f490b2cfb9c36b315802f5e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE4ODkyNzcxOWFhOGQ3OTIxYWE2ZTViMGNkYmU1MzNkYWI3NzI5OWM5ODc0NzUyZTA0YjMxNjZhNThmMWNhNTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMyOWQ3MmVmODdkYmNmYTkwODcwZWNjNjMzZjhhMzYyYzMwNDQyZDgyNzQ3YTA1NWE2MDkyOTIwNjYwODgzMTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE1ZDJkZTYyNjg2YmM3OWZmN2U3ZDk1NmMyZjExNDUwZThlYWI3YTZmYTg3ZWE4YzQ4Njg3Mjg3ZWU2MTQxYjMifQ"
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L61-L1045",
+          "version": "repo-lines-v1:sha256:e768644955b59c96b4cbeb2346edbbe073b30ac74e6b5e7651332cf1d2f52e22:eyJzZWxlY3RlZExpbmVDb3VudCI6OTg1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI2OWQ3OWFiNGRmYzFlOTU1NjA4ODk2MjA2ZTkzMGQ0NGZlY2VjZTVjMzhkYTVmMzAwMjNkZjRkZmIxZGVkMWQ4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmYWZiYTA1MjdjMzk1M2M0YjZlMGU1YjU3MzliYTgzNjEyZjgwNTNiY2RjOTQ2NjczMDE5M2NkMWQ1OTBiNDA4IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI3MjkwZTYyMTVjMmRlODE1ZGYxNTI4NGI4YzdkMGJiMDdjM2I2N2NkNmNlYWQ1NTEzM2JmNmMxYjJiZDU2ZDlmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJjYjU5NGQ2OGZlNDUxODg4NDFhMGU1OTYxNjIyYzBlMDNiMDEzNDk1NzU5YjhkYTE1YjUxNjNlZTVhMTJiOTBmIn0"
+        },
+        {
+          "resource": "repo://backend/tests/test_sql_catalog.py#L10-L131",
+          "version": "repo-lines-v1:sha256:82c1e4d2723b02f23f7cb81558eb123761cd30478614b41f3906ff112a02d21b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjN2Y0YTI2ODBhN2FmMjMwNzViY2Q0ZWQ1YmI4ZWM0YWZhYTM5ZWQ5OWZlYTNmZDk4ZTdlNDk5NWVjOTgzMGEwIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwMjI1MzQzYWYyYzQwMGM2NmUzNTlkMjMxNjA4MGYwZjlmOTdiYjViNWY3NTNjMWVmN2ZjM2E1NDdlYzNjM2NmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJkZmRiZTAyZTYyOTQ2ZTUxMWFiOGE4Y2IxZDFjNjc1OTBkOTEyNTg5MDI2ZTExNjhiMDNkMjg4YWVmMzBmZjYxIn0"
         }
       ]
     },
@@ -525,7 +545,7 @@
       "statement": "Migrations should be applied only through make migrate (ENV selects the database), the single path that records version and checksum in schema_migrations and then brings the LangGraph checkpoint tables to the expected version.",
       "evidence": [
         {
-          "resource": "repo://Makefile#L179-L184",
+          "resource": "repo://Makefile#L208-L213",
           "version": "repo-lines-v1:sha256:9a45f607db43ee8af0a7dc6ef2758b5a3e89b8ff66e0f624691279e2bf1462fd:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2FjYjMyN2MyNDI4MDdiOTc3ODc4OWI2ZjdjNzhmNWUzODZjZWFjMWE3NmFmNjNiMDk0YTlmZGM1YTcyYWU5NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTQxNGQ2MjNjYmNkYzM2OGE2NzkyOGViNjVmNTA2ZjdmOTNlZTlmMDIyNTU2Mjc5ZjBhNjY3NDA3ODc3MDQyZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2YxZjU0NzY2NTBiZjcxNWU1NTQ5Yzk3NTVlODQwY2FiZGY0NTRiZDk5YmUxZjA5OTFjOGMyMGNjMTQwZTFmZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjU1OWMyZDlkMTM4YTg0NDczZTdiZDcxZTQzZDAyNGViMTg0NGJjN2E3YWJkMGRlN2M0MTRmNzVkMTVlY2RjNSJ9"
         },
         {
@@ -533,10 +553,128 @@
           "version": "repo-lines-v1:sha256:333bc1aa3ed1dc8c470f92d0d497ac928ec032a2f1db8c3a6f5dc6e0550408d7:eyJzZWxlY3RlZExpbmVDb3VudCI6ODgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzMWJkNDJmZDE1N2U2OGRjN2Q5MzY2ZjRmOThlYzMyY2RjM2QwM2Y0M2Q3NDY0ZDY3ZDc1Y2Q1ZDYxMGI3NGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVhMTY4MDljMDc1ZGIzMDllMDliYmM5YWI3ZWZlZTY5ZWZiNWY0MTliZDRkODkzMGQwMzgwNjYwMmRkMDJmZDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdkZjU4MWFmYWY2ZmFhYjcxM2ZlODZjY2Y0NDFhYzYzMGIzM2JjOTU3MjhmMTcxNjA3NDFmMGVhNjA4MzEzMDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNDEzNDBjYzIzOWExNTljZTliNjAyMmU5ZjYzMjI4MzJlMmVhZDc2Y2FlOWU0NzU0ZDIxMGViOGZiNmQ1ZTgifQ"
         }
       ]
+    },
+    {
+      "id": "claim_7ac3d60c9e634ca9ad99fe92c9ee3f25",
+      "statement": "test_every_live_table_is_either_catalogued_or_knowingly_excluded in test_sql_integration.py fails against a migrated database when undeclared_tables reports a live public base table that is neither in the catalog nor in KNOWN_EXCLUDED, while boot only logs such tables at INFO; a migration that adds a table therefore needs its catalog-or-exclude decision in the same change.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1251-L1253",
+          "version": "repo-lines-v1:sha256:68072764f780f6970e96e43d69fa6156bf0171d0965fa6d959117350965ac33e:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTk5ZjZkNjg5MTY0M2MzYWQxOTAyMGFhZGI4NmE3YTc4YWE2NzBkNWRhMGFkMmExNmM4MjI0MjA4MWE3YWQzNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTcxYjRmMDM0MmYwNzdkOGNkMDdjZmQwMmVjMDA0MGJlOTFjOTFhNzU1Yzk1Mzk2ZTE1NDdjZDYzMDliYTMxNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTI4YThkOWQ4MmZmYzgyZjJlNTI3MGRlOWEwYjEyYTg1MjlkM2FlNGRkZjFkM2VmNzM5YmNlZWE5YmYwY2U5MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://backend/app/core/lifespan.py#L262-L275",
+          "version": "repo-lines-v1:sha256:f8b2c1fac3aabf7dc7bae79809229d9f4a823cc19691ca9f14212358f10f76c8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRhNzVhMzAzMjM0ZDBiMzA3MDM5MzI0ZDI4OTY1OWJlMjI4Y2UzZGIzNGViM2I3YjA0YzI4ZmM5MDIxYjg5YTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MDMyZTk2NGQwOTMyMzUxZTVkMTg1MjY5MjgxYjE3MWEzYTA5YjA4YjI4NmU2NjFlYTQ3MDMyM2M4MmViNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdiYjJjZjljMDgzY2IyMGMyZTQ3OTQ4MzBhY2I0MGRkNDFlZmM5ODU4MWFmZjU4NTY4NTA2YjI2YWEyM2NiODUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_sql_integration.py#L56-L65",
+          "version": "repo-lines-v1:sha256:29ffbf3f1bef1e37d310e766502a4525d9c8ec90808cd74e378b4dd292ec087b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhNzM1ODkxYjRkMDVlOGMwNjlmNzg1YmRiMTIyMzkwZDJmNGY4MmVhYzhlNjk1ZjFjYTBmOWNkZDc0ZTdjOWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU0Y2UyM2M0YjYxZTA1MjZlZmQ5YTFlM2Y5Y2I5N2IyYmUyZDgwYzY0ZDdjN2MwNmJlYTBmNzA4OWM3OGRmNzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFiYTc3NTAwYzQwNmYyYzVkZGI2NTZjZGU2YzhjM2Y1ZDU4MDk1MGZhZjcyOWI2YWQyMTU5MmQ5NzhkN2ZhMTAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_baf8dbddfd364916bf92839e94f24250",
+      "statement": "Migrations 0075 and 0078 keep Import's undo log consistent: 0075 adds source_class columns to eight tables and funders.claimed_fields and prepends the new keys at their defaults to every logged catalog_writes row for those tables; 0078 links partner funder_activity rows to orgs, records the changed ids in a pg_temp table dropped on commit, and writes partner_org_id into the matching catalog_writes rows with jsonb_set.",
+      "evidence": [
+        {
+          "resource": "repo://db/migrations/0075_source_class.sql#L1-L27",
+          "version": "repo-lines-v1:sha256:857c247bb9c803ea5b1283c0ba1e97b0fba15b4b1870f6d90e1d9d6363614b83:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmYzg2NTA1OGNhNDQyZDI1MTVlNDc5MTBmYjUzNzc1NzY1ZDRlMDVkNDZmNmJhNGQ4YTJhMDMxZTViYThmYTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyZDYxMjY5M2Q5NTg3YzM0ZDA0OGNhOWU4YzM4MDg1YmVhZDZkNmU1NjZjNzQ5NmQ1NDU4OGQ5NzE5OWNhYTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://db/migrations/0078_partner_lines_link_csr1.sql#L1-L43",
+          "version": "repo-lines-v1:sha256:b1d481431e261c30e8b38c362e0db8e53185d01e74a4b0bb8d98904f7d6475d7:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiNjRkYjQxY2QyNWI4YzM3NGUzNjgwZTA5OGNiZjU1NTFlNWI0YjhiMThjOTBjZjg3NTUzNGRmMDc4MzYyMmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3Mjg0NDBmNjE2Y2NkY2JkZjc4YWQzM2MzZDVjYWVlYTYzODQxODRkZDk2NzJkNzc0MDA5NDY3NzZhNGZhZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_47eb7094a3ea446db69339c9dc9f0cfd",
+      "statement": "0079_mca_csr_lines.sql creates two public tables, mca_csr_lines and its loader ledger mca_csr_loads, each with GRANT SELECT to anon and authenticated, RLS and a USING (true) read policy; mca_csr_lines is catalogued (with the mca citation kind) while mca_csr_loads is in KNOWN_EXCLUDED, so a public grant does not by itself imply a catalog entry.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1124-L1125",
+          "version": "repo-lines-v1:sha256:aa76aa968454ecdaca02cbe47d43a894d8a898075256f240ec8fcba736aa5049:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjMyOGMyYTZiM2MyNjFmNTAxNDE1YTgzNzNjODA1YTc0MTk2ZTk2MWEyMzk2ODZhYThjYWVhYzczMWJhNThkZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjAyYzA1MGMxMGQ5YWQxOTFkYWM4MDQxYzgyMjUyMGM3MmJjNDEzYmIxOGRkMTU2ZTg5ZDUwNDAyMjQ1MGZmOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGE3YzNjY2E1ZjgzYjk3NDU2MTY2NGEyNDNjZDQyNTEwYzg2NjQ0NzQ2ODA5Y2JlNGJlOGEwZGFmMWM3NDJjNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmI1YTNkNTgzMmI1NTZlMWY5NGJmMmMzZDU1ZDYwOTM1MzdmMjdmNGM2MzVmOWQ4ODg4OTQ3YWRiZmNiZjQ1ZiJ9"
+        },
+        {
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L274-L276",
+          "version": "repo-lines-v1:sha256:364cd8abbc9b142d6492af0a1f43fecc564f302bfcda970253c1f4d71252e3a1:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTViOTg0YTFjNTBhNTFiYjM3M2ZkNmQwYWE0ZDEzNDdlOGJlMTY2MDQxYjNiZjRkNDM0NDRhOTUwMDdlYWFkYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmE1MTAzMzQ2Yzc5YTI5Y2M2YTkzN2E0YzkwZDFkODcyNWQ3MzQzMGNjODkzZjgxM2I4ZWM1YTAxMTBkZGVhYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGMyYTZlMDdmMmU5OWIyOTAwOTMzYTFhNzM5ZDhjODJjOTRiNzhkOTkxMzQwY2EwZjcyM2JkMTFjZDFiMWQwYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmI1NmY4ODI0ZjA1ZjZiODQ5NDA4Y2ZjODZkMDk1OGYyY2IwYzY3MDg3NTcyZDhmMTcwMmJhNzQ1M2Y3ZDlmZSJ9"
+        },
+        {
+          "resource": "repo://backend/tests/test_sql_catalog.py#L66-L69",
+          "version": "repo-lines-v1:sha256:2ae7d2e46ee50fd5270206b6f03eb6beb28f34d048b074d29fa227f130013eba:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2Y3YzMyYWRkMDIxYzNiOWMyYzI2ZjQ3NTUzOTA2MTI3YTU2NTE0YjcyNzE0NTA0Mzk0MDk5NmM4ZjBlY2Q0ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDJjOTgwZTc5YWEyNmJmMTI3NDlhZjNmYjhkZWQ4ZmQ0MTAyYjZhMDlhNDJmYzk2NjQ0Yzc0MDNmNzYwMTc4ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWUyYWUzZGUzZDgxODQ5YTk5ZTEyNjEyNzE0ZmE2MDFkMWY1NjhmN2IwOGQzNzg0NjQ1OTVjY2Y3NGNmNTU4MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmY4Yjk5ZjE5ZDMxZTY4Njc4NWUyODVjYjI3OTVkYjI0YmQwNWUzMmU0MWNjYmM0ZDBhYzVjM2M2YmZjZjdjOCJ9"
+        },
+        {
+          "resource": "repo://db/migrations/0079_mca_csr_lines.sql#L1-L52",
+          "version": "repo-lines-v1:sha256:5be119a8be8a0d7a0f4fea6467f6f48e1cd7715a982f3cbda3db1e9b0da8dcf6:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNiMzU2ZmEzODY3MGFkY2QxZjZlZDAyY2M5NDU0N2E2OTAxMjc4YzYwZjBiNDdjNzRkNTQxMjRiYWIwZmM5OTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2ODA2MjQ4MjY0ZWZjYWI4MzE0ZmI2Yzc4MTAwZjhjODM2Y2FhMGE4MzZkMjI3M2RmNmNjMjdhMGZjZGI3NTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1e82b62af5124d34a99d03f691607b9c",
+      "statement": "0082_ngo_pool.sql repeats the funder-pool shape: ngo_pool and ngo_ingest_settings are staff-read (GRANT SELECT to authenticated, RLS, FOR SELECT using (SELECT app.is_staff())) with settings rows seeded disabled, and the ngo_pool_status view is set security_invoker so the caller's RLS still applies; all three names are in KNOWN_EXCLUDED.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ask/tools/sql/catalog.py#L1153-L1156",
+          "version": "repo-lines-v1:sha256:f63832c9d28fe287bca7886bfc5717daf211f87890073dbaaec9bebb7d25843c:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjkxOGFlNDk1ZGE2ZmJiNWNjNjk3NTI2ZTQ3NDAxNzY1NWU1NTUwN2NmNmI2ZDY0ZGQ1ZGY3NmRiOGE1OTQ3YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWZjN2MyMGMzYTAxMzQ3OWY3OTU1N2U1OGMxMmVmYzU4NzJiZjdhY2VmYjc1Nzc0Yjg5YzBjM2JmYWUxZTNjNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDExZmEzNzE4NDk4Y2NkMzE1OWYyZGRlZDYxNzVkNjVjYzQxNjI3ZDMxYzVlMDUwZDEyY2U1OWE1NDRhNGQxYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTdhZWU4MzZkMjUzZWEzYjFmMTQwYjM5ODQ2Mzk0YjVlN2I3YzBmOGUwMmU2ZTNjYmY5YWIyNzMxMTk0OGEwMCJ9"
+        },
+        {
+          "resource": "repo://db/migrations/0082_ngo_pool.sql#L34-L64",
+          "version": "repo-lines-v1:sha256:4f9d977eb9b1c7dbfcda394bb59cb87f9ef014cb1ee08011f2802813ed47eec0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMWNlNGRlYmZiYmNiYTFlN2ZiMTIxYTA5ZTFkNDVlMmJhYTI3ODk4OThkMDVmYzBlZmY0YjczZDBiZGI3ZGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5ZWY2ZGRmZDRhMGE3MzA2YzgxODRjODI0OThiMDg3NzZmZGZhZWQ0MGUxNTU2NTNkYzBlZDM2NmI2NGI5NDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg3ODRlZjM4OGMwOWRjOTQ4NzNmYzBlMzY3MjIyMWEzYmIxYTAyZjkwYjkxN2E0ZTE3NmFmNDNkOWY4N2NhMGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_cad3a8f30baa4630a74f3604d00dc1f8",
+      "statement": "0080_catalog_delete_log.sql finds catalog_writes' unnamed action CHECK in pg_constraint inside a DO block, drops it and re-adds catalog_writes_action_check allowing 'delete', and adds app.log_catalog_delete() with an AFTER DELETE trigger on funder_activity that logs deletes made under a promotion so undo can restore them; 0081_funder_tags_stated.sql swaps funder_tags_role_check in a single ALTER TABLE using DROP CONSTRAINT IF EXISTS.",
+      "evidence": [
+        {
+          "resource": "repo://db/migrations/0080_catalog_delete_log.sql#L1-L25",
+          "version": "repo-lines-v1:sha256:978400aff305672fb66b4b6be5f114e73dcbd6477a43dde8be8bf78fa27d4ad3:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlMzBlMjRkOTQ4MGZjNTY5MzMzYjk2M2Q0YmJkYjE1OTJhMWZmYjBlNWU4Y2NlMzg0NzJjN2E1MWQwODhiMDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0MGMwMmJhNTliY2NlY2Y5NzEwODVmOTIxMzdjZTUzNjVmYTNhMzQ2YzZkY2QwNDkyZDQwMWM4NjA0NjE2MWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://db/migrations/0081_funder_tags_stated.sql#L1-L3",
+          "version": "repo-lines-v1:sha256:7303d2026947b899055e574d23dbd103a12e10e7dfd96f7276bc2d5048f60299:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDBjNjY4NDYwYmVhYmE0NTNiODRlNjNhNWQzNGJlOGFlMGE3NTI1MzM1MjA2MDVjOGJhNmQ5NjNhOWEyYzFiNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDRkYTMyN2NkY2ZjNDYzM2U1OTE1MmFjNWQ4ZjdkOWMwMWNmN2JmYTkyNWYzMjU4YzRiMWUxMTZjYjM0MzhjYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_2cc2aa0e9f294e6499f35f547f7925ec",
+      "statement": "0083_storage_buckets_100mb.sql sets file_size_limit to 100 MB on every storage bucket (and its -local twin) inside the guard that skips when there is no storage schema; test_one_limit_for_downloads_and_every_bucket reads that file by name and ties the limit to storage.MAX_ARCHIVE_BYTES and fetch's download cap, so a superseding migration must update the test.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/integrations/storage.py#L51-L51",
+          "version": "repo-lines-v1:sha256:bc8a538bb2b3a0db9316b28f57e0a279152f59c6d3a15e6eb90977f685a0c363:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmM4YTUzOGJiMmIzYTBkYjkzMTZiMjhmNTdlMGEyNzkxNTJmNTljNmQzYTE1ZTZlYjkwOTc3ZjY4NWEwYzM2MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmM4YTUzOGJiMmIzYTBkYjkzMTZiMjhmNTdlMGEyNzkxNTJmNTljNmQzYTE1ZTZlYjkwOTc3ZjY4NWEwYzM2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDU2MDExMmI3ZGQ5ZWUyMzIxNWE0MzIzYjMzNzRlYjgyYzMxYzdmYWIyZmM5OGJmYzM0MGVjYzYyZDAwNDM3OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDY0ZWY5NzRmNmU3MTFmY2MzNzc1MmE3ZDhkODY1MWQxNTJiNTQ1MmRlZWFmNTA5MDI4MjUxMmIyNTNkNGI3NSJ9"
+        },
+        {
+          "resource": "repo://backend/tests/test_fetch_status.py#L307-L312",
+          "version": "repo-lines-v1:sha256:8f4c3e44e01b31c0de4af4e37c63313e3ed0dd2605fa3867b428f4364c730a32:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjEyZWI3NDlmZmM4NGI4YjE1OTVhNGQ2NTI4MDcyOTRkYmNhYjY0MDExYjBhNzkyNTE4OWQ3MjkzNDMzYTExMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDVhZDc4ZWVhZjk0N2IxMTI3MjNkYmQ2NmNkZDEyMjZkYTg3ZGRhZjg5ODBjYjMyM2ExYWM0NmM4YTJjMmU0YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2NmYzU0Zjc0YWNlMTg2MzU2YTZkZjdkNzk1YWU1YWRjYTNmMThjOTExZjk3ZGNhYjcxMWFhNjc5YmI1NzcxMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDQ1MDYyMTE2ZmEyMGZiYzk0ZjQ1ZTE5MmRiNDE0ODcxOThjYjRmZjJhZmUzZmQ2ZWZlZDdjMDc4NjQyYTU0NSJ9"
+        },
+        {
+          "resource": "repo://db/migrations/0083_storage_buckets_100mb.sql#L1-L16",
+          "version": "repo-lines-v1:sha256:49544a4202fdfe6d1cc7d647712ef4212593fcaaac3a5ec750d6cd5da3dd0326:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjNjkxNjU4YmI0NTcwNjlkYzliYzk4MmViMzdhMzk4OTQxODc5ZTBjZjFhM2M2NDU5NTVlYWY0Y2I3YjBlYjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlMzQ2YjNlYzhlNDY1Zjc5MTMzZTQxYjU0NzdhNzRkZGNmNTc3YzE1YjNmNWUzZDczOTRhOTEyZDE5Zjc0ZmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3687735939bb4e0886f77f106d86ce20",
+      "statement": "0085_plain_source_names.sql runs as the owner and, in a DO block looping over every public base table with a source_name column, renames source names by pattern only (activity backfill suffix, staff-sources, org-grant-intelligence notes, mca_csr, ProPublica spellings); it never copies a hidden org's or funder's name, its header gives dry-run count queries to run before make migrate, and a second run changes nothing. test_migration_integrity.py replays it and test_source_names.py pins its patterns and both registry_status <> 'hidden' guards.",
+      "evidence": [
+        {
+          "resource": "repo://backend/tests/test_migration_integrity.py#L120-L149",
+          "version": "repo-lines-v1:sha256:c4c833fe7a6046b6e79bc828797da87e7d2cd92934408d8d71e96ba98d9f48a6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllMWJmOTA5NTdmYjBjZWE1MjMxNmVlODEwZmU0ZTlkNTQ5OGY4ZDA1ZWE2N2Y1MDRhZDczZjljOTRkOTExNDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVhYmFmMjBjNzc2YWMxY2Y5NWYyYWIxZDhmNDA1YTZhN2E3OWY0YTM5YzU0YjAzZDI0OTI2MzNjMGM0MGJjZmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFkYjVlZGY3NzJiYTc1YzcxMWY2ZjgyOTEzODU5MDVmZmNjNTU2ODZjNGEwNmFkYmM0NTg5OTJlNTI1NTAwYmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_source_names.py#L41-L60",
+          "version": "repo-lines-v1:sha256:8ce065a7c2ef50aea8683527dddaeee338fe3148d2545f90c19cb477e9d0646d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxZGZhODM5YTNiMGY5NzJhOTg3NDRmMDlkNzAyZjY3YzUyZTAxZTFjYTkwYjQyYjZiNzIzM2ZiYjY0YzJhYjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4NzZkZTQyYjcwY2YyZDc5NjFkOTVhZjlkYTYyMGYxMDQ2N2E3YmU4NGE5NTE5YWU1NDJhYjlkMmUxNjBlOTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFkOTdhNmU4MTc2YzU2NWUxNTVkZjk5MWExMzAwYjg5OTkzY2E1Njg2NTI5YTg1YTEwMjcyNTRjMjJjMzkwNTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://db/migrations/0085_plain_source_names.sql#L1-L50",
+          "version": "repo-lines-v1:sha256:9d4a995b2bbbf3b7697ddb4cc66387a535e28956c0ebe7f9dc46157b1884480e:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlZGJkNzVjZDJkZWU4MTI0YzVkMDk5YjUyNjhiNzNmNjNjMzNkOWMwNGRiYmRlNmI1YzIxODU0NDRmZDZmMjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA3NjJkZjg1ODFiZmM2MjUwMTk5YTQ1NDhhMGZmYTUxZmYyZTE0NzJlMDBhZjk0ZWUwY2I2YTZmZWViN2ZjNzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.2",
-    "at": "2026-12-09T09:16:22.239Z"
+    "at": "2026-12-21T13:34:21.062Z"
   }
 }
