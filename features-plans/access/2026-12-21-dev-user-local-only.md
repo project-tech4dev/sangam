@@ -30,14 +30,19 @@ allow_dev_user: bool = False   # local only: sign-in may be off, and requests ru
 A small function next to `_warn_on_shared_storage`, called as the first line of `lifespan`, before the pool opens:
 
 ```python
-def _refuse_open_auth(settings: Settings) -> None:
+def refuse_open_auth(settings: Settings) -> None:
     if settings.allow_dev_user:
         return
-    if not settings.supabase_url:
-        raise RuntimeError("SUPABASE_URL is empty: sign-in is off and every request would be staff. "
-                           "Set it, or ALLOW_DEV_USER=1 for local development only.")
+    if not settings.auth_enabled:
+        raise RuntimeError(
+            "SUPABASE_URL is empty, so sign-in is off. Set SUPABASE_URL on this host. ALLOW_DEV_USER is for "
+            "local development only; setting it on a deployed host makes every request staff."
+        )
     if settings.dev_auth:
-        raise RuntimeError("DEV_AUTH accepts `Bearer dev` as staff. Unset it, or set ALLOW_DEV_USER=1 locally.")
+        raise RuntimeError(
+            "DEV_AUTH is on, so `Bearer dev` would sign in as staff. Unset DEV_AUTH on this host. ALLOW_DEV_USER "
+            "is for local development only; setting it on a deployed host makes every request staff."
+        )
 ```
 
 It closes two holes:
