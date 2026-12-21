@@ -625,6 +625,10 @@ Generated detail: [auth-roles-rls](../openwiki/architecture/auth-roles-rls.md).
   so an `org-vault/` key's first segment must be the row's `org_id` and a `staff-sources/` file must sit on a private,
   org-less row. `documents_insert` refuses any other path (`0056`), and every signer or reader checks it again with
   `storage.owned_split` for rows the owner pool wrote. Example: org 3's row naming `org-vault/4/report.pdf` is a 404.
+- **The staff dev user exists only where `ALLOW_DEV_USER` is on.** With `SUPABASE_URL` empty, or `DEV_AUTH` on, a
+  backend without it refuses to boot (`refuse_open_auth` in `core/lifespan.py`), and `resolve_principal` answers
+  anonymous rather than staff should a request get there anyway. Fail closed: a missing variable on a deployed host
+  is an outage someone sees, not a site where everyone is staff. Only local config sets it.
 - Not built yet: Phase 2 of `features-plans/access/auth-plan.md` (email-domain matching, join requests).
 
 ### Who may do what
