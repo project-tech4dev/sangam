@@ -286,7 +286,9 @@ for running ~35 open-ended queries per subagent.
 
 **A saved run is written by the people responsible for the org.** `POST /api/funder-matches/runs?org=`
 and `make match` both call `app/matching/service.py::run_and_save`: it reads as the owner, so every
-runner judges the same inputs, and writes every funder's row in one transaction as the writer. The route
+runner judges the same inputs, and writes the run in one transaction as the writer: only strong, medium and
+Place unknown rows, each carrying the run's totals in `card.run`, since Ask judges any other funder by name. It then
+deletes all but the org's latest two runs per rubric, as the owner, since no role may delete one. The route
 writes as the caller, and `0042_funder_matches`' RLS lets only staff and the org's stewards and admins
 insert (`app.my_match_org_ids()`), with `run_by` their own id; members read. No role may update or delete
 a run. In chat, `compare_fit` runs for anyone signed in: staff and those stewards and admins read as the owner,
@@ -342,7 +344,7 @@ counts only from the funder's own site or a page that is not a directory or the 
 place found is unknown on geography, not 0. `web_search` and `web_fetch` (`NATIVE_WEB`, on unless `ASK_WEB=off`) run
 inside the model call: Ask picks its own queries and pages, fetch opens only a URL the person gave or a result returned
 (`url_not_in_prior_context`), `NativeWeb` gives them only to signed-in callers and spends each one's `max_uses` once per
-question, and a `compat:` model runs without them. With no web tools rule 23 becomes `NO_WEB` (`app/ask/prompt.py`). Sangam Import's `search_public_sources`
+question, and a `compat:` model runs without them. The web section is its own file, `app/ask/web.md`, and with no web tools it is swapped whole for `NO_WEB` (`app/ask/prompt.py`), so no code depends on its wording. Sangam Import's `search_public_sources`
 (`research_tools.make_web_search`) and the news pipeline call Tavily too, so `tavily_api_key` matters.
 
 **The SQL tools let the model write its own SELECT, behind four layers.** Full design in
@@ -575,7 +577,7 @@ the honest cost.
 `funder-matching` (resolve the organisation → one `compare_fit` over the catalog),
 `funder-comparison` (named funders → one `compare_fit` with their ids), `funder-shortlist-brief`
 (the write-up), and `news-brief` (what changed in the news for one org or funder, cited `[news:N]`). The rules they lean on — compare_fit judges, call it once, an unknown is "not
-recorded" — stay in `instructions.md`, rules 12–16.
+recorded" — stay in `instructions.md`, under "Matching funders to an organisation".
 
 **Optional subsystems degrade, they do not crash.** The graph activates only when
 `NEO4J_URI` and an OpenAI key are both set (`Settings.graph_enabled`); `graphiti_core` is
@@ -616,7 +618,9 @@ settings are load-bearing in ways the Langfuse docs do not advertise:
 **Auth verifies Supabase tokens, and `SUPABASE_URL` turns it on.** `backend/app/core/security.py::get_principal`
 checks the access token against the project's JWKS and finds or creates the `users` row for it;
 no header is anonymous. With `SUPABASE_URL` empty every request is the seeded dev user, and
-`DEV_AUTH=1` accepts `Bearer dev` locally — which `make smoke` sends, so it needs that set.
+`DEV_AUTH=1` accepts `Bearer dev` locally — which `make smoke` sends, so it needs that set. Both need
+`ALLOW_DEV_USER` (set by docker-compose and `make dev-backend`, never deployed): without it either one refuses
+to boot, and a request that reaches `resolve_principal` anyway is anonymous, never the staff dev user.
 `require_user`/`require_principal` (401) gate saving, editing, Funder Match, news and chat, and a chat someone else owns is 404 to post in, staff included (they read it over REST). Import (Scout) is for
 staff and stewards only (`require_scout`, on the `/ingest` agent route and every `/api/ingest` route): its tools run on the owner pool, so they check `chat_scope` themselves
 (`app/ingest/caller.py`), and its pipeline routes keep `require_staff` (403). The frontend sends the token from `lib/api/auth-headers.ts` (browser)

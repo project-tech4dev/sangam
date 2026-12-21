@@ -32,6 +32,7 @@ catalog and replies in text:
 | `From the saved Funder Match run of <date>` | answered from the organisation's last saved run: say that date; with no such line it was judged just now |
 | `N funders checked` | every funder in the catalog (on the run's date, for a saved run) |
 | `scored N: …` | how many share a place or a theme, per tier: strong (75 or more), medium (55–74), weak (under 55) |
+| `funders under 55 and those not scored are not saved with the run` | a saved run lists only strong, medium and Place unknown funders; the counts above still cover every funder, and `compare_fit(org_id, [id])` judges any other by name |
 | `unknown across the N scored: …` | each criterion, and how many scored funders it was unknown for |
 | numbered entries | the top strong and medium fits (up to 10), in full, ranked highest first |
 | `- …` one-line entries | every other scored funder: score, tier and its first gap |

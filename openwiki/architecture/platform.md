@@ -16,6 +16,8 @@ sources:
     resource: repo://.github/workflows/wiki.yml
   - id: openwiki-source-510f72ba91d3915e3fb10b24
     resource: repo://backend/app/agentkit/harness.py
+  - id: openwiki-source-a77231f1ad51ca50d4f10804
+    resource: repo://backend/app/agentkit/labels.py
   - id: openwiki-source-fe3601d35ecee292c4d2b24d
     resource: repo://backend/app/agentkit/middleware.py
   - id: openwiki-source-cca12af1e5c1e67e98d95ef0
@@ -110,10 +112,10 @@ sources:
     resource: repo://frontend/vercel.json
   - id: openwiki-source-012f2c78e3b1446dfc35803f
     resource: repo://Makefile
-generated: { by: "openwiki/0.7.2", at: "2026-12-09T09:16:22.239Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-21T13:34:21.062Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-12-09T09:16:22.239Z
+    at: 2026-12-21T13:34:21.062Z
 ---
 
 # Platform
@@ -150,7 +152,7 @@ The agents themselves are covered in [Ask Sangam](ask-sangam.md) and [Sangam Imp
 
 `backend/app/core/config.py` defines a pydantic-settings `Settings` class loaded from the environment and `.env` (unknown keys ignored). `get_settings()` is `lru_cache`d. It is the only place defaults are written.
 
-**Blank means default.** A `mode="before"` validator turns an empty or whitespace string into the field's declared default for the eight model-spec settings (`model`, `research_model`, `utility_model`, `sql_audit_model`, `source_check_judge_model`, `source_check_gap_model`, `research_judge_model`, `identity_model`) and for `max_parallel_research`, `research_page_limit`, `research_model_call_limit`, `ask_model_call_limit`, `ask_web`, `free_questions`, `quick_scan_daily_cap`, `scout_auto_save`, `auto_save_floor`, `db_pool_max_size`, `db_pool_timeout_s`, `db_connect_timeout_s`, `db_statement_timeout_ms`, `pool_min_free_disk_mb` and `downloads_max_age_min`. `ask_web` is also lower-cased and stripped, so `OFF` works. docker-compose forwards `${VAR:-}` as `""`, and a hand-edited `.env` line with nothing after `=` does the same. Without the validator an int field would refuse to parse and the container would not boot. `DEV_AUTH=""` is likewise read as off.
+**Blank means default.** A `mode="before"` validator turns an empty or whitespace string into the field's declared default for the ten model-spec settings (`model`, `research_model`, `utility_model`, `sql_audit_model`, `source_check_judge_model`, `source_check_gap_model`, `research_judge_model`, `brief_summary_model`, `identity_model`, `ocr_model`) and for `ocr_max_pages`, `max_parallel_research`, `research_page_limit`, `research_model_call_limit`, `ask_model_call_limit`, `ask_web`, `free_questions`, `quick_scan_daily_cap`, `scout_auto_save`, `auto_save_floor`, `db_pool_max_size`, `db_pool_timeout_s`, `db_connect_timeout_s`, `db_statement_timeout_ms`, `pool_min_free_disk_mb` and `downloads_max_age_min`. `ask_web` is also lower-cased and stripped, so `OFF` works. docker-compose forwards `${VAR:-}` as `""`, and a hand-edited `.env` line with nothing after `=` does the same. Without the validator an int field would refuse to parse and the container would not boot. `DEV_AUTH=""` is likewise read as off.
 
 ### Model tiers
 
@@ -163,13 +165,13 @@ There are three work tiers plus an audit model. Each is a `provider:model_name` 
 | Utility | `UTILITY_MODEL` | `anthropic:claude-haiku-5-5` | The `catalog-writer` and `workbook-reader` subagents, every agent's cheap summarizer (Ask's included), the read step of Ask's `quick_scan_funder` and `quick_scan_org`, `run_import_now` extraction, `live_status`, the RFP call pull, the news classifiers and headlines, and the proposal grader. |
 | Audit | `SQL_AUDIT_MODEL` | `anthropic:claude-haiku-5-5` | Ask's post-answer SQL audit, added as `answer_audit(...)` middleware only when the value is non-empty and Langfuse is enabled. |
 
-Four more specs are derived rather than fixed. `SOURCE_CHECK_JUDGE_MODEL`, `SOURCE_CHECK_GAP_MODEL` and `RESEARCH_JUDGE_MODEL` follow `UTILITY_MODEL` when blank, and `IDENTITY_MODEL` follows `RESEARCH_MODEL`. `off` disables the research judge and the identity model. The research judge only becomes middleware on the Import researcher when Langfuse is enabled, since it only scores traces.
+Six more specs are derived rather than fixed. `SOURCE_CHECK_JUDGE_MODEL`, `SOURCE_CHECK_GAP_MODEL`, `RESEARCH_JUDGE_MODEL` and `BRIEF_SUMMARY_MODEL` follow `UTILITY_MODEL` when blank, and `IDENTITY_MODEL` and `OCR_MODEL` follow `RESEARCH_MODEL`. `off` disables the research judge, the brief summary (template sentences, no model call), the identity model (every close name waits for a person) and OCR; an `OCR_MODEL` that resolves to a `compat:` spec is also disabled (set to empty). `OCR_MAX_PAGES` (30) caps newly transcribed pages per researcher run. The research judge only becomes middleware on the Import researcher when Langfuse is enabled, since it only scores traces.
 
 Details that matter when changing these:
 
 - Ask, the Import supervisor and the proposal agent share `MODEL`. There is no separate Ask model.
 - `SQL_AUDIT_MODEL=off` is normalised to an empty string, which disables the audit. It costs one extra model call per SQL turn, which is why it sits on the cheapest tier. Without Langfuse keys `build_agent` skips it as well, because its verdict is only a Langfuse score.
-- **A `compat:` tier takes every tier.** A model validator refuses a configuration where some tiers (including the source-check, research-judge and identity models, and `SQL_AUDIT_MODEL` unless it is off) are `compat:` and others are not, so no model call reaches Claude by accident. An all-`compat:` setup also requires `COMPAT_BASE_URL` and `COMPAT_API_KEY`.
+- **A `compat:` tier takes every tier.** A model validator refuses a configuration where some tiers (including the source-check, research-judge, brief-summary and identity models, and `SQL_AUDIT_MODEL` unless it is off) are `compat:` and others are not, so no model call reaches Claude by accident. An all-`compat:` setup also requires `COMPAT_BASE_URL` and `COMPAT_API_KEY`.
 - To run a tier on the main model, set it to the same spec as `MODEL`. The researcher's escalate-after-failed-save middleware is only added when `research_spec != settings.model`; once two saves are refused for what they hold (`ESCALATE_AFTER = 2`) the rest of that run goes to the strong model.
 - Agents fall back across tiers through `fallback(primary, *candidates)` in `agentkit/middleware.py`, which adds one `ModelFallbackMiddleware` using the first candidate spec that differs from the primary, and nothing when all match. The writer and workbook-reader try research and then strong (so a utility spec equal to the research spec falls through to strong). The researcher and vault-reader fall back from research to `MODEL`. The Import supervisor falls back from strong to research, and so do Ask's agent and the proposal agent (`MODEL` to `RESEARCH_MODEL`). The proposal readers and the news verifier fall back from research to `MODEL`.
 - Deployed backends read their Vercel environment, and that beats the code defaults. Set or clear the model variables on `sangam-backend` before deploying (see [Deploy and vendors](../operations/deploy-and-vendors.md)).
@@ -180,7 +182,9 @@ Details that matter when changing these:
 
 ### Shared middleware
 
-`agentkit/middleware.py` holds what every deep agent shares: `tool_errors()` (a tool that raises answers the model with its error type only, never the raw message), `clear_old_tool_results()`, `fallback()` and `cheap_summarizer()` (fixed token thresholds for every model, with the summary written by the utility model and a prompt extended with a `## SOURCES` section so facts keep their full page URLs). Ask-only middleware lives in `ask/middleware.py` and `ask/memory.py`: `sql_retry_limiter` (5 failed SQL attempts per question, counting `db_query` and `db_profile_column` failures), `model_call_cap`, `CompareFitBudget` (which also polices the quick scans), `AskMemory`, `NativeWeb` and `answer_audit`. See [Ask Sangam](ask-sangam.md) for what each does to a turn.
+`agentkit/middleware.py` holds what every deep agent shares: `tool_errors()` (a tool that raises answers the model with its error type only, never the raw message), `clear_old_tool_results()`, `fallback()`, `ThinkingRefusal` and `cheap_summarizer()` (fixed token thresholds for every model, with the summary written by the utility model and a prompt extended with a `## SOURCES` section so facts keep their full page URLs). `ThinkingRefusal` sits inside the fallback: on Anthropic's 400 "blocks in the latest assistant message cannot be modified" it ends the turn with a short "ask again" message, because a fallback would only resend the same request to the next tier.
+
+`agentkit/labels.py` is the registry of what a person reads while a tool runs. Each tool carries a `label` (and optional `detail` template such as `{url|host}`) beside its definition, `NOT_OURS` labels the library tools (`read_file`, `write_todos`, `task`, `web_search`, `web_fetch`; `ls` is hidden), and `make tool-labels` writes the result to `frontend/lib/toolLabels.json`. A tool without a label makes the generator raise, and a test keeps the file fresh. Ask-only middleware lives in `ask/middleware.py` and `ask/memory.py`: `sql_retry_limiter` (5 failed SQL attempts per question, counting `db_query` and `db_profile_column` failures), `model_call_cap`, `CompareFitBudget` (which also polices the quick scans), `AskMemory`, `NativeWeb` and `answer_audit`. See [Ask Sangam](ask-sangam.md) for what each does to a turn.
 
 **Fixed tool lists, tools never raise.** Each builder passes a fixed Python list of tools to `create_deep_agent`. Ask's `TOOLS` is nine: `db_list_tables`, `db_describe_table`, `db_profile_column`, `db_query`, `search_graph`, `compare_fit`, `quick_scan_funder`, `quick_scan_org` and `remember`. With `ask_web_enabled` it also declares Anthropic's server-side `web_search` (8 uses) and `web_fetch` (5 uses) tool dicts and inserts `NativeWeb` first in the middleware. Import and the proposal agent have their own lists, and every isolated subagent has its own. A tool body wraps its work in `try/except` and returns `"<tool> failed: ..."` as a string, because a raised exception would abort the whole run. `tool_errors()` is the backstop for one that forgets, and it exposes only the exception type since a raw message can carry SQL, paths or keys (`CLAUDE.md`).
 
@@ -192,15 +196,16 @@ Details that matter when changing these:
 2. `tool_errors()`, then `sql_retry_limiter` and `model_call_cap(settings.ask_model_call_limit)`. Both of these can jump to the end of the graph, so they come before the hooks that do work.
 3. `CompareFitBudget()`, which refuses a repeated `compare_fit` and any call past `MAX_COMPARE_FIT_CALLS = 3` per turn, and also refuses a second call of the same quick scan in a turn. After any web result it lets a scan run only on a name the user typed, so a page cannot steer the name to carry a row `db_query` read.
 4. `AskMemory()`, which adds the caller's saved memory to each model call as one `<ask-memory>` message (at most 8,000 characters, newest first, labelled as data and not instructions). It is never written to state, so no checkpoint holds it. For anonymous callers and for chats a team can read it adds nothing and strips `remember` from the request; a reply that still calls `remember` on a shared chat is replaced by a canned "memory is saved from a private chat" message. It reads the table with the owner pool and degrades to no memory if that fails.
-5. `clear_old_tool_results(answered_turns=True)`, then `fallback(MODEL, RESEARCH_MODEL)`, then `cheap_summarizer(utility model, backend)`.
+5. `clear_old_tool_results(answered_turns=True)`, then `fallback(MODEL, RESEARCH_MODEL)`, then `ThinkingRefusal()` (inside the fallback so a changed-thinking 400 ends the turn instead of moving to the next tier unchanged), then `cheap_summarizer(utility model, backend)`.
 6. `answer_audit(settings.sql_audit_model)` only when that setting is non-empty and Langfuse is enabled.
 
-When `settings.ask_web_enabled` is true, `NativeWeb` is inserted at position 0 and the two server-tool dicts join the tool list. `ask_web_enabled` needs `ASK_WEB=native` (the default) and both `MODEL` and `RESEARCH_MODEL` on `anthropic:`, since the web tools exist only on Anthropic's own API; a `compat:` setup runs Ask with only the quick scans. `NativeWeb` does four things:
+When `settings.ask_web_enabled` is true, `NativeWeb` is inserted at position 0 and the two server-tool dicts join the tool list. `ask_web_enabled` needs `ASK_WEB=native` (the default) and both `MODEL` and `RESEARCH_MODEL` on `anthropic:`, since the web tools exist only on Anthropic's own API; a `compat:` setup runs Ask with only the quick scans. `NativeWeb` does five things:
 
 - It removes the web tools and the prompt's web paragraph for a caller who is not `authenticated`.
 - It spends each tool's `max_uses` once per question, with a floor of one so the tools stay declared while the history holds their blocks.
 - It resumes a `pause_turn` stop at most `WEB_RESUMES = 3` times.
 - It re-asks without `web_fetch` when a fetched page overflows the context. A turn that said nothing at all is replaced by a fixed "no answer" message.
+- Before each call it sends earlier, answered questions back without their web-search blocks, citations and thinking blocks (the clearing edits only touch tool messages). Leaving them out is accepted by the API where moving them is not (#609); `ThinkingRefusal` is the backstop for a turn that still meets the 400. The CHANGELOG lists that fix, so see it for status.
 
 The graph is compiled with `interrupt_on` for `remember` alone, so the person sees a card and answers Save, Edit or No before anything is stored. It is traced as `sangam_ask` with tag `ask`, and `recursion_limit` is bound with `with_config`. `quick_scan_funder` and `quick_scan_org` read a funder or organisation Sangam lacks from two web searches and send out a name only; `quick_scan_daily_cap` (200 by default, `QUICK_SCAN_DAILY_CAP`) bounds the scans run in a day across everyone.
 
@@ -235,6 +240,7 @@ The bundle is **currently empty**, comments only: certifi 2026.10.18 dropped the
 
 **Boot, in order** (inside one `AsyncExitStack`, so shutdown unwinds in reverse):
 
+0. `refuse_open_auth(settings)` runs before anything is opened. Unless `ALLOW_DEV_USER` is set, it raises `RuntimeError` when `SUPABASE_URL` is empty (sign-in off, so every request would be the staff dev user) or when `DEV_AUTH` is on (`Bearer dev` would sign in as staff). `ALLOW_DEV_USER` is for local development only. A test pins that a refused boot opens no pool.
 1. Create the shared psycopg pool (`make_pool`), open it, and publish it as `app.db.pool.pool` for REST endpoints and agent tools.
 2. Run `_verify_sql_catalog`. If the SQL tool's catalog (`ask/tools/sql/catalog.py`) disagrees with the database, it logs each `SQL catalog drift:` problem and raises `RuntimeError`, so **the app refuses to boot on catalog drift**. Tables that exist but are in neither the catalog nor `KNOWN_EXCLUDED` are only logged at info level. They stay invisible to the agent until someone decides.
 3. Run `_warn_on_shared_storage`, a log-only check. When Storage is enabled, `STORAGE_BUCKET_SUFFIX` is empty and `DATABASE_URL` is not the Storage project's own database, it warns that files will land in the deployed buckets while rows stay local, and suggests a suffix such as `-local`. It never blocks boot.
@@ -367,7 +373,7 @@ Two Vercel projects deploy from one repository: the frontend (`sangam`, root `fr
 - **Both `vercel.json` files** set `git.deploymentEnabled: false` and `regions: ["bom1"]`. Nothing deploys on push. The only deploy is `.github/workflows/deploy.yml`, which has a `workflow_dispatch` trigger and is run by hand (see [Deploying by hand](../workflows/deploying-by-hand.md)). CI (below) runs on every PR but deploys nothing. `bom1` puts both functions next to the database in Mumbai.
 - **`backend/vercel.json`** also sets `functions."app/main.py".maxDuration` to 1800 seconds, which long Import and news runs depend on. It also defines a cron on `/health` every five minutes (`*/5 * * * *`). The cron keeps one instance warm and does nothing for several calls arriving at once.
 - **Function limit coupling.** The news verifier budget (`news_verify_seconds`, 600) is chosen so a pull still ends inside the 1,800 s function limit. The frontend's chat route must carry the same maximum duration.
-- **Local run.** docker-compose forwards the environment to the backend container, and a test guards that forwarding for the tracing and Supabase variables.
+- **Local run.** docker-compose forwards the environment to the backend container as `${VAR:-}` (so unset means blank means the code default), and a test guards that forwarding for the tracing and Supabase variables. A variable absent from the compose block never reaches the container, however `.env` sets it. Compose is local only and defaults `ALLOW_DEV_USER` to on (`${ALLOW_DEV_USER-1}`, so the seeded staff dev user is allowed) and `STORAGE_BUCKET_SUFFIX` to `-local` (so local files stay out of the deployed buckets); `make dev-backend` applies the same two defaults. The `backend` service runs `uvicorn app.main:app --reload` and its healthcheck is `/health`. The funder and NGO pool workers are the same image and settings under the `pool` profile (`make pool-worker`, `make ngo-pool-worker`), with no port and a memory limit.
 
 ## CI and PR checks
 
@@ -400,6 +406,8 @@ Details that matter when changing it:
 The `Makefile` is local tooling and deploys nothing. Bare `make` runs `help`, which is built from the `##` comments. `ENV=local|staging` picks the database for the DB-touching targets (staging points your machine at the managed database). `make up` starts Postgres, runs `migrate` and then builds the other containers. Other targets that matter here:
 
 - **`make evals`** runs the golden-question evals on the host venv through the real agent. It costs money. `TAG=canary|cost` selects a subset, `K=<case>` runs one case through pytest `-k` and `ARM=` is passed on as `--arm`. With `ENV=staging` it reads the managed database's rows on read-only connections. It sets `LANGFUSE_TRACING_ENVIRONMENT=eval` and the release to the short git sha, so eval traces stay apart from real traffic. Evals are not part of CI.
+- **`make improve-ask-gate`** (`BRANCH=<ref>`, optional `LEVEL`, `RUNS`, `BASE`) compares an Ask fix branch with its base through `tests.evals.gate`, also at real cost and under environment `eval`.
+- **`make tool-labels`** regenerates `frontend/lib/toolLabels.json` from `agentkit/labels.py`.
 - **`make smoke`** is the end-to-end check of the running stack. It is not a CI step.
 - **`make wiki`, `wiki-update`, `wiki-fix` and `wiki-preview`** drive OpenWiki (pinned to `openwiki@0.7.2`). `wiki-update` rewrites only pages whose evidence changed, and `wiki-preview` opens the site locally with no model call. Publishing is `.github/workflows/wiki.yml`, not a make target.
 - **Checkpoint upkeep.** `make checkpoint-sizes` reports checkpoint bytes by table, thread and channel, and `make prune-checkpoints` deletes the subagent checkpoint namespaces of threads idle six hours and not paused (a dry run unless `APPLY=1`).

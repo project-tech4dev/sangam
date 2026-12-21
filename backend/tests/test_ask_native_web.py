@@ -11,7 +11,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from app.agentkit.middleware import THINKING_LOST
 from app.ask import middleware as mw
 from app.ask.agent import NATIVE_WEB, build_agent
-from app.ask.prompt import NO_WEB, render_prompt
+from app.ask.prompt import NO_WEB, WEB, render_prompt, without_web
 from app.core.config import get_settings
 from app.db.pool import agent_caller
 from tests.test_thinking_refusal import thinking_400
@@ -31,6 +31,9 @@ class TestTheSetting:
     def test_off_says_there_is_no_web(self):
         prompt = render_prompt(OFF)
         assert NO_WEB in prompt and "web_search and web_fetch" not in prompt
+
+    def test_signing_out_swaps_the_whole_web_section_whatever_it_says(self):
+        assert WEB in render_prompt(NATIVE) and without_web(render_prompt(NATIVE)) == render_prompt(OFF)
 
     def test_a_compat_model_runs_without_it(self):
         compat = NATIVE.model_copy(update={"model": "compat:some-open-model"})
@@ -63,7 +66,7 @@ def _with_override(request):
     return request
 
 
-def _request(messages=(), system="rules\n\n23. The web. You have web_search and web_fetch.\n\n24. More."):
+def _request(messages=(), system=f"rules\n\n{WEB}\n\nMore."):
     return _with_override(SimpleNamespace(tools=["db_query", *NATIVE_WEB], messages=list(messages),
                                           system_message=SystemMessage(system)))
 
@@ -80,11 +83,12 @@ class TestSignedOut:
     def test_anon_gets_no_web_tools_and_no_web_rule(self):
         got = _as("anon", _request())
         assert got.tools == ["db_query"]
-        assert NO_WEB in got.system_message.content and "24. More." in got.system_message.content
+        assert NO_WEB in got.system_message.content and "More." in got.system_message.content
+        assert WEB not in got.system_message.content
 
     def test_the_rule_is_swapped_in_a_text_block_too(self):
         request = _request()
-        request.system_message = SystemMessage([{"type": "text", "text": "23. The web. Search away."}])
+        request.system_message = SystemMessage([{"type": "text", "text": WEB}])
         assert _as("anon", request).system_message.content[0]["text"] == NO_WEB
 
     def test_a_signed_in_caller_keeps_them(self):

@@ -118,14 +118,21 @@ def render(result: dict, *, shortlist: bool, as_caller: bool = False) -> str:
     matches = result["matches"]
     # Named funders with nothing shared stay in matches with a null score; the header counts them as not scored.
     scored = [m for m in matches if m["score"] is not None]
-    tiers = Counter(m["tier"] for m in scored)
     not_scored = result["not_scored"]
-    unscored = len(matches) - len(scored) + sum(len(v) for v in not_scored.values())
+    # A saved run keeps only its fits, so its counts come from the totals stored with it.
+    if totals := result.get("totals"):
+        tiers, unscored = Counter({t: totals[t] for t in ("strong", "medium", "weak")}), totals["not_scored"]
+    else:
+        tiers = Counter(m["tier"] for m in scored)
+        unscored = len(matches) - len(scored) + sum(len(v) for v in not_scored.values())
     by_tier = " · ".join(f"{tiers[t]} {t}" for t in ("strong", "medium", "weak") if tiers[t])
     lines = [
         f"Funder comparison · {result['org']} · {result['funders_checked']} funders checked",
-        f"scored {len(scored)}" + (f": {by_tier}" if by_tier else "") + f" · not scored {unscored}",
+        f"scored {tiers.total()}" + (f": {by_tier}" if by_tier else "") + f" · not scored {unscored}",
     ]
+    if totals:
+        lines.append("funders under 55 and those not scored are not saved with the run; "
+                     "compare_fit(org_id, funder_ids) judges any of them by name")
     if as_caller:
         lines.append("read as you: hidden funders and Sangam-internal lines are left out, so a score can differ "
                      "from the one the organisation's stewards see")
@@ -134,7 +141,7 @@ def render(result: dict, *, shortlist: bool, as_caller: bool = False) -> str:
                      "unseen, not missing, and one shown as short or unreadable is read from the visible papers only")
     unknown = Counter(c["criterion"] for m in scored for c in m["criteria"] if c["status"] == "unknown")
     if unknown:
-        lines.append(f"unknown across the {len(scored)} scored: "
+        lines.append(f"unknown across the {len(scored)} {'listed' if totals else 'scored'}: "
                      + ", ".join(f"{label} {n}" for label, n in unknown.most_common()))
 
     full = [m for m in matches if not shortlist or m["tier"] in ("strong", "medium")][:FULL_DETAIL_MAX if shortlist else None]
@@ -245,7 +252,10 @@ def compare(org: OrgProfile, funders: list[FunderProfile], places: Places, *, sh
 def compare_saved(run: matching.SavedRun, org_id: int, *, shortlist: bool) -> dict:
     judged = [(r["funder_name"], _saved_entry(r, org_id) if r["score"] is not None else _unscored(r),
                r["detail"]["recorded"]) for r in run.rows]
-    return _result(f"{run.org_name} [org:{org_id}]", judged, shortlist=shortlist)
+    result = _result(f"{run.org_name} [org:{org_id}]", judged, shortlist=shortlist)
+    if shortlist and run.totals:
+        result |= {"totals": run.totals, "funders_checked": run.totals["checked"]}
+    return result
 
 
 def _saved_header(run_at: datetime) -> str:

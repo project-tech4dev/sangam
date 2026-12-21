@@ -101,7 +101,7 @@ Generated detail (tools, skills, middleware order, prompt rules): [ask-sangam](.
 - **Ask searches the web with Anthropic's own `web_search` and `web_fetch`, and decides when.** They replaced
   `public_research`, which searched only from Sangam's labels and found less than Claude with web search on four of five
   research questions. Simple questions made no search in tests. Three things keep Sangam's data in: fetch refuses a URL
-  the model built (`url_not_in_prior_context`), so a row cannot be written into a link; rule 23 keeps Sangam's results out
+  the model built (`url_not_in_prior_context`), so a row cannot be written into a link; the always-hold rule on the web keeps Sangam's results out
   of queries; and a quick scan after a web result anywhere in the thread runs only on a name typed in the latest question. The query itself is the accepted risk: only
   the prompt keeps a row out of it, and it goes to Anthropic's search, not to a site Ask picks.
   Signed-out callers get neither tool, and their prompt says so. `max_uses` binds one model call, so `NativeWeb` takes what
@@ -114,12 +114,12 @@ Generated detail (tools, skills, middleware order, prompt rules): [ask-sangam](.
   `ThinkingRefusal` sits inside the fallback, which would resend the same messages to another tier: a changed-thinking
   400 ends the turn in words and is logged.
 - **An answer's first lines must stand alone.** They carry the answer and the fact that most changes what to do next, an
-  existing grant before a fit score; then the sources, and for several names what each rests on (rules 5 and 17). Staff
+  existing grant before a fit score; then the sources, and for several names what each rests on ("Writing the answer"). Staff
   read the opening and had to ask a second time for the evidence and for an existing grant.
 - **A web fact is stated only from a page Ask opened.** A grant, amount, grantee, eligibility rule or deadline comes from
   a `web_fetch`ed page; one seen only in a search result is worded "appears in a search result, not confirmed", and a
-  listing site is a lead, not the source (rule 23). Ask opened no page in 376 eval answers before this rule. A quick
-  scan's facts keep rules 21–22's wording, since a scan reads search results and never fetches.
+  listing site is a lead, not the source (`web.md`). Ask opened no page in 376 eval answers before this rule. A quick
+  scan's facts keep the quick-scan wording, since a scan reads search results and never fetches.
 
 ## 4. Sangam Import / Scout
 
@@ -495,8 +495,7 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
   points through `_by_place`, and is discounted only for breadth. The better of that and v4's result wins, so none
   scores lower. A quick-scanned funder keeps v4's rule: its filing is unknown, not absent. A theme-fit unfiled funder
   with no place keeps 0 on geography (theme alone never ranks) and carries `look: place_unknown` in `card`, a pointer
-  that changes no score; Funder Match lists those under Place unknown, and drops the Low card: a typed search spans
-  every visible tier instead.
+  that changes no score; Funder Match lists those under Place unknown, and drops the Low card.
   A US foundation's 990-PF grants (`irs990pf`) count as presence too: their place is the grantee's address, not where
   the work ran, so a share of them would read as spend in Delhi, Mumbai and Bengaluru.
   Design: [match-v5](../features-plans/funder-match/2026-12-12-match-v5-non-filed-funders.md).
@@ -515,6 +514,10 @@ Generated detail (criteria, points, tiers, saved runs): [funder-match](../openwi
   ([FCRA](FCRA.md)).
 - **A saved run is written by the people responsible for the org** — staff, or the org's admins and stewards — and no
   role may update or delete one.
+- **A saved run keeps only what Funder Match lists.** Strong, medium and Place unknown rows are saved, each with the
+  run's tier counts in `card.run`; weak and unscored funders were 80% of the table and no screen showed them, and Ask's
+  `compare_fit(org_id, funder_ids)` judges any of them live. `run_and_save` then prunes the org to its latest two runs
+  per rubric (the score change needs the one before), as the owner; a failed prune is logged, never fails the run.
 - **Anyone signed in may run `compare_fit` in chat.** Staff and the org's admins and stewards read as the owner; anyone
   else reads as the caller under RLS, so a hidden funder or an internal line (`is_public = false`, staff-only) never
   reaches them. Their score can therefore differ from a steward's, lower or higher: a funder whose only Assam spend or only line to
@@ -622,6 +625,10 @@ Generated detail: [auth-roles-rls](../openwiki/architecture/auth-roles-rls.md).
   so an `org-vault/` key's first segment must be the row's `org_id` and a `staff-sources/` file must sit on a private,
   org-less row. `documents_insert` refuses any other path (`0056`), and every signer or reader checks it again with
   `storage.owned_split` for rows the owner pool wrote. Example: org 3's row naming `org-vault/4/report.pdf` is a 404.
+- **The staff dev user exists only where `ALLOW_DEV_USER` is on.** With `SUPABASE_URL` empty, or `DEV_AUTH` on, a
+  backend without it refuses to boot (`refuse_open_auth` in `core/lifespan.py`), and `resolve_principal` answers
+  anonymous rather than staff should a request get there anyway. Fail closed: a missing variable on a deployed host
+  is an outage someone sees, not a site where everyone is staff. Only local config sets it.
 - Not built yet: Phase 2 of `features-plans/access/auth-plan.md` (email-domain matching, join requests).
 
 ### Who may do what
@@ -674,6 +681,8 @@ Generated detail (routes, features, workspace views): [frontend](../openwiki/arc
   the page rather than undoing each one. Native `history` calls, not `router.push`: `/ask` is `force-dynamic` and a
   router navigation refetches it. An in-app back link names its parent URL; it never calls `history.back()`.
 - **Proposals live in `localStorage`** only, started from a Funder Match card; drafting and assembly are not built.
+- **The funder spend map reads `csr_lines` and the LGD boundaries in `public/geo/`**; a district with no polygon is counted
+  under its state, and the map and the Reach gate share one placed-lines CTE so they cannot disagree.
 - **Every list page uses `ListPage.tsx`'s pattern**, not its own pills or stats.
 - **The design system is the system of record**; a UI PR updates it (`docs/DESIGN_SYSTEM.md`). Styles in classes,
   icons from Lucide.

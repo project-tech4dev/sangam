@@ -268,18 +268,36 @@ const fp = (over: Partial<FootprintState>): FootprintState => ({
 });
 
 describe("latestFootprint", () => {
-  it("takes the newest year that names districts over a later states-only year", () => {
+  it("takes the newest year on file, even one that names only states", () => {
     const out = latestFootprint([
       fp({ fiscal_year: "FY2023", districts: 2 }), fp({ fiscal_year: "FY2023", state: "Bihar", districts: 1 }),
       fp({ fiscal_year: "FY2025", state: "Goa" }),
     ]);
-    expect(out).toMatchObject({ year: "FY2023", districts: 3, states: 2 });
-    expect(latestFootprint([fp({ fiscal_year: "FY2025" })]).year).toBe("FY2025");
+    expect(out).toMatchObject({ year: "FY2025", districts: 0, states: 1 });
     expect(latestFootprint([]).year).toBeNull();
+  });
+
+  it("skips a year whose rows name no state", () => {
+    const out = latestFootprint([fp({ fiscal_year: "FY2023", districts: 1 }), fp({ fiscal_year: "FY2025", state: null })]);
+    expect(out).toMatchObject({ year: "FY2023", states: 1 });
   });
 });
 
 describe("FunderReach", () => {
+  it("adds the spend map above the project places for a funder with placed spend", () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+    const footprint = [fp({ fiscal_year: "FY2024", districts: 1 })];
+    const { rerender } = render(
+      <FunderReach metrics={[]} footprint={footprint} slug="example-foundation" hasPlacedSpend={false} />,
+    );
+    expect(screen.getByText("Where its projects are · FY2024")).toBeInTheDocument();
+    expect(screen.queryByText("Where the money was spent")).not.toBeInTheDocument();
+    rerender(<FunderReach metrics={[]} footprint={footprint} slug="example-foundation" hasPlacedSpend />);
+    expect(screen.getByText("Where the money was spent")).toBeInTheDocument();
+    expect(screen.getByText("Where its projects are · FY2024")).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
   it("splits yearly figures from other periods and flags self-reported ones", () => {
     render(
       <FunderReach
@@ -290,7 +308,7 @@ describe("FunderReach", () => {
           metric({ id: 3, name: "Wells", period: "since 2010", value: 40, stage: "impact", method: "self_reported" }),
           metric({ id: 4, name: "Acres", period: null, value: 7, stage: "unknown" }),
         ]}
-        footprint={[]} stated={[]}
+        footprint={[]}
       />,
     );
     expect(screen.getByRole("columnheader", { name: "FY2024-25" })).toBeInTheDocument();
@@ -301,22 +319,18 @@ describe("FunderReach", () => {
     expect(names).toEqual(["Wells", "Acres"]);
     expect(within(other).getByText("since 2010")).toBeInTheDocument();
     expect(screen.getByText(/Self-reported; Sangam has not checked/)).toBeInTheDocument();
-    expect(screen.getByText("No project places recorded yet.")).toBeInTheDocument();
-    expect(screen.getByText("No stated geography recorded yet.")).toBeInTheDocument();
+    expect(screen.queryByText(/Where its projects are/)).toBeNull();
+    expect(screen.queryByText("Where it says it works")).toBeNull();
   });
 
-  it("shows the latest year's places, older-year states with their year, and stated geography", () => {
+  it("shows only the latest year's places", () => {
     render(
       <FunderReach
         metrics={[]}
         footprint={[
           fp({ fiscal_year: "FY2024", districts: 2, district_names: ["DHUBRI", "GOALPARA"], source_url: "https://t.org/ar", source_name: "AR" }),
           fp({ fiscal_year: "FY2024", state: "Bihar", districts: 1 }),
-          fp({ fiscal_year: "FY2022", state: "Goa" }), fp({ fiscal_year: "FY2021", state: "Goa" }),
-        ]}
-        stated={[
-          { name: "KAMRUP", kind: "district", state: "Assam", role: "focus_area", note: "Floods", source_name: null, source_url: null },
-          { name: "Sikkim", kind: "state", state: null, role: null, note: null, source_name: null, source_url: null },
+          fp({ fiscal_year: "FY2022", state: "Goa" }),
         ]}
       />,
     );
@@ -325,12 +339,8 @@ describe("FunderReach", () => {
     expect(screen.getByText("2 districts")).toBeInTheDocument();
     expect(screen.getByText("1 district")).toBeInTheDocument();
     expect(screen.getByText("Dhubri, Goalpara")).toBeInTheDocument();
-    expect(screen.getByText("State only, no district named · FY2022")).toBeInTheDocument();
-    expect(screen.getAllByText("Goa")).toHaveLength(1);
+    expect(screen.queryByText("Goa")).toBeNull();
     expect(screen.getByRole("link", { name: "AR ↗" })).toBeInTheDocument();
-    expect(screen.getByText("Kamrup")).toBeInTheDocument();
-    expect(screen.getByText("focus area")).toBeInTheDocument();
-    expect(screen.getByText("Floods")).toBeInTheDocument();
   });
 });
 

@@ -93,10 +93,29 @@ async def test_no_header_is_anonymous(auth):
 
 
 async def test_auth_off_means_the_dev_user(auth):
-    auth.use(supabase_url="")
+    auth.use(supabase_url="", allow_dev_user=True)
     response = await call(f"Bearer {token()}")
     assert response.json()["id"] == str(DEV_USER_ID)
     assert auth.calls == []
+
+
+async def test_auth_off_without_the_switch_is_anonymous_not_staff(auth):
+    auth.use(supabase_url="")
+    response = await call(f"Bearer {token()}")
+    assert response.json() == {"id": None, "email": None, "role": "anon"}
+    assert auth.calls == []
+
+
+async def test_bearer_dev_with_the_switch_is_the_dev_user(auth):
+    auth.use(supabase_url=PROJECT, dev_auth=True, allow_dev_user=True)
+    response = await call("Bearer dev")
+    assert response.json()["id"] == str(DEV_USER_ID)
+
+
+async def test_bearer_dev_without_the_switch_is_refused(auth):
+    auth.use(supabase_url=PROJECT, dev_auth=True)
+    response = await call("Bearer dev")
+    assert response.status_code == 401
 
 
 async def test_a_bad_token_is_answered_by_the_middleware(auth):

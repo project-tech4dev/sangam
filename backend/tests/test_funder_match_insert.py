@@ -10,7 +10,7 @@ from psycopg.errors import InsufficientPrivilege
 from psycopg.rows import dict_row
 
 from app.matching.rubric import RUBRIC_VERSION
-from app.repositories import funder_matches, matching
+from app.repositories import funder_matches, matching, proposals
 from app.repositories.funder_matches import insert_run
 from tests.conftest import DSN
 
@@ -168,3 +168,66 @@ async def test_the_saved_run_is_the_latest_under_this_rubric_and_read_as_the_cal
     assert [r["funder_id"] for r in named.rows] == [funders[1]]
     assert await matching.saved_run(pool, member, org, "match-v9", None) is None
     assert await matching.saved_run(pool, caller(stranger), org, RUBRIC_VERSION, None) is None
+
+
+async def test_a_prune_keeps_the_latest_two_runs_under_one_rubric(world):
+    conn, org, _, funders = world
+    owner = _OwnerPool(conn)
+    runs = [uuid4() for _ in range(4)]
+    for days, run_id in enumerate(runs):
+        await insert_run(owner, org, run_id, None, RUBRIC_VERSION, _rows(funders))
+        await conn.execute("UPDATE funder_matches SET run_at = run_at + %s * interval '1 day' WHERE run_id = %s",
+                           (days, run_id))
+    other = uuid4()
+    await insert_run(owner, org, other, None, "match-v0", _rows(funders))
+    await funder_matches.prune_runs(owner, org, RUBRIC_VERSION)
+    left = await (await conn.execute(
+        "SELECT DISTINCT run_id FROM funder_matches WHERE org_id = %s", (org,))).fetchall()
+    assert {r["run_id"] for r in left} == {runs[2], runs[3], other}
+    orphans = await (await conn.execute(
+        """SELECT count(*) AS n FROM funder_match_details d
+           WHERE NOT EXISTS (SELECT 1 FROM funder_matches m WHERE m.id = d.match_id)""")).fetchone()
+    assert orphans["n"] == 0
+
+
+async def test_a_member_cannot_prune_runs(world):
+    conn, org, people, funders = world
+    owner = _OwnerPool(conn)
+    runs = [uuid4() for _ in range(3)]
+    for run_id in runs:
+        await insert_run(owner, org, run_id, None, RUBRIC_VERSION, _rows(funders))
+    with pytest.raises(InsufficientPrivilege):
+        await funder_matches.prune_runs(_OnePool(conn, people["member"]["sub"]), org, RUBRIC_VERSION)
+    left = await (await conn.execute("SELECT count(DISTINCT run_id) AS n FROM funder_matches WHERE org_id = %s",
+                                     (org,))).fetchone()
+    assert left["n"] == 3
+
+
+async def test_the_latest_run_counts_the_funders_checked_from_its_stored_totals(world):
+    conn, org, _, funders = world
+    owner = _OwnerPool(conn)
+    rows = [r | {"card": r["card"] | {"run": {"checked": 3800}}} for r in _rows(funders[:1])]
+    await insert_run(owner, org, uuid4(), None, RUBRIC_VERSION, rows)
+    run = await funder_matches._latest_run(conn, org)
+    assert run["funders_checked"] == 3800
+
+
+async def test_a_run_saved_with_every_row_counts_its_rows(world):
+    conn, org, _, funders = world
+    await insert_run(_OwnerPool(conn), org, uuid4(), None, RUBRIC_VERSION, _rows(funders))
+    assert (await funder_matches._latest_run(conn, org))["funders_checked"] == 3
+
+
+async def test_the_hidden_funders_are_read_for_one_org(world):
+    conn, org, _, funders = world
+    await conn.execute("INSERT INTO funder_match_hidden (org_id, funder_id) VALUES (%s, %s), (%s, %s)",
+                       (org, funders[0], org, funders[2]))
+    assert await funder_matches.hidden_ids(_OwnerPool(conn), org) == {funders[0], funders[2]}
+
+
+async def test_an_org_has_a_run_once_one_is_saved(world):
+    conn, org, _, funders = world
+    owner = _OwnerPool(conn)
+    assert await proposals.has_run(owner, org) is False
+    await insert_run(owner, org, uuid4(), None, RUBRIC_VERSION, _rows(funders[:1]))
+    assert await proposals.has_run(owner, org) is True

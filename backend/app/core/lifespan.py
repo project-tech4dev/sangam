@@ -177,6 +177,7 @@ def build_lifespan(settings: Settings | None = None):
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         resolved = settings or get_settings()
+        refuse_open_auth(resolved)
         started = time.perf_counter()
         async with AsyncExitStack() as stack:
             pool = make_pool(resolved.database_url, resolved.db_pool_max_size)
@@ -218,6 +219,22 @@ def build_lifespan(settings: Settings | None = None):
             db_pool.pool = None
 
     return lifespan
+
+
+def refuse_open_auth(settings: Settings) -> None:
+    """Fail the boot where the staff dev user would be reachable without ALLOW_DEV_USER."""
+    if settings.allow_dev_user:
+        return
+    if not settings.auth_enabled:
+        raise RuntimeError(
+            "SUPABASE_URL is empty, so sign-in is off. Set SUPABASE_URL on this host. ALLOW_DEV_USER is for "
+            "local development only; setting it on a deployed host makes every request staff."
+        )
+    if settings.dev_auth:
+        raise RuntimeError(
+            "DEV_AUTH is on, so `Bearer dev` would sign in as staff. Unset DEV_AUTH on this host. ALLOW_DEV_USER "
+            "is for local development only; setting it on a deployed host makes every request staff."
+        )
 
 
 def _warn_on_shared_storage(settings: Settings) -> None:

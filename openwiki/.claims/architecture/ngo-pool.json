@@ -1,0 +1,286 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:8b72f2339a5063488aab6be4cbd11f243fe678ff54e868dfc5b436e9f95014df",
+  "claims": [
+    {
+      "id": "claim_19c3056cc22e43dfad9fa8775fc61e3b",
+      "statement": "The NGO pool is a separate queue (ngo_pool, with per-wave ngo_ingest_settings rows ngo_p1 to ngo_p4 seeded disabled, and a security_invoker ngo_pool_status view) added by migration 0082. It is a queue rather than a second orgs table, staff-read-only under RLS with the loader and worker writing as owner, and a worker claims nothing until a wave is enabled.",
+      "evidence": [
+        {
+          "resource": "repo://db/migrations/0082_ngo_pool.sql#L1-L64",
+          "version": "repo-lines-v1:sha256:7c726cc3e93457f872863086b5b953d4925de1c15d7514a913592501a1dc4711:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiY2M2Y2JhNDFkYTAxOTI4N2UwMzA1M2I0MTdhYmNkNDg0NTRlMzYyMDYxODI3ZDllODczMWRkYzA4YjgwOTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5ZWY2ZGRmZDRhMGE3MzA2YzgxODRjODI0OThiMDg3NzZmZGZhZWQ0MGUxNTU2NTNkYzBlZDM2NmI2NGI5NDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_769183c9529c47b3ac9be066632c51a4",
+      "statement": "The NGO pool reuses the funder pool's generic engine: the NGO PoolSpec (name ngo_pool, key pool_ngo_id, entity org_id, fill only org_id, empty claim_filter, no on_complete) is passed to the shared pool queue/load/worker code, and worker.main requires a non-funder spec to supply its own process and ask. The NGO worker entrypoint is worker.main(NGO, job.process, request).",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/ngo_pool/spec.py#L7-L21",
+          "version": "repo-lines-v1:sha256:97bb14a3cdb04e5183ffeeb4b7a7e07e1a176c0cc1d8d350121a1d7290789bdf:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhY2I3YWY2ZDI5NzNiOGEwYWU2OGE4YzRiZWQ4N2E1NjVkN2ZmNzdiMGYxMjkwY2VjYjk2YTdhODdkMjdiZDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJlODE0OTY4OWM5MDJlOGZkNzMyYzRkMWU2NjVlYTgxMmYyMDU1NDc4YmI1MDIyZGE3YjZlYTlkNTU3NDE3Y2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/ngo_pool/worker.py#L12-L13",
+          "version": "repo-lines-v1:sha256:486388c7eed9b1b18af268199a3e7079d87de24369287f995c58d64570ecad88:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjQ4NmZmNWNmOTM2M2I0NDI5MzM2ODAzYjJjOTYwZTczZGE4YzQ3ZmEwYzZmNjc2NThkMTRiMzIzY2QyMmQzNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTdhYzVmMjk4NzVmZDlkZDZhNDk2NmJmMDgxOTM1MjY1OTc5NTY5YTNlNTViOGJhYTBlNjJhMDAzYWUwMDBlMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDliZGM4ZTcwODljMmUzMmIyM2I2ZGRjZTkwOGI3MTU3N2E1YmI2NjcwOTliYTlmZmNhYTBiYjc3YmMwOGUwNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://backend/app/ingest/pool/queue.py#L35-L68",
+          "version": "repo-lines-v1:sha256:4752e6b27f1ae3c9113eeff8e9cecd06a2efe372bd085459cb2826d0b49b2a2c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1NDFhZGJjMGU5N2Y1YjFiODJkYjhkMjYxZmNkMjUzZWIxZGMzNGEzNzA3NDllMzkxMjk5MzZkMGUwNjJiODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3MjY1MThiNWE0YTFlYTAyNzAzOTljMGUyZGY0M2VkYTE4MzEzOTVlZDEwZDE3NzM1YWY4ODk2YTkzNDRjZDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdlMmY5NjU4ZTk1Njg1NDY2YmVhMzBlZDc2YjNhOGZmMmQ3MWMzYmM4ZWJiOTc2OWQ5MDMwMDc2OWU2NzhiNzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY0YTg1NDVjNGZkNjA2Zjg3OGVjMDMzODFkMGU5ZWIwZTQ4ZTY5ZTMwNWZhODFiOGQ2NDczYmJiZTMxMWVkY2MifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/pool/spec.py#L13-L43",
+          "version": "repo-lines-v1:sha256:7610bedd8f3dcf3eacbfe2d50a2d146ce115d5201a902d153c6489962c4e87bc:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2OWExMzk3NWMyNTZlYzgzMjBlMjAxNjA4M2M5NmRmNjM3Y2EzZDM1YmViZGUyMzE0YmVlM2E0NzExYjU2Y2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVlNjk4ZWVjMzVjYjRlODY2NmJmZWEzY2E2OTM0NjQyNjYxZDE0NDRhYTgyMTBkOWM2YTg3Njg4MThlMzZhZjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/pool/worker.py#L200-L204",
+          "version": "repo-lines-v1:sha256:032d9d7451dd731af0234635c1aa92596d7b61fe73c733c79de8db3e78536371:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmI4YTdjMTU3NjU0MDEwNWNiMTJkODc5NzdhYTZjN2M4ODA4MzBmNzc3MjYxZDg1MTMzZjYxOGQzMTE5Y2YwNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTBhYTYyZWIxMDYyZjI2NjBhNTc2MWU3YTIwYmFhYzE5ZmM2YjIwMzRhNGFlZjVkOGI3MzEwMGUzMjU2ZTliYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDRmN2VjNDk4ZjE2NmNkOWFhZDhiNGI0MDc4MmE3OTJiODA5ODc2ZTQwYWY0OWUzMzViOTM1ZTMxMDZhZjEzNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGFhMzJkZDhlNTEzNTM1MTkxN2RhNjYzYmRjODUyYjdkZGFiOTliNGZmMDZhZjE3YmJkOGNiZTlhNmY0OGI4MiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_12c80cb5f467499e83726ab2b7b3e69e",
+      "statement": "ngo_pool/load.py turns the NGO package CSV into pool rows: the leading digit of priority 1-4 selects ngo_p1..ngo_p4 while 5, 6 and blank are not loaded; a row is keyed by normalised CSR-1 else name key; nameless rows are dropped; duplicate keys fold into the first row as extra spellings; rank is file order within a category; the rows are upserted through the shared loader, refreshing only descriptive columns so reruns keep worker state.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/ngo_pool/load.py#L19-L79",
+          "version": "repo-lines-v1:sha256:d0543ce8d7f3641b8ad6236cbf418fba5aa9a57e6b74bccf945dd5bc36e08d5c:eyJzZWxlY3RlZExpbmVDb3VudCI6NjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkYTczZDU0MGQ2NmI2NjA5Y2Q1YjZkYmU0MjA3NWYyNTJmYWM4Yjk5ZDZkOThlODVkNWQwMjFmZDIxOTdiZTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2MjMzYjNmZmVhMzJhMjNkZjUzMDY1MzQzNDhmMmRlZTc3NmE1YTZmNzRmYjUzMzE3NWRkYzUzOWE4ZmU0NjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVmNzkwNzdhYTkzMTA1NjJmMzVmNjhiODhmODI3N2Y3MzdiNDQ0YjE5NjA2MWRmODVmYzZiMjg5MDQxMjgzOTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNDEzNDBjYzIzOWExNTljZTliNjAyMmU5ZjYzMjI4MzJlMmVhZDc2Y2FlOWU0NzU0ZDIxMGViOGZiNmQ1ZTgifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/ngo_pool/spec.py#L16-L21",
+          "version": "repo-lines-v1:sha256:f51466251fd5ad3bc71710f20aaac5b923be96d3230866015499030a7ead16a2:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjZlNGUxOTQ0ZmJkYjQ5MGVjMGFjZGUzMTVmODgwYTllYWU3YWNhMTJkZmMxOTc0MjNlMGJhMjU3ZTVjYjI0OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmFmYmEwNTI3YzM5NTNjNGI2ZTBlNWI1NzM5YmE4MzYxMmY4MDUzYmNkYzk0NjY3MzAxOTNjZDFkNTkwYjQwOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmJmMjFiMmU4NjhjMjQ5NDIyZmRjNTBmMjlkZTc0Zjk4NDZiMzJlMzBkMmRmMGFlMjdkZjAzNDExZmNhYTliZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://backend/app/ingest/pool/load.py#L17-L26",
+          "version": "repo-lines-v1:sha256:6acbf457627dcc8fcb7dd1ebcfff3686ff7149d6e84d9a5f9dc1ede6fc4c8a9b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5ZWJiYzRkNzcwMjY4NjQ1MDM1ZTY3ZTZkNjA4OTM5Y2ZkNGI3MWIxMmVmNTYyMjljZTMzMDYwZGZhMWQ2NjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM2ZDRhNjcxZDNkOGM4MTNmY2U2MmY0ZmEwYzUzMWI0Mjg0NjVjNzdiYTQyOGUxZmNlNTcyMDE2NzUwMDBlMzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM0YjExYjdjZDkxNDRiZDk2YzIwNzVlOTYxMzllYTgzMmUzYzEyNTM1ZTc4ZDQ0OTZiMTQ2NGE1Nzc2OGI5Y2YifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_ngo_pool.py#L24-L56",
+          "version": "repo-lines-v1:sha256:a3b7d2423854a5f2b2b4d4f97a068c2da1efe22b17ad19a4ae2e754a6e3af3a2:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI5ZWUwMWIzN2RjNjVmOTdiOTliMTAxNzk3NzQ1MjE4NjY3MzVjZjZkY2YxYTY5ZjU3NjAwYjc4MzAzMzhmZDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3ZDVkMjliZDYyOGNjMzAxMzU0NWQ3ZjEzOTgyYTZjYzMwOTE2OWU3Yzg0N2FiNmMyMTkzNmVmNTU2YmYyMTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFjYjc4ZTEwZTYwNWRiMWQyNjE1MzkwMzdjYTVlNTQwZWNhYmZhZjVjNDFhZjVkNTI0MGFmMjNjZTkzNjM5ZjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVjZmZjMmYzZGYyM2U5MDA4ZTcwODE1OThhZTFmNmIwMjRmMTFlOGRjNTdjM2E2N2YzNjVlNWNmZTAyNDI4ZjkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c398617c98204db08d321abde43cd628",
+      "statement": "request.request builds the Scout request for a pooled NGO from its signals (up to 10 naming funders, funder-line count and INR crore total, year span, place, CSR-1, alternative spellings) and instructs Scout to use no staff files and research only that one organisation; a new NGO saves itself through autosave.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/ngo_pool/request.py#L7-L30",
+          "version": "repo-lines-v1:sha256:72a6067ef137439bb71202a71769c72a1672ade7e60bdc14ec26be056e37234a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFlMWM2NGU0NmJmYmNiODY2ZWJjOGFmY2NlNjdkYzc5M2QzZjU1MzVlZmRiZGExY2ZiZDJhNDZjYTE5ODk0YzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1OTkwYjEyYzZhODlmNTdkMWQ2MTliZDc2ZDNkODEyNjhmODc1MzU1YzA0ZWI2MDgzNjM4ZDdmMGVhYzA2N2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0MzYwZTZmOTk2OGM3NmQ1MmEyYTZlYzkyYWFkZTExNmRhM2E3ZTg3NjYzOTY1ZDQzZWNiMjA4ZDA4MTE3ZjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_ngo_pool.py#L59-L72",
+          "version": "repo-lines-v1:sha256:7a9d994ac4ac9402525248a8d628924a646a5198dc9bf1bc0ea0c070121e0f34:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0YzlkNzM2YzY0YjY0OGMyNzA2NjMxZGM5M2E4ZDg4Yjc4NzE2ZGVlOThmZDUzYTRkNGU3NzMyYzI1MjY2YWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAyODQ2ZmViYWYxMmNkNDMyOGJjZjFkNWM2ZWY5MTQzZTkwMmY5ZTlkNGQ0ODUyMDM5MTlmM2M3YTU1ZTljMDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNkMDlmNjRmN2JhZTFjYWZhMWM1ZDYwNWU5NTNiNDU0YTRlZGNjZWU4YTM0MzlkNmY0ZTc5MjhiODJjYTljN2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIyNTAxODE1MDE4N2ZmNDBhN2QxNzM2ZDc0MzUxYjYxNTg5NmE4ZjY2MDMwOTg5NDQwZGZkNGUxN2EyZTk1ZWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_24b5a24e1323483bb298adae8d4478de",
+      "statement": "job.process first resolves a claimed NGO with resolve_partner (a CSR-1 held by exactly one org wins; otherwise the name matcher, never to an org whose CSR-1 differs). If the NGO is already in the Registry, or a person previously accepted an org for the name, it links the funder_activity lines naming that org inside an undoable link-partners promotion (also linking lines by CSR-1 only when a person accepted that org) and ends the row as skipped with org_id, without researching.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/catalog/link.py#L119-L127",
+          "version": "repo-lines-v1:sha256:e3f1e8c0d09d78cb34c7e7282e66da42e57e8a0243277b88090390caacc1ff80:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTkwODFmZTRjYTYxZTBhNjVjOTczMTJiN2VmZjI1NjkyZjJkMzFmMmYyNDViOGQ3ZTk2YjliZjZlNzRiODcwMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGMyZTkyZWEzNzk3ZDc3NTRmOGQ1OTMwMTY2YjU4MzY4M2Q4NjRkNDg0MjkxM2FkZWYyODRiOTVhM2ZmOWVmMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDk2M2RmYzljMmJjZDA0MzZjY2YwYWQ4YTFiZDA0NjBkYTM0NDdmNjIzNTUwMjViYjg0OTM2OGJmOWY3ODM2ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmYwYmE1YzE2NzczY2RmOTc3N2IyY2NhYjk4NTJjZDE0MTE1ODgxZWRmYTZjNzI3MWI2ODEyOTRkYTYyNGYyMSJ9"
+        },
+        {
+          "resource": "repo://backend/app/ingest/catalog/link.py#L31-L52",
+          "version": "repo-lines-v1:sha256:4293d8d2eaac2d55ec871cb43d802114c7c2828408f42d99c6af18d154174b27:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZkMmYzNzRlZmE0Njk1OWQ0YTE4ZjEyNTE2YjA2MzAyZTg4YzYwMjljZDZmOTJjYWQ4YTJlOGQ0MDIzYWExZDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyODlmOGM1MDQ4ODQ1NDk1ZTNhNjdhZTY5YWRiMzZlNTY1NmVjNzBiMDQ2ZjVmODI4Nzk3OGY2MjRlNjJjNmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5OGIwNjNkOWI0N2U2NTM3OTYyNTU3MmNjZTE5NzY2OWQ1NzY3ZTEyYzE4YmUwNzU2NTJiOGNkOTgxY2U4ZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzZTg2YzJjNDdiNTY0ZGQ1ZWE0YWE1NjA2MWFlNzAwYjNkMTliZWRjMGM4ODE0M2UxNjEyYWFlMjMwNjMxNWUifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/ngo_pool/job.py#L118-L131",
+          "version": "repo-lines-v1:sha256:9334f8a3770ac5ff22fab4d973c9dfcfa5fe63f089cad48d471f6f26f7338332:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlZDkwZjc1MmE0NzJmNTFhYTU5NTUwODU1NWJkYTUzMWIyODVjN2ExMmYzNWE5M2Q3NjYwNmI3MmYwNGUwZTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI5MGFjMjAzNTQyMDBmZGMyNzk0MTdiZjZhOWQzZmNiN2Y1ZWMyNWNhZjhlNzY0ODM0M2RiNTIxOWFlMGQwMWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMxYTUxYzZjMGQyOWQyZmY2Y2QyNDJjMWY2OGY5YTA5OWZkZDE3NDI4ZDEzODQ5ZWZhYjNjNjYzODc1YmUwYjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEyZmY1NDMyNTFmYzE0ZTFhOTIxZjQyNDA5MDkwMTdmMTMwYWM5OGEzN2VmNDU3MjJkNmU3NzYxOGRiMjA5YWMifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/ngo_pool/job.py#L54-L67",
+          "version": "repo-lines-v1:sha256:5eacabc938aaa191c31967bf2cb525657281fd21ae89fab9605e6e25b0acba9e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhhZWFiYWU0NmE1NmY0OGEwNGNmNmZlMjBlZmEzNTJjMTEwZjNkOGRmMGYyNWUxYjg3ZDhkZjJlOGNjY2EwNzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyZGVhYTIxNjMzYTE1Y2E0NGU3YjBiODBkY2FiYzQ3NTc5ODk0MGFiYWNlYTBlZmQzYmNjYzAwZTliNjNhYzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmZWI5NzdhMjNkOWM5ZTljNDM4Yjc0NzVjZjA3ZjM2ZGQ3MjhjNDBiZGI0OWI0ZDAyMDk0MGI2MDZhMjI1ZDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA1YmVmMDBiOGVhNzMyOTljZDViNzIwNDQxZjUwZjI2OWYzNWQ4YWJjZTc4ZjQxYjQyNTg3ZDVhMWI5OWI2NjAifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_ngo_pool.py#L118-L166",
+          "version": "repo-lines-v1:sha256:237dd884e736d8424187da24c2624f447c9bc08ca54b3562dc591b6134084ac4:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNkODFlZTkwNGQyOTMyMGJlOWU3ZDQzZWNkMjA0ZmVmZGY5NjQ0NWEyNWJjNTYyM2JjMjNkZTM5NmU4MjRlNGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0Zjc2NzgyY2RkYmNjNzdjYTQzNWVhY2RhOWRhYjQ0NGRmNGM2YWQ1NzEwOWUxYmIwYjk5MThhODg5NTdiOTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEzYWVhNDRmMjk4YmY3NWNkZWQzZmE0OTczOWQwMWM1MDE0NTc0MjIwNGYyNjJkMzA5NDc4YTQzNTUxYjNmN2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlhMTZmZWI1ZjYzZDI2N2EzNDk1NDJlNzllYmI5OGI0ZmEyZTFkNjY3MjVkZGQ0ZTA0MTBjZTUyMjA0OWM3N2EifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9aa4ab7964ca471fa5df0e2587a17089",
+      "statement": "When the Registry org of an NGO's name holds a different CSR-1, the NGO row parks as needs_review with a resolution_queue card naming that org; if a person already rejected that match the row parks with a not-the-namesake error rather than being researched into the org. A name-check rejection (no reviewed_at) lets research proceed.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/ngo_pool/job.py#L132-L136",
+          "version": "repo-lines-v1:sha256:61c68647e9e1249659d530474867cc04a63aa93a5dc50663e252a60a3b98f3f9:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2ViZTBhOTU1YWE5NDA4NWI1ZDMxMzA3ZDk5MzkwZjQzYjZlZTIwYTI4YzlhNWY0MjU0MTgzNzQ5NjQ1YmNjNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmMzNGI1YzI5NmViMTg5NmQzYmE1M2NiZGI0ZTY3MzRhMWVmOTA0NDlmYTg5NzdhNzE1YWFjYjY4YjM0Y2Y1OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGZlMjIyYmI4N2VlNjlkNWQ3MTViOGU5YjMyZjVjYTAzYzQ2ZTVkOTAwNzI4YmEzZjgzMzQ1ZTIzZGViNGIwNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzZmNTM2MjgxNzA1NDZlMGVkMTU4MThiOGFiMDlkNDI3NzZjMDZjOWUwZjg3YTllMmE0MjFlYTJhOWJhMTJlMiJ9"
+        },
+        {
+          "resource": "repo://backend/app/ingest/ngo_pool/job.py#L20-L21",
+          "version": "repo-lines-v1:sha256:ad78f1bd8f2c1eea13f02783b750002c67c3c9f483284d2421b8b2bdee5f0444:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjZkOGUwNjg1ODc0YmE2ZDk0MGM1ZTgzMTlmYTViMDhlNjYwNzNkNGZhZDE5OTYwYWRhN2QxODIyMjNiNmNmYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGQ1MGQ0ZDIwNzMwNTdjM2FkM2EyNmNiZWExYjY3NTNiYTI0OWUxOGMzMzA3Zjc3YTk4NjM4YmZlNWY4YTAwZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmY4ZmRmZmQxYzgzMmY4YTg0YjI3YjI0ZTA1OGFhY2VhNjc3ZTQwYWJiNGUwZTRlMDY0OTljMGU0NWE3ZGY2NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWVhZWM4YTBiYjBjMGIyNjJlMDY0MDgwMGU2OWQwMzY3NmI2OWEwZjRiZWU5ZGNjNzI4YmQxYzdmZWQ2NmQyZCJ9"
+        },
+        {
+          "resource": "repo://backend/app/ingest/ngo_pool/job.py#L84-L92",
+          "version": "repo-lines-v1:sha256:ee52f32a7cb0298a000a2c457dc1bfa62c1aec422867e7fc940d17a42ee928c4:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODlkY2RlYTQ3NmJjZTQyYTc4NmYzM2NmMDBkOWY2OTRmZTU1N2Q1NWM1NTUwOTczMjI0YmMwYzc2MmVlMDY0ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmI1ZmNlYTRlZjI5NTljOTQwZjg4YjRjZjEzODFkZDQ0NzhiNTczYzZhOTYxZTNiMmFhNDJjODgwZTdkMDU5NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2M4MmY2NWYyYjA1N2ZkMTc0MDE3Njk1ZDQ3NTVhNzM0OWZkMGYxODk3Yzc2YmQ2OWJiNjAwZTk2OTIyMjZiMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzk2NjI3MTI0M2VhZjc0N2Q0MTM3YjI1NmU2MDExMzlmMjhmMGE4YjUzODk3MjM5OTM5ZDYyZDc4ZmNlNTVmMyJ9"
+        },
+        {
+          "resource": "repo://backend/tests/test_ngo_pool.py#L135-L186",
+          "version": "repo-lines-v1:sha256:76b91b7557b232006da84ced230d52a100cf23bceced2236846ec46df77a5b9e:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4NWYwZDhlYjRjOTllYjYxZWZiMTk4NTU3YjZlN2U1MmI2YTc2ZTBkNjdmNjIzMDBiNGZkOTU5MTIxMDVkYjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMzOGNkNGJiMWRkYzczMmZhNDEwNzQxNjM4Y2I5OWQ1MTczYmY2OWY3NGJlNDQ5N2E0OThmNDZkMWMxMDQ3NWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5ZjgxMDVkZTdhNTU0ODg5ZmM5YzAzMGU2MGQxNDQ4NTAzNDk0YmEwZGQxNDE1MTMwYWIxMDAzY2IyMzNkMmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM3NDE5M2U5OGQ0MzQ4Y2QyNGY5ZjBkM2ZkOGNhNjNlYmU2ZmRhMjk2NWFiMzQ4MjI3NDFkMzI3YjI4NzUzYWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b989dfc5447c43b687df85b910eda369",
+      "statement": "For a trigram-only close name, the NGO pool uses a name-only identity check that can only reject: a confident different verdict (confidence at least identity.NAME_ONLY_REJECT, 0.9) writes a rejected queue item, requeues parked rows of that name and researches the NGO; any other outcome queues a card with the model's named candidate first and parks the row needs_review for a person. The model never auto-accepts a match, unlike the funder pool's same_or_not path.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/catalog/identity.py#L115-L115",
+          "version": "repo-lines-v1:sha256:3966084e98a842cdf7d55d1a865ec991ef7636124fce9a5e6eae59364c2930aa:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzk2NjA4NGU5OGE4NDJjZGY3ZDU1ZDFhODY1ZWM5OTFlZjc2MzYxMjRmY2U5YTVlNmVhZTU5MzY0YzI5MzBhYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzk2NjA4NGU5OGE4NDJjZGY3ZDU1ZDFhODY1ZWM5OTFlZjc2MzYxMjRmY2U5YTVlNmVhZTU5MzY0YzI5MzBhYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmJlZDY0MDBmMjA3OGQwNWUwMjU4YTFhMTI5MzdjYTA5NzE2MWFmZWU0NjBmYjE4YjQ2NDlhNjgwNmU0M2IyNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGQxYjAxNzAxYmRkMTkwN2MzZmQ3YmQ0M2RjYTcxZGNhOTY4Mjg5N2E2MmFlOTI0ZjcxNDllNjI0NTM2ODc3NCJ9"
+        },
+        {
+          "resource": "repo://backend/app/ingest/ngo_pool/job.py#L70-L115",
+          "version": "repo-lines-v1:sha256:639120fb6b05182618e4d965ef594a0b0d68904930538cc9b31787df6bc2fcc4:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgzMDZlYzVjMTcwYTkwNjY0YjA2YjlmZmExNzJkZGQ1NmM1NzU5OGI0ZjNjNGIxNTI4MWE0ZDZiMzU1OTVkYzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlYWVmY2FkYWQxZTliYzM5OWU3N2UwOGIzMjcwZTc4ZmU4YmU2OTNmMTYzMDk4MjUzM2FjMGUwOGIxZWYwMmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI2OGY4OTdkZDA1NGI0NmY4ZDQyYmIxMGZjNjVkZjAyNWViMWYwYzE1YWFkOWQxNDBiMzM4NjhkMzQyZmIyNWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ2MTljODBhMTVkMTAzYzg4MDVhMTFjYmZjYjk2NmFmOGZlNDY0MzJiYmRhZjU3OTNhYzI0NzdkNDFlN2M5ZTgifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/pool/job.py#L155-L166",
+          "version": "repo-lines-v1:sha256:e28863cc3be4b28b6d73b49a4db3e3e50e0dced3bcedce3c2df38fab015df899:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0ZTY0NTBhZDJjNDNkOTk2M2Y1MmMyZThkZjBkNGU1YWJjNzk5N2JhZTY0NTNiZTJmMTM3NTEzYmMyOWU5YjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwMDMyYTcxMmFlOGI4ZTBhMWM5YjE5YWI5MTYyMDE1YTZmOWIxZGFmYjY1Y2EwNTkxMjI3NWRjZDM4Mzc0NWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE1MDgxMDM0ZTQ4NjY2YTcxMTk0ZGU0NzM2ZjVjNjU5YzU3OTc2MDA2MTM1OGUwZGFiMmZlZGJjYmQyNGEzYjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNlMDNhNTJiZDEyODY2NmIyNzVkNTI3MzIyYTYyM2ZlYjNhNmE1Zjc1MDkwZGM1NDBhZGVlMjdiOTlhYWVhZGIifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/pool/job.py#L78-L104",
+          "version": "repo-lines-v1:sha256:db877e59f534724b0fce8d7651f904c5ef7f63c79af4702a296ecc43a9f73501:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0MDFmYmFjZjhiN2FhOTAzNWNkYmNlMDQ4OGE3ODhmZTMwNzA3MTM0MDdlYTRmYjhlNGUwNmYzZDRjNDcyOTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhNzhlOTQ1MmZjZGE5ZDNmNGZhMDA4ZTZhZmU4NWEwNTI2NmYyMmQ1NzIxYzdlNDcyYjE5NzFhZjQ1MGY2Y2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYxNzNmNWU5N2NhMDczZjY1MWQwMDA1N2MyMjllNThmNTExOTA2OWJhMWQxNjc3NzFhMmI4OGQ3OTY3MDY1OWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcyNDU0MGIxZmE4NDlkNDdiZGQxYzI5OTU5NjA1MzcxNzI1ZTQ1Zjk2OTYyNGI2ZGFkNmYwZTBlMGJkNzMzYWQifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_ngo_pool.py#L203-L241",
+          "version": "repo-lines-v1:sha256:9c8721bdfd4ab3d6a89a959226f27e869be291a4034703349efeed221d14ebb8:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5ZWY4ZjgzNWRlY2VjMTdlYWFlY2RkNjZlZDFiYTVhNmYzY2UyMTczMjNjYTY5Yzc0ZGIwZWVkMjRmYzBlOGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMDA0ZDNjNDM1ZTMzNmY3MTRjN2I2NjU2YmFiYmFhZDQxMWE3NjhhN2RjODFmOGYwOTg2NDdmNzRmMjAzZmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY1ODVjMWQ5YzE0MmM3N2Y2YzNmY2Q4YWYzOTc5MDYzZWFjZjg5YTBlZDI4MzgyNDk0ZDM3M2NhMmJjYTM1MTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMzNGY2MWFhZjMyZTk5ZDY1MmFiNWRkYmVmYTQ0YjNmYTQ3Y2QxZTg2NDM5YjA3YmQ5OTdjNTk5YmEzMzljYjcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4afcfb5345c64679b98b4e20422b7cff",
+      "statement": "After research, the NGO job mirrors the funder pool's ending logic: it falls back to earlier research when Scout's change check produced no researcher, returns a row to pending with a refunded attempt on a search outage (a repeat outage counts as a failure), raises when researchers saved nothing, picks the NGO's own research and maps its status to done or needs_review, and turns a done without an org_id into not_saved (held for Review or saved not-as-NGO). It reads only entity_kind='org' research so a namesake funder's research never substitutes, and has no CIN-holder or placeholder-stub handling.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/ngo_pool/job.py#L140-L185",
+          "version": "repo-lines-v1:sha256:ab64e3f0e71e5d055cf20cd4871e4bdbdcf94ab397ea9b4aa230ba0f365d90da:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyMDEzYjNlNGVmZGM0YmFlYTgxMWZjMDkwNjk1YmM3YzQwZDJkNjQ1MzBkMjhhNTk2NDE0ODA1OGI4NDBlOWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmYzA4NGZmZDcwMWQ2YWU0YTI1MzFlNjg1NzNhOTMxYWU0Mzg1N2RhMWQ4YjU5MGE5NzgzYTcxNjM2Mzk4NWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc2ZjUzNjI4MTcwNTQ2ZTBlZDE1ODE4YjhhYjA5ZDQyNzc2YzA2YzllMGY4N2E5ZTJhNDIxZWEyYTliYTEyZTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/ngo_pool/job.py#L23-L41",
+          "version": "repo-lines-v1:sha256:5a067fc27b6775077f859d4394e4d7f628b0487d8f283426d4c3d9227924d472:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEyYzIwZTkyOTdkMWE3OWNmZTE3Nzc1MmJhNmQ5NzExY2FhY2RiOGEzOGY2ZWI1YmJlMjc0Y2Y3MjY2MGIwNjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU1ZmM0NGMzNTViY2JiN2EyZWI3ZmIwMDZkMzg4N2NmZDRiYTViZWNlZjk0YmVlNWFiNWQzYjNhZDE3M2ZmZDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRhOTRjMDJlN2JmNDE0OGExMzBlOWQ5Y2QyMjJhYjVkZmIyMWUwOTVkZTE3NzY2ZDVmZTU0NmIxOWY1ODAzMDcifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/pool/job.py#L182-L235",
+          "version": "repo-lines-v1:sha256:1bc2cf36c78ee2860dfccc9f8080330c0c721d256e320ecbd7638a219eb6e86d:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyMDEzYjNlNGVmZGM0YmFlYTgxMWZjMDkwNjk1YmM3YzQwZDJkNjQ1MzBkMjhhNTk2NDE0ODA1OGI4NDBlOWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmYzA4NGZmZDcwMWQ2YWU0YTI1MzFlNjg1NzNhOTMxYWU0Mzg1N2RhMWQ4YjU5MGE5NzgzYTcxNjM2Mzk4NWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgxNjIxOTgwZTI0NjQ2MTU5OWU3YTZjZWZjNzk0ZTJlODVjMDU3ZWE5ODZhMmYzZGViZTdjOTVhMWRlYWI4MjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk2ODZkMWIyZGNiZjljOTgxMGZkYmE3N2Y4N2U1MjNkYTQ4Y2U3NWI1NGM4MDU3N2NlZDNjN2E0MWQ1MzI4N2YifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_ngo_pool.py#L243-L267",
+          "version": "repo-lines-v1:sha256:5df5f5687c369cb094308e05577ba5c5dd59056f5edc0045b8e497371504157d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNkMGVkMDE1OThjY2E3NDMzZWMzOTkwYWNjNDJhYjAwYTc1Y2U0YjRkMTMzZmU0YzIwYzc1Y2UyOWUyZDIzODEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyZjhmMWJmZDVhM2NjMGE5NTc4ZGYxOGViZTI5NWRkMjY3NjU0NWNhMjQ2ZTA3YmFjMTI4ODlkMjE1MzA1ODIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU1NzA5NDkwZTE0ZjNiNGIxMzNlNTlkZjA1MTFlOTgyN2IzZDgyMzAxMjU5NjM0NmFkMTVkMDM0NTlkYTI4Y2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_ngo_pool_integration.py#L86-L93",
+          "version": "repo-lines-v1:sha256:468d965c95966c123d11fc775f4ff682ca94d3660760d2ab6e65473e2011209a:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWFhODQwZWY3ZjQzNjkyNjM0ZjA1MDJiMzIwMjdmNzMxMTY4ZmI5OTg2MDRlYjE5MzQ1MmNlY2ZhM2Y5YmM4NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTFjMmE0ZGRlZTA5ZTNjODM0NWViNGQ0ZWI2YmMzZWNlNzQ3ZWUxNWQyNGRhODA3NGQ5ZTI5YzUwNzU3MmQ4MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWNmZGFiNzk2MThmMDQ1YWZhZmRlMDE2YjQzZmI0MDAyMTMxODVkYThmNGY3NGZjZWMxOGUxZGE3NzJlMDlmNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzMyMjQyZWNhNTM3YTNhZTViYTBmZWIyZDE0ZjQ5NmJlYmQzZjI1YzFmN2M0ZmFlN2EyMzkyYzRiMjJmNmM4MSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_57189947a0a9484987a925ef801d26da",
+      "statement": "Catalog hooks keep ngo_pool rows in step with saves: saving research of an org flips not_saved rows with that research_slug to done with org_id; undoing a save that inserted an org sets its done rows back to not_saved and its skipped (linked) rows back to pending, and an undo of a merging save is resolved by research_slug when no live promotion remains.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/catalog/save.py#L197-L200",
+          "version": "repo-lines-v1:sha256:44715c9dd7b08e90297f6a6790c7701113d8bcd6ce278075da79f6573a73a0fb:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGMyNTJlNzhiNTBiZDg5YmE0YTZiNDE1MzdjMDhkYjhjNjcwZjIzZjdjYmUyNGIwMzJhMDVjMjFiMmIzNjU1OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTFjMzYxNDcwM2MyYjgwNDIxMzY2MGIxNjYxOTllYjk5MDYxMjk3NWZhZmFmMTcxZTcyMjQ5NGZkMjc4YjBlYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWZiY2NlNzBhMGUxZGRhNjUyZDEwYTRlYmY2MDJmYzBjOTMwZTUxNmQ0YmY5ZWNiZWRlZmQwN2JlMmRiMDY5NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzEwNjkwMmU4NTRhN2ZkZmVmNmFkNDBiN2E1NWM2ZDVjODc5MDgwMjM2NTFhZTEyYTBkNDU0ZmE2ODU1NGFkMyJ9"
+        },
+        {
+          "resource": "repo://backend/app/ingest/catalog/undo.py#L114-L124",
+          "version": "repo-lines-v1:sha256:ecf03e36802e8438aa926c07603da8cb87dcb9fcb1321dd21aea8c9c0414901f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4ODk4YzVlNTU2ZjJlZGYwYWY3NTBmODU3MDZhNWY4NTNkNDFjNWYxZDVkNTViM2Y4NjYyOTIyYjc1NTk4OWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxODkxN2VjYzQ2ZWEwMWMxNTBjNDE2OGMzOTI1ZmFlMjUzZDczZjU3ZDkyNGM1N2FmNWQ5ZDU2N2M0NzY5MjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI4ZjllYjcwMTIxYTU1NDdhMzgyNmIwODdlYjFkN2U0MzZjMDAwZDg4MDI4YTU3MTY3OWFjZGI3NWNiZTZmNzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU3YmRjYTk0OWI3NWNmYjY5NTUxZWMwYTEyNTdjZDhkNDRmMzJhNGYzN2JiYTAzM2FiODAyN2ExZmNmMTlmNjIifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/catalog/undo.py#L155-L160",
+          "version": "repo-lines-v1:sha256:332ded21a8f6d71c151d5fe783a4a764ebebe06dc0b56676164f3631d6579e19:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWYxZTQ5NmZlMDkzOGU5NDIxNWNiZTgyNGU4ZmQ5ZTM3YjNhOTgyMmNlMTg3OWNmNzViNWY2MmEzNjlmMjNmZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDFmODI0MTE2NjY2YzhiZTcxOGY4ZGNkYTc4NjNmMjY1MjdhOWQ3ZWVhYjZlYWYyYjc5NDg4NWRmZDgyNDJmNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjIyZmE4YzgwYWIwMDVlOTgwOWJkMTM3MjI5N2EwNWI5NDE4ZWMyNjhmNDhiMDc1YTE0NTYwOWNkOTM0ZDBhYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTM5MDlkYmNjMzkxYWNhYWE3MzAxN2E4ZjMzYWU0MzRhNjRmMDYyOGZiOTI1ZWU4ZTlmMjg1MTMyZjQ3MDZiZSJ9"
+        },
+        {
+          "resource": "repo://backend/tests/test_ngo_pool_integration.py#L33-L57",
+          "version": "repo-lines-v1:sha256:8130de668c9a521613ebe6d7621ab222422da78811809ac0d320c029caf80770:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjMWE4N2ZlZjI4YzlkNDZmNjI0ZDAzZTk5ZGYwZTNmZGUwMjhkY2QxY2I3NzcwNjAxMTdjMGZkZTkzNTcxZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4YWRlNjc2NDU4Y2ZlNDBkNWE4YjU0NzdhODgzMjgzNzJiYWExOWUxMTgxMmY5ZGJhOTIyN2ZiZjI4MWMwMzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ5OTVmMmQ4NDgzZjUxMjgyYjBhYjViOTk5ZTU4ZDFmNjE5NWIyZjAyMGMwNjBlZWVjMmEyYWVkNGQ1YTMyOGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjViOGJmYWM3NzcxYjczMTMzOWQzY2MxZGEyZjczOTVkODM4ZDRiYzYyM2Y3NzAwNmM0MGFhM2I1MzViNDRkZDIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d0438a7e9ade40408425a50cfba96486",
+      "statement": "Answering a resolution_queue item whose source is ngo_pool in Review runs REQUEUE_NGO_ROWS, the funder requeue statement rewritten for ngo_pool that also matches the another-CSR-1 wait, returning matching needs_review rows to pending with the error cleared and one attempt refunded.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/repositories/ingest.py#L122-L132",
+          "version": "repo-lines-v1:sha256:0c11f83b0e9e64cbe05b52bc246f0b81e600824d575d0946633f404798e71f11:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2NGVmNTI2NjNmMWJmNGUwNDQwYjg4ZjVlMTg5YzdhMTkyMjQ0ZTVhOGM4YzFhZGQ5ODE5NGM4NWNkYzZhOTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmODY5NDMzZmNiYTFhZThiMTNiMDQ2YzRjMGQ3NjZjY2VkYmUwYWI5MWY4MmFiZDc2NmRlMzc5MTU0NDgyNGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY2MTI1NGMxZjRiYjQwZTdlNGZhNzM4YTM1MTdhODE5MzBhZWQ0YTJlYzQwNGQyOThlOWY0MWEzMzRjMmE1MTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBiYWQ3ZGY5NTliNzBhYjRmY2YxYTUxNzE5MzNlMDdjNjg0YTg2MGIxNmE2NGJlZTllMzc3YTAyNmUyNDBkZTAifQ"
+        },
+        {
+          "resource": "repo://backend/app/repositories/ingest.py#L171-L174",
+          "version": "repo-lines-v1:sha256:99b8e7baf047e8f22e3e881a41ac9a4eda4a43decfd7df652b9e53338591aad6:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDAzOTU2YTRmNWE0ZDNiZjM0MDI5N2QyNGZmYWY1MGQ2Y2FjZGUxMzI2NDFkNjJkN2IxNjlmYmUxNTM3Mzk2OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGYyY2Q0YjA1M2I0NTI5NTg1ZmQ2Y2RlNWI5MjA1YjA1M2E3NzM5NzliYjZmNmJlZTQ5ZWFhYzUwYjg0NDVhOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzhjZWM1OTA1MjM2ZTU2Yjg0MGZhMjQxMjE0NDRmODIzZmQ1MTE1ZWJlZmQ0NWYzM2M5ZWUyYzc0N2JmZDRlOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjEsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmM4ZDc1NTA1Y2QwMmM2YzhhYWQwNDRmOTk5ZjY0MGE4NDYxZjFmMmMzNGIzZDAzZmZjYTA5Mjk2NWViMDkxMSJ9"
+        },
+        {
+          "resource": "repo://backend/tests/test_ngo_pool_integration.py#L109-L122",
+          "version": "repo-lines-v1:sha256:87602eba85c1b6290c5dad0c3e14103b432f246fc55fbef697b81bf482539a30:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5ZWUwNTZlZTg4ZTZjMzE3NmRkMDMzN2IyM2FmNmJhYzhlZDkxMGRjYzRjYTZiZmIzZWVmYmQxYzQ5ZGJjZGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4YjFlNTQ0NmRiMWRlN2ZlNmNhODJmOWIyODIxN2YzOGYyMzk2NTdjZTJmNDRiZjg5YTBmNjM5NDBlMjk1ZGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzZGE3NWE3NzcwY2Y4YzBiM2I4ZmRjYjBkNTRjNGZhMWQ2NDFmYzI0YWExYWQ3ZDI0NWQ4MDcyMTM1NjRiNjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_80e7e24f38514c2e8aa0afc66c4154d3",
+      "statement": "make ngo-refresh (ngo_pool/refresh.py) is a CLI separate from the worker: it finds saved orgs whose latest research has gaps a scanned page blocked (rescannable, not MCA-loaded, not retired fields), lists them in a dry run, and with --apply asks Scout for a top-up per NGO with bounded concurrency and then saves the research onto the NGO as a Review Save would unless autosave already did; a refused save keeps the research and one NGO's failure never stops the rest.",
+      "evidence": [
+        {
+          "resource": "repo://Makefile#L181-L183",
+          "version": "repo-lines-v1:sha256:91d21fb45512fa61477c0724179ede4e9b5630a1b63ec5e7f2c4abeadeae958f:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTJjYjRjZDhmNDM1NmI3ODY2NGVkNjU5ODQyM2RiMzFkZDVjM2MwMjk4M2Y4MGRiMDk2YWUxOWQ1ODNjMjM5MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2UzZGE2MDExZjM0ODVmODg2ZGQxMWU4NjU4ZTBjZjVhODJmNDAwMGNlYmQ5NzZmZWQyNzkxMGRmODk5YWY4MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWE5ZmQ1MDgzMDAwMDJkMmZhNDUzNGZmNjk0NDcxZDY1NDkyYTg2YzhiZjk5YzkwM2UzZTQ0NGFlNjY3MGZjNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWQwOWE2Mjc1MjdmNGFmNGRmM2EzYjg4NWEzMDNlZDk5MDc3Yzk4N2QzNDcyMjE2MDZlZDVmOWE5ZmY5ODk0ZiJ9"
+        },
+        {
+          "resource": "repo://backend/app/ingest/ngo_pool/refresh.py#L24-L108",
+          "version": "repo-lines-v1:sha256:0cdb2e41df4c8973aa50a7dca762eda2d8e775d0431b4b4f0c735a427355add1:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1NTIyYTM2ZDI1NWRiOTFjOTlhN2QxMjlkNDcyODA3MDc3NjY3NzU2YjI5NmNmYzNmYThiZjA1ZGNmOTU4YWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlNGJiZjBjNWQzYTFkYzhhZDFlNmQxMzlkYjhhODM4YWY5MDBmMTU0OWNkNGUwZGI3MThiMGMzMjhiMjM2YjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg0YmFlOGY1NWVkNzEyYzhkNDc5MGE5YzI2NGZhNDBiOGUxNjM2ZjZiY2JkODkwZDM5ZGJiM2UwM2MxYjJlZDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0OGQ3NDgzZDA2MGYxNzIyZTI0NTM2ODg4MzM0MjU2YjU0OTBlOGJiZTg2OTgyMDY3NmNhOWVhZjM1MDljYzkifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_ngo_refresh.py#L22-L121",
+          "version": "repo-lines-v1:sha256:822a099078d20bf20ae3e8e625103c8894496b045bf6d18af7b17d54d1b17fb0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiZDdmMGU3Y2Y3MjJkODg5NDc1NDY5NjdlN2E2MWZhMjQwMTU2MzFmZGMwYjRhNjdmZWU2MTRhZjQyN2Q2MTdmIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI3MzU1MzY0ZjY3NWYwOWU4ZWU1Yzk3NmQyMjFlMDU1YmQ1NmUyNTY0YjEzOWNhNmI0MmYzMzA2ZmM0MTAyMjY2IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI5ZDUzNmZmMTMzYTFlMmVmNjkzODc4ODcxMmFlNzYxYzE2NWI2YzMzZGZmYmIzOTBjODVjOGI0YTM5YmQzYmE1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJhZWNlMGI5ODk5NDkxY2I5NWY2M2ExOTk3NGRiZWY5MDk4YWZkNmUyMWEzOGRjMzk2OWQwM2JkNzFhYTE3ZWEzIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_d402657430624ec9bf5492b8d16c8186",
+      "statement": "The NGO worker runs as the compose service ngo-pool-worker, which extends pool-worker (profile pool, same memory limit and grace) with the command python -m app.ingest.ngo_pool.worker; make ngo-pool-load and make ngo-pool-worker are its operator entrypoints.",
+      "evidence": [
+        {
+          "resource": "repo://Makefile#L173-L179",
+          "version": "repo-lines-v1:sha256:70cd1da28389d387278a2a09b08a76d968b25169cd566f5c547f533dc2ea441f:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWUzMzg5Y2MzMzNjNTY1ZTgwNzljZTU1YjVhMWQ0MjJjN2UyZWE3NzllMWY0MjA3YzViYWQ1ZjUyMGNkOTE5YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjNiODFjYjAxMzE4MjNhMWZlMWJiNGFjOTA3ZTE1OWZiMGQyM2IyYzc0YmExYTQwYzM2MjJkNGVhYWY3NmFkMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjkxMjE0ZDhhMDc0MGFjYjk0NzMyZThlNTMzZTdiMTI4NTlkMzA5OTFkN2M5YmRmNjcyNjhjN2FlMDUyODljYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjY1MGYxODA5NjdhZTg2NzI4Y2FlMTEwMGY5MWMyZTVlN2EyN2FlMjcxZmVjNTQ4MjU2ODg3ZjY3MDY2ZjUxNiJ9"
+        },
+        {
+          "resource": "repo://docker-compose.yml#L147-L161",
+          "version": "repo-lines-v1:sha256:c7f06a67ba582f08e66150b46329f072cedd25ad2830e78f92111cee8163ab80:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkZjk0ZDVjMWFjNGM2YzZhNGY0NDQ3Y2FjYTZlMmY3YjU3YTI4MjgxZTc0MTJjNDZjN2E1MTMxZDcwNjIwNWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0MjY1NGEwY2FlMGI4ZDA3NDQ2ZTFlMjFkODQwYmE0NDcxMTEyZjJjNjhiODNkOGNmMGIwOGQ1NmRjOWUxZjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmOThmYjRiNTQ5NjQwMjMxMTkxNDExMjM5MWVmNTczYTljYWI5ZjI1ODFmM2ZmNjk2MjcxYmM5ZmU1OGQ4N2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU2ZWUyZGRmYzgyNzczZDQ2MmY0NDY4MWE4NmEyMTUyMTgyOTdmNmIxODFmYzkxYzBiMjMzZDFjNGJlNzMwZjAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e90685b4d9324a9caa576d2843e273e8",
+      "statement": "NGOs have no parent: research saved with parent_name still loads but the field is dropped, it is not an expected org_identity field (still expected for funders), and a parent body is never merged into the NGO; ngo-refresh does not reopen retired fields.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/ngo_pool/refresh.py#L34-L42",
+          "version": "repo-lines-v1:sha256:fbde34e4317f459f9674e35f5cb93ecbf45b5e14273f3ee69e91a0e65d9f1524:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGYwMjY4NzYwN2U3M2NjM2EyOGRjY2UwYTAxYzFhNzQ0NTljNTJhNGIzYTJlZWU4ODEwNWY4NTcxODhjM2YxMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTQ1MjZhZmQ3OGUyYmJkYzQ3ZDA4NmY2OWI5N2FmNjBlNDkyMDNkM2M0OWExMDAwM2Y1NDE3MTI4OWY5NjFlNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzhhZTYwYTA5YTc4NGI0N2VhMDg1MzE2YmZmOTJjNjgwMTFkZDY3MGQ4OWYyOGRhZjVkYTliYjZhZTQxYmM0MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzczYjEwZjkxMzNkNThhYzBmMjdmYWNlZGZhNjRhMzYyNDYxMmRjZWRmNDI2MGI0OTM4NWM3MDIyMzNkMmYyMSJ9"
+        },
+        {
+          "resource": "repo://backend/tests/test_ngo_no_parent.py#L18-L36",
+          "version": "repo-lines-v1:sha256:d94c7a42fb02e0a80cf592fa2d799c4de50ae5a23a40f577f869a51975a7d450:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzYzZkOGQ4Y2I3MTBmYTNjYzE2M2FkZjZmMzYyN2M0ZDcyY2VmYWIwNTNiN2I3ZTM2Y2ZlNTEyNGVmOTU0ZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2ODFjOWIzZGFlN2IzNWRlMDFlODc4MDFjNTc2ZTI5NjRiMmVhZDk3ZjZiNzdjNmUyNzFjOGE4NDJkNWU5OTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY5YTBjN2EzNWU1NTY3YzU5NGJjNTExMjI0MjVkMGMxYzg0Y2EzZGMwYmZmM2Y4YTQ3YTNhMjgyZWYxNGEzODQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_ngo_refresh.py#L34-L36",
+          "version": "repo-lines-v1:sha256:99dbfde90b2e0a7b76b4c1185e6c916769b4c9d58413a2412295060cf4a63deb:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTY2YWYzOTYyM2E3YWIyMWE2YmJlMTlkZjI4ZGQ4ZjcwMDk1OTUxMWZjMDFjYTQ2YzAxNjA2ZmFmYjQyZjg2ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTYyYzgwYTZkYzhmZjlmZjRiMDE0ZGY1MjdlOTIyOGU3YzI1MzNlZThhNDkzODZjN2RjZmYyZmZiZjBlZDhmYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmI3YzMyYThiZGY4MzVhYjkxNDNkZjYzM2ZlMmFkOGRkNDdkY2RiY2JhMTM4NGU4MTI4YmYzODMxYWM0NzIwOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWNlMWVlOTY0OWZiZjgyZDk5OGQ1ZWQ0NTEwN2YwZjNlYWM3ZmVkZjMwZmZkYzkyMTc0MmQxOGZjOWIxNmQxYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_c4cf8e766f9740328357ff357a9b5a1c",
+      "statement": "The ngo-credential-research skill is the org-side research contract: every field of the organisation brief ends as a cited finding or a gap, sources are read in order (CSO's own documents, readable registries, funders' pages, staff workbooks last, earlier research and aggregators as leads only), registrations carry status and evidence tier, and it produces raw values with no verdict or catalog write.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ingest/skills/research/ngo-credential-research/SKILL.md#L1-L30",
+          "version": "repo-lines-v1:sha256:7e8c437aa68e2e5e7335fe433470f1da946c17c22d3238c99c509d8868e9af2e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1MmQ3MTExMDNkNTBhNDM3ODMwYzZmYmNkMDRmYjRiYWI0OWEwZjgyZjZkMjZkMWM3OTFjNmU4NDg4ZGQwOTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJkOGVlZWM0YWUxNThjZjIwZmE3YjE0ZDZhODIyMDMyZTEyNGJlNjIyOGVjODdkMWJhODI2ZDgwNTFmMGU0M2MifQ"
+        },
+        {
+          "resource": "repo://backend/app/ingest/skills/research/ngo-credential-research/SKILL.md#L154-L195",
+          "version": "repo-lines-v1:sha256:1ce582dbebf5568582f4b0da8f5606c337b3b2e83d2506751e2857739ae380bd:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2MjIzZTkzODMzMzNiZmM0ZmQ1YTY3YzAyYmYyM2NjZTUwYzI1N2JkYWY1MGUyNTE3MzFhYzJmNTUyYWRhMzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5ZDYwNGExZjVkZTljNDkxZTJjMWZhYTE3Nzg4NzUxY2NiYmY5NzZmYTlhZTk4MGZiOWYwZmMyZWJhZGM5YmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJlYjE4MzdjZGJiMWFkMTM5YzdhNjM5NmY2Zjg4M2FmNTNjN2NjYWI0MmQzNjNiNTExMTI2YzRkNDIzNTFlYTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.2",
+    "at": "2026-12-21T13:34:21.062Z"
+  }
+}

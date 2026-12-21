@@ -1,15 +1,19 @@
 ---
 type: architecture
 title: Source checks, snapshots and refresh
-description: How Sangam re-checks entities it has already researched. It covers source snapshots and fingerprints, the change-check pipeline (fetch, hash, diff, evidence, judge, discovery, gap search), the decision, the delta refresh row and its supersedes semantics, the source_checks tables and routes, and the ChangeCheck screen.
+description: How Sangam re-checks entities it has already researched. It covers source snapshots and fingerprints, the change-check pipeline (fetch, hash, diff, evidence, judge, discovery, gap search), the decision, the delta refresh row and its supersedes semantics, the source_checks tables and routes, the ChangeCheck screen, manual registry checks and the brief-refresh command.
 tags: [source-check, change-check, snapshots, refresh, scout, supersedes, ingest]
 sources:
   - id: openwiki-source-1da3337d024735e7251b8486
     resource: repo://backend/app/api/routes/source_checks.py
   - id: openwiki-source-6dcfc1451bcbf8009d0484a9
     resource: repo://backend/app/core/config.py
+  - id: openwiki-source-061033398dccd82c78363707
+    resource: repo://backend/app/ingest/brief_refresh.py
   - id: openwiki-source-7808196f4aecdc53b9018ae9
     resource: repo://backend/app/ingest/brief.py
+  - id: openwiki-source-1132ca8ffc5f98086dd1e0ec
+    resource: repo://backend/app/ingest/catalog/manual_checks.py
   - id: openwiki-source-3ff01b6e5aef20180dad167e
     resource: repo://backend/app/ingest/reading/fetch.py
   - id: openwiki-source-ef39d40aab9ef0e1552acea5
@@ -46,6 +50,8 @@ sources:
     resource: repo://backend/app/ingest/tools/catalog_tools.py
   - id: openwiki-source-26e0ad89322338ab2225fe88
     resource: repo://backend/app/repositories/source_checks.py
+  - id: openwiki-source-4228bb0738d8450a4bf98323
+    resource: repo://backend/tests/test_check_changes.py
   - id: openwiki-source-b64deeb9a8bb0de9f927d7c1
     resource: repo://backend/tests/test_fetch_status.py
   - id: openwiki-source-db97f9ee6663bdce6218c828
@@ -68,10 +74,12 @@ sources:
     resource: repo://frontend/features/ingest/components/ChangeCheck.tsx
   - id: openwiki-source-4f6489eed13203fcc0433e06
     resource: repo://frontend/features/ingest/lib/changeCheck.ts
-generated: { by: "openwiki/0.7.2", at: "2026-12-09T09:16:22.239Z" }
+  - id: openwiki-source-012f2c78e3b1446dfc35803f
+    resource: repo://Makefile
+generated: { by: "openwiki/0.7.2", at: "2026-12-21T13:34:21.062Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-12-09T09:16:22.239Z
+    at: 2026-12-21T13:34:21.062Z
 ---
 
 # Source checks, snapshots and refresh
@@ -100,7 +108,8 @@ Related: [Sangam import and Scout](sangam-import-scout.md), [Import turn workflo
   - Staff-source and Doc Vault URLs are never recorded.
   - `record_snapshot` never raises, because a read must not fail on bookkeeping.
   - A `collecting()` context variable gathers the ids each researcher read, and the research save writes them to `snapshot_ids`.
-- **Already-read short-circuit**: during a Scout top-up, `saved_reading` finds the newest non-`wrong_entity` research row of the same slug that read this exact version. `read_page` then answers "already read" instead of resending the text. This is what makes incremental research cheaper.
+- **Already-read short-circuit**: during a Scout top-up (a researcher with a `collecting()` list and a subject slug), `saved_reading` finds the newest non-`wrong_entity` research row of the same slug that read this exact version and that this run has not already recorded. The page reader then answers "already read" instead of resending the text, and the document download tool says the saved file is the version the saved research read and to read its pages only for an open item. The version is still recorded in the run's list. A failed lookup never raises: the page is sent as usual. This is what makes incremental research cheaper.
+- **Slow documents**: a PDF too slow to fingerprint (`PdfTooSlow`) is recorded by its bytes hash. A later check that is equally slow to read it reports `unverified`, not `changed`.
 - **Archive keys follow moves**: `moved()` updates `archive_key` when promotion shelves a file elsewhere, or the check could not load old text. `read_key` returns the copy the research run actually read, not a newer one a check archived since.
 
 ## Entry points
@@ -176,7 +185,7 @@ Inside one transaction `run` takes `pg_advisory_xact_lock(4105, hashtext(slug))`
 ### 4. Stages (`service.stages`)
 1. **Fetch** (`fetch_status.fetch_all`, three at a time). Each source becomes a `Today` with status `ok`, `unverified` or `dead`.
 2. **Compare** (`compare.compare`). An `ok` fetch is `unchanged` if its fingerprint equals the baseline `text_hash`, otherwise `differs`. A failed fetch keeps its own status, so it is never a change. Most sources stop here.
-3. **Diff** (`diff.run`). For `differs` sources it reads the baseline text back from the archive and diffs by paragraph. A paragraph that merely moved counts as neither added nor removed. No archive copy gives `changed` ("assumed changed"). A text-less document whose bytes changed gives `changed`. An empty diff gives `minor` ("only the order or spacing changed").
+3. **Diff** (`diff.run`). For `differs` sources it reads the baseline text back from the archive and diffs by paragraph. A paragraph that merely moved counts as neither added nor removed. No archive copy gives `changed` ("assumed changed"). An archived PDF too slow to read back gives `unverified`. A text-less document whose bytes changed gives `changed`. An empty diff gives `minor` ("only the order or spacing changed").
 4. **Redesign test** (`decision.redesigned`). It needs at least 4 sources, and more than half must have lost most of their old paragraphs. It runs after the diff so a new footer year on every page is not a redesign.
 5. **Evidence** (`evidence.run`). Each saved fact's evidence sentence is matched against old and new text with `rapidfuzz.partial_ratio_alignment` at a threshold of 95. Every word and every number of the sentence must also be present, because a changed figure barely moves the fuzzy score. The verdicts are:
    - `intact`: still on the page;
@@ -200,11 +209,11 @@ The decision values `nothing to do`, `refresh`, `full pull` and `needs the judge
 - The answer is kept on the check as `judgement`, as hints for the update.
 
 ### Discovery and gap search
-Both need `TAVILY_API_KEY`. The run records why one was skipped.
+Both need `TAVILY_API_KEY` and a recorded website for the entity. The run records why one was skipped (no key, no research row, no website, a website on a shared host, or no open gap a page elsewhere could fill).
 - **Discovery** (`discover.run`): three Tavily searches restricted to the funder's own domain (annual or CSR report, new programme, call for proposals). Hosts on shared platforms are skipped.
   - Results whose URL is already known are dropped, and the picker model chooses among the rest.
   - Picks are fetched. A pick is dropped as "the same text as a source already read" if its fingerprint matches any known hash, or if it is `dead` or `unverified`.
-  - Survivors are `new`. A failed lead judge leaves leads unjudged, to be retried next check.
+  - Survivors are `new`. A failed lead judge leaves leads unjudged, to be retried next check, and a failed search leaves the other two.
 - **Gap search** (`gap_search.run`): for open gaps whose reason is `not_stated` or `blocked`, at most 5 gaps and one Tavily search each, **excluding** the funder's domain.
   - It skips program field gaps that carry a programme detail.
   - `citable` drops the funder's own site, social media, wikipedia, manual-aggregator and media hosts.
@@ -246,7 +255,7 @@ Each row stores:
 7. No readable text and no downloaded file: `unverified`. A scanned document with a file but no text is still `ok`.
 8. Otherwise `ok`, with text and a fingerprint.
 
-`fetch_today` picks the fetch path by the baseline's kind. A new lead whose URL looks like a page but serves a document (such as `/download?id=42`, with no baseline hash) is re-fetched as a document. A baseline page that now serves a PDF is not: it stays `unverified` rather than being compared as a document. Each document is downloaded into its own scratch subfolder so two `annual-report.pdf` files never collide, and it is fingerprinted with the tools' `document_hash`.
+`fetch_today` picks the fetch path by the baseline's kind. A new lead whose URL looks like a page but serves a document (such as `/download?id=42`, with no baseline hash) is re-fetched as a document. A baseline page that now serves a PDF is not: it stays `unverified` rather than being compared as a document. Each document is downloaded into its own scratch subfolder so two `annual-report.pdf` files never collide, and it is fingerprinted with the tools' `document_hash`. If a document is too slow to extract, it is `ok` only when its raw bytes hash equals the baseline's fingerprint, and otherwise `unverified`. Any other bytes hash would be a false change.
 
 Unverified sources keep their own status through every later stage. They appear in the screen as "Couldn't open", and a `nothing to do` decision with unopened sources is explained in the UI, since those sources were not actually read.
 
@@ -261,7 +270,7 @@ A refresh runs only when the request had `refresh=true`, depth is `full`, and th
    - Every new or updated finding must validate as a `Finding` and pass the same `source_guards.check_research` a research save runs (plus the org tiering rule).
    - Its evidence sentence must be on the source via `on_page`. For a changed page the sentence is checked against the added lines only, so an old sentence cannot pass as new.
    - A page read only for a gap may add only a fact filling that gap (`own_gap`), and never a fact the record already holds by `fact_key`.
-   - A `remove` of a fact from a gone page is refused, and so is a `remove` of an `intact` fact, which a person reviews next time.
+   - A `remove` of a fact from a gone page is refused, and so is a `remove` of an `intact` fact. The latter is also counted as unhandled, so its page stays stale and a person reviews it next time.
    - A `broken` fact the model neither kept, updated nor removed is "unhandled".
    - Unhandled facts and sources too long to show in full (`was_cut`) are marked **stale**, so their baseline does not move and the next check flags them again.
 5. If nothing was applied, `note_reread` appends today's snapshot ids to the newest row's `snapshot_ids`, so the baseline advances and the next check does not repay for the same versions. No new row is saved.
@@ -308,7 +317,35 @@ The gap-page memory is stored in these tables as well. `GAP_URLS_SQL` counts a g
 - `stepOf` drives a four-step bar (Baseline, Compare, Decide, Review). Each source expands into stages (fetch, fingerprints, text diff, facts) with the removed and added paragraphs and each fact's verdict ("Still there", "Gone or changed", "Can't tell").
 - A run that errored shows "The check failed".
 
-The supervisor's `check_changes` tool also feeds Scout. It runs the free check before researching a known organisation, matches saved research by name or slug, and returns a NEXT line. That line either skips research when nothing changed and nothing is open, tops up unanswered fields or unreached gaps, names changed pages with the screen's link, or leaves a full research when there is a redesign or no baseline. `gap` rows are excluded from its counts.
+The supervisor's `check_changes` tool also feeds Scout. It is staff-only and runs the free check (`service.run(..., FREE, False, ...)`) before researching a known organisation, matching saved research by name or slug (and saying so when the match was by name). Its optional `asked` list names fields the person requested, which force a top-up even where an earlier run found nothing. It returns a summary plus a NEXT line:
+- Nothing changed and nothing open: launch no researcher and report the research as current.
+- Unanswered fields or unreached gaps: a top-up researcher.
+- `refresh` or `needs the judge`: name the changed pages and point to `/import/check/<slug>`, with a top-up when one is worth running.
+- Redesign (`full pull`), or no baseline: research in full as usual.
+- Unopened sources: if some sources were `unverified`, it never calls the research current, and if none could be opened it researches in full.
+- Busy or failed check: it reports that, still topping up what was asked.
+
+`gap` rows are excluded from its counts.
+
+## Neighbouring checks and refreshes
+
+Two other pieces share the vocabulary but are not part of the pipeline above. Neither reads `source_checks` or `source_snapshots`.
+
+### Manual registry checks (`catalog/manual_checks.py`)
+The staff-only supervisor tool `record_registry_check` records a registry check a staff member made by hand, such as when a CAPTCHA or sign-in stops Sangam reading the registry. `manual_checks.record` writes to `org_identifiers`, not to research.
+- The checker is always the signed-in staff member of the conversation, never an argument. It refuses when no staff user is attached, for an unknown `id_type` or `status`, a non-http(s) `source_url`, or a note over 500 characters.
+- It refuses a `checked_on` in the future. A date before today is stored as that day's noon IST.
+- A document id must belong to the same organisation's Doc Vault. With one the check is stored as `evidenced`, and without one it is `claimed`.
+- `manual_check` ranks level with a registry read, above everything else. Between equals a newer dated check replaces a different status, because registrations lapse. An older check, or an undated row with a different status, is kept and the difference is reported as a conflict.
+- `check_blocked` never replaces a real status.
+- A check that agrees with the stored row confirms it and refreshes the check date and checker. Anything not decided here goes through `write_org_identifier`, so the normal evidence-tier rules apply.
+- The reply always says which of taken, replaced, confirmed, noted or held happened, and lists conflicts for a person.
+
+### Brief refresh (`ingest/brief_refresh.py`)
+`make brief-refresh [SLUG=x] [APPLY=1]` rebuilds published entity briefs from their own saved research rows, with no new research or fetching. It is a dry run unless `APPLY=1`.
+- It loads every `entity_research` row (or one slug's) and refreshes up to 8 briefs at once (`AT_ONCE`). For each brief it reads the published markdown from the source archive and merges the facts. `needs_call` decides whether the executive summary needs a model call.
+- A brief that cannot be read is counted as `unreadable` and left alone, never overwritten. A failed brief is counted as `failed` while the rest continue.
+- Only a brief whose text changed is published, and only with `APPLY=1`. Without it the run prints counts and an estimate of model calls and tokens for `brief_summary_model`.
 
 ## Configuration and operations
 
@@ -324,7 +361,7 @@ The supervisor's `check_changes` tool also feeds Scout. It runs the free check b
 - `test_delta.py`: `apply` refusals, supersedes merging, the delta prompt and `save_row`.
 - `test_fetch_status.py`, `test_diff_evidence.py`, `test_judge.py`, `test_discover.py`, `test_gap_search.py` and `test_decision.py`: each stage in isolation.
 - `test_fingerprint.py`, `test_snapshots.py`, `test_snapshots_integration.py`, `test_baseline_integration.py`, `test_source_snapshots_migration.py` and `test_source_checks_migration.py`: fingerprints, recording and the migrations.
-- `test_check_changes.py`: the supervisor tool.
+- `test_check_changes.py`: the supervisor tool's NEXT line (staff gating, top-ups, asked fields, unopened sources, redesign, busy and failed checks, gap rows not counted).
 - `frontend/features/ingest/components/__tests__/ChangeCheck.test.tsx`: the screen.
 
 ## Extending safely

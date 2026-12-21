@@ -35,6 +35,9 @@ async def list_matches(
     matches.sort(key=lambda m: (TIERS.index(m["tier"]), -(m["score"] or 0), m["funder"]["name"].lower()))
     counts = {t: sum(m["tier"] == t and not m["hidden"] for m in matches) for t in TIERS}
     counts["hidden"] = sum(m["hidden"] for m in matches)
+    if matches and (totals := matches[0]["card"].get("run")):  # a run keeps only its fits; its totals count the rest
+        counts.update({t: totals[t] - sum(m["hidden"] and m["tier"] == t for m in matches)
+                       for t in ("weak", "not_scored")})
     return MatchListOut.model_validate(
         {"org": found, "may_run": found["may_run"], "run": run, "counts": counts, "matches": matches}
     )

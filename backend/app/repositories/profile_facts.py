@@ -25,7 +25,7 @@ from app.repositories.public_sql import (
     source,
     story_counts,
 )
-from app.schemas.profiles import FunderFacts, OrgFacts
+from app.schemas.profiles import FunderFacts, OrgFacts, SpendMapRow
 
 FIRST_PAGE = 20
 
@@ -180,25 +180,6 @@ SELECT count(*) AS projects,
 FROM funder_activity WHERE funder_id = %(id)s AND kind = 'spend' AND source_key = 'iati_d_portal' AND is_public
 """
 
-# Where its Indian grantees are registered: the address on each grant, by state. Not where the work happens.
-# A year the IRS lists grants in India takes those alone, as the money card does: research repeats them.
-_GRANTEE_PLACES = f"""
-SELECT COALESCE(s.name, {STATE_OF}) AS state, count(*) AS grants, sum(a.amount) AS amount,
-       COALESCE(array_agg(DISTINCT l.name ORDER BY l.name) FILTER (WHERE l.kind = 'district'), '{{}}') AS district_names
-FROM funder_activity a
-LEFT JOIN locations l ON l.id = a.location_id
-LEFT JOIN locations lp ON lp.id = l.parent_id
-LEFT JOIN locations s ON s.id = a.state_location_id
-WHERE a.funder_id = %(id)s AND a.kind = 'partner' AND a.is_public AND a.duplicate_of IS NULL
-  AND (a.recipient_country IS NULL OR a.recipient_country = 'IN') AND (a.state_location_id IS NOT NULL OR a.location_id IS NOT NULL)
-  AND (a.source_key = 'irs990pf' OR NOT EXISTS (
-         SELECT 1 FROM funder_activity i WHERE i.funder_id = a.funder_id AND i.fiscal_year = a.fiscal_year
-            AND i.kind = 'partner' AND i.source_key = 'irs990pf' AND i.recipient_country = 'IN'
-            AND i.duplicate_of IS NULL))
-GROUP BY 1
-ORDER BY 2 DESC, 1
-"""
-
 _CSR_YEARS = f"""
 SELECT fiscal_year, prescribed_csr, total_spent, spent_on_projects, unspent_transferred, local_area_spent,
        {source('x')}
@@ -244,6 +225,51 @@ ORDER BY 3 DESC
 LIMIT 8
 """
 
+# A text LGD code that is not a number is left out rather than failing the page.
+def _lgd(col: str) -> str:
+    return f"CASE WHEN {col} ~ '^[0-9]+$' THEN {col}::int END"
+
+
+# Each CSR line's place, shared by the map and its gate so they cannot disagree. A PAN India line keeps no state
+# even when it names one, and a district's state is its parent, whatever state the line names.
+_PLACED_LINES = f"""{_CSR_LINES},
+placed AS (
+  SELECT a.fiscal_year, a.amount, a.domain_tag_id, a.theme_tag_id,
+         CASE WHEN l.kind = 'district' THEN 'district' WHEN l.kind = 'country' THEN 'pan_india'
+              WHEN s.id IS NOT NULL OR l.kind = 'state' THEN 'state' ELSE 'none' END AS place,
+         CASE WHEN l.kind = 'district' THEN COALESCE(l.parent_id, s.id) WHEN l.kind = 'country' THEN NULL
+              ELSE COALESCE(s.id, CASE WHEN l.kind = 'state' THEN l.id END) END AS state_id,
+         CASE WHEN l.kind = 'district' THEN l.id END AS district_id
+  FROM csr_lines a
+  LEFT JOIN locations l ON l.id = a.location_id
+  LEFT JOIN locations s ON s.id = a.state_location_id
+)"""
+
+# Every CSR line once, by year and place. Each line has one theme tag, rolled up to its theme as _THEME_SPEND
+# does, so a year's rows sum to its csr_lines.
+_SPEND_MAP = f"""
+WITH {_PLACED_LINES}
+SELECT p.fiscal_year, p.place,
+       {_lgd('st.lgd_code')} AS state_lgd, st.name AS state,
+       {_lgd('di.lgd_code')} AS district_lgd, di.name AS district,
+       d.code AS domain, th.label AS theme, sum(p.amount) AS amount
+FROM placed p
+LEFT JOIN locations st ON st.id = p.state_id
+LEFT JOIN locations di ON di.id = p.district_id
+LEFT JOIN tags d ON d.id = p.domain_tag_id
+LEFT JOIN tags tg ON tg.id = p.theme_tag_id
+LEFT JOIN tags th ON th.id = CASE WHEN tg.kind = 'sub_theme' THEN tg.parent_id ELSE tg.id END
+GROUP BY 1, 2, 3, 4, 5, 6, 7, 8
+ORDER BY 1, 2, 4, 6
+"""
+
+# The map shows only when a line can shade a state, so a state with no LGD code does not count.
+_PLACED_SPEND = f"""
+WITH {_PLACED_LINES}
+SELECT EXISTS (SELECT 1 FROM placed p JOIN locations st ON st.id = p.state_id
+               WHERE p.place IN ('district', 'state') AND {_lgd('st.lgd_code')} IS NOT NULL) AS placed
+"""
+
 # Footprint rows are one per project place; the page needs states and their districts per year.
 _FOOTPRINT = f"""
 SELECT a.fiscal_year, COALESCE(s.name, {STATE_OF}) AS state,
@@ -258,15 +284,6 @@ LEFT JOIN locations s ON s.id = a.state_location_id
 WHERE a.funder_id = %(id)s AND a.kind = 'footprint' AND a.is_public
 GROUP BY 1, 2
 ORDER BY 1 DESC, 3 DESC, 2
-"""
-
-_STATED = f"""
-SELECT l.name, l.kind, {STATE_OF} AS state, fl.role, {public_text('fl.note')} AS note, {source('fl')}
-FROM funder_locations fl
-JOIN locations l ON l.id = fl.location_id
-LEFT JOIN locations lp ON lp.id = l.parent_id
-WHERE fl.funder_id = %(id)s
-ORDER BY fl.role, l.name
 """
 
 _ELIGIBILITY = f"""
@@ -380,12 +397,11 @@ async def funder_facts(pool: Any, owner_pool: Any, slug_or_id: str) -> FunderFac
             "filings": await _all(conn, _FILINGS, p),
             "projects": await _all(conn, _PROJECTS, p),
             "project_counts": await (await conn.execute(_PROJECT_COUNTS, p)).fetchone(),
-            "grantee_places": await _all(conn, _GRANTEE_PLACES, p),
             "footprint": await _all(conn, _FOOTPRINT, p),
-            "stated": await _all(conn, _STATED, p),
             "eligibility": await _all(conn, _ELIGIBILITY, p),
             "open_calls": await _all(conn, _OPEN_CALLS, p),
             "partners": await group_page(conn, "funder", funder["id"], offset=0, limit=FIRST_PAGE),
+            "has_placed_spend": (await (await conn.execute(_PLACED_SPEND, p)).fetchone())["placed"],
         }
     private = await _private(owner_pool, "funder", funder["id"], funder["slug"])
     contacts = shared.pop("contacts")
@@ -393,3 +409,12 @@ async def funder_facts(pool: Any, owner_pool: Any, slug_or_id: str) -> FunderFac
         **shared, **rest, "funder": {**funder, "contacts": contacts},
         "hidden_contacts": private["hidden_contacts"], "research": private["research"],
     })
+
+
+async def spend_map(pool: Any, slug_or_id: str) -> list[SpendMapRow] | None:
+    async with pool.connection() as conn:
+        funder = await (await conn.execute(_FUNDER, {"v": slug_or_id})).fetchone()
+        if funder is None:
+            return None
+        rows = await _all(conn, _SPEND_MAP, {"id": funder["id"]})
+    return [SpendMapRow.model_validate(r) for r in rows]

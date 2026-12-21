@@ -8,6 +8,8 @@ sources:
     resource: repo://backend/app/api/routes/proposals.py
   - id: openwiki-source-b52886aad1fc413e4e030f22
     resource: repo://backend/app/core/security.py
+  - id: openwiki-source-d3051292b073d1143bbd0103
+    resource: repo://backend/app/core/untrusted.py
   - id: openwiki-source-628a2e38fb40efe8ac4140f8
     resource: repo://backend/app/proposals/assemble.py
   - id: openwiki-source-45de68599f194f0dd835b3ab
@@ -94,10 +96,10 @@ sources:
     resource: repo://frontend/features/ask/views/rfp-watch/CallCard.tsx
   - id: openwiki-source-d9a884d0a22ed50f19bac516
     resource: repo://frontend/features/ask/views/RfpWatchView.tsx
-generated: { by: "openwiki/0.7.2", at: "2026-12-09T09:16:22.239Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-21T13:34:21.062Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-12-09T09:16:22.239Z
+    at: 2026-12-21T13:34:21.062Z
 ---
 
 # One proposal, end to end
@@ -176,7 +178,7 @@ The button, labelled "Start a proposal brief", lives on the card in `frontend/fe
 |---|---|
 | Org not found, or caller cannot read it | 404 |
 | Caller is not an admin or steward of the org (`may_run`) | 403, "Starting a proposal is for the organisation's admins and stewards." |
-| The funder is not in the org's **latest saved** Funder Match run (`repo.match_for`) | 409, "Run Funder Match first" |
+| The funder is not in the org's **latest saved** Funder Match run (`repo.match_for`) | 409, "This funder isn't on the latest Funder Match run's list." |
 
 If it passes, `new_work` builds the initial `work` document at `stage: 1`:
 
@@ -246,10 +248,10 @@ Public research was a step 2 reader before `0050`; it now runs from the Secondar
 
 - **A supervisor and researchers.** `readers.build` makes a supervisor that only splits the work and launches one `public-researcher` subagent per angle, all at once. `ResearchProgress` writes each researcher's line (`work.readers.public.slices`) to the proposal so the card lists them while they run.
 - **Starting.** The card's buttons call `POST /proposals/{id}/research`, which returns 202 and runs `readers.search` in a background task so neither the chat nor a stream ending can stop it. The route refuses 409 before step 2, 409 while another search is running (`Busy`), and 503 without a search key.
-- **Inputs.** The task is built from the registry's public rows and the match (places, themes, programmes, SDGs and the sections the search may serve), never from a file or the fact list. A `PublicGuard` (in `middleware.py`, carried by every researcher because researchers run isolated) refuses any `search_public_sources` query naming the organisation. It also records the text of every page a researcher reads, keyed by a normalised url (no scheme, `www.` or trailing slash), with link labels stripped so a link's label cannot pass as a quote. A fetched PDF counts once its pages are read with `read_document_pages`, but a `find` search over it lists snippets and does not count. A host whose `read_page` or `fetch_document` was refused or failed is kept (except when our own disk was full) and listed as `unopened` in the run's report for the screen. A separate model call writes a **brief** with Anthropic's own web search and fetch (`brief.write`); its task never names the organisation either, and a failed brief never fails the search.
+- **Inputs.** The task is built from the registry's public rows and the match (places, themes, programmes, SDGs and the sections the search may serve), never from a file or the person's own facts. The one exception is a "Research deeper" run, whose focus block also lists the public facts already found and still live (`research.already_found`) so the search looks past them. A `PublicGuard` (in `middleware.py`, carried by every researcher because researchers run isolated) refuses any `search_public_sources` query naming the organisation. It also records the text of every page a researcher reads, keyed by a normalised url (no scheme, `www.` or trailing slash), with link labels stripped so a link's label cannot pass as a quote. A fetched PDF counts once its pages are read with `read_document_pages`, but a `find` search over it lists snippets and does not count. A host whose `read_page` or `fetch_document` was refused or failed is kept (except when our own disk was full) and listed as `unopened` in the run's report for the screen. A separate model call writes a **brief** with Anthropic's own web search and fetch (`brief.write`); its task never names the organisation either, and a failed brief never fails the search.
 - **Research deeper.** `GET /proposals/{id}/research/angles` is allowed once A2 and A3 are marked done (409 "Not yet." otherwise). The utility model reads the case into up to eight search angles, and any angle naming the org, funder, a partner or a person is dropped (502 if the model call fails). The person edits the angles on the card, and "Search these" sends a chat message that makes the agent call `read_files(public=True, deeper=True)` with them. Each run is recorded under `work.research_asks`.
 - **Delete or start fresh.** `DELETE /proposals/{id}/research` runs `research.reset` under the row lock with `via="reset"`, the one change that removes keys. It refuses 409 while a search runs or when there is nothing to delete. It removes `readers.public`, `research_asks` and every public fact that no part's text cites, no other fact derives from and no correction replaced.
-- **What its facts must pass.** `facts.off_page` allows only `web` facts, for sections A2, A3, A4, A14 or F1, with a topic (problem, place, government, sdg or elsewhere), a stated year, a source that is not Wikipedia, and an exact quote from a page read in that run containing every number of the value. They are stamped `found_by: "public"` (and `ask` when a run answers one).
+- **What its facts must pass.** `facts.off_page` allows only `web` facts, for sections A2, A3, A4, A14 or F1, with a topic (problem, place, government, sdg or elsewhere), a stated year, a source that is not Wikipedia or another host on the untrusted list (`core/untrusted.py`: social networks, company-data aggregators and the like), and an exact quote from a page read in that run containing every number of the value. They are stamped `found_by: "public"` (and `ask` when a run answers one).
 
 The card shows each topic's sources with one "Use this" or "Don't use" for the whole topic, which sets every fact's `status` in one PATCH.
 
@@ -407,7 +409,7 @@ For how a chat turn is streamed in general, see [One Ask Turn](ask-turn.md). Imp
 | Someone else is reading the files | `read_files` returns `REFUSED` naming them; it finishes on its own |
 | A reader that died (over 30 minutes `running`) | Treated as stale: no longer blocks, and is read again next time |
 | A file the reader cannot read (scan, link) | That file is `failed` with a reason and "Try again"; others are unaffected |
-| Public research cites a page it did not read, a misquote, Wikipedia, or searches for the org | The fact or search is refused; no web fact is kept without an exact quote |
+| Public research cites a page it did not read, a misquote, Wikipedia or another untrusted host, or searches for the org | The fact or search is refused; no web fact is kept without an exact quote |
 | Secondary research started while one runs, or deleted while it runs | 409; deleting with nothing to delete is also 409 |
 | Agent writes a part out of order | `NOT YET`; the on-screen part is exempt except the Summary |
 | Agent text with an untraced number, place or name | `REFUSED`, nothing saved; fix, cite or make it a gap |

@@ -183,7 +183,7 @@ async def create_proposal(body: ProposalCreateIn, pool: PoolDep, principal: Prin
         raise HTTPException(403, "Starting a proposal is for the organisation's admins and stewards.")
     match = await repo.match_for(pool, found["id"], body.funder_id)
     if match is None:
-        raise HTTPException(409, "Run Funder Match first: this funder is not in the latest saved run.")
+        raise HTTPException(409, "This funder isn't on the latest Funder Match run's list.")
     work = new_work(match, await repo.funder_form(pool, body.funder_id), found["name"])
     pid = await repo.create(pool, org_id=found["id"], funder_id=body.funder_id, title=body.title.strip(),
                             work=work, summary=readiness.summary(work), created_by=principal.id)

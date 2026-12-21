@@ -131,6 +131,20 @@ async def test_create_is_refused_without_access_or_a_saved_match(api, monkeypatc
     assert r.status_code == status
 
 
+async def test_a_funder_missing_from_the_latest_run_says_so(api, monkeypatch):
+    async def find_org(pool, slug):
+        return {"id": 7, "name": "Example Org", "may_read": True, "may_run": True}
+
+    async def match_for(pool, org_id, funder_id):
+        return None
+
+    monkeypatch.setattr(funder_matches, "find_org", find_org)
+    monkeypatch.setattr(repo, "match_for", match_for)
+    async with api as c:
+        r = await c.post("/api/proposals", json={"org": "example-org", "funder_id": 3, "title": "x"})
+    assert r.json()["detail"] == "This funder isn't on the latest Funder Match run's list."
+
+
 async def test_create_starts_step_one_from_the_saved_match(api, monkeypatch):
     created = {}
 

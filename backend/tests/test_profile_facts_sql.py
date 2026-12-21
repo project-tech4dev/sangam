@@ -133,7 +133,6 @@ async def test_funder_facts(pool):
     assert len(facts.footprint) == 1 and facts.footprint[0].state == w["state"] and facts.footprint[0].districts == 2
     assert [s.amount for s in facts.spend] == [100]
     assert facts.csr_years[0].total_spent == 7
-    assert facts.stated[0].note == "tribal belt" and facts.stated[0].state == w["state"]
     assert [e.content_md for e in facts.eligibility] == ["- NGOs only"]
     assert [d.title for d in facts.documents] == ["Funder AR"]
     assert [r.title for r in facts.open_calls] == ["Open call"]
@@ -367,3 +366,79 @@ async def test_domain_shares_and_top_themes_read_public_spend_lines_only(pool):
     assert shares == {("FY2023-24", "education"): 60, ("FY2023-24", None): 40, ("FY2024-25", "education"): 30}
     assert [(s.theme, s.domain, s.amount, s.years, s.of_years, s.of_amount) for s in facts.theme_spend] == [
         (f"Girls {t}", "education", 90, 2, 2, 130)]
+
+
+async def test_spend_map_places_each_line_once(pool):
+    t = uuid4().hex[:8]
+    async with pool.connection() as c:
+        funder = await _one(c, "INSERT INTO funders (slug, name) VALUES (%s, %s)", (f"fd-{t}", f"Example Foundation {t}"))
+        state_lgd, district_lgd = 90000 + int(t[:4], 16) % 9999, 90000 + int(t[4:], 16) % 9999
+        state = await _one(c, "INSERT INTO locations (kind, name, lgd_code) VALUES ('state', %s, %s)",
+                           (f"State {t}", str(state_lgd)))
+        district = await _one(c, "INSERT INTO locations (kind, name, parent_id, lgd_code) VALUES ('district', %s, %s, %s)",
+                              (f"District {t}", state, str(district_lgd)))
+        india = (await (await c.execute("SELECT id FROM locations WHERE kind = 'country' ORDER BY id")).fetchone())
+        india = india["id"] if india else await _one(c, "INSERT INTO locations (kind, name) VALUES ('country', 'India')")
+        # Placed MCA lines count once each; a private line and an IATI line never reach the map.
+        rows = [(state, district, 100, True, "mca_csr"), (state, None, 50, True, "mca_csr"),
+                (None, india, 30, True, "mca_csr"), (None, None, 20, True, "mca_csr"),
+                (state, district, 500, False, "mca_csr"), (state, district, 7000, True, "iati_d_portal")]
+        for st, loc, amount, public, source in rows:
+            await c.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, amount, state_location_id, "
+                            "location_id, is_public, source_key, project_name) VALUES (%s, 'spend', 'FY2023-24', %s, %s, %s, %s, %s, %s)",
+                            (funder, amount, st, loc, public, source, f"Project {amount}"))
+    rows = await repo.spend_map(pool, f"fd-{t}")
+    got = sorted((r.place, r.amount) for r in rows)
+    assert got == [("district", 100), ("none", 20), ("pan_india", 30), ("state", 50)]
+    district_row = next(r for r in rows if r.place == "district")
+    assert district_row.state_lgd == state_lgd and district_row.district_lgd == district_lgd and district_row.district
+    assert (await repo.funder_facts(pool, pool, f"fd-{t}")).has_placed_spend is True
+    assert await repo.spend_map(pool, "no-such-funder") is None
+
+
+async def _spend_funder(c, t, lines):
+    funder = await _one(c, "INSERT INTO funders (slug, name) VALUES (%s, %s)", (f"fd-{t}", f"Example Foundation {t}"))
+    for i, (st, loc) in enumerate(lines):
+        await c.execute("INSERT INTO funder_activity (funder_id, kind, fiscal_year, amount, state_location_id, "
+                        "location_id, is_public, source_key, project_name) "
+                        "VALUES (%s, 'spend', 'FY2024-25', 10, %s, %s, true, 'mca_csr', %s)", (funder, st, loc, f"P{i}"))
+
+
+async def test_spend_map_place_follows_the_finest_location_and_the_flag_follows_the_map(pool):
+    t, t2, t3 = (uuid4().hex[:8] for _ in range(3))
+    async with pool.connection() as c:
+        state_lgd = 80000 + int(t[:4], 16) % 9999
+        state = await _one(c, "INSERT INTO locations (kind, name, lgd_code) VALUES ('state', %s, %s)",
+                           (f"State {t}", str(state_lgd)))
+        district = await _one(c, "INSERT INTO locations (kind, name, parent_id) VALUES ('district', %s, %s)",
+                              (f"District {t}", state))
+        india = (await (await c.execute("SELECT id FROM locations WHERE kind = 'country' ORDER BY id")).fetchone())
+        india = india["id"] if india else await _one(c, "INSERT INTO locations (kind, name) VALUES ('country', 'India')")
+        # A PAN India line that also names a state is still PAN India; a district alone brings its state.
+        await _spend_funder(c, t, [(state, india)])
+        await _spend_funder(c, t2, [(None, district)])
+        await _spend_funder(c, t3, [(None, india), (None, None)])
+    [pan] = await repo.spend_map(pool, f"fd-{t}")
+    assert (pan.place, pan.state_lgd, pan.state) == ("pan_india", None, None)
+    assert (await repo.funder_facts(pool, pool, f"fd-{t}")).has_placed_spend is False
+    [d] = await repo.spend_map(pool, f"fd-{t2}")
+    assert (d.place, d.state_lgd) == ("district", state_lgd)
+    assert (await repo.funder_facts(pool, pool, f"fd-{t2}")).has_placed_spend is True
+    assert (await repo.funder_facts(pool, pool, f"fd-{t3}")).has_placed_spend is False
+
+
+async def test_a_district_line_takes_its_districts_state_and_an_unmapped_state_is_not_placed(pool):
+    t, t2 = (uuid4().hex[:8] for _ in range(2))
+    async with pool.connection() as c:
+        lgd_a, lgd_b = 70000 + int(t[:4], 16) % 4999, 75000 + int(t[4:], 16) % 4999
+        a = await _one(c, "INSERT INTO locations (kind, name, lgd_code) VALUES ('state', %s, %s)", (f"State A {t}", str(lgd_a)))
+        b = await _one(c, "INSERT INTO locations (kind, name, lgd_code) VALUES ('state', %s, %s)", (f"State B {t}", str(lgd_b)))
+        district = await _one(c, "INSERT INTO locations (kind, name, parent_id) VALUES ('district', %s, %s)",
+                              (f"District A1 {t}", a))
+        unmapped = await _one(c, "INSERT INTO locations (kind, name) VALUES ('state', %s)", (f"State C {t}",))
+        # The filing named State B beside a district of State A; the district wins.
+        await _spend_funder(c, t, [(b, district)])
+        await _spend_funder(c, t2, [(unmapped, None)])
+    [d] = await repo.spend_map(pool, f"fd-{t}")
+    assert (d.place, d.state_lgd) == ("district", lgd_a)
+    assert (await repo.funder_facts(pool, pool, f"fd-{t2}")).has_placed_spend is False

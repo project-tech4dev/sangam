@@ -128,9 +128,8 @@ export function FunderMatchView({
     unknown: narrowed.filter((m) => m.card.look === "place_unknown"),
     hidden: all.filter((m) => m.hidden && passes(m)),
   };
-  // Typed text looks across every visible tier, so a funder under 55 is still found by name.
+  // Typed text looks across every bucket, so any funder the run kept is found by name.
   const shown = q && bucket !== "hidden" ? narrowed : inBucket[bucket];
-  const under = visible.filter((m) => m.tier === "weak" || m.tier === "not_scored").length;
   const [limit, showMore] = useShowMore(`${active}|${bucket}|${type}|${proposal}|${checks}|${q}`, SHORTLIST);
   const types = [...new Set(all.map((m) => funderTypeGroup(m.funder.funder_type)))].sort();
   const stewarded = me?.memberships.filter((m) => m.role === "steward").length ?? 0;
@@ -222,9 +221,9 @@ export function FunderMatchView({
             active={bucket}
             onPick={closing(setBucket)}
           />
-          {under > 0 && (
-            <p className="muted">{under} more funders score under 55. Search by name to see why one doesn&apos;t fit.</p>
-          )}
+          <p className="muted">
+            Funders scoring under 55 aren&apos;t kept. Ask Sangam can tell you why any one of them doesn&apos;t fit.
+          </p>
           <FilterRow
             filters={[
               {

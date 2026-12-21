@@ -12,6 +12,8 @@ sources:
     resource: repo://backend/app/db/pool.py
   - id: openwiki-source-6d3f929e07c0db621e62c112
     resource: repo://backend/app/ingest/catalog/autosave.py
+  - id: openwiki-source-2eada54180282613e1f83f95
+    resource: repo://backend/app/ingest/catalog/identity.py
   - id: openwiki-source-538e8da8e6d92b2f24b1a6fa
     resource: repo://backend/app/ingest/catalog/save.py
   - id: openwiki-source-37b999e1f6fb5c4cc27629cd
@@ -24,8 +26,14 @@ sources:
     resource: repo://backend/app/ingest/pool/load.py
   - id: openwiki-source-f92b3b8ad1b1f794f16c7183
     resource: repo://backend/app/ingest/pool/queue.py
+  - id: openwiki-source-2254c70745b0740356800a41
+    resource: repo://backend/app/ingest/pool/resave.py
+  - id: openwiki-source-e4f171e3afdd1a1a6b300f1b
+    resource: repo://backend/app/ingest/pool/spec.py
   - id: openwiki-source-743bfe424fe58517ff750c74
     resource: repo://backend/app/ingest/pool/worker.py
+  - id: openwiki-source-5bbf3fdda505faeaf7f77eec
+    resource: repo://backend/app/ingest/reading/search_health.py
   - id: openwiki-source-0d17131d8d0622af15048684
     resource: repo://backend/app/repositories/ingest.py
   - id: openwiki-source-6cd6a3e15677a10b977b60b9
@@ -48,10 +56,10 @@ sources:
     resource: repo://docker-compose.yml
   - id: openwiki-source-4ac33c45218d6389e604f981
     resource: repo://features-plans/funder-pool/2026-12-06-pool-researcher-context.md
-generated: { by: "openwiki/0.7.2", at: "2026-12-09T09:16:22.239Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-21T13:34:21.062Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-12-09T09:16:22.239Z
+    at: 2026-12-21T13:34:21.062Z
 ---
 
 # Funder pool (queued research workers)
@@ -64,12 +72,16 @@ The code lives in `backend/app/ingest/pool/`:
 
 | Module | Role |
 |---|---|
-| `load.py` | `make pool-load FILE=...`: upserts the export CSV into `funder_pool`. |
+| `spec.py` | `PoolSpec`: what one pool is (table, settings table, row key, the column linking to Sangam, the columns `finish` fills, claim filter, loader columns and refresh clause). `FUNDER` is the funder pool's. |
+| `load.py` | `make pool-load FILE=...`: upserts the export CSV into the spec's table. |
 | `queue.py` | The queue's SQL: enabled settings, stale-lock recovery, free slots, claims, and how a row ends. |
 | `job.py` | `process`: handles one claimed row (resolve, maybe research, record the verdict). |
-| `worker.py` | `make pool-worker`: the long-running loop, the Scout request and driver, disk guard, shutdown. |
+| `worker.py` | `make pool-worker`: the long-running loop, the Scout request and driver, disk and search guards, shutdown. |
+| `resave.py` | One-off `python -m app.ingest.pool.resave [--dry-run]`: runs automatic save again over `not_saved` rows that were held as too thin. |
 
 `pool/__init__.py` is empty. The queue's tables come from migrations `0065`, `0067`, `0068`, `0069` and `0074` (see [Data and migrations](data-and-migrations.md)).
+
+**One engine, two pools.** `queue.py`, `load.py` and `worker.py` take a `PoolSpec` and default to `FUNDER`; the NGO pool (`app.ingest.ngo_pool`, with its own `ngo-pool-worker` compose service that extends `pool-worker`) supplies its own spec, process and request. The spec's name is the advisory-lock prefix, the `ingest_runs` source and the logger name. A non-funder pool must bring its own `process` and `ask`, or `worker.main` raises `ValueError`. The worker's lock, status and run behaviour below is therefore shared, but the resolve-and-research logic in `job.py` and the not-saved link back from Review described here are the funder pool's.
 
 ## Data model
 
@@ -90,9 +102,9 @@ The table is "a queue, not a second funders table": once a row is researched, `f
 
 ## Loading candidates
 
-`load.py` reads the CSV with exactly the columns in `COLUMNS` (a missing column raises `ValueError`), turns blanks into NULL, parses `signals` as JSON (empty becomes `{}`), defaults `ingest_status` to `pending`, and upserts every row in one transaction, then prints inserted/updated counts and a category-by-status table.
+`load.py` reads the CSV with exactly the spec's `columns` (a missing column raises `ValueError`), turns blanks into NULL, parses `signals` as JSON (empty becomes `{}`), defaults `ingest_status` to `pending`, and upserts every row in one transaction keyed on the spec's `key` (`pool_funder_id`), then prints inserted/updated counts and a category-by-status table.
 
-The upsert is deliberately narrow. On conflict it refreshes only what ranks and describes a candidate: `name`, `rank_in_category`, `score_total`, `csr_spend_3y_avg_cr`, `signals`, `export_version`, `updated_at`. Ingest state, `cin`, `funder_id`, attempts and locks stay the worker's, so re-running a newer export never resets progress. `test_funder_pool.py::test_the_update_never_touches_worker_state` pins this.
+The upsert is deliberately narrow. On conflict it refreshes only the spec's `refresh` clause, what ranks and describes a candidate: `name`, `rank_in_category`, `score_total`, `csr_spend_3y_avg_cr`, `signals`, `export_version`, plus `updated_at`. Ingest state, `cin`, `funder_id`, attempts and locks stay the worker's, so re-running a newer export never resets progress. `test_funder_pool.py::test_the_update_never_touches_worker_state` pins this.
 
 ## The worker process
 
@@ -103,10 +115,11 @@ The upsert is deliberately narrow. On conflict it refreshes only what ranks and 
 `main()` opens an owner connection pool, assigns it to `app.db.pool.pool` (so Scout's tools find it through `get_pool()`), installs `SIGTERM`/`SIGINT` handlers, and then runs `tick` every `TICK_SECONDS` (60 s). Each tick:
 
 1. **Disk housekeeping first.** It deletes downloads older than `DOWNLOADS_MAX_AGE_MIN` (default 60, validated to be at least 30 so no file a 30-minute run could still be reading is removed), then checks free space where downloads are written. Below `POOL_MIN_FREE_DISK_MB` (default 2048) it logs "heartbeat paused: low disk" and claims nothing, because a full disk would read as a gap in every source and waste researches.
-2. Reads enabled categories from `funder_ingest_settings`, so toggling `enabled` or changing limits takes effect within a minute with no restart.
-3. Rotates the category order by `time // 60 % n` so one category cannot always take every slot.
-4. For each category, asks `queue.claim(...)` for at most `MAX_JOBS - len(running)` rows. A failing category is logged and skipped; it does not strand rows another category already claimed.
-5. Starts an `asyncio` task per claimed row immediately (a claimed row with no task would sit `running` until its lock expired).
+2. **Web-search health.** If the process-wide `HEALTH` tracker has seen ten web searches fail in a row (`FAILS_TO_PAUSE`) the tick claims nothing, because empty research still costs money. While paused it runs one test search when due (5 min, 15 min, then hourly) and resumes when it succeeds. Credit or key errors (HTTP 401, 432, 433) are never retried: only restarting the worker clears them. Other 4xx errors are treated as the query's fault and do not count.
+3. Reads enabled categories from `funder_ingest_settings`, so toggling `enabled` or changing limits takes effect within a minute with no restart.
+4. Rotates the category order by `time // 60 % n` so one category cannot always take every slot.
+5. For each category, asks `queue.claim(...)` for at most `MAX_JOBS - len(running)` rows. A failing category is logged and skipped; it does not strand rows another category already claimed.
+6. Starts an `asyncio` task per claimed row immediately (a claimed row with no task would sit `running` until its lock expired).
 
 A failing tick is logged and the loop carries on.
 
@@ -132,7 +145,7 @@ Three independent limits bound parallelism:
 
 ### Ending a row
 
-`queue.finish` ends both the pool row and its `ingest_runs` row, but only `WHERE id = %s AND locked_by = %s AND attempts = %s`. If lock recovery already gave the row to another worker, a late `finish` from the first claim touches nothing (integration test: the first claim ending late must not disturb `w2`'s). `funder_id`, `cin` and `research_slug` are applied with `coalesce`, so they only fill in and never clear. Status `done`, `not_saved` or `skipped` stamps `last_completed_at`. The run is marked `failed` for `pending`/`failed`, otherwise `finished`.
+`queue.finish` ends both the pool row and its `ingest_runs` row, but only `WHERE id = %s AND locked_by = %s AND attempts = %s`. If lock recovery already gave the row to another worker, a late `finish` from the first claim touches nothing (integration test: the first claim ending late must not disturb `w2`'s). `funder_id`, `cin` and `research_slug` are applied with `coalesce`, so they only fill in and never clear. Status `done`, `not_saved` or `skipped` stamps `last_completed_at`, and when the ended row names a funder the spec's `on_complete` runs (`sectors.sync`, which fills Schedule VII clause tags from the funder's MCA sectors). The run is marked `failed` for `pending`/`failed`, otherwise `finished`.
 
 `queue.fail` handles an attempt that raised: back to `pending`, or `failed` once `attempts` has reached the category's `max_attempts` (3 if the settings row is gone). The error is truncated to 1000 characters.
 
@@ -150,7 +163,7 @@ Three independent limits bound parallelism:
 `Scout` builds one Import agent (`build_ingest_agent`) lazily on first use, with an in-memory checkpointer, and runs each row in its own thread `funder-pool-<pool_funder_id>-<attempts>`; the thread is deleted afterwards so finished rows' messages do not accumulate.
 
 - `request(row)` composes what a staff member would type: name and category, aliases, parent, CIN, IATI id, and for US foundations the EIN and IRS India grant totals, plus the researcher context described [below](#researcher-context-in-the-request). It says "Research this one organisation only and report back" and does not mention saving; saving is Scout's automatic save.
-- `research` sets `chat_scope` to `CallerScope(user_id=WORKER_USER_ID, is_staff=True)`, so Scout's tools see a staff caller and automatic saves are attributed to the worker user.
+- `research` sets `chat_scope` to `job.WORKER` (`CallerScope` with the worker user id and `is_staff=True`), so Scout's tools see a staff caller and automatic saves are attributed to the worker user.
 - Scout normally pauses to ask which sources to use. `_until_done` answers that one interrupt (`choose_sources`) with a fixed `SOURCES`: the open web and Sangam's library, no vault, no staff paths. Any other pause raises ("which the worker never answers"), and more than three pauses raises "kept pausing".
 - `summaries(state)` collects each researcher's JSON summary from the supervisor's `task` tool messages (only those with a `slug`).
 
@@ -190,9 +203,10 @@ flowchart TD
     F -->|"no: held or not a funder"| NS["not_saved"]
     V -->|"unmatched or other status, or CIN held elsewhere"| N
     V -->|"nothing saved"| X["raise: attempt fails"]
+    V -->|"nothing saved during a search outage"| P["pending, attempt refunded"]
 ```
 
-Caption: the decision paths of `job.process`, ending in `skipped`, `needs_review`, `done`, `not_saved`, or a raised error handled by `queue.fail`.
+Caption: the decision paths of `job.process`, ending in `skipped`, `needs_review`, `done`, `not_saved`, a requeue to `pending`, or a raised error handled by `queue.fail`.
 
 ### Resolve first
 
@@ -203,15 +217,17 @@ Caption: the decision paths of `job.process`, ending in `skipped`, `needs_review
 A trigram match is a name that only resembles a stored funder:
 
 - If `resolution_queue` (keyed by `funder`, name and source `funder_pool`) already holds an `accepted` answer with a funder, the row is `skipped` and linked to it. A `rejected` answer means the row is researched as its own funder, and nothing new is queued.
-- If the item is `pending` (or new), `same_or_not` asks the model through `identity.against_all`, but only when the row has a CIN or website to compare. With neither, it checks `separate_filers` (the row is an MCA CSR filer with recent spend and every candidate also filed its own latest-year MCA return, so they are two companies, `DIFFERENT`); otherwise `UNSURE`.
-- `SAME` is recorded in `resolution_queue` as `accepted` and the row is `skipped`. `DIFFERENT` is recorded as `rejected` and the row is researched.
-- Otherwise (`UNSURE`, or a pending item awaiting a person) a `resolution_queue` item with the candidates is inserted (`ON CONFLICT DO NOTHING`, so not queued twice) and the row is `needs_review` with a `last_error` starting "a close name in Sangam…".
+- If the item is `pending` (or new), `same_or_not` asks the model through `identity.against_all`, but only when the row has a CIN or website to compare. With neither, it first checks `separate_filers` (the row is an MCA CSR filer with recent spend and every candidate also filed its own latest-year MCA return, so they are two companies, `DIFFERENT`). Failing that, `by_name` asks the model on names alone (`identity.name_only`), and names alone may only reject: `DIFFERENT` needs confidence between `NAME_ONLY_REJECT` (0.9) and 1; "same" or "related" is `UNSURE`, with the model's named candidate moved first on the queue card and its reason carried in the note. Nothing to compare at all is `UNSURE`.
+- `SAME` is recorded in `resolution_queue` as `accepted` (with the matched funder) and the row is `skipped`. `DIFFERENT` is recorded as `rejected` and the row is researched. Either model decision also runs `REQUEUE_POOL_ROWS` for that name, so other pool rows parked behind the same item go back to the worker.
+- Otherwise (`UNSURE`, or a pending item awaiting a person) a `resolution_queue` item with the candidates is inserted and the row is `needs_review` with a `last_error` starting "a close name in Sangam…". An existing pending item is not queued twice; it is rewritten (candidates and note) only when the new note is a name-only judgement.
 
 ### Research and verdict
 
-After research returns, the second transaction:
+After research returns, the slugs that saved are collected (a summary with `saved: false` is set aside as unsaved). When no researcher ran at all, `EARLIER` supplies a fallback: the funder's most recent earlier research, found by name, when Scout's change check found nothing new.
 
-- Fails the attempt (raises) if researchers ran but none saved, or if nothing could be found even via `EARLIER` (a fallback to the funder's most recent earlier research when Scout's change check found nothing new and ran no researcher). It also raises if some researcher saved nothing and none of the saved research is this funder's own: a parent's failed save is tolerated, the row's own is not.
+- **Search outage.** If web search is down (`HEALTH.down`) and no research saved, the row goes back to `pending` with the attempt refunded and an error starting `search outage:`. A row already put back once for an outage is then charged through `queue.fail`, so it can eventually fail. Research that did save, or earlier research that still stands, finishes normally.
+- **Placeholder fill.** For a stub row, before the verdict transaction, `fill` runs `autosave(slug, WORKER, stub=..., filed_lifts_floor=True)` on the row's own research, but only if the research would be called done; a failure is logged and the row ends `not_saved`, held for Review.
+- Fails the attempt (raises) if researchers ran but none saved, or if nothing could be found even via `EARLIER`. It also raises if some researcher saved nothing and none of the saved research is this funder's own: a parent's failed save is tolerated, the row's own is not.
 - Stamps this run's id on today's unattached `entity_research` rows for those slugs.
 - Uses `pick` to choose **this row's own** research: a name or canonical-name match (case-folded), skipping `wrong_entity`, preferring one with a CIN. With several researched and none named, it returns status `unmatched` and no CIN, never a parent's, so a parent company's CIN is never stored on the row.
 - `verdict`: `complete` or `partial` is `done`; `unmatched` is `needs_review` ("research saved for other entities, none matching this funder"); any other status is `needs_review` ("research ended <status>").
@@ -234,8 +250,10 @@ A parent's automatic save is never linked to the row: only the row's own researc
 
 The row is then moved by saves made outside the worker, through `research_slug`:
 
-- `catalog/save._record_save`: when a person saves the research from Review and the save writes a funder, every `not_saved` pool row with that slug becomes `done` with that `funder_id` and a cleared `last_error`.
-- `catalog/undo`: undoing the save that created the funder (or one that merged into it, found by `research_slug` when no standing promotion of the slug remains) puts the `done` row back to `not_saved`, clears `funder_id`, and sets `last_error = 'the save that made its funder was undone'`.
+- `catalog/save`: when a person saves the research from Review and the save writes a funder, `_link_filings` first sets `funder_id` on the `not_saved` pool rows with that slug (so the row's own filer name joins the MCA filings match before the completeness floor counts the profile), and `_record_save` then turns those rows into `done` with that `funder_id` and a cleared `last_error`, running `sectors.sync` for the funder.
+- `catalog/undo`: undoing the save that inserted the funder puts the `done` rows with that `funder_id` back to `not_saved`, clears `funder_id`, and sets `last_error = 'the save that made its funder was undone'`. A save that merged into an existing funder is undone the same way by `research_slug`, but only when no un-undone promotion of the slug remains. The same undo handles `ngo_pool` rows for orgs.
+
+`pool/resave.py` is the repair path for rows held as too thin: it selects `not_saved` rows with a `research_slug` and a `last_error` containing "complete (", reruns `autosave` for each (finding a placeholder stub the way the worker does, with `filed_lifts_floor=True` so MCA spend lines lift the floor), and rewrites `last_error` to `held for Review: <reason>` when it is still held. A save that succeeds marks the row `done` itself through the Review save path above. It refuses to run for real when `SCOUT_AUTO_SAVE` is off, and one failing row never stops the rest.
 
 `not_saved` is terminal for the worker: it is never reclaimed, and only these Review actions change it.
 
@@ -243,9 +261,10 @@ The row is then moved by saves made outside the worker, through `research_slug`:
 
 The worker never writes funders itself. It relies on Scout's automatic save, `AutoSave` middleware on the supervisor, which calls `catalog/autosave.autosave(slug, scope)` after each researcher's `task` returns (see [Sangam Import and Scout](sangam-import-scout.md)). It is gated by `SCOUT_AUTO_SAVE` and the completeness floor `AUTO_SAVE_FLOOR`:
 
-- Saves only organisations that are new to Sangam: if the research already resolves to a held funder, or the parent might be in Sangam under another name, it holds.
+- Returns nothing (no outcome recorded) when `SCOUT_AUTO_SAVE` is off, the caller has no user id, or the research is already saved and the save still covers its findings.
+- Saves only organisations that are new to Sangam: research not recorded as a funder or NGO, research that already resolves to a held funder (other than the placeholder `stub` a pool row fills), or a parent that might be in Sangam under another name, is held. A parent Sangam simply lacks is saved without the link.
 - For a close name, asks the model: `DIFFERENT` from every candidate saves as new; `SAME` or `UNSURE` holds for a person.
-- `save_to_catalog(..., floor=...)` rolls back if the saved profile would be under the floor, which also holds.
+- `save_to_catalog(..., floor=..., filed_lifts_floor=...)` rolls back if the saved profile would be under the floor, which also holds; `filed_lifts_floor` is passed only by the pool (the fill path and `resave`), so linked MCA spend lines count towards the floor.
 - The outcome (`saved` or `held` plus reason) is written to `entity_research.auto_save`, which `job.process` reads to link the funder and word `last_error`.
 
 Because the worker runs as the worker user with staff scope, these saves are recorded against it. Anything a person must judge waits in Review, where the same question that was parked can be answered.
@@ -254,7 +273,7 @@ Because the worker runs as the worker user with staff scope, these saves are rec
 
 ### Review requeue
 
-When a person answers a pool-originated close-name item in Review, `repositories/ingest.answer_queue` accepts or rejects it in `resolution_queue` and, when the item's `source` is `funder_pool`, runs `REQUEUE_POOL_ROWS`: all `needs_review` pool rows of that name whose `last_error` starts "a close name in Sangam" go back to `pending` with the error cleared and one attempt given back. The next tick then skips an accepted name (an accepted answer also adds the name as an alias of the chosen funder) or researches a rejected one. Items from other sources leave the pool alone (integration test).
+When a person answers a pool-originated close-name item in Review, `repositories/ingest.answer_queue` accepts or rejects it in `resolution_queue` and, when the item's `source` is `funder_pool`, runs `REQUEUE_POOL_ROWS`: all `needs_review` pool rows of that name whose `last_error` starts "a close name in Sangam" go back to `pending` with the error cleared and one attempt given back. The next tick then skips an accepted name (an accepted answer also adds the name as an alias of the chosen funder) or researches a rejected one. A `ngo_pool` item runs the NGO variant (`REQUEUE_NGO_ROWS`) instead, and items from other sources leave the pool alone (integration test). The worker itself uses the same `REQUEUE_POOL_ROWS` when the model decides a close name.
 
 ## Row lifecycle
 
@@ -268,7 +287,7 @@ stateDiagram-v2
     running --> needs_review: close name, unmatched or CIN held elsewhere
     running --> pending: error with attempts left
     running --> pending: lock expired with attempts left
-    running --> pending: shutdown, attempt refunded
+    running --> pending: shutdown or search outage, attempt refunded
     running --> failed: attempts used up
     needs_review --> pending: answered in Review
     not_saved --> done: saved from Review
@@ -281,7 +300,8 @@ Caption: `funder_pool.ingest_status` transitions; `skipped` and `failed` are ter
 
 - `make pool-load FILE=path/funder_pool_load.csv` loads or refreshes candidates; it is safe to rerun.
 - `make pool-worker` starts the worker (compose profile `pool`); enable a category with `UPDATE funder_ingest_settings SET enabled = true ...`, then tune `max_parallel`, `daily_cap`, `min_csr_spend_cr`, `max_attempts` and `lock_timeout_min` per category.
-- Worker logs: `claim`, `finish`, `pruned downloads`, a low-disk pause warning, and a per-tick `heartbeat` line (`enabled`, `running`, `claimed`).
+- Worker logs: `claim`, `finish`, `pruned downloads`, low-disk and web-search pause warnings (the latter says whether a credit or key fix and a restart is needed, or it is an outage being retried), and a per-tick `heartbeat` line (`enabled`, `running`, `claimed`).
+- `python -m app.ingest.pool.resave --dry-run` counts thin `not_saved` rows; without `--dry-run` it re-runs their automatic save (needs `SCOUT_AUTO_SAVE`).
 - Environment: `POOL_MAX_JOBS`, `POOL_WORKER_MEM_LIMIT`, `POOL_SHUTDOWN_GRACE_SECONDS`, `POOL_MIN_FREE_DISK_MB` (default 2048), `DOWNLOADS_MAX_AGE_MIN` (default 60, minimum 30), `SCOUT_AUTO_SAVE`, `AUTO_SAVE_FLOOR`.
 - Inspect progress with `funder_pool_status` or `funder_pool` (staff RLS applies), and the per-row run in `ingest_runs` / `ingest_run_items` with source `funder_pool`. Rows to look at for follow-up are `not_saved` (research waiting on Review; the reason is in `last_error`) and `needs_review`.
 - After a pool batch of MCA filers, run `make csr-funder-data` (dry run, then `APPLY=1`) to load their yearly figures, themes and Funder Match scores.
@@ -289,5 +309,5 @@ Caption: `funder_pool.ingest_status` transitions; `skipped` and `failed` are ter
 ## Tests that matter
 
 - `backend/tests/test_funder_pool.py`: pure functions: loader row parsing and the "upsert never touches worker state" invariant, `request` wording (no save instruction, MCA context, no staff files), `summaries`, per-row thread cleanup, `verdict`, `pick` (own research beats a parent's CIN), `separate_filers`, and the prompt/skill scope sentences.
-- `backend/tests/test_funder_pool_flow.py`: `queue` and `job.process` against a fake connection (resolve outcomes, stub fills, close-name branches, `not_saved` versus `done` for held, unlinked and automatically saved research, CIN holder, partial save failures), `Scout._until_done` pause handling, `run_one` failure and cancellation, `tick` (low-disk pause, download pruning, fast starts, `MAX_JOBS` cap, nothing enabled), and the loader's counts.
+- `backend/tests/test_funder_pool_flow.py`: `queue` and `job.process` against a fake connection (resolve outcomes, stub fills, close-name branches, `not_saved` versus `done` for held, unlinked and automatically saved research, CIN holder, partial save failures), `Scout._until_done` pause handling, `run_one` failure and cancellation, `tick` (low-disk and search-outage pauses, download pruning, fast starts, `MAX_JOBS` cap, nothing enabled), the outage requeue and re-charge paths, placeholder fill, name-only close-name judgements, and the loader's counts; a final test checks that another pool must bring its own process and ask.
 - `backend/tests/test_funder_pool_integration.py` (marker `integration`, skipped without Postgres on `:5433`): claim order and floor, daily cap, stale lock recovery, refunds, retry limit, Review requeue and the `RECENT_FILERS` query. See [Testing overview](../testing/overview.md).

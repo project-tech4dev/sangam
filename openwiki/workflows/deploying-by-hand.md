@@ -52,10 +52,10 @@ sources:
     resource: repo://scripts/smoke.sh
   - id: openwiki-source-3389819aa0f2ff0939e53590
     resource: repo://scripts/sql/prune_subagent_checkpoints.sql
-generated: { by: "openwiki/0.7.2", at: "2026-12-09T09:16:22.239Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-21T13:34:21.062Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-12-09T09:16:22.239Z
+    at: 2026-12-21T13:34:21.062Z
 ---
 
 # Deploying by Hand
@@ -134,17 +134,18 @@ On the instance: `deploy/aws/deploy.sh [ref]`. The ref defaults to `origin/maste
 3. Runs `git fetch`, then checks out the ref detached, and tags images with the short SHA.
 4. Runs `docker compose build --pull`. The old containers keep serving during the build, so the only downtime is the restart.
 5. Unless `MIGRATE=0`, runs `docker compose run --rm --no-deps backend python -m app.db.migrate`, which applies `db/migrations/*.sql` and then the checkpointer tables, against whatever `DATABASE_URL` the instance's `.env` names.
-6. Runs `docker compose up -d --remove-orphans`, then reloads Caddy.
-7. Polls up to 30 times at 5 s (150 s) until both the backend and the frontend containers report `healthy`. Only then does it retag both images as `:latest`, append `<sha> <timestamp> <ref>` to `deployed.txt`, and prune images older than 168 h (a week of commit images stay for rollback).
+6. Runs `docker compose up -d --remove-orphans`. The NGO pool worker sits behind the `ngo-pool` compose profile, so a plain `up` leaves it out. If it was already running before the deploy, the script restarts it on the new image with `docker compose --profile ngo-pool up -d ngo-pool-worker`, and a failure there exits non-zero. Then it reloads Caddy.
+7. Polls up to 30 times at 5 s (150 s) until both the backend and the frontend containers report `healthy`. Only then does it retag both images as `:latest`, append `<sha> <timestamp> <ref>` to `deployed.txt`, and prune images and build cache older than 168 h (a week of commit images stay for rollback, and the build-cache prune stops layers from filling the disk).
 
 If the restart fails or the stack is not healthy in time, it prints the last 100 log lines and exits non-zero. `:latest` still names the last good deploy, so a later bare `docker compose up -d` never runs the half-deployed build. The script is wrapped in one `main` function so that bash has read the whole file before the checkout replaces it.
 
 ### The stack it runs
 
-`deploy/aws/compose.yaml` defines four services, reading secrets and domains from `.env` beside it:
+`deploy/aws/compose.yaml` defines four services that a plain `up` starts, plus an optional fifth, reading secrets and domains from `.env` beside it:
 
 - `backend`: image `ghcr.io/project-tech4dev/sangam-backend:${TAG:-latest}`, built from `backend/`, with `db/` mounted read-only at `/srv/db` for the migration runner, a 30 s stop grace and a `/health` healthcheck.
 - `pool-worker`: the same backend image running `python -m app.ingest.pool.worker`, no port, `mem_limit` from `POOL_WORKER_MEM_LIMIT` (default 2g) and a 150 s stop grace. It claims nothing until a category is enabled. `deploy.sh` does not wait on it.
+- `ngo-pool-worker` (optional): extends `pool-worker` but runs `python -m app.ingest.ngo_pool.worker`, under the `ngo-pool` profile. It is started by hand with `--profile ngo-pool`, so a deploy does not add its memory unless it was already running.
 - `frontend`: built from `frontend/`, where `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are build args guarded with `:?`, since they are compiled into the bundle. It reaches the backend at `http://backend:8000/agent` and starts only once the backend is healthy. `NEXT_OUTPUT=standalone` is set only in `frontend/Dockerfile`, so Vercel and local builds are unchanged.
 - `caddy`: publishes 80 and 443 and mounts the `deploy/aws/caddy` folder (a folder, not the file, because git and tar replace files and a single-file mount would keep the old one). The Caddyfile has two site blocks taken from `APP_DOMAIN` and `API_DOMAIN`, proxying to `frontend:3000` and `backend:8000`, and Caddy fetches the certificates. No domain is written in the public repo.
 
@@ -170,6 +171,7 @@ Run migrations **before** dispatching the deploy:
 
 Why this order:
 
+- The lifespan also refuses to boot a misconfigured host before it touches the database. `refuse_open_auth` raises `RuntimeError` when `SUPABASE_URL` is empty (sign-in off) or `DEV_AUTH` is on, unless `ALLOW_DEV_USER` is set, which is for local development only.
 - The backend refuses to boot against a schema it does not match, in two ways. The lifespan runs `_verify_sql_catalog`, which raises `RuntimeError` when the SQL tool's allowlist (`catalog.py`) disagrees with the database. It then opens the checkpointer with `open_checkpointer`, which raises `RuntimeError` ("run make migrate") when the database's `checkpoint_migrations` version is not the one the installed langgraph expects. Deploying code that expects a table or column before migrating gives a backend that fails on cold start.
 - **A langgraph upgrade needs a migrate too, with no `.sql` file involved.** The checkpoint DDL no longer runs at boot, because concurrent cold starts would race. So a deploy that bumps `langgraph-checkpoint-postgres` in the backend's dependencies must be preceded by `make migrate ENV=staging`, even when `db/migrations/` has nothing new. `make migrate-status` shows it as `pending`.
 - Migrations are additive by default, so an already-running older backend keeps working on a migrated schema. That is what makes migrate-then-deploy safe. A destructive migration breaks that assumption, so plan it as a two-step change.
@@ -227,6 +229,7 @@ The Deploy workflow has no rollback step. Vercel keeps earlier deployments, and 
 |---|---|
 | Backend returns 500 or fails on cold start right after a deploy | Migrations were not applied first, so the SQL catalog check or the checkpointer version check fails. Run `make migrate ENV=staging`. Redeploy only if the code also needs it. |
 | Cold start fails with "checkpoint schema vN, this langgraph expects vM: run make migrate" | A langgraph upgrade shipped without `make migrate`. Run it, with no new `.sql` file needed. |
+| Backend dies at boot with "SUPABASE_URL is empty" or "DEV_AUTH is on" | `refuse_open_auth` blocked the boot. Set `SUPABASE_URL` and unset `DEV_AUTH` on that host. |
 | A changed `NEXT_PUBLIC_*` value is not visible | Env edited without a fresh frontend deploy. |
 | Long Import runs cut off at a fixed time | The two `maxDuration` values differ, or extended duration is not enabled on the Vercel plan. |
 | Run is waiting and nothing happens | An earlier dispatch on the same ref is still running. Deploys queue and are not cancelled. |
