@@ -205,6 +205,9 @@ def report(phase: str, result: dict) -> None:
     print(f"\n{phase}: {result['verdict'].upper()}")
     for name, check in result["checks"].items():
         print(f"  {'ok ' if check['ok'] else 'NO '} {name:<10} {check['detail']}")
+    base, branch = result["measures"]["base"], result["measures"]["branch"]
+    print("  per question, reported only: " + "; ".join(f"{k.replace('_', ' ')} {base[k]:g} → {branch[k]:g}"
+                                                       for k in base))
 
 
 def baseline(base: tuple[Path, str], cases: list[dict], runs: int, n_shards: int, work: Path, judge: str,
