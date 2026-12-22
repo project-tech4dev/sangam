@@ -68,3 +68,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["app"]
+
+[tool.uv]
+# A new release waits a week before uv will lock it; most hijacked versions are pulled within days.
+exclude-newer = "7 days"

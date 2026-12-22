@@ -1,7 +1,7 @@
 # Production image for a self-hosted deploy (docs/DEPLOY_AWS.md); Vercel builds on its own, and local dev uses Dockerfile.dev.
 FROM node:22-alpine AS build
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json .npmrc ./
 RUN npm ci
 COPY . .
 # NEXT_PUBLIC_* are inlined at build time, so they arrive as build args, not runtime env.
