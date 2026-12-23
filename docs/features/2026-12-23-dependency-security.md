@@ -1,6 +1,6 @@
 # Dependency security: how a CVE gets from alert to deployed fix
 
-Draft v1, 2026-12-23. Covers this repository only. Related: #702 and #705 (Dependabot version updates).
+Draft v1, 2026-12-23. Covers this repository only. Weekly version updates (#702, #705) are left out.
 
 **Goal.** A known vulnerability in something we ship is noticed within a day, fixed by a small tested PR, and counted as
 resolved only when the fix is **running in production**, not when the PR is merged.
@@ -21,10 +21,10 @@ Each milestone is one PR, or one settings change, and stops for review before th
 
 ## M2. The checks auto-merge waits for
 
-- **Why:** GitHub's auto-merge waits for the checks a branch rule marks as *required*, so the list has to be agreed first.
+- **Why:** GitHub's auto-merge waits for the checks a branch rule marks as *required*, so the rule comes first.
 - **Change:** a rule for `master`: changes arrive by PR, with `backend-lint`, `backend-unit`, `backend-integration`, `frontend`
   and `dependency-review` required. These five run on every PR, Dependabot's included. The branch must also be up to date
-  with `master`. Vinod and Apeksha are told before an admin turns it on.
+  with `master`. On since 2026-12-23.
 - **Exit:** auto-merge switched on by hand on one PR waits for all five.
 
 ## M3. Merge small security fixes automatically
@@ -35,18 +35,18 @@ Each milestone is one PR, or one settings change, and stops for review before th
   - every lockfile entry that changed in any way is an approved package, from the public registry, with a patch-size update. Dependabot's own description
     is not enough: #380 and #387 each changed six packages it did not mention;
   - `master` requires the five checks of M2 and an up-to-date branch, since without them GitHub merges at once.
-- **Approved list, to agree:** `dnspython`, `fast-uri`, `follow-redirects`, `lxml-html-clean`, `minimatch`, `pillow`, `pyasn1`, `semver`.
+- **Approved list:** `dnspython`, `fast-uri`, `follow-redirects`, `lxml-html-clean`, `minimatch`, `pillow`, `pyasn1`, `semver`.
 - **Always a person:** minor and major updates, GitHub Actions, sign-in libraries, and the core ones (LangChain, LangGraph,
   deepagents, CopilotKit, Next.js, Supabase).
 - **Tried on the past:** of 27 Dependabot PRs, 5 would have merged themselves. Most fixes are minor updates or bring other packages along, so a
   person still merges them.
 - **Switched off:** it only writes its decision to the run's summary. Turning it on takes M2 with this workflow's `decide` job added to the
   required checks (so an error in it blocks the merge), the repository's *Allow auto-merge*
-  setting, and the repository variable `DEPENDABOT_AUTO_MERGE` set to `on`, after the policy is agreed. When turning it off again,
+  setting, and the repository variable `DEPENDABOT_AUTO_MERGE` set to `on`. When turning it off again,
   also cancel auto-merge on any open Dependabot PR, since GitHub keeps an earlier yes until the workflow next runs on it.
 - **Limits:**
   - It cannot tell a security fix from an ordinary update without an extra token. Only security fixes arrive today; if weekly
-    updates are turned on (#705), ordinary patches on the list would merge too.
+    updates are ever turned on, ordinary patches on the list would merge too.
   - A PR that falls behind `master` waits. Comment `@dependabot rebase`; the *Update branch* button adds a person's commit, and
     then a person merges it.
   - GitHub does not run CI on `master` after a merge this workflow makes. The same code has already passed on the PR.
@@ -58,7 +58,7 @@ Each milestone is one PR, or one settings change, and stops for review before th
 
 - **Problem:** Dependabot reads our lockfiles, not the Debian and Alpine packages inside the images.
 - **Change:** Trivy scans both production images when a PR touches a Dockerfile or lockfile. Report-only at first, fixable
-  issues only, with results in the Security tab. #705 could also watch the Dockerfiles' base images.
+  issues only, with results in the Security tab.
 - **To check first:** Trivy's own security advisories, before choosing the version to pin.
 - **Exit:** the findings are visible, and we have decided which severity should block.
 
