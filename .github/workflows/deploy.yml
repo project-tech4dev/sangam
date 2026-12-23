@@ -26,7 +26,7 @@ jobs:
       frontend: ${{ steps.diff.outputs.frontend }}
       backend: ${{ steps.diff.outputs.backend }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       - id: diff
@@ -60,7 +60,7 @@ jobs:
       name: production
       url: https://sangam-six-beta.vercel.app
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: npm i -g vercel@latest
       # Deploys from the repo root, matching what the Git integration uploaded;
       # the project's own Root Directory setting still selects frontend/.
@@ -78,7 +78,7 @@ jobs:
       name: production
       url: https://sangam-backend-one.vercel.app
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: npm i -g vercel@latest
       # --project takes the project's name (prj_lXhFOACjENhM6n9RqORsvQ3lGgVT).
       - run: vercel deploy --prod --yes --project sangam-backend --token="$VERCEL_TOKEN"

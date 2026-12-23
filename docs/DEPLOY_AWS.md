@@ -382,7 +382,6 @@ Migrations are additive and are not rolled back, so use `MIGRATE=0` when the old
 `.github/workflows/deploy-aws.yml` is kept for later and is not in use. It builds the images on GitHub, pushes them to
 GHCR, and has the instance pull them over SSH, so the instance stops building and deploys gain an approval step and a
 log in GitHub. Before switching to it, apply the open review points: run only from `master`, push `:latest` only after
-approval (or drop it), pin each action to a commit SHA, give the deploy job `packages: read`, log out of GHCR in a
-`trap`, and let the health loop print the logs when `up` fails. It then also needs a deploy key, the SSH rule opened to
-GitHub's runners (or AWS SSM instead of SSH), an `aws-production` environment, and the `NEXT_PUBLIC_*` values as
-repository secrets.
+approval (or drop it), give the deploy job `packages: read`, log out of GHCR in a `trap`, and let the health loop print
+the logs when `up` fails. It then also needs a deploy key, the SSH rule opened to GitHub's runners (or AWS SSM instead
+of SSH), an `aws-production` environment, and the `NEXT_PUBLIC_*` values as repository secrets.
