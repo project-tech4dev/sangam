@@ -1,6 +1,6 @@
 # Deploying Sangam on AWS (one EC2 instance)
 
-A self-hosted alternative to the Vercel deploy in `CLAUDE.md`, "Deployment". The instance holds a checkout of this
+A self-hosted alternative to the Vercel deploy in `docs/ARCHITECTURE.md` §11. The instance holds a checkout of this
 repo; `deploy/aws/deploy.sh` pulls a ref, builds both images there, migrates and restarts them. Postgres, Storage and
 sign-in stay on Supabase; Caddy on the instance serves HTTPS with Let's Encrypt certificates. Nothing deploys on a
 push: someone with the server key runs the script.

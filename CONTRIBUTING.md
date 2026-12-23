@@ -204,7 +204,7 @@ scripts/           smoke.sh, the db-url resolver and helpers
 
 ## Conventions
 
-The full list lives in [`CLAUDE.md`](CLAUDE.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). The
+The full list lives in [`CLAUDE.md`](CLAUDE.md), the `CLAUDE.md` of the folder you are changing, and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). The
 ones a first PR most often trips on:
 
 - **Postgres is the system of record.** The Neo4j graph is derived from it and rebuildable; nothing

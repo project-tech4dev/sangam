@@ -374,6 +374,7 @@ Which PR brought each remaining migration: `0011`–`0019` #58 · `0020` #61 · 
 - 2026-10-04 · #87 · UI roadmap after Phase 1.
 - 2026-10-08 · #99, #102, #119 · Plans: funder consolidation, CSO consolidation, Import update-or-ask.
 - 2026-10-14 · (unmerged) · `docs/ARCHITECTURE.md`, this changelog and nested `CLAUDE.md` pointers; then OpenWiki generates `openwiki/` (`make wiki-update`) and ARCHITECTURE.md keeps only the why.
+- 2026-12-23 · (unmerged) · The root CLAUDE.md goes from 53 KB to 12 KB: each area's rules move to the `CLAUDE.md` of its folder, the deploy facts to `docs/ARCHITECTURE.md` §11. Claude Code hooks refuse a commit that holds a key and a command that prints a `.env`; the Vercel plugin is off here; the planning and release skills are shared.
 
 ---
 
