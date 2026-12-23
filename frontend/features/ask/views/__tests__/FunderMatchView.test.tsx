@@ -322,6 +322,32 @@ describe("FunderMatchView", () => {
     expect(setUrlParams).toHaveBeenCalledWith({ org: "pratham" }, "replace");
   });
 
+  it("keeps the name of an organisation picked from search while its matches load or fail", async () => {
+    orgsRequest.mockResolvedValue({ orgs: [{ id: 99, slug: "pratham", name: "Pratham" }], more: false });
+    call.mockImplementation(async (path: string) => {
+      if (path === "/api/funder-matches?org=kabil") return list();
+      throw new Error("Could not load matches");
+    });
+    const { rerender } = render(<FunderMatchView orgs={ORGS} nav={nav} me={staff} />);
+    await screen.findByRole("button", { name: /Axis/ });
+    await userEvent.click(screen.getByRole("combobox", { name: /Organisation · all/ }));
+    await userEvent.type(screen.getByRole("combobox", { name: "Search organisations" }), "prat");
+    await userEvent.click(await screen.findByRole("option", { name: "Pratham" }));
+    expect(setUrlParams).toHaveBeenCalledWith({ org: "pratham" }, "replace");
+    navigation.search = new URLSearchParams("org=pratham");
+    rerender(<FunderMatchView orgs={ORGS} nav={nav} me={staff} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load matches");
+    expect(screen.getByRole("combobox", { name: /Organisation · all/ })).toHaveTextContent("Pratham");
+  });
+
+  it("says plainly when the organisation in the address cannot be found", async () => {
+    navigation.search = new URLSearchParams("org=no-such-org");
+    route(Object.assign(new Error("org no-such-org not found"), { status: 404 }));
+    render(<FunderMatchView orgs={ORGS} nav={nav} me={staff} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't find this organisation. It may have been renamed or removed.");
+    expect(screen.queryByText(/org no-such-org not found/)).toBeNull();
+  });
+
   it("opens for staff an organisation from the address that is not listed", async () => {
     navigation.search = new URLSearchParams("org=pratham");
     route(list({ org: { id: 99, slug: "pratham", name: "Pratham" } }));

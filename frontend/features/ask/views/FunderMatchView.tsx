@@ -23,6 +23,10 @@ type Bucket = "shortlist" | "strong" | "medium" | "unknown" | "hidden";
 
 const SHORTLIST = 15;
 
+// An address can name an organisation that was renamed or removed; say so, not the server's "org x not found".
+const NOT_FOUND = "We couldn't find this organisation. It may have been renamed or removed. Choose one from the list above.";
+const loadProblem = (error: Error & { status?: number }) => (error.status === 404 ? NOT_FOUND : error.message);
+
 // What search reads: the funder's name and type, and every reason on its card.
 const haystack = (m: MatchRow) =>
   [m.funder.name, funderTypeLabel(m.funder.funder_type), ...m.card.reasons.map((r) => r.text), m.card.look === "place_unknown" ? PLACE_UNKNOWN : ""].join(" ").toLowerCase();
@@ -50,6 +54,7 @@ export function FunderMatchView({
   const [running, setRunning] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [picked, setPicked] = useState<OrgOption | null>(null);
 
   const { me, choices, label, problem: meProblem } = useOrgChoices(orgs, seed);
   const isStaff = !!me?.is_staff;
@@ -58,8 +63,11 @@ export function FunderMatchView({
   // Staff may open any organisation, since search reaches past the ones listed.
   const orgSlug = isStaff || choices.some((c) => c.slug === orgParam) ? orgParam : "";
   const active = orgSlug || choices[0]?.slug || "";
+  // The pick itself first: one found by search may be in neither `choices` nor a loaded list.
   const activeOrg: OrgOption | null =
-    choices.find((c) => c.slug === active) ?? (list?.org.slug === active ? list.org : null);
+    (picked?.slug === active ? picked : null) ??
+    choices.find((c) => c.slug === active) ??
+    (list?.org.slug === active ? list.org : null);
 
   useEffect(() => {
     if (!active) return;
@@ -68,7 +76,7 @@ export function FunderMatchView({
         setProblem(null);
         setList(next);
       },
-      (error: Error) => setProblem(error.message),
+      (error: Error) => setProblem(loadProblem(error)),
     );
   }, [active, reload]);
 
@@ -78,8 +86,10 @@ export function FunderMatchView({
     setOpenId(null);
   };
 
-  function pick({ slug }: OrgOption) {
+  function pick(org: OrgOption) {
+    const { slug } = org;
     if (!slug) return;
+    setPicked(org);
     setList(null);
     setSaved(null);
     setBucket("shortlist");
