@@ -35,12 +35,15 @@ Each milestone is one PR, or one settings change, and stops for review before th
   - nothing in the lockfile changed except approved packages, each a patch-size update, and in each entry only the version,
     download address and hash. The address must be that very version on the public registry. Dependabot's own description is
     not enough: #380 and #387 each changed six packages it did not mention;
+  - the new version is at least 7 days old, as `frontend/.npmrc` and `[tool.uv] exclude-newer` ask of every install. For a
+    younger one, re-run the job later or let a person merge;
+  - no person has turned auto-merge off on the PR, and its target branch was never changed;
   - a ruleset on `master` requires the five checks of M2 plus `decide`, each reported by GitHub Actions, and an up-to-date
     branch, since without them GitHub merges at once.
 - **Approved list:** `dnspython`, `fast-uri`, `follow-redirects`, `lxml-html-clean`, `minimatch`, `pillow`, `pyasn1`, `semver`.
 - **Always a person:** minor and major updates, GitHub Actions, sign-in libraries, and the core ones (LangChain, LangGraph,
   deepagents, CopilotKit, Next.js, Supabase).
-- **Tried on the past:** of 27 Dependabot PRs, 4 would have merged themselves. Most fixes are minor updates or bring other
+- **Tried on the past:** of 27 Dependabot PRs, 3 would have merged themselves. Most fixes are minor updates or bring other
   packages along, so a person still merges them.
 - **If a run fails or is cancelled:** it withdraws its earlier yes. If it cannot even start, the required `decide` check
   blocks the merge.
