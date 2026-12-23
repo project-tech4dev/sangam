@@ -2,9 +2,9 @@
 # docs/features/2026-12-23-dependency-security.md (M3). It only reports until the repo variable DEPENDABOT_AUTO_MERGE is "on".
 name: Dependabot auto-merge
 
+# No branch filter: a stacked PR retargeted to master starts no new run, and would wait for `decide` forever.
 on:
   pull_request:
-    branches: [master]
 
 permissions: {}
 
@@ -15,7 +15,7 @@ concurrency:
 jobs:
   decide:
     # The PR's author, not github.actor, which is whoever triggered this run. Never check out the PR's code here.
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.base_ref == 'master'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
