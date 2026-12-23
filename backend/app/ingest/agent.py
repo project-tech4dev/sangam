@@ -14,7 +14,13 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from app.agentkit.harness import SKILL_READING_TOOLS
 from app.agentkit.harness import filesystem as filesystem_tools
 from app.agentkit.harness import install as install_harness
-from app.agentkit.middleware import cheap_summarizer, clear_old_tool_results, fallback, tool_errors
+from app.agentkit.middleware import (
+    RefusalInWords,
+    cheap_summarizer,
+    clear_old_tool_results,
+    fallback,
+    tool_errors,
+)
 from app.agentkit.models import resolve_model
 from app.core.config import Settings, get_settings
 from app.ingest.middleware import (
@@ -391,6 +397,7 @@ def build_ingest_agent(settings: Settings, checkpointer: BaseCheckpointSaver):
             filesystem_tools(backend, keep=SKILL_READING_TOOLS),
             tool_errors(),
             clear_old_tool_results(),
+            RefusalInWords(),
             *fallback(settings.model, research_spec),
             cheap_summarizer(utility, backend),
             CallerNote(),

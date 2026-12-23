@@ -1,4 +1,6 @@
 import { authHeaders } from "@/lib/api/auth-headers";
+import { call } from "@/lib/api/rest";
+import type { OrgOption, OrgSearch } from "@/components/ui/OrgPicker";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8010";
 
@@ -27,3 +29,15 @@ export async function membersRequest(
     return { error: "Could not reach Sangam. Try again." };
   }
 }
+
+export const ORG_SEARCH_LIMIT = 50;
+
+export const orgsRequest: OrgSearch = async (q) => {
+  try {
+    const rows = await call<Required<OrgOption>[]>(`/api/orgs?limit=${ORG_SEARCH_LIMIT + 1}&q=${encodeURIComponent(q)}`);
+    const orgs = rows.slice(0, ORG_SEARCH_LIMIT).map((o) => ({ id: o.id, name: o.name, slug: o.slug }));
+    return { orgs, more: rows.length > ORG_SEARCH_LIMIT };
+  } catch {
+    return { error: "Could not search organisations. Try again." };
+  }
+};

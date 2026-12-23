@@ -7,6 +7,11 @@ import type { Feed, FeedCall } from "@/features/ask/views/rfp-watch/api";
 const call = vi.fn();
 const getMe = vi.fn();
 vi.mock("@/lib/api/rest", () => ({ call: (...a: unknown[]) => call(...a), getMe: () => getMe() }));
+const orgsRequest = vi.hoisted(() => vi.fn());
+vi.mock("@/features/settings/members-api", async (original) => ({
+  ...(await original<typeof import("@/features/settings/members-api")>()),
+  orgsRequest: (...a: unknown[]) => orgsRequest(...a),
+}));
 
 import { RfpWatchView } from "@/features/ask/views/RfpWatchView";
 import { daysLeft } from "@/features/ask/views/rfp-watch/CallCard";
@@ -176,8 +181,34 @@ describe("RfpWatchView", () => {
     route(feed());
     render(<RfpWatchView {...props} />);
     await screen.findByRole("article", { name: "School libraries" });
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: /Organisation · all/ }), "seva");
+    await userEvent.click(screen.getByRole("combobox", { name: /Organisation · all/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Seva" }));
     expect(call).toHaveBeenCalledWith("/api/rfps/feed?org=seva");
+  });
+
+  it("keeps the feed when the organisation already shown is picked again", async () => {
+    route(feed());
+    render(<RfpWatchView {...props} />);
+    await screen.findByRole("article", { name: "School libraries" });
+    const calls = call.mock.calls.length;
+    await userEvent.click(screen.getByRole("combobox", { name: /Organisation · all/ }));
+    await userEvent.click(screen.getByRole("option", { name: "KABIL" }));
+    expect(screen.getByRole("article", { name: "School libraries" })).toBeInTheDocument();
+    expect(screen.queryByText("Loading…")).toBeNull();
+    expect(call.mock.calls.length).toBe(calls);
+  });
+
+  it("lets staff search every organisation and load one not listed", async () => {
+    orgsRequest.mockResolvedValue({ orgs: [{ id: 99, slug: "pratham", name: "Pratham" }], more: false });
+    route(feed());
+    render(<RfpWatchView {...props} />);
+    await screen.findByRole("article", { name: "School libraries" });
+    await userEvent.click(screen.getByRole("combobox", { name: /Organisation · all/ }));
+    await userEvent.type(screen.getByRole("combobox", { name: "Search organisations" }), "prat");
+    await userEvent.click(await screen.findByRole("option", { name: "Pratham" }));
+    expect(orgsRequest).toHaveBeenLastCalledWith("prat");
+    expect(call).toHaveBeenCalledWith("/api/rfps/feed?org=pratham");
+    expect(screen.getByRole("combobox", { name: /Organisation · all/ })).toHaveTextContent("Pratham");
   });
 
   it("shows a member's one organisation, and someone with none", async () => {
@@ -197,6 +228,18 @@ describe("RfpWatchView", () => {
     route(feed());
     render(<RfpWatchView {...props} />);
     expect(await screen.findByRole("combobox", { name: /2 you steward/ })).toBeInTheDocument();
+  });
+
+  it("drops the last organisation's error as soon as another is picked", async () => {
+    call.mockImplementation((path: string) =>
+      path === "/api/rfps/feed?org=kabil" ? Promise.reject(new Error("Feed down")) : new Promise(() => {}),
+    );
+    render(<RfpWatchView {...props} />);
+    await screen.findByRole("alert");
+    await userEvent.click(screen.getByRole("combobox", { name: /Organisation · all/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Seva" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
   });
 
   it("shows a failed load", async () => {

@@ -18,6 +18,7 @@ from langchain.agents.middleware import (
     ModelResponse,
     ToolErrorMiddleware,
 )
+from langchain_core.exceptions import ModelRefusalError
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
 
@@ -124,8 +125,29 @@ if "## SOURCES" not in SUMMARY_PROMPT:
     raise RuntimeError("deepagents' summary prompt has no </instructions> tag; the SOURCES section has nowhere to go")
 
 
+REFUSED = "I can't help with that one. Could you put the question another way?"
+
+
+class RefusalInWords(AgentMiddleware):
+    """Answers in words once every tier has refused. Chat agents only: a subagent raises, so its caller knows it failed."""
+
+    def wrap_model_call(self, request, handler):
+        try:
+            return handler(request)
+        except ModelRefusalError:
+            logger.warning("the model refused; the turn ends with a written answer")
+            return ModelResponse(result=[AIMessage(REFUSED)])
+
+    async def awrap_model_call(self, request, handler):
+        try:
+            return await handler(request)
+        except ModelRefusalError:
+            logger.warning("the model refused; the turn ends with a written answer")
+            return ModelResponse(result=[AIMessage(REFUSED)])
+
+
 def fallback(primary: str, *candidates: str) -> list[ModelFallbackMiddleware]:
-    """The first candidate that differs from `primary`, tried when its call fails; none if all match."""
+    """The first candidate that differs from `primary`, tried when its call fails or refuses; none if all match."""
     spare = next((c for c in candidates if c and c != primary), None)
     return [ModelFallbackMiddleware(resolve_model(spare))] if spare else []
 

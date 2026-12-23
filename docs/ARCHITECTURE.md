@@ -50,7 +50,7 @@ Generated map: [platform](../openwiki/architecture/platform.md).
 - **Agents are built on the first chat turn, not at boot.** Most cold starts serve a REST call, and two-thirds of the
   import time was the agent stack. A REST module therefore imports agent code inside the function that uses it, never at
   the top.
-- **Code boundaries are rules with a test**: CLAUDE.md's "Code boundaries" lists them and `tests/test_architecture.py`
+- **Code boundaries are rules with a test**: `backend/CLAUDE.md`'s "Code boundaries" lists them and `tests/test_architecture.py`
   checks them, one rule per refactor phase (`docs/features/2026-11-05-backend-refactor-plan.md`). R6: nothing in `app/`
   is defined without a caller outside tests.
 - **A paged list goes through `repositories/paging.py::fetch_page`, and its SQL ends in `ORDER BY …, <table>.id`**, the
@@ -75,8 +75,9 @@ Generated detail (tools, skills, middleware order, prompt rules): [ask-sangam](.
   `agentkit/harness.py` strips both, and the next library upgrade is free to add more.
 - **The SQL path has four layers** (`docs/SQL_AGENT.md`): the catalog is the allowlist, the regenerated sqlglot AST is
   what executes (never the model's string), a read-only transaction with a timeout, and cited rendering.
-- **Ask's SQL runs on the owner pool, a superuser**, so the catalog is the only guard. Adding a table to it is a security
-  decision. Running it as the caller is branch `fix/ask-sql-runs-as-caller`, not merged.
+- **Ask's SQL runs as the caller**: the executor sets their role and JWT claims after `SET TRANSACTION READ ONLY`, so RLS
+  applies, and with no caller it is `anon`, never the owner. The catalog still decides what can be named at all, so adding
+  a table to it is a security decision.
 - **Tools never raise, and every row is cited.** A raised exception aborts the run; a returned error lets the model adapt.
   An uncited row makes an uncitable answer.
 - **The answer audit is a score, not a caveat.** It runs after the answer has streamed and sends `answer_audit` to Langfuse;
@@ -610,7 +611,13 @@ and [writing a migration](../openwiki/workflows/writing-a-migration.md).
   migrated by hand after a backup.
 - **Provenance on every scraped or extracted table** (`source_url`, `source_name`, `fetched_at`, `content_hash`,
   `extractor_version`): every field traces to a source.
-- **Storage is one Supabase project**: a local backend keeps its files apart only through `STORAGE_BUCKET_SUFFIX` (`-local` buckets).
+- **Supabase Storage is one project, so a local backend gets its own buckets.**
+  `SUPABASE_URL`/`SUPABASE_SERVICE_KEY` are not environment-scoped, so `STORAGE_BUCKET_SUFFIX`
+  (`-local` in docker-compose and `.env.example`) sends a local backend's files to
+  `org-vault-local`, `source-archive-local` and `staff-sources-local`; rows keep the plain
+  bucket name. It is ignored on the Storage project's own database (staging, deployed, and
+  `make staff-source`/`client-docs ENV=staging`), since those rows name the plain buckets.
+  A backend with no suffix on a database outside the Storage project warns at boot.
 - `proposals` exists but nothing uses it; proposals live in the browser.
 
 ## 8. Auth, roles and RLS
@@ -618,8 +625,8 @@ and [writing a migration](../openwiki/workflows/writing-a-migration.md).
 Generated detail: [auth-roles-rls](../openwiki/architecture/auth-roles-rls.md).
 
 - **Two pools.** REST runs as the caller (`CallerPool` sets the role and JWT claims per transaction, so RLS applies).
-  Agent tools, Import, the matching reader and seeds run on the **owner** pool, a superuser, and check access themselves.
-  The exception is `compare_fit` for a described organisation, or for an `org_id` run by a signed-in user without a role, which reads as the caller (§5).
+  Import, the matching reader and seeds run on the **owner** pool, a superuser, and check access themselves.
+  Ask's SQL borrows that pool but runs as the caller (§3), and so does `compare_fit` for a described organisation, or for an `org_id` run by a signed-in user without a role, which reads as the caller (§5).
 - **RLS is on for every table** (`0027`); a new table needs its policies in the same migration.
 - **A `documents.storage_path` is trusted only inside the row's own folder.** The service key can sign any object,
   so an `org-vault/` key's first segment must be the row's `org_id` and a `staff-sources/` file must sit on a private,
@@ -697,8 +704,8 @@ Generated detail (every setting and default): [platform](../openwiki/architectur
 - **A `compat:` tier runs alone.** `compat:<model>` calls any OpenAI-compatible endpoint (`COMPAT_BASE_URL`,
   `COMPAT_API_KEY`) for a trial of an open model; boot refuses unless every tier is `compat:` (the audit may be off), so
   no fallback or escalation quietly reaches Claude and the trial measures one model. The graph keeps its OpenAI key.
-- **`MAX_PARALLEL_RESEARCH` is the only placeholder substituted into a prompt**, because a number frozen in prose made the
-  setting decorative. The pool size moves with it; Supabase allows 60 connections across every instance.
+- **`MAX_PARALLEL_RESEARCH` is substituted into Import's prompt** (Ask's prompt gets `{{TABLE_MAP}}` the same way), because
+  a number frozen in prose made the setting decorative. The pool size moves with it; Supabase allows 60 connections across every instance.
 - **Every agent summarises at a fixed 170k tokens and keeps the last 20k**, never a share of the window. Read off the
   model's profile, a 1M window meant 850k (a researcher reached 421k, at $1 a call) and a model with no profile kept 6
   messages. The summary lists each source by its full URL: without that, facts saved after a summary cited a homepage.
@@ -708,12 +715,58 @@ Generated detail (every setting and default): [platform](../openwiki/architectur
 Generated detail: [deploy-and-vendors](../openwiki/operations/deploy-and-vendors.md),
 [deploying by hand](../openwiki/workflows/deploying-by-hand.md).
 
+### Where each piece runs
+
+`docker-compose.yml` is local development only. A self-hosted alternative, one EC2 instance that builds and
+restarts itself with `deploy/aws/deploy.sh`, is in `docs/DEPLOY_AWS.md`. On Vercel, the stack splits across three hosts:
+
+| Piece | Runs on |
+|---|---|
+| Next.js frontend | Vercel project `sangam` (root directory `frontend`) |
+| FastAPI backend | Vercel project `sangam-backend` (root `backend`, framework preset `fastapi`) |
+| Postgres | Supabase (ap-south-1, Mumbai) |
+| Neo4j | Neo4j Aura, or omitted |
+
+**Both functions run in `bom1` (Mumbai), beside the database** — `"regions"` in each
+`vercel.json`. Left at Vercel's default `iad1`, every Postgres round trip crossed iad1↔Mumbai
+(~200 ms), and a 2 ms query cost ~1.2 s once BEGIN, `set_config` and COMMIT were counted.
+`curl -sI <backend>/health` should show `x-vercel-id: bom1::bom1`.
+
+Both also run for up to **1800 s**: `functions` in `backend/vercel.json` and `maxDuration` in the
+copilotkit route, which every Import turn streams through, so the two must match. An 8-organisation
+Import takes 15–20 min, and 1800 s needs Pro's extended-duration beta.
+
+Non-obvious constraints:
+
+- **Use Supabase's session pooler, not the direct host.** `db.<ref>.supabase.co` resolves
+  to IPv6 only, which Docker containers cannot reach — connections hang rather than fail.
+  The pooler has IPv4. The transaction pooler (port 6543) breaks `pg_restore`; use session
+  mode on 5432.
+- **`NEXT_PUBLIC_*` is inlined at build time.** Changing it requires a fresh deploy, not
+  just an env edit.
+- **Vercel's Python bundle limit is 500 MB.** The backend's dependency tree is ~256 MB and
+  fits with no trimming.
+
+**Nothing deploys automatically; `.github/workflows/deploy.yml` is run by hand.** A merge to
+`master` deploys nothing — run Actions → Deploy → Run workflow on `master` when it should go
+out, and it deploys both projects. `frontend/vercel.json` and `backend/vercel.json` each set
+`git.deploymentEnabled: false`, so no push builds anything either — before that, every push to
+any of twenty branches built *both* projects, 40 deployments in one day. There are no preview
+deployments by design.
+
+Each `vercel.json` must stay in its project's **Root Directory** (`frontend` / `backend`) —
+that is where Vercel reads it from, which is why a repo-root one did nothing. The workflow
+needs one secret, `VERCEL_TOKEN`; the org and project IDs in it are identifiers, not
+credentials.
+
+### Rules
+
 - **Nothing deploys automatically.** Every push to twenty branches once built both projects, 40 deployments in a day.
 - **Both functions run in `bom1`, beside the database.** In `iad1` a 2 ms query cost ~1.2 s.
 - **Both may run 1800 s**, and the backend's limit and the copilotkit route's `maxDuration` must match.
 - **Known regression:** #178 dropped `emit_raw_events=False` from both agents (`core/lifespan.py`). Raw events stream
   again: one answer was 1.69 MB with them, 107 KB without.
-- Tracing settings that look optional are load-bearing (CLAUDE.md, "Tracing config").
+- Tracing settings that look optional are load-bearing (`backend/app/core/CLAUDE.md`, "Tracing config").
 - **One generation per model call, named `<agent>/<node>`** (`integrations/tracing.py`, #325).
   - anthropic>=2 traces its own calls over OTel; `export_span` drops that scope, or every call is counted twice.
     The local image ran 2.10 while `uv.lock` pinned 1.7, because the Dockerfile ignored the lock; it installs from

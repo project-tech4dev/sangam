@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { apiGet } from "@/lib/api";
@@ -77,9 +78,10 @@ describe("SettingsPage", () => {
 
   it("gives staff the organisation picker instead of their own list", async () => {
     signedIn(user);
-    api({ "/api/me": { id: "s1", is_staff: true, memberships: [] }, "/api/orgs": [{ id: 7, name: "KABIL", slug: "kabil" }] });
+    api({ "/api/me": { id: "s1", is_staff: true, memberships: [] }, "/api/orgs?limit=10": [{ id: 7, name: "KABIL", slug: "kabil" }] });
     render(await SettingsPage());
     expect(screen.queryByText("My organisations")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("combobox", { name: "Organisation" }));
     expect(screen.getByRole("option", { name: "KABIL" })).toBeInTheDocument();
   });
 });

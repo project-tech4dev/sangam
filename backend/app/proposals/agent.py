@@ -11,7 +11,13 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from app.agentkit.harness import filesystem as filesystem_tools
 from app.agentkit.harness import install as install_harness
-from app.agentkit.middleware import cheap_summarizer, clear_old_tool_results, fallback, tool_errors
+from app.agentkit.middleware import (
+    RefusalInWords,
+    cheap_summarizer,
+    clear_old_tool_results,
+    fallback,
+    tool_errors,
+)
 from app.agentkit.models import resolve_model
 from app.core.config import Settings
 from app.ingest.tools.research_tools import (
@@ -63,6 +69,7 @@ def build_proposal_agent(settings: Settings, checkpointer: BaseCheckpointSaver):
             tool_errors(),
             nothing_to_answer,
             clear_old_tool_results(),
+            RefusalInWords(),
             *fallback(settings.model, settings.research_model),
             cheap_summarizer(utility, backend),
             ProposalContext(),
