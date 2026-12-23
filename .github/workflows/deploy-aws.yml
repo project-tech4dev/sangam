@@ -1,5 +1,6 @@
 # Phase 2, not in use yet: today the instance deploys itself with deploy/aws/deploy.sh (docs/DEPLOY_AWS.md).
-# Before using this, apply the open review points: master only, packages: read on deploy.
+# Before using this, apply the open review points: master only, packages: read on deploy,
+# and plain scp/ssh steps: the appleboy actions start from a tagged Docker image, which a SHA pin does not cover.
 # Domains and hosts live in secrets, not variables: this repo is public, and so are its Actions logs.
 name: Deploy (AWS)
 
