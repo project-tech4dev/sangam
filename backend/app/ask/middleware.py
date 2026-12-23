@@ -15,7 +15,7 @@ from langchain.agents.middleware import (
 from langchain_core.exceptions import ContextOverflowError
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
-from app.agentkit.middleware import THINKING_LOST
+from app.agentkit.middleware import REFUSED, THINKING_LOST
 from app.ask.audit import audit_turn
 from app.ask.prompt import without_web
 from app.ask.tools.sql.errors import (
@@ -204,7 +204,7 @@ def answer_audit(model_spec: str):
     @after_agent(name="answer_audit")
     def _audit(state, runtime):
         last = state["messages"][-1] if state["messages"] else None
-        if isinstance(last, AIMessage) and last.content in (_GIVE_UP, _CAPPED, _WEB_STOPPED, _EMPTY, THINKING_LOST):
+        if isinstance(last, AIMessage) and last.content in (_GIVE_UP, _CAPPED, _WEB_STOPPED, _EMPTY, THINKING_LOST, REFUSED):
             return  # a canned stop, not an answer: scoring it would mix runaway turns into answer quality
         verdict = audit_turn(state["messages"], model_spec)
         if verdict is None:

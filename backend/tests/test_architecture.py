@@ -1,4 +1,4 @@
-"""Code-boundary rules from CLAUDE.md, checked over the source with ast so they cannot drift into prose."""
+"""Code-boundary rules from backend/CLAUDE.md, checked over the source with ast so they cannot drift into prose."""
 
 from __future__ import annotations
 
@@ -176,4 +176,4 @@ def test_r6_every_top_level_name_has_a_caller():
         for name, line in _top_level_names(path)
         if counts.get(name, 0) < 2
     )
-    assert not dead, "defined but never used outside tests (R6 in CLAUDE.md); delete it:\n" + "\n".join(dead)
+    assert not dead, "defined but never used outside tests (R6 in backend/CLAUDE.md); delete it:\n" + "\n".join(dead)

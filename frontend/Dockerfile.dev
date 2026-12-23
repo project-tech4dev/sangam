@@ -6,7 +6,7 @@ WORKDIR /app
 
 # Copied only so the image changes when the manifests do — that is what makes
 # compose recreate the container and run the entrypoint. Shadowed at runtime.
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json .npmrc ./
 
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/
 

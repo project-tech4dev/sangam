@@ -22,6 +22,8 @@ db/backups/
 .claude/skills/*
 !.claude/skills/openwiki/
 !.claude/skills/improve-ask/
+!.claude/skills/feature-planning/
+!.claude/skills/releasing-sangam/
 skills-lock.json
 
 # Vercel CLI link (contains projectId/orgId)
