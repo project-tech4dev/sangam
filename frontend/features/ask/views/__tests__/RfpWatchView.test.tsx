@@ -230,6 +230,18 @@ describe("RfpWatchView", () => {
     expect(await screen.findByRole("combobox", { name: /2 you steward/ })).toBeInTheDocument();
   });
 
+  it("drops the last organisation's error as soon as another is picked", async () => {
+    call.mockImplementation((path: string) =>
+      path === "/api/rfps/feed?org=kabil" ? Promise.reject(new Error("Feed down")) : new Promise(() => {}),
+    );
+    render(<RfpWatchView {...props} />);
+    await screen.findByRole("alert");
+    await userEvent.click(screen.getByRole("combobox", { name: /Organisation · all/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Seva" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
+  });
+
   it("shows a failed load", async () => {
     route(new Error("Feed down"));
     render(<RfpWatchView {...props} />);

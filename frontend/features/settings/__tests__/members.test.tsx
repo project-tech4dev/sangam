@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OrgMembersCard } from "@/features/settings/OrgMembersCard";
@@ -133,6 +133,49 @@ describe("StaffMembersCard", () => {
     render(<StaffMembersCard orgs={orgs} meId="staff" />);
     await choose("Seva");
     expect(await screen.findByText("Could not reach Sangam. Try again.")).toBeInTheDocument();
+    request.mockResolvedValue({ members: [asha] });
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(request).toHaveBeenLastCalledWith(2);
+    expect(await screen.findByText("asha@k.org")).toBeInTheDocument();
+    expect(screen.queryByText("Could not reach Sangam. Try again.")).toBeNull();
+  });
+
+  it("returns focus to the picker after a pick or Escape, not after a click elsewhere", async () => {
+    request.mockResolvedValue({ members: [] });
+    render(
+      <>
+        <StaffMembersCard orgs={orgs} meId="staff" />
+        <button type="button">Elsewhere</button>
+      </>,
+    );
+    await userEvent.click(picker());
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(picker()).toHaveTextContent("Seva");
+    expect(picker()).toHaveFocus();
+    await userEvent.click(picker());
+    await userEvent.keyboard("{Escape}");
+    expect(picker()).toHaveFocus();
+    await userEvent.click(picker());
+    await userEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(screen.getByRole("button", { name: "Elsewhere" })).toHaveFocus();
+  });
+
+  it("follows the mouse only when it moves, not when the list scrolls under it", async () => {
+    request.mockResolvedValue({ members: [] });
+    render(<StaffMembersCard orgs={[...orgs, { id: 3, name: "Pratham" }]} meId="staff" />);
+    await userEvent.click(picker());
+    const [first, second, third] = screen.getAllByRole("option");
+    const at = { clientX: 5, clientY: 5 };
+    const active = () => field().getAttribute("aria-activedescendant");
+    fireEvent.mouseOver(second, at);
+    fireEvent.mouseMove(second, at);
+    fireEvent.mouseMove(second, { clientX: 5, clientY: 6 });
+    expect(active()).toBe(second.id);
+    await userEvent.keyboard("{ArrowDown}");
+    fireEvent.mouseOver(first, { clientX: 5, clientY: 6 });
+    fireEvent.mouseMove(first, { clientX: 5, clientY: 6 });
+    expect(active()).toBe(third.id);
   });
 
   it("never shows one organisation's members under another after a quick switch", async () => {

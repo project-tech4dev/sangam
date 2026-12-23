@@ -196,3 +196,11 @@ async def test_orgs_search_lists_the_exact_name_then_prefixes_then_the_rest(db):
     exact = await org(db, q.lower())
     found, total = await orgs.list_orgs(_PoolOf(db), limit=5, offset=0, q=q)
     assert total == 3 and [r["id"] for r in found] == [exact, prefix, contains]
+
+
+async def test_orgs_search_lists_the_nearest_spelling_first(db):
+    t = tag()
+    far = await org(db, f"Aa {t} Prayas Foundation")
+    near = await org(db, f"Zz {t} Pratham Foundation")
+    found, _ = await orgs.list_orgs(_PoolOf(db), limit=5, offset=0, q=f"Zz {t} Prathm Foundation")
+    assert [r["id"] for r in found if r["id"] in (far, near)] == [near, far]

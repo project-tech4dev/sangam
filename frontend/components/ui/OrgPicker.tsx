@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { Popover } from "radix-ui";
 import { Check, Search } from "lucide-react";
 import { menuRow, menuSurface } from "./dropdown-menu";
@@ -40,6 +40,9 @@ export function OrgPicker({
   const [active, setActive] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const closedBox = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  const pointer = useRef<{ x: number; y: number } | null>(null);
   const rows = useRef<(HTMLLIElement | null)[]>([]);
   const id = useId();
   const searchAll = !!search;
@@ -57,6 +60,13 @@ export function OrgPicker({
       clearTimeout(timer);
     };
   }, [query, search]);
+
+  // The closed box mounts only once the search is gone, so focus returns to it here.
+  useEffect(() => {
+    if (open || !refocus.current) return;
+    refocus.current = false;
+    closedBox.current?.focus();
+  }, [open]);
 
   const q = query.trim();
   const settled = q === "" || !searchAll || result?.q === q;
@@ -77,10 +87,12 @@ export function OrgPicker({
   function show() {
     setQuery("");
     setActive(0);
+    pointer.current = null;
     setOpen(true);
   }
 
   function choose(org: OrgOption) {
+    refocus.current = true;
     setOpen(false);
     if (org.id !== value?.id) onPick(org);
   }
@@ -88,6 +100,13 @@ export function OrgPicker({
   function move(to: number) {
     setActive(to);
     rows.current[to]?.scrollIntoView?.({ block: "nearest" });
+  }
+
+  // Scrolling slides rows under a still mouse; only a real move may change the active row.
+  function onMouseMove(e: MouseEvent, i: number) {
+    const last = pointer.current;
+    pointer.current = { x: e.clientX, y: e.clientY };
+    if (last && (last.x !== e.clientX || last.y !== e.clientY)) setActive(i);
   }
 
   function onKeyDown(e: KeyboardEvent) {
@@ -132,6 +151,7 @@ export function OrgPicker({
             />
           ) : (
             <button
+              ref={closedBox}
               type="button"
               role="combobox"
               aria-label={label}
@@ -159,6 +179,9 @@ export function OrgPicker({
         sideOffset={6}
         onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
+        onEscapeKeyDown={() => {
+          refocus.current = true;
+        }}
         onInteractOutside={(e) => {
           if (box.current?.contains(e.target as Node)) e.preventDefault();
         }}
@@ -178,7 +201,7 @@ export function OrgPicker({
                   }}
                   role="option"
                   aria-selected={o.id === value?.id}
-                  onMouseEnter={() => setActive(i)}
+                  onMouseMove={(e) => onMouseMove(e, i)}
                   onClick={() => choose(o)}
                   className={`${menuRow} flex items-center gap-2 ${
                     i === current ? "bg-(--color-neutral-100)" : ""

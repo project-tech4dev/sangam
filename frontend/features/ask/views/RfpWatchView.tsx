@@ -60,6 +60,7 @@ export function RfpWatchView({
   function pick(org: OrgOption) {
     if (!org.slug) return;
     setFeed(null);
+    setProblem(null);
     setBucket("foryou");
     setTheme("all");
     setQuery("");

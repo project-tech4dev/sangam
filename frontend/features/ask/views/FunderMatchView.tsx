@@ -91,6 +91,7 @@ export function FunderMatchView({
     if (!slug) return;
     setPicked(org);
     setList(null);
+    setProblem(null);
     setSaved(null);
     setBucket("shortlist");
     setType("all");
@@ -98,7 +99,9 @@ export function FunderMatchView({
     setChecks("any");
     setOpenId(null);
     setQuery("");
-    setUrlParams({ org: slug }, "replace");
+    // The address already names it when its first load failed, so ask again.
+    if (slug === active) setReload((n) => n + 1);
+    else setUrlParams({ org: slug }, "replace");
   }
 
   async function rerun() {

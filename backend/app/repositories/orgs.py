@@ -25,13 +25,14 @@ LEFT JOIN LATERAL (
   SELECT array_agg(tg.label ORDER BY ot.role, tg.label) AS sectors
   FROM org_tags ot JOIN tags tg ON tg.id = ot.tag_id WHERE ot.org_id = o.id
 ) t ON true
--- A search lists the exact name first, then names starting with it, then names containing it, then near spellings.
+-- A search lists the exact name first, then names starting with it, then names containing it, then
+-- near spellings, nearest first.
 CROSS JOIN LATERAL (
   SELECT CASE
     WHEN %(q)s::text IS NULL OR lower(o.name) = lower(%(q)s) THEN 0
     WHEN starts_with(lower(o.name), lower(%(q)s)) THEN 1
     WHEN strpos(lower(o.name), lower(%(q)s)) > 0 THEN 2
-    ELSE 3
+    ELSE 4 - similarity(o.name, %(q)s)
   END AS q_rank
 ) m
 WHERE (%(ids)s::bigint[] IS NULL OR o.id = ANY(%(ids)s))

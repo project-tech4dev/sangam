@@ -360,6 +360,35 @@ describe("FunderMatchView", () => {
     expect(screen.queryByText(/org no-such-org not found/)).toBeNull();
   });
 
+  it("drops the last organisation's error as soon as another is picked", async () => {
+    navigation.search = new URLSearchParams("org=no-such-org");
+    call.mockImplementation((path: string) =>
+      path.startsWith("/api/funder-matches?org=no-such-org")
+        ? Promise.reject(Object.assign(new Error("not found"), { status: 404 }))
+        : new Promise(() => {}),
+    );
+    render(<FunderMatchView orgs={ORGS} nav={nav} me={staff} />);
+    await screen.findByRole("alert");
+    await userEvent.click(screen.getByRole("combobox", { name: /Organisation · all/ }));
+    await userEvent.click(screen.getByRole("option", { name: "KABIL" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
+  });
+
+  it("loads again when the organisation in the address is picked after its load failed", async () => {
+    navigation.search = new URLSearchParams("org=pratham");
+    orgsRequest.mockResolvedValue({ orgs: [{ id: 99, slug: "pratham", name: "Pratham" }], more: false });
+    route(new Error("Could not load matches"));
+    render(<FunderMatchView orgs={ORGS} nav={nav} me={staff} />);
+    await screen.findByRole("alert");
+    route(list({ org: { id: 99, slug: "pratham", name: "Pratham" } }));
+    await userEvent.click(screen.getByRole("combobox", { name: /Organisation · all/ }));
+    await userEvent.type(screen.getByRole("combobox", { name: "Search organisations" }), "prat");
+    await userEvent.click(await screen.findByRole("option", { name: "Pratham" }));
+    expect(await screen.findByRole("button", { name: /Axis/ })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("opens for staff an organisation from the address that is not listed", async () => {
     navigation.search = new URLSearchParams("org=pratham");
     route(list({ org: { id: 99, slug: "pratham", name: "Pratham" } }));

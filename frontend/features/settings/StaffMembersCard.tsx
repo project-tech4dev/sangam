@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { OrgMembersList } from "./OrgMembersCard";
+import { Button } from "@/components/ui/button";
 import { OrgPicker, type OrgOption } from "@/components/ui/OrgPicker";
 import { membersRequest, orgsRequest, type OrgMember } from "./members-api";
 
@@ -33,7 +34,12 @@ export function StaffMembersCard({ orgs, meId }: { orgs: OrgOption[]; meId: stri
         </p>
       </div>
       <OrgPicker orgs={orgs} value={org} onPick={pick} search={orgsRequest} />
-      {error && <p className="text-sm text-terracotta-750">{error}</p>}
+      {org && error && (
+        <div className="flex items-center gap-3">
+          <p className="text-sm text-terracotta-750">{error}</p>
+          <Button size="sm" variant="secondary" onClick={() => pick(org)}>Try again</Button>
+        </div>
+      )}
       {org && members && (
         <div className="border-t border-neutral-200 pt-4">
           <OrgMembersList key={org.id} orgId={org.id} meId={meId} initialMembers={members} />
