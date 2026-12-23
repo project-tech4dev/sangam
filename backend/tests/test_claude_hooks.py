@@ -132,3 +132,31 @@ def test_a_key_in_an_earlier_commit_blocks_the_pr(repo):
     done = "git add a.py && git commit -qm x && git rm -q a.py && git commit -qm y"
     subprocess.run(done, cwd=repo, check=True, shell=True)
     assert secret_scan(repo, "gh pr create --fill") == 2
+
+
+@pytest.mark.parametrize("key", ["lsv2_" + "pt_0123456789abcdef", "github_" + "pat_0123456789abcdefghij01", "sb_" + "secret_0123456789abcdef",
+                                 "xo" + "xb-0123456789abcdef"])
+def test_a_blocked_key_is_hidden_whole(repo, key):
+    (repo / "a.json").write_text(f'{{"k": "{key}"}}\n')
+    subprocess.run(["git", "add", "a.json"], cwd=repo, check=True)
+    event = json.dumps({"tool_input": {"command": "git commit -m x"}, "cwd": str(repo)})
+    done = subprocess.run([sys.executable, HOOKS / "secret-scan.py"], input=event, text=True, capture_output=True, check=False)
+    assert done.returncode == 2
+    assert key[-10:] not in done.stderr
+
+
+def test_a_users_diff_settings_do_not_hide_a_key(repo):
+    for args in (["config", "diff.external", "false"], ["config", "color.ui", "always"], ["config", "diff.noprefix", "true"]):
+        subprocess.run(["git", *args], cwd=repo, check=True)
+    (repo / "a.py").write_text(f"KEY = '{KEY}'\n")
+    subprocess.run(["git", "add", "a.py"], cwd=repo, check=True)
+    assert secret_scan(repo, "git commit -m x") == 2
+
+
+@pytest.mark.parametrize("name", ["env-guard", "secret-scan"])
+def test_a_hook_command_is_harmless_when_its_script_is_missing(tmp_path, name):
+    settings = json.loads((HOOKS.parent / "settings.json").read_text())
+    commands = [h["command"] for g in settings["hooks"]["PreToolUse"] for h in g["hooks"] if name in h["command"]]
+    done = subprocess.run(commands[0], shell=True, env={"CLAUDE_PROJECT_DIR": str(tmp_path), "PATH": "/usr/bin:/bin"},
+                          capture_output=True, check=False)
+    assert done.returncode == 0

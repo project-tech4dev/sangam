@@ -34,7 +34,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/env-guard.py\"",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/env-guard.py\"; [ -f \"$f\" ] || exit 0; exec python3 \"$f\"",
             "timeout": 10
           }
         ]
@@ -44,7 +44,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/secret-scan.py\"",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/secret-scan.py\"; [ -f \"$f\" ] || exit 0; exec python3 \"$f\"",
             "timeout": 30,
             "statusMessage": "Scanning for secrets"
           }

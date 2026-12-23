@@ -16,13 +16,16 @@ FOLDER = re.compile(r"""(?:\bcd|\bgit\s+-C)\s+("[^"]+"|'[^']+'|[^\s;&|)]+)""")
 # [x] keeps a pattern from matching this file.
 KEY = re.compile(
     r"sk-ant-[\w-]{10,}|sk-(?:proj|svcacct|admin)-[\w-]{20,}|\bsk-[A-Za-z0-9]{20,}|tvly-(?:dev-|prod-)?[A-Za-z0-9]{10,}"
-    r"|[ps]k-lf-[a-f0-9-]{10,}|lsv2_[a-z]{2}_|gh[po]_[A-Za-z0-9]{20,}|github_pa[t]_|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}"
-    r"|eyJ[\w-]{20,}\.eyJ[\w-]{20,}\.|sb_secre[t]_|xox[abp]-|-----BEGIN [A-Z ]*PRIVATE KEY|[a-z0-9]{20}\.supabase\.co"
+    r"|[ps]k-lf-[a-f0-9-]{10,}|lsv2_[a-z]{2}_[\w-]{10,}|gh[po]_[A-Za-z0-9]{20,}|github_pa[t]_\w{20,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}"
+    r"|eyJ[\w-]{20,}\.eyJ[\w-]{20,}\.[\w-]*|sb_secre[t]_[\w-]{10,}|xox[abp]-[\w-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY|[a-z0-9]{20}\.supabase\.co"
     r"|postgres(?:ql)?://[^:@/\s]+:[^@/\s]{6,}@"
     r"|(?:API_KEY|SECRET|TOKEN|PASSWORD|SERVICE_KEY)[A-Z_]*\s*[=:]\s*[\"']?[A-Za-z0-9/+_.-]{16,}")
 ALLOW = re.compile(r"sangam:sangam@localhost|u:p@aws-0\.pooler\.supabase\.com/x|eyJzZWxlY3RlZExpbmVDb3VudC")
 SECRET_FILE = re.compile(
     r"(^|/)(\.env(?!\.example$)(\..*)?|[^/]*\.(key|p12|pfx)|credentials(\.json)?|[^/]*service.?account[^/]*\.json)$")
+
+
+PLAIN = ["--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/"]
 
 
 def git(folder: Path, *args: str) -> str:
@@ -77,7 +80,7 @@ def main() -> int:
     for repo in repos(command, cwd):
         if commit:  # staged and unstaged: `-a`, `--all` and a named path all commit unstaged changes
             for scope in (["--cached"], []):
-                lines += added_lines(git(repo, "diff", *scope))
+                lines += added_lines(git(repo, "diff", *PLAIN, *scope))
                 names |= set(git(repo, "diff", *scope, "--name-only", "--diff-filter=d").splitlines())
         if commit and ADD.search(command):
             for path in new_files(command, repo, cwd):
@@ -86,7 +89,7 @@ def main() -> int:
                     lines += [(path.name, text) for text in path.read_text(errors="replace").splitlines()]
         base = git(repo, "merge-base", "HEAD", "origin/master").strip() if pr else ""
         if base:
-            lines += added_lines(git(repo, "log", "-p", "--format=", f"{base}..HEAD"))
+            lines += added_lines(git(repo, "log", "-p", *PLAIN, "--format=", f"{base}..HEAD"))
             names |= set(git(repo, "log", "--name-only", "--diff-filter=d", "--format=", f"{base}..HEAD").splitlines())
     # Never the key itself: this output goes into the chat transcript.
     hits = {f"{name} | {KEY.sub('[hidden]', text)[:140]}" for name, text in lines

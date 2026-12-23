@@ -42,7 +42,7 @@ Change exactly these, and nothing else:
 - `frontend/package.json`: line 3
 - `frontend/package-lock.json`: lines 3 and 9 only. Other `"version": "<old>"` lines are unrelated packages (`forwarded`, `real-require`…) that happen to share the number; a global replace corrupts the lock.
 
-Check: `git diff --stat` shows 4 files, 5 lines. Commit `chore(release): Sangam X.Y.Z`, open the PR. Body: what/why (version choice with examples), the post-merge steps below, and "Version fields only; no code changed, so code review, security review and design sync have nothing to cover." Wait for the person to merge it.
+Check: `git diff --stat` shows 4 files, 5 lines. Commit `chore(release): Sangam X.Y.Z`, open the PR. Body: what/why (version choice with examples), the post-merge steps below, and a line saying only version fields changed. Wait for the person to merge it.
 
 ## 3. Before tagging: what the deploy needs
 
