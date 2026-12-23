@@ -3,17 +3,20 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OrgMembersCard } from "@/features/settings/OrgMembersCard";
 import { StaffMembersCard } from "@/features/settings/StaffMembersCard";
-import { membersRequest, type OrgMember } from "@/features/settings/members-api";
+import { membersRequest, orgsRequest, type OrgMember } from "@/features/settings/members-api";
 
 vi.mock("@/features/settings/members-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/features/settings/members-api")>()),
   membersRequest: vi.fn(),
+  orgsRequest: vi.fn(),
 }));
 
 const request = vi.mocked(membersRequest);
+const search = vi.mocked(orgsRequest);
 // Braces matter: mockReset returns the mock, which beforeEach would run as teardown.
 beforeEach(() => {
   request.mockReset();
+  search.mockReset();
 });
 
 const asha: OrgMember = { user_id: "u1", display_name: "Asha", email: "asha@k.org", role: "admin" };
@@ -68,22 +71,46 @@ describe("OrgMembersCard", () => {
 
 describe("StaffMembersCard", () => {
   const orgs = [{ id: 1, name: "KABIL" }, { id: 2, name: "Seva" }];
+  const picker = () => screen.getByRole("combobox", { name: "Organisation" });
+  const field = () => screen.getByRole("combobox", { name: "Search organisations" });
+  async function choose(name: string) {
+    await userEvent.click(picker());
+    await userEvent.click(await screen.findByRole("option", { name }));
+  }
 
-  it("loads the chosen organisation's members", async () => {
+  it("turns the box into a focused search and loads the chosen organisation's members", async () => {
     request.mockResolvedValue({ members: [asha] });
     render(<StaffMembersCard orgs={orgs} meId="staff" />);
-    expect(screen.queryByRole("button", { name: "Add member" })).not.toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Organisation" }), "1");
+    expect(picker()).toHaveTextContent("Choose an organisation");
+    expect(screen.queryByRole("option")).toBeNull();
+    await userEvent.click(picker());
+    expect(field()).toHaveFocus();
+    await userEvent.click(screen.getByRole("option", { name: "KABIL" }));
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(picker()).toHaveTextContent("KABIL");
     expect(request).toHaveBeenCalledWith(1);
     expect(await screen.findByText("asha@k.org")).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Organisation" }), "");
-    expect(screen.queryByText("asha@k.org")).not.toBeInTheDocument();
+    await userEvent.click(picker());
+    expect(screen.getByRole("option", { name: "KABIL" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(picker()).toHaveTextContent("KABIL");
+  });
+
+  it("opens the search from the search icon too", async () => {
+    render(<StaffMembersCard orgs={orgs} meId="staff" />);
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(field()).toHaveFocus();
+    expect(screen.getByRole("option", { name: "KABIL" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(field()).toHaveFocus();
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
   });
 
   it("shows the error when members cannot be loaded", async () => {
     request.mockResolvedValue({ error: "Could not reach Sangam. Try again." });
     render(<StaffMembersCard orgs={orgs} meId="staff" />);
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Organisation" }), "2");
+    await choose("Seva");
     expect(await screen.findByText("Could not reach Sangam. Try again.")).toBeInTheDocument();
   });
 
@@ -91,12 +118,39 @@ describe("StaffMembersCard", () => {
     const answers: ((v: { members: OrgMember[] }) => void)[] = [];
     request.mockImplementation(() => new Promise((r) => answers.push(r)));
     render(<StaffMembersCard orgs={orgs} meId="staff" />);
-    const pick = screen.getByRole("combobox", { name: "Organisation" });
-    await userEvent.selectOptions(pick, "1");
-    await userEvent.selectOptions(pick, "2");
+    await choose("KABIL");
+    await choose("Seva");
     await act(async () => answers[0]({ members: [asha] }));
     await act(async () => answers[1]({ members: [ravi] }));
-    expect(pick).toHaveValue("2");
+    expect(picker()).toHaveTextContent("Seva");
     expect(screen.queryByText("asha@k.org")).toBeNull();
+  });
+
+  it("searches organisations, picks with the keyboard, and starts fresh when reopened", async () => {
+    request.mockResolvedValue({ members: [] });
+    search.mockResolvedValue({ orgs: [{ id: 99, name: "Pratham" }, { id: 98, name: "Pratham Books" }] });
+    render(<StaffMembersCard orgs={orgs} meId="staff" />);
+    await userEvent.click(picker());
+    await userEvent.type(field(), "prat");
+    expect(await screen.findByRole("option", { name: "Pratham" })).toBeInTheDocument();
+    expect(search).toHaveBeenLastCalledWith("prat");
+    expect(screen.queryByRole("option", { name: "KABIL" })).toBeNull();
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(picker()).toHaveTextContent("Pratham Books");
+    expect(request).toHaveBeenCalledWith(98);
+    await userEvent.click(picker());
+    expect(field()).toHaveValue("");
+    expect(screen.getByRole("option", { name: "KABIL" })).toBeInTheDocument();
+  });
+
+  it("says so when no organisation matches or the search fails", async () => {
+    search.mockResolvedValueOnce({ orgs: [] }).mockResolvedValueOnce({ error: "Could not search organisations. Try again." });
+    render(<StaffMembersCard orgs={orgs} meId="staff" />);
+    await userEvent.click(picker());
+    const box = field();
+    await userEvent.type(box, "zzz");
+    expect(await screen.findByText("No organisation matches")).toBeInTheDocument();
+    await userEvent.type(box, "y");
+    expect(await screen.findByText("Could not search organisations. Try again.")).toBeInTheDocument();
   });
 });

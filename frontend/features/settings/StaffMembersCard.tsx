@@ -2,9 +2,10 @@
 
 import { useRef, useState } from "react";
 import { OrgMembersList } from "./OrgMembersCard";
-import { membersRequest, selectClass, type OrgMember } from "./members-api";
+import { OrgPicker } from "./OrgPicker";
+import { membersRequest, type OrgMember, type OrgOption } from "./members-api";
 
-export type OrgOption = { id: number; name: string };
+export type { OrgOption };
 
 export function StaffMembersCard({ orgs, meId }: { orgs: OrgOption[]; meId: string }) {
   const [org, setOrg] = useState<OrgOption | null>(null);
@@ -12,13 +13,11 @@ export function StaffMembersCard({ orgs, meId }: { orgs: OrgOption[]; meId: stri
   const [error, setError] = useState<string | null>(null);
   const picked = useRef<number | null>(null);
 
-  async function pick(id: string) {
-    const next = orgs.find((o) => String(o.id) === id) ?? null;
+  async function pick(next: OrgOption) {
     setOrg(next);
     setMembers(null);
     setError(null);
-    picked.current = next?.id ?? null;
-    if (!next) return;
+    picked.current = next.id;
     const result = await membersRequest(next.id);
     // A slow answer for an organisation no longer picked must not land on the current one.
     if (picked.current !== next.id) return;
@@ -35,19 +34,7 @@ export function StaffMembersCard({ orgs, meId }: { orgs: OrgOption[]; meId: stri
           they can be added.
         </p>
       </div>
-      <select
-        aria-label="Organisation"
-        className={`${selectClass} max-w-80`}
-        value={org ? String(org.id) : ""}
-        onChange={(e) => pick(e.target.value)}
-      >
-        <option value="">Choose an organisation</option>
-        {orgs.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.name}
-          </option>
-        ))}
-      </select>
+      <OrgPicker orgs={orgs} value={org} onPick={pick} />
       {error && <p className="text-sm text-terracotta-750">{error}</p>}
       {org && members && (
         <div className="border-t border-neutral-200 pt-4">

@@ -27,3 +27,16 @@ export async function membersRequest(
     return { error: "Could not reach Sangam. Try again." };
   }
 }
+
+export type OrgOption = { id: number; name: string };
+
+export async function orgsRequest(q: string): Promise<{ orgs: OrgOption[] } | { error: string }> {
+  try {
+    const res = await fetch(`${API}/api/orgs?limit=10&q=${encodeURIComponent(q)}`, { headers: await authHeaders() });
+    if (!res.ok) return { error: "Could not search organisations. Try again." };
+    const rows: OrgOption[] = await res.json();
+    return { orgs: rows.map((o) => ({ id: o.id, name: o.name })) };
+  } catch {
+    return { error: "Could not reach Sangam. Try again." };
+  }
+}

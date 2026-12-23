@@ -1,0 +1,171 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { Popover } from "radix-ui";
+import { Check, Search } from "lucide-react";
+import { orgsRequest, type OrgOption } from "./members-api";
+
+const SEARCH_DELAY_MS = 300;
+
+export function OrgPicker({
+  orgs,
+  value,
+  onPick,
+}: {
+  orgs: OrgOption[];
+  value: OrgOption | null;
+  onPick: (org: OrgOption) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [result, setResult] = useState<{ q: string; orgs: OrgOption[] | null } | null>(null);
+  const [active, setActive] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const rows = useRef<(HTMLLIElement | null)[]>([]);
+  const id = useId();
+
+  useEffect(() => {
+    const q = query.trim();
+    if (!q) return;
+    let live = true;
+    const timer = setTimeout(async () => {
+      const answer = await orgsRequest(q);
+      if (live) setResult({ q, orgs: "error" in answer ? null : answer.orgs });
+    }, SEARCH_DELAY_MS);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [query]);
+
+  const q = query.trim();
+  const settled = q === "" || result?.q === q;
+  const listed = q === "" ? orgs : settled ? (result?.orgs ?? []) : [];
+  const current = Math.min(active, listed.length - 1);
+  let note: string | null = null;
+  if (!settled) note = "Searching…";
+  else if (q !== "" && result?.orgs === null) note = "Could not search organisations. Try again.";
+  else if (listed.length === 0) note = q ? "No organisation matches" : "No organisations yet";
+
+  function show() {
+    setQuery("");
+    setActive(0);
+    setOpen(true);
+  }
+
+  function choose(org: OrgOption) {
+    setOpen(false);
+    onPick(org);
+  }
+
+  function move(to: number) {
+    setActive(to);
+    rows.current[to]?.scrollIntoView?.({ block: "nearest" });
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (listed.length === 0) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      move(Math.min(current + 1, listed.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      move(Math.max(current - 1, 0));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      choose(listed[current]);
+    }
+  }
+
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Anchor asChild>
+        <div
+          ref={box}
+          className="flex h-9 w-full max-w-80 items-center gap-2 rounded-full border border-neutral-300 bg-white px-4 text-sm hover:border-neutral-400 focus-within:border-(--color-accent-2-600)"
+        >
+          {open ? (
+            <input
+              ref={field}
+              autoFocus
+              type="text"
+              role="combobox"
+              aria-label="Search organisations"
+              aria-expanded
+              aria-controls={`${id}-list`}
+              aria-activedescendant={current >= 0 && !note ? `${id}-${listed[current].id}` : undefined}
+              placeholder="Search organisations…"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setActive(0);
+              }}
+              onKeyDown={onKeyDown}
+              className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-neutral-600"
+            />
+          ) : (
+            <button
+              type="button"
+              role="combobox"
+              aria-label="Organisation"
+              aria-expanded={false}
+              aria-controls={`${id}-list`}
+              onClick={show}
+              className={`min-w-0 flex-1 cursor-pointer truncate text-left outline-none ${value ? "" : "text-neutral-600"}`}
+            >
+              {value?.name ?? "Choose an organisation"}
+            </button>
+          )}
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Search"
+            onClick={() => (open ? field.current?.focus() : show())}
+            className="flex cursor-pointer items-center"
+          >
+            <Search className="icon icon-sm" />
+          </button>
+        </div>
+      </Popover.Anchor>
+      <Popover.Portal>
+        <Popover.Content
+          align="start"
+          sideOffset={6}
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          onCloseAutoFocus={(e) => e.preventDefault()}
+          onInteractOutside={(e) => {
+            if (box.current?.contains(e.target as Node)) e.preventDefault();
+          }}
+          className="z-60 w-(--radix-popover-trigger-width) min-w-64 rounded-(--radius-surface) border border-(--color-divider) bg-(--color-bg) p-2 shadow-(--shadow-md)"
+        >
+          {note ? (
+            <p className="px-2.5 py-2 text-sm text-neutral-600">{note}</p>
+          ) : (
+            <ul id={`${id}-list`} role="listbox" aria-label="Organisations" className="max-h-72 overflow-y-auto">
+              {listed.map((o, i) => (
+                <li
+                  key={o.id}
+                  id={`${id}-${o.id}`}
+                  ref={(el) => {
+                    rows.current[i] = el;
+                  }}
+                  role="option"
+                  aria-selected={o.id === value?.id}
+                  onMouseEnter={() => setActive(i)}
+                  onClick={() => choose(o)}
+                  className={`flex cursor-pointer items-center gap-2 rounded-(--radius-row) px-2.5 py-2 text-sm select-none ${
+                    i === current ? "bg-(--color-neutral-100)" : ""
+                  }`}
+                >
+                  <Check className={`icon icon-sm ${o.id === value?.id ? "" : "invisible"}`} />
+                  <span className="truncate">{o.name}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
