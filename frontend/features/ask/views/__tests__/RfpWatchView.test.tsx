@@ -186,6 +186,18 @@ describe("RfpWatchView", () => {
     expect(call).toHaveBeenCalledWith("/api/rfps/feed?org=seva");
   });
 
+  it("keeps the feed when the organisation already shown is picked again", async () => {
+    route(feed());
+    render(<RfpWatchView {...props} />);
+    await screen.findByRole("article", { name: "School libraries" });
+    const calls = call.mock.calls.length;
+    await userEvent.click(screen.getByRole("combobox", { name: /Organisation · all/ }));
+    await userEvent.click(screen.getByRole("option", { name: "KABIL" }));
+    expect(screen.getByRole("article", { name: "School libraries" })).toBeInTheDocument();
+    expect(screen.queryByText("Loading…")).toBeNull();
+    expect(call.mock.calls.length).toBe(calls);
+  });
+
   it("lets staff search every organisation and load one not listed", async () => {
     orgsRequest.mockResolvedValue({ orgs: [{ id: 99, slug: "pratham", name: "Pratham" }], more: false });
     route(feed());

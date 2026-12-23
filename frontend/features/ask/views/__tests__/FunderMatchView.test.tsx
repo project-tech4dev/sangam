@@ -308,6 +308,18 @@ describe("FunderMatchView", () => {
     expect(setUrlParams).toHaveBeenCalledWith({ org: "seva" }, "replace");
   });
 
+  it("keeps the matches when the organisation already shown is picked again", async () => {
+    route(list());
+    render(<FunderMatchView orgs={ORGS} nav={nav} me={staff} />);
+    await screen.findByRole("button", { name: /Axis/ });
+    await userEvent.click(screen.getByRole("combobox", { name: /Organisation · all/ }));
+    await userEvent.click(screen.getByRole("option", { name: "KABIL" }));
+    expect(screen.queryByRole("listbox", { name: "Organisations" })).toBeNull();
+    expect(screen.getByRole("button", { name: /Axis/ })).toBeInTheDocument();
+    expect(screen.queryByText("Loading…")).toBeNull();
+    expect(setUrlParams).not.toHaveBeenCalled();
+  });
+
   it("lists staff the first 10 organisations and searches every one", async () => {
     const many = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, slug: `org-${i + 1}`, name: `Org ${String(i + 1).padStart(2, "0")}` }));
     orgsRequest.mockResolvedValue({ orgs: [{ id: 99, slug: "pratham", name: "Pratham" }], more: false });

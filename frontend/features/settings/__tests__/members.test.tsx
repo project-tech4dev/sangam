@@ -117,6 +117,17 @@ describe("StaffMembersCard", () => {
     expect(screen.getByRole("listbox").closest(".sangam-ui")).not.toBeNull();
   });
 
+  it("leaves the members editor alone when the chosen organisation is picked again", async () => {
+    request.mockResolvedValue({ members: [asha] });
+    render(<StaffMembersCard orgs={orgs} meId="staff" />);
+    await choose("KABIL");
+    const email = await screen.findByRole("textbox", { name: "Email of the person to add" });
+    await userEvent.type(email, "ravi@k.org");
+    await choose("KABIL");
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("textbox", { name: "Email of the person to add" })).toHaveValue("ravi@k.org");
+  });
+
   it("shows the error when members cannot be loaded", async () => {
     request.mockResolvedValue({ error: "Could not reach Sangam. Try again." });
     render(<StaffMembersCard orgs={orgs} meId="staff" />);

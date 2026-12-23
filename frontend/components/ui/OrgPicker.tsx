@@ -82,7 +82,7 @@ export function OrgPicker({
 
   function choose(org: OrgOption) {
     setOpen(false);
-    onPick(org);
+    if (org.id !== value?.id) onPick(org);
   }
 
   function move(to: number) {
