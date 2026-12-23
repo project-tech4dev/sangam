@@ -131,47 +131,45 @@ export function OrgPicker({
           </button>
         </div>
       </Popover.Anchor>
-      <Popover.Portal>
-        <Popover.Content
-          align="start"
-          sideOffset={6}
-          onOpenAutoFocus={(e) => e.preventDefault()}
-          onCloseAutoFocus={(e) => e.preventDefault()}
-          onInteractOutside={(e) => {
-            if (box.current?.contains(e.target as Node)) e.preventDefault();
-          }}
-          className="z-60 w-(--radix-popover-trigger-width) min-w-64 rounded-(--radius-surface) border border-(--color-divider) bg-(--color-bg) p-2 shadow-(--shadow-md)"
-        >
-          {note ? (
-            <p className="px-2.5 py-2 text-sm text-neutral-600">{note}</p>
-          ) : (
-            <>
-              <ul id={`${id}-list`} role="listbox" aria-label="Organisations" className="max-h-72 overflow-y-auto">
-                {listed.map((o, i) => (
-                  <li
-                    key={o.id}
-                    id={`${id}-${o.id}`}
-                    ref={(el) => {
-                      rows.current[i] = el;
-                    }}
-                    role="option"
-                    aria-selected={o.id === value?.id}
-                    onMouseEnter={() => setActive(i)}
-                    onClick={() => choose(o)}
-                    className={`flex cursor-pointer items-center gap-2 rounded-(--radius-row) px-2.5 py-2 text-sm select-none ${
-                      i === current ? "bg-(--color-neutral-100)" : ""
-                    }`}
-                  >
-                    <Check className={`icon icon-sm ${o.id === value?.id ? "" : "invisible"}`} />
-                    <span className="truncate">{o.name}</span>
-                  </li>
-                ))}
-              </ul>
-              {more && <p className="px-2.5 pt-2 text-xs text-neutral-600">{moreNote}</p>}
-            </>
-          )}
-        </Popover.Content>
-      </Popover.Portal>
+      <Popover.Content
+        align="start"
+        sideOffset={6}
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        onCloseAutoFocus={(e) => e.preventDefault()}
+        onInteractOutside={(e) => {
+          if (box.current?.contains(e.target as Node)) e.preventDefault();
+        }}
+        className="z-60 w-(--radix-popover-trigger-width) min-w-64 rounded-(--radius-surface) border border-(--color-divider) bg-(--color-bg) p-2 shadow-(--shadow-md)"
+      >
+        {note ? (
+          <p className="px-2.5 py-2 text-sm text-neutral-600">{note}</p>
+        ) : (
+          <>
+            <ul id={`${id}-list`} role="listbox" aria-label="Organisations" className="max-h-72 overflow-y-auto">
+              {listed.map((o, i) => (
+                <li
+                  key={o.id}
+                  id={`${id}-${o.id}`}
+                  ref={(el) => {
+                    rows.current[i] = el;
+                  }}
+                  role="option"
+                  aria-selected={o.id === value?.id}
+                  onMouseEnter={() => setActive(i)}
+                  onClick={() => choose(o)}
+                  className={`flex cursor-pointer items-center gap-2 rounded-(--radius-row) px-2.5 py-2 text-sm select-none ${
+                    i === current ? "bg-(--color-neutral-100)" : ""
+                  }`}
+                >
+                  <Check className={`icon icon-sm ${o.id === value?.id ? "" : "invisible"}`} />
+                  <span className="truncate">{o.name}</span>
+                </li>
+              ))}
+            </ul>
+            {more && <p className="px-2.5 pt-2 text-xs text-neutral-600">{moreNote}</p>}
+          </>
+        )}
+      </Popover.Content>
     </Popover.Root>
   );
 }

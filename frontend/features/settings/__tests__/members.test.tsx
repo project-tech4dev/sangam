@@ -107,6 +107,16 @@ describe("StaffMembersCard", () => {
     expect(screen.getByRole("listbox")).toBeInTheDocument();
   });
 
+  it("keeps the list inside the page, where its reset and shadows apply", async () => {
+    render(
+      <div className="sangam-ui">
+        <StaffMembersCard orgs={orgs} meId="staff" />
+      </div>,
+    );
+    await userEvent.click(picker());
+    expect(screen.getByRole("listbox").closest(".sangam-ui")).not.toBeNull();
+  });
+
   it("shows the error when members cannot be loaded", async () => {
     request.mockResolvedValue({ error: "Could not reach Sangam. Try again." });
     render(<StaffMembersCard orgs={orgs} meId="staff" />);
