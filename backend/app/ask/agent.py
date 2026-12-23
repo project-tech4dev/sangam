@@ -15,6 +15,7 @@ from app.agentkit.harness import SKILL_READING_TOOLS
 from app.agentkit.harness import filesystem as filesystem_tools
 from app.agentkit.harness import install as install_harness
 from app.agentkit.middleware import (
+    RefusalInWords,
     ThinkingRefusal,
     cheap_summarizer,
     clear_old_tool_results,
@@ -96,6 +97,7 @@ def build_agent(settings: Settings, checkpointer: BaseCheckpointSaver):
         AskMemory(),
         clear_old_tool_results(answered_turns=True),
         # Import and Pitch already have both: the next tier when a call fails, and summaries on the cheap tier.
+        RefusalInWords(),
         *fallback(settings.model, settings.research_model),
         # Inside fallback, so a changed-thinking 400 ends the turn rather than going to the next tier unchanged.
         ThinkingRefusal(),
