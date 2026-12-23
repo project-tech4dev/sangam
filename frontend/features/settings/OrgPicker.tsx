@@ -8,6 +8,8 @@ import { ORG_LIST_LIMIT, orgsRequest, type OrgOption } from "./members-api";
 const SEARCH_DELAY_MS = 300;
 // Outside .sangam-ui (the Ask screens) the browser's own button and input styles still apply.
 const BARE = "m-0 border-0 bg-transparent p-0 [font:inherit]";
+const BOX =
+  "h-9 w-full max-w-80 rounded-full border border-neutral-300 bg-white px-4 text-sm hover:border-neutral-400 focus-within:border-(--color-accent-2-600)";
 
 export function OrgPicker({
   orgs,
@@ -15,12 +17,15 @@ export function OrgPicker({
   onPick,
   label = "Organisation",
   searchAll = true,
+  boxClass = BOX,
 }: {
   orgs: OrgOption[];
   value: OrgOption | null;
   onPick: (org: OrgOption) => void;
   label?: string;
   searchAll?: boolean;
+  /** The closed box's look, so a screen can keep its own field style. */
+  boxClass?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -96,7 +101,7 @@ export function OrgPicker({
       <Popover.Anchor asChild>
         <div
           ref={box}
-          className="flex h-9 w-full max-w-80 items-center gap-2 rounded-full border border-neutral-300 bg-white px-4 text-sm hover:border-neutral-400 focus-within:border-(--color-accent-2-600)"
+          className={`flex items-center gap-2 ${boxClass}`}
         >
           {open ? (
             <input

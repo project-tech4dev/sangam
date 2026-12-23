@@ -14,8 +14,8 @@ import { MatchCard } from "./funder-match/MatchCard";
 import { MatchRow as Row, PLACE_UNKNOWN } from "./funder-match/MatchRow";
 import { useProposals } from "./proposals/api";
 import { COMING_SOON } from "../lib/comingSoon";
-import { OrgPicker } from "@/features/settings/OrgPicker";
-import { ORG_LIST_LIMIT, type OrgOption } from "@/features/settings/members-api";
+import { OrgSwitch } from "../components/OrgSwitch";
+import type { OrgOption } from "@/features/settings/members-api";
 
 export type ProposalNav = { open: (id: number) => void; list: (funderId: number) => void };
 
@@ -172,23 +172,7 @@ export function FunderMatchView({
             </div>
           )}
         </div>
-        {choices.length === 1 ? (
-          <div className="fm-org-pick">
-            <span className="eyebrow">Your organisation</span>
-            <span className="fm-org-fixed">{choices[0].name}</span>
-          </div>
-        ) : choices.length > 1 ? (
-          <div className="fm-org-pick">
-            <span className="eyebrow">{label}</span>
-            <OrgPicker
-              orgs={isStaff ? choices.slice(0, ORG_LIST_LIMIT) : choices}
-              value={activeOrg}
-              onPick={pick}
-              label={label}
-              searchAll={isStaff}
-            />
-          </div>
-        ) : null}
+        <OrgSwitch choices={choices} label={label} staff={isStaff} value={activeOrg} onPick={pick} />
       </div>
 
       {(problem ?? meProblem) && <p className="import-error" role="alert">{problem ?? meProblem}</p>}
