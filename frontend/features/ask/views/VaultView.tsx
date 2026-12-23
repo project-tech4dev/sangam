@@ -23,7 +23,7 @@ export function VaultView({ orgs, me: seed = null }: { orgs: { id: number; slug:
   const activeOrg = picked ?? choices[0] ?? null;
   const orgSlug = activeOrg?.slug ?? "";
   const [docs, setDocs] = useState<Doc[] | null>(null);
-  const [uploading, setUploading] = useState<string | null>(null);
+  const [uploading, setUploading] = useState<{ file: string; org: string } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [deleting, setDeleting] = useState<number | null>(null);
   const [pending, setPending] = useState<Doc | null>(null);
@@ -55,12 +55,14 @@ export function VaultView({ orgs, me: seed = null }: { orgs: { id: number; slug:
   }
 
   async function upload(file: File) {
-    if (!orgSlug || uploading) return;
-    setUploading(file.name);
+    if (!activeOrg || !orgSlug || uploading) return;
+    const target = { slug: orgSlug, name: activeOrg.name };
+    setUploading({ file: file.name, org: target.name });
     setProblem(null);
     setNotice(null);
     try {
-      await uploadToVault(orgSlug, file);
+      await uploadToVault(target.slug, file);
+      setNotice(`${file.name} uploaded to ${target.name}.`);
       setReload((n) => n + 1);
     } catch (error) {
       setProblem({ title: "Upload failed", body: error instanceof Error ? error.message : "Upload failed." });
@@ -124,7 +126,7 @@ export function VaultView({ orgs, me: seed = null }: { orgs: { id: number; slug:
             <Upload className="icon" />
             <span>
               {uploading ? (
-                `Uploading ${uploading}…`
+                `Uploading ${uploading.file} to ${uploading.org}…`
               ) : (
                 <>
                   <strong>Drop a file here, or browse</strong> — for {activeOrg.name}

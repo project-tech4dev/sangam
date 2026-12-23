@@ -280,6 +280,20 @@ describe("VaultView", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Storage is not configured");
   });
 
+  it("says which organisation a file went to, even after switching during the upload", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ items: [] }) })));
+    let finish!: () => void;
+    uploadToVault.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+    const { container } = render(<VaultView orgs={ORGS} me={STAFF} />);
+    await userEvent.upload(container.querySelector<HTMLInputElement>("input[type=file]")!, new File(["x"], "report.pdf"));
+    expect(screen.getByText("Uploading report.pdf to KABIL…")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("combobox", { name: "Organisation · all" }));
+    await userEvent.click(screen.getByRole("option", { name: "Seva" }));
+    finish();
+    expect(await screen.findByRole("status")).toHaveTextContent("report.pdf uploaded to KABIL.");
+    expect(uploadToVault).toHaveBeenCalledWith("kabil", expect.any(File));
+  });
+
   it("uploads a file dropped on the drop zone", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ items: [] }) })));
     let finish!: () => void;
@@ -292,7 +306,7 @@ describe("VaultView", () => {
     fireEvent.drop(zone, { dataTransfer: { files: [file] } });
     expect(zone).toHaveAttribute("data-drag", "false");
     expect(uploadToVault).toHaveBeenCalledWith("kabil", file);
-    expect(await screen.findByText("Uploading plan.pdf…")).toBeInTheDocument();
+    expect(await screen.findByText("Uploading plan.pdf to KABIL…")).toBeInTheDocument();
     finish();
     expect(await screen.findByText("Drop a file here, or browse")).toBeInTheDocument();
   });
