@@ -74,7 +74,7 @@ WRITE_ORDER = (
 ORG_WRITE_ORDER = ("org_identifier", "org_financials", "org_location", "metric", "contact", "partner")
 
 
-# The provenance convention in CLAUDE.md asks for content_hash and
+# The provenance convention in db/CLAUDE.md asks for content_hash and
 # extractor_version on every extracted row. Nothing in the ingest path wrote
 # either. The hash is over the sentence and the URL, so re-reading the same
 # claim from the same page is recognisably the same fact.

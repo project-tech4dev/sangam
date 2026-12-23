@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:8d920e7d6751c89467a9e894e64b885b97e3a813195096db9e589210685c233f",
+  "pageVersion": "sha256:b3f116295f288ccaf88a94e77e703f751c37326351de37606c77fd183cf10853",
   "claims": [
     {
       "id": "claim_272447998d234309a6054aa500636495",
@@ -47,7 +47,7 @@
           "version": "repo-lines-v1:sha256:9f4f4a68c5503f73a1a5efc9c900c8b0a36ef15f6f9b0f5a9271c4b4c9a2b527:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhNzNmY2NkYzk5ZWE4MzU5NjdjN2RlZTdlZmJlZDFmM2NhODcyNjBkOTI5MzE4NTBmZGQ2NmRhOGNiMTJmMWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg0ZWU4NDMzYzMxOGY2Mzc3NzM0ZWExNjMwM2NiNTViMWMxMjg1YTkzZDNiYmM1MzJkY2Q5Y2I3ZThkZmE0MjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhMGZhODNiNGI1M2U5ODEyMGUyMGNlZDYzZjFhYzExOTZmYmIyNzlkZmNlNWY5NDA5NzNiMjQ3MzAzOGQzYTAifQ"
         },
         {
-          "resource": "repo://docker-compose.yml#L124-L131",
+          "resource": "repo://docker-compose.yml#L128-L135",
           "version": "repo-lines-v1:sha256:7f8ab1211094facacb74ddf9276a6583a06308f622a778e0f28a123211c9f302:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmZkZDU1ZWYyYWUzY2E2NzRhNGMzYTU2ZGFiMzRmODkwOGQ3NDA0MzIzZGI1NGVhZGRjNGU0Y2YxODllOGZjZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjJlNjE2ZGQ0MGRkYjI2ODU2Mzk4ZjZjOTU1OGI4MjI2MmQyOGMzOTRjOTA1NDAwZTY5ZDk5MzE4NjM4ZWVlNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGYyYWJmNThkNWQ3ODljODljNDQ5MjhiODMyMjVmNWFmNDdkNTdhNjU2Y2FlZDYzZjllN2Y5ZmI2YTRjODRjNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODkzOGYxMzIwYzg0OWMzNTYyYzhiODkxMGJmMjk3NTczYjVjNjM0YmUyN2I4ODhjYjY3MWYzODk1NTI0MGFkYiJ9"
         },
         {
@@ -61,11 +61,11 @@
       "statement": "STAGING_DB_* variables are local-tooling-only; the backend reads DATABASE_URL (Settings.database_url), so setting STAGING_DB_* on a deployed host has no effect.",
       "evidence": [
         {
-          "resource": "repo://CLAUDE.md#L155-L157",
+          "resource": "repo://CLAUDE.md#L158-L160",
           "version": "repo-lines-v1:sha256:eeaa470878bab2e17d6752a9a3dd096c488cfd74ba56a9e7e1a2e8be09a195f7:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTUyZTE3NjdhNjk2ZTMyNzFlMDc4NWUwYzY1NDUzMWRiNDg4NzJiYWVmOTgwYTBjYTM1ZDFhYTM5MDFiODI2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGFmNjUzNmY3MGY2NzJkMWQ0ZTRhN2QyYjY4MzJlNjQ1YTk2NTU1MDNiMDBlYjAxOGJmNGJmMjZjN2ZkZjg0ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzhhZGYxNDRjZTE5YTU4NjFiZWMxM2RjZTJjZTllMzk3YmVmYWVjYTIyYTM3NmI5MjlmZmQ3NGE4MWY2NTgxNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTdhNzU3OTk3M2ZiMDZkZGEzZjcwYzIyMzhjNDIxYTFlMDBkZjE2MjEwZGUzMjY3ZGJhYTgyZDRhZTZmNjJkYSJ9"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L36-L37",
+          "resource": "repo://backend/app/core/config.py#L38-L39",
           "version": "repo-lines-v1:sha256:2504167abf289d2f7f41a4738008a1c927f0c13365e790951e41347c324fdc4d:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2I5MTJmOGM1MjcxYTE2Mzg3NDFkNjkyNDg3NDY0ODdmMzViMGNmYjk1ZTdiMDZiMmQ2ZTNlZWYxMDAzN2MzYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOThiZDRmODZlYWVkMzI1Nzg0NjNiOWZjMzdhOTQ5YWY2YzY2ODU5OWYwMjZkODk5MjUwOWQ5NmYxN2UwODhhYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzA4NWJhN2MwNjNmYjRiZDgwY2RiZWU5YzJjN2U2ZTMzMTY2NmQ0ZDgwYmY3MjMwZjA0OGVhNmY0NWRlZDc2OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzU0OWI5MzkxN2M1NGU1ZjhhYjhkM2FiYmNlMGRiZGJlYzQxYmZlM2RmNzJjN2M3YWQwMGRlY2NiOWU3NWY4YSJ9"
         }
       ]
@@ -107,7 +107,7 @@
       "statement": "The db-clean, db-reset, db-backup and db-upgrade targets are local-only (require_local refuses other ENV), while db-init-remote and db-push-remote refuse ENV=local and refuse to run against a database that already has an orgs table.",
       "evidence": [
         {
-          "resource": "repo://Makefile#L269-L385",
+          "resource": "repo://Makefile#L314-L430",
           "version": "repo-lines-v1:sha256:9d377660277acbbd582f8ab0d9630c4afb2816afd76567eb35bcbdfa06f49155:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJmYjFhZDE1NGRhZmY4NTk5ODZlOGY2NTA2MDNkYjc3YzM2MmUxNWQwODA4YTA2NmNkMmZmMDY1ZDE5ZjczOTU5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0YzU0YThkNjk1ZjVhOGJlMzZhYzQzZGVjNzM5MDA5YTFkNTEzNGZkNjQzZTNkMzY4MjA2ZTA2MTE2YTBkZTI3IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIyOGJhMGYzODhhMDc3OTU1MjQ2NTc2OTg0ZGE3ODU4YzQ2ZmY3YTA5MTUyMmJjN2RkY2M2Nzg3M2QzYWUxN2FhIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJmZGM2MDk2N2U4ZGIxNzA5ZGZmYzU5ZWM1OGU0YjljNzQ5ZTc2MzA4NzU2NzBiNDBiYmNkYjQ4MTg5ODMwNmI1In0"
         },
         {
@@ -126,49 +126,49 @@
         },
         {
           "resource": "repo://CLAUDE.md#L147-L153",
-          "version": "repo-lines-v1:sha256:ca5ecdf98ef68f6b5c842d8dd0848ada6d0a0d9ef5c6382e16289c8f77850dee:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDc1YWI5NmVhMzBiOGJhYmMxN2Q2ODkzMzc2NWU3YTYzNWU3MGI2MDQ1MGMxY2FjN2U3NTlmNTZmNzBkNmM2NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTMwZGUxNDA4MGM4YTBiZWI3YmU5OGVkYzFmMWYzYjEwYjlmNmM5YjQyMjA1ZjdjODVmMThhNGU0ZmYzZTVhOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTg0ZTcyNjU2ZDk2NjkzMzk1OGJkMGZiOTEzZjYwMTg2NzNkMjIxOTEyNDhjZTBjNTM1OGI3ZDY0OWIzZWI5NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWY0ZGYxNmQ4MWRjYWUzMDRmYzBiMTIwODI1ODYyZDdiM2QyZGE2MzlkZDQ0MDRlNTcwZTk5YTc3OGNjMjBiYyJ9"
+          "version": "repo-lines-v1:sha256:dc5cea4487c64edc7bc30a28ebceb347befba660fad9327dbc9230533ba2aebe:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGU4Zjc4NmE1YmVlOTU4ODI0NTYxMTE2OTA2N2E0YmVlNDM0N2FlYzEwMjk1MWFjYjZiZTk1YzEyOGZlNjkxYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDhjYTU4YzU3NTZiYTczN2YxNmM0ZjBhMjA1MzM1ZGE5OGViZTYzMGYxYWMxZTcyZjlmNjRjMzUwYjRhMzg5NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGMyOTdiYmI4OTNjNGM4ZGMzZWI4NGU0NzgyZWRlMDRkN2Y3MjM4ZDZkZWQ1N2IxZmE3ZTRmYzU4NjVkZGMzMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGQyNjhiYjI4NzNkZDQ5MmE3ZmQ2MGM5NGU1NDNkNzAyM2Q0NThjZjQ5NTQ2NzcxNTg3ZjRjYmZjMjQ1ZTFlNSJ9"
         },
         {
-          "resource": "repo://Makefile#L259-L267",
-          "version": "repo-lines-v1:sha256:d10fab0cab3ccee3a47f4188208f52584ffc86e8a8f798f6954d90e2dc8f6c38:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmRlM2NjMGUzNjVlMzllNjFjOThjODIxNWNmNGYxYzQ5MjFiNGIwMmEwMWRjZGQ1OTk4Y2ViNGY4MTQwMTVjNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjQyOWI1MDg2ZDhhMWIyYzc2MzQxNjRhNTdhMDNlMTQxZDc5ZGExMzE4NjMxNTM1NjQwMDRhMjc3MWNjMDU5NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWY3NWNiYWM1ZjYxZWMwNWY1OWRjYmUxNTUwOGNmZTA5ZjAxYTBkMjE2MjBiOTBjMGJhNTU3N2JiZDJjYzExMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzA2YjMyNDEzOGYzMGVmNjk5ZjE5YmU2Yjc3YjQ3ZmE2OGZjYmMzNTI2N2Y4YzNjN2M4MTllN2Y2MTM3NTVmNCJ9"
+          "resource": "repo://Makefile#L304-L312",
+          "version": "repo-lines-v1:sha256:d10fab0cab3ccee3a47f4188208f52584ffc86e8a8f798f6954d90e2dc8f6c38:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmRlM2NjMGUzNjVlMzllNjFjOThjODIxNWNmNGYxYzQ5MjFiNGIwMmEwMWRjZGQ1OTk4Y2ViNGY4MTQwMTVjNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjQyOWI1MDg2ZDhhMWIyYzc2MzQxNjRhNTdhMDNlMTQxZDc5ZGExMzE4NjMxNTM1NjQwMDRhMjc3MWNjMDU5NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjU2NjU5NGIxZjk2YzkwZGE1OWY1YTk5MGFlOTk0MTVlMjkyNmJlNGE4OWY4NWVjZGRjODlhODM0ZWMxZDdmNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzA2YjMyNDEzOGYzMGVmNjk5ZjE5YmU2Yjc3YjQ3ZmE2OGZjYmMzNTI2N2Y4YzNjN2M4MTllN2Y2MTM3NTVmNCJ9"
         },
         {
-          "resource": "repo://Makefile#L388-L390",
-          "version": "repo-lines-v1:sha256:680d92eeb5afa52460910a445e56d735396e974f992853696d1dc04075e969ce:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDUxNzRlNDNkN2RkODllMTFmODUzYjdjYjQ0YmNhODUwMGRiZDZiNmI2NzdlNzk1NmMxMTUxOWY3N2Y2NmJlZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2NhYWNlZjk1NjJjZDRiZmI5MDViY2E4NjA3YjE5M2I5MGIyMDNmOGM2ZjVkZTcwNGE3YzA2NWJjMWZkYTYxZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDQ0ODQxYWI4NmFiNjQyMTBjODhkMjc5ZDMzMjBjNjkyYWIwZjk0MGFmNzU1ODQxMDE2MDc0ZjIwMTMyODYyNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODgxOTFmZjUwOTZlYWFjMDcyNzBkZWU5YjIxODNhNTM4NGNhMTdhZTFiYzQ3NjAwNDc3NmNjNWM2YTJkMzcxNCJ9"
+          "resource": "repo://Makefile#L432-L436",
+          "version": "repo-lines-v1:sha256:33e51c9bb5a184f27f5985cbabe8700c75de581590f245c251ee7b037b6379cd:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODBiYzc4NTY0OGMwNzk2ZTMxNjc5MjlkNmMxOGFmY2M3YmU5OTlkODMwMDI4OTA1NWZmNmI2MDE3OTlkNzE0ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzRiZGIwNTg2MGJlZTAyM2M1OTVkNjQwYmM5NzFiMGE1MjBmNWVmZjE0ZDQ5NWM2ZjBjMTk4NmQzMDMzZGY1NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzE5ZDdmMDA1ODE1ZWY3MjJkNDVjOTkxNmY2Mjk5OGUzMTI5MjE1ZDZiYTJiMjJkN2M3NjdjOTM5YzcyMDE0YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODgxOTFmZjUwOTZlYWFjMDcyNzBkZWU5YjIxODNhNTM4NGNhMTdhZTFiYzQ3NjAwNDc3NmNjNWM2YTJkMzcxNCJ9"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L264-L285",
-          "version": "repo-lines-v1:sha256:28f0d6818afc516b3d6bf1383f6a9935eac99f4c5ba0776bee66d5bd480469e2:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzZDAwY2YyNzA5NjRkNDRhMTNkZmFjODc1MmIwOWZjYzQzNWIwZjE5YjMxNmFiY2Y4MWE3YWE2NGJiMTIyZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3Y2VhMDdhMmExMGE1YzkxOThkYWI1YzQ1YjRhNzYxZjgyMWViYTBiZDg4M2U1YWZhMjgzZTk0OGI2NjEyODciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU2MDliZjE0NjQ4MjFjZDBmOTVjYTI2MGVkOGYwNzQxOGVmOTlhY2Y4YWM2MjYxZDA1MjhhNmM0ZjUyMzY2Y2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5NzBkZWFkNWY0YTU4ZDhhZDYxZGMxMDM1ZGVkN2Q3MzEwY2JkZGJmZTkyOGEwMGU1YzIwY2VlOGZjNTk2NWMifQ"
+          "resource": "repo://backend/app/core/config.py#L289-L304",
+          "version": "repo-lines-v1:sha256:5ef9ff773a1a4b81473ef7fb04d9d67cdebe2bb7fec029903b8143b9ab3debe9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzZDAwY2YyNzA5NjRkNDRhMTNkZmFjODc1MmIwOWZjYzQzNWIwZjE5YjMxNmFiY2Y4MWE3YWE2NGJiMTIyZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3Y2VhMDdhMmExMGE1YzkxOThkYWI1YzQ1YjRhNzYxZjgyMWViYTBiZDg4M2U1YWZhMjgzZTk0OGI2NjEyODciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc1MmIzMWRiNDYyNGI3NGRmNTllOTQwYTgzYjIzZGQ4ODAyZmMxMzg1YmVlMjFhYTNlYmUyOWNmZmVlYzE2NDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5NzBkZWFkNWY0YTU4ZDhhZDYxZGMxMDM1ZGVkN2Q3MzEwY2JkZGJmZTkyOGEwMGU1YzIwY2VlOGZjNTk2NWMifQ"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L67-L69",
+          "resource": "repo://backend/app/core/config.py#L69-L71",
           "version": "repo-lines-v1:sha256:00543f0ad0073de1609ad78dbba1b189da48804dfe2cee6767fd1377d81193a9:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTZjZGQ2ZDMxODVlNGUyZjdkMDhhZTg5MDU2NjU4YzllNjNlN2UzODljODQwMmU5ZTAxOWJjMzgzMGQ0NDcwZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODYxZTg4MjUwZmJlYmRmMzMzYTNjMTc4NTEyOTgxOTNlNTYyZmRjNjkwNDA1ZTJhMDdmMTQ2NDI0OGU3ZjE5MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjk3NTIzZjAwM2IzZWJiMDA0OGQ0MDczY2ZmNTMwOGEwZjYxNjllNzkwNTMwMDdhOWUxMmJmYWM0YzZhMzgxNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTJkYWE3NDAzMGQzOWE0OTMzODI4Nzc2YjY2N2JmMzY1ZWI3ZGNkZmEyZDI2NjZmNDNlZjljZGEyY2ZhMDIyYyJ9"
         },
         {
-          "resource": "repo://backend/app/core/lifespan.py#L223-L230",
-          "version": "repo-lines-v1:sha256:48acc09d14775a840c698e44565de544ed697967636c73a13063f368f0127ccc:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzY1ZDcxZjE4MzI3NDZiNDlhNGJhMzY4MjZhODNmYWQ2ZGZkMWVkMTc3OTk3ZmM5MmNmOGZhM2RlNDc4OWQ4ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTkwOWE1M2E2MThkMDI4ZTFkMzAwMGMwYTdhYmNlZWNiZTVmYjM3ZjRlNTExZWZlNDY2NDNmYWQ2ZTY2ODcyZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTk2NGZiNTNiMjcyMTYzNmQ0ODQ2OWNlN2M0M2Q5ZTliMmU4NDY1ZDM2Y2FlMjRmMzA3YzNlZjQzYjcwM2NhNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmU0MDFhMGI5NTA5ZDg1MDMxYWQzOTIxNzQwYTIyMDlkNDE3NjI0M2ZjMzc0ZDcxOGRkNGZiYzU2NGM5YzA1ZSJ9"
+          "resource": "repo://backend/app/core/lifespan.py#L240-L247",
+          "version": "repo-lines-v1:sha256:48acc09d14775a840c698e44565de544ed697967636c73a13063f368f0127ccc:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzY1ZDcxZjE4MzI3NDZiNDlhNGJhMzY4MjZhODNmYWQ2ZGZkMWVkMTc3OTk3ZmM5MmNmOGZhM2RlNDc4OWQ4ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTkwOWE1M2E2MThkMDI4ZTFkMzAwMGMwYTdhYmNlZWNiZTVmYjM3ZjRlNTExZWZlNDY2NDNmYWQ2ZTY2ODcyZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjNkZjJhY2YwNmU4YzNmMDNjNzEzNWM2ZThhYzVhOWNhNTQzMmFiZTA2YTc0YWNhMGZkZDlhNTNhMDA4Zjk4NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmU0MDFhMGI5NTA5ZDg1MDMxYWQzOTIxNzQwYTIyMDlkNDE3NjI0M2ZjMzc0ZDcxOGRkNGZiYzU2NGM5YzA1ZSJ9"
         },
         {
-          "resource": "repo://docker-compose.yml#L94-L100",
-          "version": "repo-lines-v1:sha256:4cf384181e06c837554432f239674ec37d06d0a1c4ec45fd0d893df7b6a49dcd:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWI2YmI1YTRjYTk2MDUxZTM4YmY3YjYzMWM4YmU5NjlmYzIzYWU0NGE2YWRhZGU5MjFmZTYxNTQxMjVhNTM1ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2M0ZjQwNjk3NjdkODM5NmEzMjViOWZlOGNiNDc5ZDQwYzNlZWE5MDY3NDEwODY1NmY2M2Q1MjE4NzBiODU5ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTgxMjU2NGQ5YzI2NDliZDE1MmY5Njg5YmUyZGU5M2NkZTZkNmU0NjEzZmJiNTc4MWI1MzVkMTkyMmYwMmZkZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzIxNzkyZGQwZjE4NWM2NGMzNWFiNDBmY2RmMjcwMTdhMDc3NGM2YzczNjczNTNmZDk4ZmEzZTE5NmZlODA5ZCJ9"
+          "resource": "repo://docker-compose.yml#L104-L104",
+          "version": "repo-lines-v1:sha256:7c4f4069767d8396a325b9fe8cb479d40c3eea90674108656f63d521870b859d:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2M0ZjQwNjk3NjdkODM5NmEzMjViOWZlOGNiNDc5ZDQwYzNlZWE5MDY3NDEwODY1NmY2M2Q1MjE4NzBiODU5ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2M0ZjQwNjk3NjdkODM5NmEzMjViOWZlOGNiNDc5ZDQwYzNlZWE5MDY3NDEwODY1NmY2M2Q1MjE4NzBiODU5ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjUxMzI4NzI2NDcwMDA2MmVjMDk2MjNjMTYyZTg1ZjBiOWJkNWJkYWFlODY2ZjU4NmYwYzY2ZjY5ZDhiOWQ5YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzIxNzkyZGQwZjE4NWM2NGMzNWFiNDBmY2RmMjcwMTdhMDc3NGM2YzczNjczNTNmZDk4ZmEzZTE5NmZlODA5ZCJ9"
         }
       ]
     },
     {
       "id": "claim_910df3e8abec4a9686adf94a85c51d46",
-      "statement": "Settings treats blank as default: a before-validator returns the field's declared default for a blank string on the model tiers (including sql_audit_model, source_check_judge_model, source_check_gap_model, research_judge_model, identity_model), max_parallel_research, research_page_limit, research_model_call_limit, ask_model_call_limit, ask_web, free_questions, quick_scan_daily_cap, scout_auto_save, auto_save_floor, db_pool_max_size, db_pool_timeout_s, db_connect_timeout_s, db_statement_timeout_ms, pool_min_free_disk_mb and downloads_max_age_min (None for the two research limits means no limit; ask_model_call_limit falls back to 25), because compose forwards unset variables as empty strings; dev_auth blank means False.",
+      "statement": "Settings treats blank as default: a before-validator returns the field's declared default for a blank string on the model tiers (including sql_audit_model, source_check_judge_model, source_check_gap_model, research_judge_model, brief_summary_model, identity_model, ocr_model), ocr_max_pages, max_parallel_research, research_page_limit, research_model_call_limit, ask_model_call_limit, ask_web, free_questions, quick_scan_daily_cap, scout_auto_save, auto_save_floor, db_pool_max_size, db_pool_timeout_s, db_connect_timeout_s, db_statement_timeout_ms, pool_min_free_disk_mb and downloads_max_age_min (None for the two research limits means no limit; ask_model_call_limit falls back to 25), because compose forwards unset variables as empty strings; dev_auth and allow_dev_user blank mean False.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/config.py#L160-L185",
-          "version": "repo-lines-v1:sha256:6e271fb16a0261010c02cd0005977dfeffb9cee646def2004de60c1f54c4b6a0:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlZWQyODU4N2U1M2NiOGM1NzgxY2E5ZTllMTIyNmIxMDdkNDE2YTQ1OGNlODliNTM1YjFhYWQzMmVmZGJkODEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3ODE1ZWI2Yjg1YjY5ZDIyMzBhNTJiYTZmZmQ4MTZiZTFmMGViODRmM2YwMWNkZGIxOTIwMWFhODA2YzI2NDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNjYWE4YzA4OGNjOThmZWU5Njk2NDdjNWU5YjcxZDc4ZDg5ZjY5YmNmMWQ5NzVjYjE4YTdlODIzZTBmNjZiZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNhZGZhNDhjNWY3ZDc5MjcyMjhlZjdiNTU1NTU0OTRjNTBkYzFiYmFiOWM1YmQxZTQyOWYxY2RmYWNkMjllZTYifQ"
+          "resource": "repo://backend/app/core/config.py#L169-L195",
+          "version": "repo-lines-v1:sha256:739d2e5908438eddfc78e573d75e31b449b25ac7adf3ca9354087a4ea2716dff:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlZWQyODU4N2U1M2NiOGM1NzgxY2E5ZTllMTIyNmIxMDdkNDE2YTQ1OGNlODliNTM1YjFhYWQzMmVmZGJkODEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3ODE1ZWI2Yjg1YjY5ZDIyMzBhNTJiYTZmZmQ4MTZiZTFmMGViODRmM2YwMWNkZGIxOTIwMWFhODA2YzI2NDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNjYWE4YzA4OGNjOThmZWU5Njk2NDdjNWU5YjcxZDc4ZDg5ZjY5YmNmMWQ5NzVjYjE4YTdlODIzZTBmNjZiZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNhZGZhNDhjNWY3ZDc5MjcyMjhlZjdiNTU1NTU0OTRjNTBkYzFiYmFiOWM1YmQxZTQyOWYxY2RmYWNkMjllZTYifQ"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L238-L241",
-          "version": "repo-lines-v1:sha256:f75a9465b4ced4bd087961ec88ef34e27d4778a00256a2cb78c27ee153b83b82:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGMwMjkxNzliMjE4NGYwODBiYTFlNDBjM2RjMDc4YjBmMzk0NjA3MjBkMmQwMTA0ZjMwM2NlMDYyZjI2MTlhZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTgxMGNlYzNmMTYxZTY2YzkyYWE2NWFjMjdiYzY4NGI0OGM4NWYyNjIyZDFhNTRhYWExMzhhMjc5MDhiZmNjMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2UwZDkyNjZkN2MxMjYwNTBiMzA3Y2E0Yjk1OWRhMjM4Njg3NjQzMTAxYjIyMWFmZTlhMzg5YmRhOTVkYjZkZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzM3NmYwM2RlZGY4MjQyYWMzNmVjODNkZDQxYzhjZWM0YmZmMjBkNGM4OGE4MmIyZTc1NzgzM2Q3ZmZjMDc4ZSJ9"
+          "resource": "repo://backend/app/core/config.py#L257-L260",
+          "version": "repo-lines-v1:sha256:274000ec1d418464270724a2b309131abc4ba91dd9b926f89072373e6ea0e99b:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzRjMDlhOWJjYzJkNGRhZmRhZTQ4ODAwOGZmM2FjZDdhZDljOTQ5YTFmZjRjMzhhMDBkOTRhNzhlYmZiYjdlMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTgxMGNlYzNmMTYxZTY2YzkyYWE2NWFjMjdiYzY4NGI0OGM4NWYyNjIyZDFhNTRhYWExMzhhMjc5MDhiZmNjMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2UwZDkyNjZkN2MxMjYwNTBiMzA3Y2E0Yjk1OWRhMjM4Njg3NjQzMTAxYjIyMWFmZTlhMzg5YmRhOTVkYjZkZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzM3NmYwM2RlZGY4MjQyYWMzNmVjODNkZDQxYzhjZWM0YmZmMjBkNGM4OGE4MmIyZTc1NzgzM2Q3ZmZjMDc4ZSJ9"
         },
         {
-          "resource": "repo://docker-compose.yml#L54-L93",
-          "version": "repo-lines-v1:sha256:878bf6908beb0d714ae31101aaeea1f8be4b1dde481475ff1d2f481b89875e79:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5MTg3YWIxN2QwYzRmOTBjMjBlNGEwZGEyNjdmNmI1NTQ3Yzc1NzcwMmMwZDYxOTJlMDhiZmE3MTBlNzk1NjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhMGNjMWQ2YTI0ODYxNjY2MDFmNzIyODRhMTdmZWVlZmQ4OTYxNjExYWMzYTFiYzE0MmM1OWU4NTNkNTA0YmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhlZTEwYmZiMGE0MGQ1M2FhZjJhZmFhNTcxN2IwZGVhNDI0ZGFjZTIyZDllYjg2ZjNjOTQ3ZGExNTRhYTY3ZGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc0M2I0NWQwNDM5NzgwMmJkZTljNzI3ZTIxMzNiN2RlZDFmM2ExN2E3OTc3Y2ExZmU1MjMzMTIxNWVmNzRkYWIifQ"
+          "resource": "repo://docker-compose.yml#L54-L97",
+          "version": "repo-lines-v1:sha256:70010275bf66cace254466af8c58435c6b07c7dc011d72c471dfe283e91ab409:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5MTg3YWIxN2QwYzRmOTBjMjBlNGEwZGEyNjdmNmI1NTQ3Yzc1NzcwMmMwZDYxOTJlMDhiZmE3MTBlNzk1NjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhMGNjMWQ2YTI0ODYxNjY2MDFmNzIyODRhMTdmZWVlZmQ4OTYxNjExYWMzYTFiYzE0MmM1OWU4NTNkNTA0YmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhlZTEwYmZiMGE0MGQ1M2FhZjJhZmFhNTcxN2IwZGVhNDI0ZGFjZTIyZDllYjg2ZjNjOTQ3ZGExNTRhYTY3ZGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc0M2I0NWQwNDM5NzgwMmJkZTljNzI3ZTIxMzNiN2RlZDFmM2ExN2E3OTc3Y2ExZmU1MjMzMTIxNWVmNzRkYWIifQ"
         }
       ]
     },
@@ -177,48 +177,52 @@
       "statement": "SQL_AUDIT_MODEL=off (case-insensitive) is normalised to an empty string, and build_agent in backend/app/ask/agent.py only appends the answer_audit middleware when sql_audit_model is truthy and Langfuse is enabled (the verdict is only a Langfuse score), so the post-answer SQL audit is disabled by 'off' or by missing Langfuse keys; a blank value gets the Haiku default so the audit stays on when Langfuse is configured.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/agent.py#L96-L98",
-          "version": "repo-lines-v1:sha256:092cffca3166a61db66467aac1c9282e780022801a857eadacc8b54c63025dc2:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjA2ZDFlZmQxMDAxZDUzZDFjMWU4NTVhM2QzOGVhZGM3MDJiZDNmMTVkZDY2Y2I4NjM3YmQzODYzMDdiMzBiZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmQxZGQyYmU4ODc0ODY5Zjc2ZDg0YThiZmQ3OTY1MGE3ZTIzMzI1YmU1NjkwMDIwYjU0Y2U3MmI5MmJiZjk3YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGI1NjJmMTg0NDMzZmM0MWU5YTI2OWE5Y2E3OTUzMDNiMDVjYTUxNDNkYjg4YjI0NWFiMzUxMGY1ZTI4Mjg5NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDVjMjBlMzI3YmJkNjVkNDU5ZjEyM2YwZTc3ZjBkZGQ1Mjg0ODdhMDBiM2E4N2QxZjRmNWZmYjQ5ZTgyNDgyMCJ9"
+          "resource": "repo://backend/app/ask/agent.py#L104-L106",
+          "version": "repo-lines-v1:sha256:092cffca3166a61db66467aac1c9282e780022801a857eadacc8b54c63025dc2:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjA2ZDFlZmQxMDAxZDUzZDFjMWU4NTVhM2QzOGVhZGM3MDJiZDNmMTVkZDY2Y2I4NjM3YmQzODYzMDdiMzBiZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmQxZGQyYmU4ODc0ODY5Zjc2ZDg0YThiZmQ3OTY1MGE3ZTIzMzI1YmU1NjkwMDIwYjU0Y2U3MmI5MmJiZjk3YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzc5MTBhMWViMjAzN2U3MmZlOGRmNGI4NWJjYWZmYjU3OTI4Y2VmM2Y3ZGVjNTA2ZWM2NDFjZDE4OGM4MDY1YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDVjMjBlMzI3YmJkNjVkNDU5ZjEyM2YwZTc3ZjBkZGQ1Mjg0ODdhMDBiM2E4N2QxZjRmNWZmYjQ5ZTgyNDgyMCJ9"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L160-L195",
-          "version": "repo-lines-v1:sha256:c3e0678b55fe9c845c5b87090a1675221667a681ebe7d4b4413e343b1712b5c1:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlZWQyODU4N2U1M2NiOGM1NzgxY2E5ZTllMTIyNmIxMDdkNDE2YTQ1OGNlODliNTM1YjFhYWQzMmVmZGJkODEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhZDliNDQwOGNmZWNkNDg1Yzc2OTU3ZGVhYWZkYzdmZjk5MTk5OWIxY2VjMGYyNTIwMWUyYTdkNTFkNTBiNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNjYWE4YzA4OGNjOThmZWU5Njk2NDdjNWU5YjcxZDc4ZDg5ZjY5YmNmMWQ5NzVjYjE4YTdlODIzZTBmNjZiZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA5MTk3ODM5OTBkYzBkMGJiN2QwY2NlNGY4Y2IwYzA5NjM0MTUwYTk5MGEzNzg0ZGM0OTMzNTA1MTIxNGQxMzMifQ"
+          "resource": "repo://backend/app/core/config.py#L169-L195",
+          "version": "repo-lines-v1:sha256:739d2e5908438eddfc78e573d75e31b449b25ac7adf3ca9354087a4ea2716dff:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlZWQyODU4N2U1M2NiOGM1NzgxY2E5ZTllMTIyNmIxMDdkNDE2YTQ1OGNlODliNTM1YjFhYWQzMmVmZGJkODEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3ODE1ZWI2Yjg1YjY5ZDIyMzBhNTJiYTZmZmQ4MTZiZTFmMGViODRmM2YwMWNkZGIxOTIwMWFhODA2YzI2NDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNjYWE4YzA4OGNjOThmZWU5Njk2NDdjNWU5YjcxZDc4ZDg5ZjY5YmNmMWQ5NzVjYjE4YTdlODIzZTBmNjZiZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNhZGZhNDhjNWY3ZDc5MjcyMjhlZjdiNTU1NTU0OTRjNTBkYzFiYmFiOWM1YmQxZTQyOWYxY2RmYWNkMjllZTYifQ"
+        },
+        {
+          "resource": "repo://backend/app/core/config.py#L202-L205",
+          "version": "repo-lines-v1:sha256:62a354ef29e4196f94283847fed30955d676611552ac47a7ac999538a26b00a8:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2NjYmU4ZDExOWQxOWUwNDFhMTA4Nzg5NTM3YWMzNGUzZWIyM2JhOTJjMTkwOGJkODVhODU4ODExMDk5Yjc4MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2FkOWI0NDA4Y2ZlY2Q0ODVjNzY5NTdkZWFhZmRjN2ZmOTkxOTk5YjFjZWMwZjI1MjAxZTJhN2Q1MWQ1MGI1MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2IyZTVkNjJlMmZhMTYyMDFlYWFmYjRmZDgxMDZjMTA1MzYyYmRlYThhNDExNjNmNThmYzI3NmEwYjI3ZDM2OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDkxOTc4Mzk5MGRjMGQwYmI3ZDBjY2U0ZjhjYjBjMDk2MzQxNTBhOTkwYTM3ODRkYzQ5MzM1MDUxMjE0ZDEzMyJ9"
         }
       ]
     },
     {
       "id": "claim_3033b73fd7b74fe2b36467e0b17308b2",
-      "statement": "Optional subsystems are enabled by derived Settings properties: auth_enabled when SUPABASE_URL is set (empty means every request resolves to the seeded dev user, except that with DEV_AUTH on a 'Bearer dev:<email>@local.test' header picks a seeded local test user), graph_enabled needs both NEO4J_URI and OPENAI_API_KEY, langfuse_enabled needs both Langfuse keys, storage_enabled needs SUPABASE_URL and SUPABASE_SERVICE_KEY; unset, they degrade rather than crash (uploads return 503, archiving skipped).",
+      "statement": "Optional subsystems are enabled by derived Settings properties: auth_enabled when SUPABASE_URL is set (empty means sign-in is off, and then every request resolves to the seeded dev user only where ALLOW_DEV_USER is on, else it is anonymous; with DEV_AUTH also on a 'Bearer dev:<email>@local.test' header picks a seeded local test user), graph_enabled needs both NEO4J_URI and OPENAI_API_KEY, langfuse_enabled needs both Langfuse keys, storage_enabled needs SUPABASE_URL and SUPABASE_SERVICE_KEY; unset, they degrade rather than crash (uploads return 503, archiving skipped).",
       "evidence": [
         {
           "resource": "repo://.env.example#L53-L76",
           "version": "repo-lines-v1:sha256:de328b84fbb902e74e6e64a356550152db4da8dfd97fbdfd01776143a82a9263:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2OTNiZjc3MGM0MDFhNWMzYmU3MzRlMWUxOTg4Mjg4MmIzMjRhNjlhNGQxMzdmMTljYTljMjliNTZiODRkN2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyZDYyYjljYzZkOGYxYTM4ZjRkNTMxODc2OTgwYjhmMTkwNDkxNDEwZTdkMjE3NzlmMTcxM2M2OWNiZGZkNzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFjODE1ODk2MjUyMGM3ZjQ3YWU2YzdkMjllMTk1MTk3M2UwMTAzOWJjZDg1ZjdiNmUwZTI5Njk5M2U1ZDBhZGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEzNmMxNjcxMDUyMDY3ZmUzNjUxOTU3MGUyNmQ5YjUwMTAzYzAwM2ZmODMwYWQ4NzhiMzNjMzQ1YzgzMjlmYmMifQ"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L243-L262",
-          "version": "repo-lines-v1:sha256:291201893272096de772d3c5ed7c04a7e718eed040d16df5dff3cdaee031321f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzZDAwY2YyNzA5NjRkNDRhMTNkZmFjODc1MmIwOWZjYzQzNWIwZjE5YjMxNmFiY2Y4MWE3YWE2NGJiMTIyZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU3MDk4NzM5OGRkNTJmNDlkOTQwZTliM2FlNjFmNzVlNzllNGY0MzEzNTU1OTYyZmVjZGE2NjIyN2U0OTYxZWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhiNjE0ZWVmYjk2YThlMGM5MzU4YzZkNjNhZDVhNjMxY2JlOGMwN2E3Njc4ZTFhMGUyNjMzM2Q0MDU0Y2VkYWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc3MGNlN2FmOWIzOTRhZGZiNTRmYTM4YjA0YzhjYjEyYzYwNTkxZTc5YzMwZjY1M2U3ZjZiYmNmZjZjZjMzZDIifQ"
+          "resource": "repo://backend/app/core/config.py#L262-L281",
+          "version": "repo-lines-v1:sha256:291201893272096de772d3c5ed7c04a7e718eed040d16df5dff3cdaee031321f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzZDAwY2YyNzA5NjRkNDRhMTNkZmFjODc1MmIwOWZjYzQzNWIwZjE5YjMxNmFiY2Y4MWE3YWE2NGJiMTIyZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU3MDk4NzM5OGRkNTJmNDlkOTQwZTliM2FlNjFmNzVlNzllNGY0MzEzNTU1OTYyZmVjZGE2NjIyN2U0OTYxZWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU3NGZjNjFhYzA5NDQyYmVkMjc0MDM3MGEyMmU3NjRlMGVlN2M0MDdiM2JkZGRjMTFhNWY2ZjI2YTE4ZjNkOWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc3MGNlN2FmOWIzOTRhZGZiNTRmYTM4YjA0YzhjYjEyYzYwNTkxZTc5YzMwZjY1M2U3ZjZiYmNmZjZjZjMzZDIifQ"
         },
         {
-          "resource": "repo://backend/app/core/security.py#L90-L96",
-          "version": "repo-lines-v1:sha256:2cf21f905c3b18fe4cbf5081229efe1326b5e6bda0b9df0f8c3b007cd7d0ef50:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGRiYTNlOWZjZmI1ZjBjMjBhMjYyMjI1M2VmZmRkNjVjNjFkNTRjM2Q5YzJmZWRlYTgwYzE3OGU2NzRjOGM2YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjg0M2IyODFhZjlhOTExNjMwYmIwZDU0MzFmOTYwYjU5ZmZmNjc2OTU1NzIyMjkxN2UzZmViMDE4Y2UwYmJjZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTk4YjA2M2Q5YjQ3ZTY1Mzc5NjI1NTcyY2NlMTk3NjY5ZDU3NjdlMTJjMThiZTA3NTY1MmI4Y2Q5ODFjZThkNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmM1ZjJkOWM2YzAxODVkMDYzYzc5MTFkM2JjYTExYTIxMWYyZmVkM2Y1NzBlMmZhYzExMjc4NjA4MWRjMjI4ZCJ9"
+          "resource": "repo://backend/app/core/security.py#L90-L98",
+          "version": "repo-lines-v1:sha256:7f94cf8e130ff816268ba565f201d06f22bfdded8fa8a92330184db83233f4ce:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGRiYTNlOWZjZmI1ZjBjMjBhMjYyMjI1M2VmZmRkNjVjNjFkNTRjM2Q5YzJmZWRlYTgwYzE3OGU2NzRjOGM2YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjg0M2IyODFhZjlhOTExNjMwYmIwZDU0MzFmOTYwYjU5ZmZmNjc2OTU1NzIyMjkxN2UzZmViMDE4Y2UwYmJjZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTk4YjA2M2Q5YjQ3ZTY1Mzc5NjI1NTcyY2NlMTk3NjY5ZDU3NjdlMTJjMThiZTA3NTY1MmI4Y2Q5ODFjZThkNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmM1ZjJkOWM2YzAxODVkMDYzYzc5MTFkM2JjYTExYTIxMWYyZmVkM2Y1NzBlMmZhYzExMjc4NjA4MWRjMjI4ZCJ9"
         }
       ]
     },
     {
       "id": "claim_82268ef2ae1c46fca784b189624eab65",
-      "statement": "DEV_AUTH is a local-only flag that must not be set on a deployed backend, and its effect depends on SUPABASE_URL: with auth enabled it makes 'Bearer dev' resolve to the dev user; with auth disabled it makes 'Bearer dev:<email>' resolve a seeded @local.test user that has an auth_user_id (other domains or unknown emails are 401).",
+      "statement": "DEV_AUTH is a local-only flag that must not be set on a deployed backend, and it only has effect when ALLOW_DEV_USER is also on; its effect then depends on SUPABASE_URL: with auth enabled it makes 'Bearer dev' resolve to the dev user; with auth disabled it makes 'Bearer dev:<email>' resolve a seeded @local.test user that has an auth_user_id (other domains or unknown emails are 401). Without ALLOW_DEV_USER 'Bearer dev' is verified like any other token (401).",
       "evidence": [
         {
-          "resource": "repo://.env.example#L105-L107",
-          "version": "repo-lines-v1:sha256:5e0c6c24eba456ac40340beb598830e496bcbcbd8bbc94253de1df8694a24c50:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDU5N2NmNjMzM2Q1MWE3YWMzY2VkOTk2ZDA4NjI4ZjM5ZjA4ZTI0YTRhYzk0YjhjMWUyMzYxYjEyNTIzZTI4OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDdhMmU5ZWIwN2E0NzAzZTU0MDQ0ZTcxY2E2MTMwMjcwODU1NmJkYTUxYjViODliNTQzZGY5NmMxMzBmOWY0NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjk3ODViODk1MmI3OGRiMjgxNTJiNTM0MGZmYTM4MjczNTcyODE2ZmU2MDIxMWUzZDg0OWM3YjlhZmY2M2UxOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWViNTA3OGEyNWViMzE0OTI3YThhMjNmZGIzMGQyNTQ1ZDY5MjdhMDU1ZTY4N2RjMjEzN2U4NjdlZWIxNDhiOCJ9"
+          "resource": "repo://.env.example#L105-L112",
+          "version": "repo-lines-v1:sha256:a30995860ebb4491f0a44c2f307c6bd2a5a04b3c1a468d63263b662c2ae52433:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDU5N2NmNjMzM2Q1MWE3YWMzY2VkOTk2ZDA4NjI4ZjM5ZjA4ZTI0YTRhYzk0YjhjMWUyMzYxYjEyNTIzZTI4OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2NmMjI0NzZkOTY4MTRhNDhjM2IyZTdjOGMxOTU3MGIwMmQxYmYyMzM1ZDY5NDI3ZWE4NzRiM2ZkYjM0ZDExZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjk3ODViODk1MmI3OGRiMjgxNTJiNTM0MGZmYTM4MjczNTcyODE2ZmU2MDIxMWUzZDg0OWM3YjlhZmY2M2UxOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWViNTA3OGEyNWViMzE0OTI3YThhMjNmZGIzMGQyNTQ1ZDY5MjdhMDU1ZTY4N2RjMjEzN2U4NjdlZWIxNDhiOCJ9"
         },
         {
-          "resource": "repo://backend/app/core/security.py#L139-L149",
+          "resource": "repo://backend/app/core/security.py#L141-L151",
           "version": "repo-lines-v1:sha256:fb32eb0f241fc259bf8772089a249ce06ce3a64e38e1eac52f26ca88f7672a50:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhNTJmMGFmNTcwNmQxYTAzMTYwMjhhMTEzMTQxNWIzYzk3MjJjNzc1OWMwMzY1MmY5MzJmZjQ2YTIxM2EzZDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhkMTNjYjRmMDE3OWY5MjM4ZWZhMGU2NWIwYjk0MjEwZmI3NWViNGZjZTdhNzJjMTkxNjU2YjBmMjY1MDY0MTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE4M2FkYjVjNzk2ZTg0OGJiYzdjYTMyZWI1YzM1Nzc2YWM2OTE3ZTRiNWRlMzYyM2Q5NDVkZDU5ZjBiYjQ1YTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQyOGRlYTc4Mjg3NWNjMDFlYTRmYTc2MGNkYWMyYmRiZWIyOGI2MWY0NjFmN2ZkMzc5ZTk4ODI1OWVkZTg0MWMifQ"
         },
         {
-          "resource": "repo://backend/app/core/security.py#L90-L104",
-          "version": "repo-lines-v1:sha256:4f226187a5c3856de9d5462e0076a2b2ebca5b0d7e0d68ccbe0575da29e65077:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkYmEzZTlmY2ZiNWYwYzIwYTI2MjIyNTNlZmZkZDY1YzYxZDU0YzNkOWMyZmVkZWE4MGMxNzhlNjc0YzhjNmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4NDNiMjgxYWY5YTkxMTYzMGJiMGQ1NDMxZjk2MGI1OWZmZjY3Njk1NTcyMjI5MTdlM2ZlYjAxOGNlMGJiY2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5OGIwNjNkOWI0N2U2NTM3OTYyNTU3MmNjZTE5NzY2OWQ1NzY3ZTEyYzE4YmUwNzU2NTJiOGNkOTgxY2U4ZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ2MTIwNGJhNGYyMTlkNThjOThlNWE4NjcyNGE1ZmFlZDA0M2MxZDcwNjg1ZjM4NmQ1ODk0YTA1ZTNjNDkxN2QifQ"
+          "resource": "repo://backend/app/core/security.py#L90-L106",
+          "version": "repo-lines-v1:sha256:8a54160281614023f079d5951018e4487e3b552ea201312e64fe1e2bec15d12d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkYmEzZTlmY2ZiNWYwYzIwYTI2MjIyNTNlZmZkZDY1YzYxZDU0YzNkOWMyZmVkZWE4MGMxNzhlNjc0YzhjNmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4NDNiMjgxYWY5YTkxMTYzMGJiMGQ1NDMxZjk2MGI1OWZmZjY3Njk1NTcyMjI5MTdlM2ZlYjAxOGNlMGJiY2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5OGIwNjNkOWI0N2U2NTM3OTYyNTU3MmNjZTE5NzY2OWQ1NzY3ZTEyYzE4YmUwNzU2NTJiOGNkOTgxY2U4ZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ2MTIwNGJhNGYyMTlkNThjOThlNWE4NjcyNGE1ZmFlZDA0M2MxZDcwNjg1ZjM4NmQ1ODk0YTA1ZTNjNDkxN2QifQ"
         }
       ]
     },
@@ -227,30 +231,34 @@
       "statement": "db_gate_slots is max(2, DB_POOL_MAX_SIZE - 3) so concurrency gates sit under the shared pool, leaving room for the LangGraph checkpointer, which writes on every graph step; MAX_PARALLEL_RESEARCH and DB_POOL_MAX_SIZE should be raised together.",
       "evidence": [
         {
-          "resource": "repo://.env.example#L161-L172",
+          "resource": "repo://.env.example#L173-L184",
           "version": "repo-lines-v1:sha256:1b92e14923f58964f224398b07b5d74d309454abfe2f4156f1f25612a4248bcd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyNTMyOGJiOTc1YmQ2MGUyNzE3YTdlZjA4OTI1ZjAxMGEyMzA2NmJlYzkzMjUzODBmN2I0NzM2ZjdlMjMzOWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhMjc4ZWYwN2M1NjVlNzBiNWQzN2Y3ZWU4MDAwMzUyYmFmMGY5ZjNkNjA0N2I2Njg1NTQyMDFiMWJhYzhhYjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNkNjc5YjBmMGU1OTE4N2Y2ODM0M2UyNzVjNDQyMzM1ODBkNzdmNDdkMDMxMDJmOTMzMDkyYmUwZTY3MWEzMmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNlMWFhZTRkNmU1MmRkNjU1NzQzMWIzYTUwNWVlNDk4Y2M4ZGE4OWE0NDM2YjhkNTdmYTk0NGEyNWFjYTZmMjQifQ"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L132-L149",
+          "resource": "repo://backend/app/core/config.py#L141-L158",
           "version": "repo-lines-v1:sha256:d4c9d3f6968af99a2684f9a71feb453796146d5959c2b16e9adfcb216058b798:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY5NDA5YWVjOTJlZTQ3ZjZkYjExYTQwZGRhNDViYjAxZDM0MjMxOGNmZGFkNGE3ZjAzMjgxYWUxYmZjNWRkM2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyZjQ2ZTFhYmQ2MTUyMDhlYjQ4MmQzYjJiOTVkNDA5ODI4MTViZWEyMzZjMzgwZTgyNzBjYWYwODQ3YTE5NTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIyMTVmOGVkODI5NGYzNmYxMTAzZjU0Y2U3MDI2NjhhZmIzOTQyMWM1YmVjZGIwMDg4Yjg3ZDBhMGRiMTJiYTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1ZmJiZWEzMjAzZjY2ODQ0ODI1YWYyZTkxZTU1MzQ3ZTExMGQxZTA3MzgzMWE2NDg5Yzg1YzVkNDZlNDUwYWQifQ"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L229-L236",
+          "resource": "repo://backend/app/core/config.py#L248-L255",
           "version": "repo-lines-v1:sha256:352b7e07b6f02380978d18558c5a50c4d238635b0b6b92f6ced9bd75cef16b5d:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjNkMDBjZjI3MDk2NGQ0NGExM2RmYWM4NzUyYjA5ZmNjNDM1YjBmMTliMzE2YWJjZjgxYTdhYTY0YmIxMjJkNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmRiZTY2YWNhM2E3YzZkMWY3YzUyOGM0MzQ2MWUzZjRiMmFhZmExZmU3Zjg4MmE4ZWM3ZTY1NTU1ZThjODQ2NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGQ1ZDMxYjAxMzNkMjlkYWY0MmRkNjk2NjQwOGVhODlkMTM1YTMwMjA3MmVmNDU5ZjI1NWZmZDVjY2Q1NDRhNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2I4Njk5YjEyYmRjOTk2YzM1ZGM2YzY0YTRjMDk0NWM2MjhlMmEwOTQ1ZjgzMzBkOTcyNjhkYjIxZGI3YTIwNCJ9"
         }
       ]
     },
     {
       "id": "claim_d12f042af48940a08a14fbc51ed68ac8",
-      "statement": "Only variables listed in the compose backend environment block reach the container (.env is not mounted into it), so unlisted Settings fields such as the NEWS_* tunables, SQL_TIMEOUT_MS/SQL_MAX_ROWS, RECURSION_LIMIT and DOWNLOADS_DIR stay at code defaults in Docker, and NEO4J_URI/credentials and EMBEDDING_DIM are hard-coded in compose rather than taken from .env.",
+      "statement": "Only variables listed in the compose backend environment block reach the container (.env is not mounted into it), so unlisted Settings fields such as the NEWS_* tunables, SQL_TIMEOUT_MS/SQL_MAX_ROWS, RECURSION_LIMIT, DOWNLOADS_DIR and POOL_SHUTDOWN_GRACE_SECONDS stay at code defaults in Docker, and NEO4J_URI/credentials and EMBEDDING_DIM are hard-coded in compose rather than taken from .env.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/config.py#L52-L121",
-          "version": "repo-lines-v1:sha256:a771775d891764c3f547e6d3a78c4cb9d391841ed1f7fac9bd6398be46965c66:eyJzZWxlY3RlZExpbmVDb3VudCI6NzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJlODY4MmNiMWNjZWZhOGIwZDMzODRmODE3OTk2NzliN2RhYTEwMWJmNGYxNzNkMTJkYTMxYTEwYjlmNWEyMzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkMjY0ZTliNWMzOTcxMmI0MGE0OGU1M2JlZjk3Y2FkY2I3N2M5NzUxMmNkNzE2MTVmMGIzYzc4MzQ2Mzc1YWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY0YzA1MjRjNjQwNTRjZDg4M2JhZWE5MzFiYWZjYTFjZmFhZmQ2ZTBhNWIwZTJiNmU1NzYzNTc2NGU1NzU1NjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgyZTRhNGViNzM5MzY4ZWRjYmU5ZjkzZDkwZjAwYmYxNjM1NTI3ZmEzZWFmOGEyNmUwYzFhZjEzZTMxZDgxNmUifQ"
+          "resource": "repo://backend/app/core/config.py#L54-L139",
+          "version": "repo-lines-v1:sha256:943123b46c08a61efadfd430619d9a147f15c60dc3141091adc4ee98343976d2:eyJzZWxlY3RlZExpbmVDb3VudCI6ODYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJlODY4MmNiMWNjZWZhOGIwZDMzODRmODE3OTk2NzliN2RhYTEwMWJmNGYxNzNkMTJkYTMxYTEwYjlmNWEyMzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3OTU3NDAzYTQ0YzNlNzFkYmRiZDMyMGEyNjE5YWYyMTJkMTIzMzc5OWU0Zjg5MGQwYTAxMmJkN2Y1YzM1NzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY0YzA1MjRjNjQwNTRjZDg4M2JhZWE5MzFiYWZjYTFjZmFhZmQ2ZTBhNWIwZTJiNmU1NzYzNTc2NGU1NzU1NjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZlMWNhMDViMDBjNDg0MzdkMDhhMTA2NjRiOWU5NzU1YzhiNTU0N2Y1YTQ0NmE5MjM5NGU4YWVjZmZlNTM1ZGEifQ"
         },
         {
-          "resource": "repo://docker-compose.yml#L43-L121",
-          "version": "repo-lines-v1:sha256:12666654628dad57ee9d7302cf24a32d671b483a454450f1a2977e6092ffc4cf:eyJzZWxlY3RlZExpbmVDb3VudCI6NzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2YzgyZWI0NzlhN2VlMWRjMmU4Y2QxMjZjZjA4NTg5ODc2ZjM4ZGFkYWI1NjVhYzMwZjQ0YmQ3OGY2YzMyYjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2YTAyMmVjZDY1MTgzZWVlZjIyOWUwM2I5NWZjNDBkMmEyNDhlYzYxMGNkM2E5NTc5NDU1ZWE4NTYzYWM0NWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQwZjE1NDAxMjY3YjQ1M2QzZjZhZGQzYjJhYWRjMGVmMjA2ZTJiYTc1YzcwODI1ODA5ZWMyNTFlNDBmMGFkZjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYwOTE3NWJhN2NlYjc2YmEyMTY4ODlmNWRiMzA5OWJkMDJiZjZjNDQ1YWM5MzNmYTgxMTVkY2E5NGE4MjMzNDIifQ"
+          "resource": "repo://backend/app/ingest/pool/worker.py#L37-L39",
+          "version": "repo-lines-v1:sha256:b62b8ecca0cc174a5278038e5320857eacae2406d421ea6eb20cbcd9c3579df7:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTAxOWVkNzc3MjQwOWU2ZDBjMTg2YzkxMTU4MzE1MTA5OGFjNmViZGY5ZDk0MGMxOGU4ZGU1NjdjMTBjZjIyYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2RmNjUyNDU3M2QyNjk4MjMxZWUwYzI2MjA4Y2M2M2YxNDczN2E0OWI3OGYzNmI5Y2NkNzM0MDY3NTU3NTVkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTVmMTUzNDQ3ZmZiZjIwNjBmZGU1ZDQ2MTJmYTQwNzc5OGEyYTJlNWQzMWZhYWViZDVjMzg3ODNlMmEwZTZiOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmU4Y2ExMTAwMzAxMjdlODJiODBjNzVlYzQxYTUwYzJhM2VhNzdkMjVlM2RmNzNkZWQwNDE2NDg0YTI5MThkZSJ9"
+        },
+        {
+          "resource": "repo://docker-compose.yml#L43-L125",
+          "version": "repo-lines-v1:sha256:688c1d255660b87805b7881a0ae443b46a934c07648787f637a8236260bb83fb:eyJzZWxlY3RlZExpbmVDb3VudCI6ODMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2YzgyZWI0NzlhN2VlMWRjMmU4Y2QxMjZjZjA4NTg5ODc2ZjM4ZGFkYWI1NjVhYzMwZjQ0YmQ3OGY2YzMyYjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2YTAyMmVjZDY1MTgzZWVlZjIyOWUwM2I5NWZjNDBkMmEyNDhlYzYxMGNkM2E5NTc5NDU1ZWE4NTYzYWM0NWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQwZjE1NDAxMjY3YjQ1M2QzZjZhZGQzYjJhYWRjMGVmMjA2ZTJiYTc1YzcwODI1ODA5ZWMyNTFlNDBmMGFkZjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYwOTE3NWJhN2NlYjc2YmEyMTY4ODlmNWRiMzA5OWJkMDJiZjZjNDQ1YWM5MzNmYTgxMTVkY2E5NGE4MjMzNDIifQ"
         }
       ]
     },
@@ -259,11 +267,11 @@
       "statement": "CORS is configured from ALLOWED_ORIGINS (comma-separated, default http://localhost:3000) and ALLOWED_ORIGIN_REGEX, and an empty regex is passed as None because an empty pattern would match every origin.",
       "evidence": [
         {
-          "resource": "repo://backend/app/core/config.py#L155-L158",
+          "resource": "repo://backend/app/core/config.py#L164-L167",
           "version": "repo-lines-v1:sha256:35c5b1a712a15734dc15e4ea0891fb3d8739ed95438ae7f67b69530f10e5f698:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmQwYTlhODIwM2Y4MzQ2Njc3YTQwNTM1OTIwOTc1Yjg2MGNiMzgzODQxYjk2NDFiNjk3ZTkzNzE2MDViMDVmYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzljMDBlODRiZDgyMjRjNTMzMWUzMjE4YTU2NzgyZjI4ODk5NzgxN2Q5NWQyMjg0NzI0NDM4ZmM4ODMwYjdiZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2NkNGVmYzZmY2FlMDY3ZWZhODE5Y2UxYTY3OWU2ZWU4NmM3MmYxNTc2MWYxNzhmOWJhYjBiYWQwZmI5MjcyMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzdmZTY1MDgwZDllMjU5MzExMTZmODFlZGFlY2I1Nzg5NzA0MTRlMjg0MDY5MGE3ZDg2ZmIyZTEwZDBmNTM2ZSJ9"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L287-L289",
+          "resource": "repo://backend/app/core/config.py#L306-L308",
           "version": "repo-lines-v1:sha256:1d0ab6b79a0013f1fb4cd3a6126c4f7a6a3d433627a65fa2c0bd55fc667d6704:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjNkMDBjZjI3MDk2NGQ0NGExM2RmYWM4NzUyYjA5ZmNjNDM1YjBmMTliMzE2YWJjZjgxYTdhYTY0YmIxMjJkNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGZmM2Q3YWQ4Y2JjM2MxZDg1Yjc3YTU0Y2E5NTA1YTJiMDI4MTZmM2I5ZmY5YjA0MWNmMjBhNjdjNmNiMmUyNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTYwOWJmMTQ2NDgyMWNkMGY5NWNhMjYwZWQ4ZjA3NDE4ZWY5OWFjZjhhYzYyNjFkMDUyOGE2YzRmNTIzNjZjYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzFmOGMwYTlkNWZkOWY5MzVmZWQ1YTQyYjFjOWI0MGM0NjRhMTA5NjA5YmIxMDJkYTM0ZmVlYmZkODRhYjdmMCJ9"
         },
         {
@@ -281,11 +289,11 @@
           "version": "repo-lines-v1:sha256:ace923e13681cc0d9512f746ee035063d70418903124c8dda3eaae03c9839653:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ5NWViODMzOTk1OWZkODNhNjJkNDg2ODliNGUyNTMzODRhNmVkMWIxNDEyYmI3YTE2YzFjNjBiNWQxYTY0MjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdjZDBlNDBiNzk2N2QzY2M4YzNjNDRiNDUxMWUwNzgyYzU4MjIyNThmZDgzODIzOWJmNjY5N2NiZjg3MmVjY2UiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlhODFjZjczZmI1MTZjZjNlODQzNGJiZGUxYmM4MDE2MTRhYWE5NjBhYTlhN2UzYTIzMmEwODMwN2U2OGUyZWUifQ"
         },
         {
-          "resource": "repo://backend/app/integrations/tracing.py#L655-L672",
+          "resource": "repo://backend/app/integrations/tracing.py#L656-L673",
           "version": "repo-lines-v1:sha256:a6d18a5a290209eaaa1bb4282c267baea5f123f67f082288254b99c4c0d4e00c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3ZGM1MTJmNmJhYzBjODVhMzU0YjkzMjdhNTVkN2FmYzYxMDllZWNlMjY3YTE5MmE3NjM3MjYwZDllNDU5MzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyYmJhNDEzMWYwZDY0N2Q0OTJlOGRhMjMyOTUzYTFjNTRkM2Q5NTY3N2ZiMjc4MWU5MGE1NTIxNGM1MWIxMzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJiYzNkMWRiYmVmOTkwZDY0M2VmOTBmNWVmNWYyNTg0ZTI5MzM1MzcxMjdlZTMzNzM1ODQxYzIzZWJmYWQ4NzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://docker-compose.yml#L101-L114",
+          "resource": "repo://docker-compose.yml#L105-L118",
           "version": "repo-lines-v1:sha256:597c2ff7406ae9be71f654e093d189bf21af94ab44ab06cd72b0dc884d97ed20:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkOGYxNzBiYTE4NzhlNTU3MDljMTRiOTQ1MTE4MWY0YzRmNWNmNzQ5NTQyYTdlMWU3YzBiMDY0MmMzYjYxYjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlMzYyYzIzYTM1MDBlZGRlOTlkOWEzNDlmZDJjNzJiMjRkNjk4MWI4ZjNjZWZlZjU5MjNjZGZjZWY2MmFiMzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYyMDA4MmQ3YzQxNDY1ZDNjMDg5MGQxN2RiMGQ5MzhjZDEyZDBjNjFjN2E0NzkwMzcxZmIyMTJjNGUwNDAyNjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU4NjU3NThmNmEzYmZhZTQ0ODBiNjc3NDBlNTgxY2I5ODRlM2IyMmU0NTE5YWMyYzAxZDMzZWQ5ZWE2MjZjYTAifQ"
         }
       ]
@@ -295,19 +303,19 @@
       "statement": "Local ports: frontend 3000, backend 8010 published from container 8000, Postgres 5433 from 5432, Neo4j 7474/7687; make dev-backend runs uvicorn on the host at 8000 against localhost:5433, and the frontend uses AGENT_URL ending in /agent while NEXT_PUBLIC_API_URL does not.",
       "evidence": [
         {
-          "resource": "repo://Makefile#L387-L394",
-          "version": "repo-lines-v1:sha256:293c4e6189996c68495fd117ecfb724126c0293f9eeedf1b1d46204b59a170ed:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODBiYzc4NTY0OGMwNzk2ZTMxNjc5MjlkNmMxOGFmY2M3YmU5OTlkODMwMDI4OTA1NWZmNmI2MDE3OTlkNzE0ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTBlZGI4NDU3MzliZDgzNDJmYTc4YWZiMGFkZmYzMGE1NTZiYzFjMWQ3ZDdjODQzZWMwZWY0ZWVjMzFkNmUzYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzE5ZDdmMDA1ODE1ZWY3MjJkNDVjOTkxNmY2Mjk5OGUzMTI5MjE1ZDZiYTJiMjJkN2M3NjdjOTM5YzcyMDE0YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
-        },
-        {
-          "resource": "repo://docker-compose.yml#L122-L123",
-          "version": "repo-lines-v1:sha256:93f4bda575fb1ff43b78ce8a08fbcd10ffffcc6802b1c1f132e80828ab35b081:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmMxNmVkMjM5YTM2NTFiNTA3OWMwZTRlN2YwNzg0NGVhMzI5Yzg3NjI4YmY5ZmNjNDYzNjc3MzNmNWUxZTkzZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2E5NDBlMmFkZWJkMTE4NWY3YWZiZjYzMWY5NWUxOTRkN2NkN2U2MzA3Njg1NDk4Nzk2NTM5YjkwZWRkYTdkYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGJiMDRjOGMyNmRhYTZkMTUzMTRjZDllMDU5NmVkYjlhNjhmNmViZmM2ZDBiZWY3ODBhM2Q4YjUxZTJkNjViMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2I2YzI4ZTFmZjZiMzEzYjBiMTViMzkyYTRkZjRhZjIzMTExYjI2NjU4NTg0MmFlYTYzNDNiZjgyOWQxYTY4ZCJ9"
+          "resource": "repo://Makefile#L432-L440",
+          "version": "repo-lines-v1:sha256:66804856a9767d6320d923c6d5af91f798cf97bf1aebec914a03fe6adea6f755:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODBiYzc4NTY0OGMwNzk2ZTMxNjc5MjlkNmMxOGFmY2M3YmU5OTlkODMwMDI4OTA1NWZmNmI2MDE3OTlkNzE0ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTBlZGI4NDU3MzliZDgzNDJmYTc4YWZiMGFkZmYzMGE1NTZiYzFjMWQ3ZDdjODQzZWMwZWY0ZWVjMzFkNmUzYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzE5ZDdmMDA1ODE1ZWY3MjJkNDVjOTkxNmY2Mjk5OGUzMTI5MjE1ZDZiYTJiMjJkN2M3NjdjOTM5YzcyMDE0YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         },
         {
           "resource": "repo://docker-compose.yml#L12-L13",
           "version": "repo-lines-v1:sha256:7e7ff4883d505810f7744b45bd648ff449b227bf081b63afc4264bdb71269694:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmMxNmVkMjM5YTM2NTFiNTA3OWMwZTRlN2YwNzg0NGVhMzI5Yzg3NjI4YmY5ZmNjNDYzNjc3MzNmNWUxZTkzZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzNmZWZmZTViYzVhNjE1NzFmZDUxZWYxODk1ZDNkZGM4ZmFkYzQzZWFlMzI0MzliMDdmNTY3NmZjMjFjZDU2MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIyNDhmZGY1NWMxNTNlMDBlZGNiZTk3OThkMGE2MjFkMWNhOGUyMzFmZGNmNGFiOGJkMDA2YjNkMDRhMzI2YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2FjM2EyZTBlMmY5Y2I3NDFiNjA1OTczMDJmNzNiM2NlOGU1Y2U0MGFkNzRhMTg0ZWQxYTMzMmNkOGZiNDRiMiJ9"
         },
         {
-          "resource": "repo://docker-compose.yml#L161-L168",
+          "resource": "repo://docker-compose.yml#L126-L127",
+          "version": "repo-lines-v1:sha256:93f4bda575fb1ff43b78ce8a08fbcd10ffffcc6802b1c1f132e80828ab35b081:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmMxNmVkMjM5YTM2NTFiNTA3OWMwZTRlN2YwNzg0NGVhMzI5Yzg3NjI4YmY5ZmNjNDYzNjc3MzNmNWUxZTkzZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2E5NDBlMmFkZWJkMTE4NWY3YWZiZjYzMWY5NWUxOTRkN2NkN2U2MzA3Njg1NDk4Nzk2NTM5YjkwZWRkYTdkYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGJiMDRjOGMyNmRhYTZkMTUzMTRjZDllMDU5NmVkYjlhNjhmNmViZmM2ZDBiZWY3ODBhM2Q4YjUxZTJkNjViMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2I2YzI4ZTFmZjZiMzEzYjBiMTViMzkyYTRkZjRhZjIzMTExYjI2NjU4NTg0MmFlYTYzNDNiZjgyOWQxYTY4ZCJ9"
+        },
+        {
+          "resource": "repo://docker-compose.yml#L169-L176",
           "version": "repo-lines-v1:sha256:b764c3f38c6961d8e0f7c45f6c601c32307e62a83b90c1558db88cde3a86757b:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjI3NDYzMzRmZGJkNjUxMzIzOWYxMzI2ZGI4YjYxMjc1N2I1YjMyYzA4MDhiNTA4MWE5OTM3ZjY1MzNiOGRiOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODgzMmFiN2RmMTUwNmVjMzRmNTQyNjNhYmNiYTA2YjJjYzQ3OTNlYjE2N2Y2YjIyNmEyY2RmOGRhY2E3M2NlMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2EwM2U3NWE1MDY2MGYwN2UwMWM1YjE5ZTNmNmQyZWJjNjZiYjNhMDYwN2M4NjkxNGM3Mzc5YjRlNGZjZTRlNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzkxM2ZlZDY1NjZlODI1YjAzNjVlNjlhMzU3YzgzNTEyYjNhMDVhNTI3M2U4OWM0ZTRjYTYzYjBjNmY3OTEwNCJ9"
         },
         {
@@ -321,19 +329,19 @@
       "statement": "ASK_MODEL_CALL_LIMIT (default 25) caps the model calls one Ask question may make; compose forwards it and build_agent in backend/app/ask/agent.py applies it via model_call_cap(settings.ask_model_call_limit).",
       "evidence": [
         {
-          "resource": "repo://.env.example#L192-L193",
+          "resource": "repo://.env.example#L204-L205",
           "version": "repo-lines-v1:sha256:4dbfef3524d455f03c37074b19d01731d9b4fe9c51a21e3a9f8d50bc93033209:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzc5YTk0OTQ3NGZlNGRkNDBkMzkwYTNjNDg0MGQ5NmU1YTYwZDk0YjlkYTAyNWZhNjAwZTNjNGNiMGRkMTBhZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDQwNzQzMzYwOTFlNDA3MmI3ZTgxYWVhNjVlZGE3MTI2ZDZiY2NmYzI4YjI3MDNiZjZiMzg2NTQ5MGUzNGJiMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODcyNTNkOTJmNzkzNmYwY2M3NTBjZjYyOWFmZTRlMGNlMTU1NDJiZWFkMjk3ZDI4NzliMmQ0Yjc2N2E2ZWVmNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTRkY2FlOTg2M2E5MmM0MzZhNTEwYWM4YTE0ZjcxOTRkMjhhMDllNzdlODlkMDEwNjg1ZDA5Nzc4OTAyYzE1NCJ9"
         },
         {
-          "resource": "repo://backend/app/ask/agent.py#L87-L87",
+          "resource": "repo://backend/app/ask/agent.py#L93-L93",
           "version": "repo-lines-v1:sha256:2ce5f58282ba8214e759e2f0c276c42496502c0f031d22ce4573cbf98d3fa389:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmNlNWY1ODI4MmJhODIxNGU3NTllMmYwYzI3NmM0MjQ5NjUwMmMwZjAzMWQyMmNlNDU3M2NiZjk4ZDNmYTM4OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmNlNWY1ODI4MmJhODIxNGU3NTllMmYwYzI3NmM0MjQ5NjUwMmMwZjAzMWQyMmNlNDU3M2NiZjk4ZDNmYTM4OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzEwMDIyZjY3YTQ5ZmVjNWI0YmM0NGY2YTcxMWMwMDhkODE5NzQ3NGExOTBjZWM4ZmRkYzU4M2RmMmFkMzNkMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjcxYzI2MmUwNTcwY2FjMTMxNmRkNzkyN2E5OGM1NjJmMWVlYmY2OTE2YzcxOTYxNWI0ODNlYTVhMTZiNmZiNCJ9"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L122-L124",
+          "resource": "repo://backend/app/core/config.py#L131-L133",
           "version": "repo-lines-v1:sha256:82e4a4eb739368edcbe9f93d90f00bf1635527fa3eaf8a26e0c1af13e31d816e:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzgyNWQ2ZTIzZDQ2YzhjY2I1ZTk2ODQ3MTZiZjJmNDE0YmE3ZDJmNjgxNzM5YmEyYTJiZjE5ZmM2MmRhYmNhMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDY0M2ZmMjIzOGJkN2I3NTdmNjRjYjMyMjA1Y2UzY2E2Nzc1ZmYwNWEwYTQyZWQ4MzgxNGI0NzZiMDExZjM2YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzUzODIyNGI0MmRmZGNmYmUxZDAzOTUwZDk2M2I3NzVhMzZhYmJkODhjMGMyYjRkMDMyOGRmMmRhMTNjMDlkYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmUxY2EwNWIwMGM0ODQzN2QwOGExMDY2NGI5ZTk3NTVjOGI1NTQ3ZjVhNDQ2YTkyMzk0ZThhZWNmZmU1MzVkYSJ9"
         },
         {
-          "resource": "repo://docker-compose.yml#L91-L91",
+          "resource": "repo://docker-compose.yml#L95-L95",
           "version": "repo-lines-v1:sha256:1bef40ef5cbcae92d80c425f9ee46347f897046b3e5bd85c074249fbe46a2a44:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWJlZjQwZWY1Y2JjYWU5MmQ4MGM0MjVmOWVlNDYzNDdmODk3MDQ2YjNlNWJkODVjMDc0MjQ5ZmJlNDZhMmE0NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWJlZjQwZWY1Y2JjYWU5MmQ4MGM0MjVmOWVlNDYzNDdmODk3MDQ2YjNlNWJkODVjMDc0MjQ5ZmJlNDZhMmE0NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjhiYjhlODhiOTU0MjQwN2M3YjY2YThkYjczNmY2YTJjYzQyMzAwMzc3NGJkNWJmNmJiOWIxNTcwY2NhODVlMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzQzYjQ1ZDA0Mzk3ODAyYmRlOWM3MjdlMjEzM2I3ZGVkMWYzYTE3YTc5NzdjYTFmZTUyMzMxMjE1ZWY3NGRhYiJ9"
         }
       ]
@@ -344,19 +352,19 @@
       "evidence": [
         {
           "resource": "repo://backend/app/agentkit/middleware.py#L125-L128",
-          "version": "repo-lines-v1:sha256:d761c9a00712549787d7d74afd8820a1dc48c1c7680df6532315d6acfa18ca93:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzE5ZWRlZDhjMjg2OGZhZDdkYTVhYmJlNzQ0NjgzMDkzNDk4MmU1ZGI4OTljOGMwZmU5NjZlNjg2ODRlMTg0ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDBjMWY5ZmFlYTc5Y2MwYmU4YzcxMTgwNjhmNWE0YWFjODlmMDI3NDkxNTc5YTUwZTc3Yjk0N2UyZjZmYTQwOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjA1MWIxZDMzMGI2Y2ZmZGEzZDFlMmY4Y2E4MTIxNzMwYTA4YjIzNzAwYWRlN2MyNGFiMGU5YTExYmFmOWFkYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDUwNDM2YWIyNTYzMmJiNGNiY2UzMTY0ZmQ5YTU3YWU2NWM1ODg3NDA2YmM3NGU3OWVlNmJjMDRhMWZkMWFiNyJ9"
+          "version": "repo-lines-v1:sha256:e93768d70d3835e3bce621c03a67ae151706966e627532764759bb1a7be5af01:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTVmYWFmOWM0OWQzOGI3ZWZkZThmY2UwZTE0MGMxNTVhNmY1Mzg5YjM0NzljMDlmYWMzM2Q2NjM3MTNkMDBlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTE3OWVhYzZkYzU0MzI1M2JmMzdlYTM1MjUyOTViMGEyYTFiMjE4ZGZhYTJlYTc0ODk2YjBiMGY5ZWRhNzZhMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzRlMjNhYzc3ZjJkNDJkOTU3OWM2MzJiYWNmMTAyMTU3MmM2NjQ3NWQzN2RjYjRmYTRiYWU2OTlhNjNkZjhkNyJ9"
         },
         {
           "resource": "repo://backend/app/agentkit/models.py#L10-L38",
           "version": "repo-lines-v1:sha256:af37b9900a913c55836f30f012c73227d866f6a4a438d1b068da09e3e57dacd1:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI5MDkzYzQwMGJkODlhOTM1Mzk0NTI4ZmM1ZWQ1YTA0YTk5MTJkZDllM2Y4NTIxYWUyNDAyMTNkOWVlOTkwZGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI0ZmVjYzI5NWRlNmIxMDUwM2JhOTlkOGIwNGVlYmNmYjg0YTFlY2ZiMGMwZDdkY2U4YThjOTM0ZTZjZDFkNzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM4NGE4MDRiNTc4MDc3OGM5ZjkwOTIwYWUzN2YxYjZhZGVkNzhjMzJhNzA0MmU4MGYwOWJkNGRlYzQzMzgxY2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://backend/app/ask/agent.py#L82-L95",
-          "version": "repo-lines-v1:sha256:96773a71649543fc4537aa69ed751dc6061f96b9e44956288001c0d1cbccc8a3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4ZTU1MTQ1MDZmMGEzYjQzNGYwM2M3NWY1YWNjZGZhMTNiMjQxMWRhMzkxMjU4ZDJmYWIwNDc1ODNiMjQ4YjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkZDI0NDU4MmI2ZmIwM2QyM2I4NDE1YWJlY2QzNDZiMGM5ZjQ2NmI2Zjc1MmIwNjgxODljZTdlOWEyZGMzNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQzNWZiNmNiYTUwNjcyZTBjODMzNTY4YTdmNTgxZDU1OTg4MGU4YzE2NjdmZDRmNmRjNDUwNGE4OGI3MjNiZjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA5MmNmZmNhMzE2NmE2MWRiNjY0NjdhYWMxYzkyODJlNzgwMDIyODAxYTg1N2VhZGFjYzhiNTRjNjMwMjVkYzIifQ"
+          "resource": "repo://backend/app/ask/agent.py#L98-L99",
+          "version": "repo-lines-v1:sha256:6c99121702a8ec2657a276715f77ae571d1514cf7b311d15f9b66b0a161334a1:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODI0Yzc3YjNkNzIyMGFlNTJhMGY2NWZhYzE5YmQyM2E5MmUxMTZmNGYzMjIyZWRkMTI3Zjc2NGMwY2JjNWU0NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzAyMzdlMmZmN2ExNmQ4NWE0MjgyNDlmMTFjNzQ1OTAyMjA0YWY5NTZmOGY5NzAwYzRjNmRiOTM1YTE1Y2QyNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmMzNzk0NjFkMDRiMDllYWNlZTQ0OWI5NWM2NDdhYThjMDM5NjFkOGU5MDAzZTE0NGYzYTQ0YjBiYWE3NDI5MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWFhNjJiMmY0ODUzZDdiYWUwZTkwMTk4NWViNjJhMGEyNzk1NzI4NGJjM2UyZDdhNzEzZjM2ZjUwMGEzNGQxZiJ9"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L16-L28",
-          "version": "repo-lines-v1:sha256:6023d2cbc2033e3b0cfb5d5145537186ab4b4a53e958287f15e309f1be286181:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAyNzZkOTg3MDgzYTc2MjljZjBjZmY0Y2U5NTUyYjQ2ZGRhODMzMWRiZTU4ODRhM2RjNTc1YzA5YmU0MzZiMTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI1YjFkZTc0YTgwZmJjNDY2NmRiM2M5Yjc5ZDUzNWQ4MTg4ZmYyM2Q4ODJhN2NhYTQ5OTk5NTQxZWFjNzc2ZTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE0ZWYxZGQ0ZmYyMjkzNjFjNjI5MTAyZGNjNDg0YmZiYjAyOThmMjNhMDYxMTZlNzUzNTI2OWJjZjY0ZTE4MzQifQ"
+          "resource": "repo://backend/app/core/config.py#L17-L28",
+          "version": "repo-lines-v1:sha256:5eb78d3ee24e483f1cbce7e60bb032f4ac4d9f07ca44403dc1243365ba6b6d1b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxMDNhNmU4NWQwMTNjNzg1MjNkZTMxMDZlZGU5MDgyODM1NjNlMDAwMmVmNmU4ZmU2YWU0YzQyOTAyZjIxMTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAyNzZkOTg3MDgzYTc2MjljZjBjZmY0Y2U5NTUyYjQ2ZGRhODMzMWRiZTU4ODRhM2RjNTc1YzA5YmU0MzZiMTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2ZTJiMGJiZWNjNzE3NTBlMzcwN2VlM2JmMDFlMGEzN2FjMzFlYzVmNGMyMzhiNThkZTM3ZDE1ODhkYjQ4ZGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE0ZWYxZGQ0ZmYyMjkzNjFjNjI5MTAyZGNjNDg0YmZiYjAyOThmMjNhMDYxMTZlNzUzNTI2OWJjZjY0ZTE4MzQifQ"
         },
         {
           "resource": "repo://backend/app/ingest/agent.py#L311-L395",
@@ -369,46 +377,46 @@
       "statement": "The funder pool worker is a separate compose service (profile 'pool', started with make pool-worker) that extends backend, resets its port and healthcheck, and runs python -m app.ingest.pool.worker; its concurrency POOL_MAX_JOBS is read directly from os.environ (blank means 2, not a Settings field) and its memory comes from POOL_WORKER_MEM_LIMIT (compose default 2g, about 1g per job), with .env.example shipping 5 jobs and 6g.",
       "evidence": [
         {
-          "resource": "repo://.env.example#L173-L179",
-          "version": "repo-lines-v1:sha256:0cacd4e30160f93b04fff9b8b12c9bc403dbf2e6498bf4348ecc17ae7e9a5a23:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWEwN2NkN2ZjZDY2NzEzODI3MGUyMTRjYjUwOThlMDc4MGZhOTRjMjI5MmQ5MzE4OTdkMGZjMmYwZDkyYmQ1NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGIyZmE2ZjE2ZDdhODFlYzVlOTExNDAxOWM0MTg5YmUxNmI2YjFkNjBhNTQ0YzRiZGM4OTMyNmEwNjA2NDBiMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmJhY2QzM2IzZTZlZTE5MjgxMmM5ZmRkZWNjNzM3NTIyMDc3MGRiOGU5ZWUxODZhMDE5ZjMxYWQ2ODU0ZTYyNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODQ4MTdhYjAwNmVhYWUxMzA1MTY0ZGFhMTY3NzkxMDExYTUzY2RmNzUxNGY5ZjIwMjYyNTNmZDZhZTRiN2RlNSJ9"
+          "resource": "repo://.env.example#L185-L191",
+          "version": "repo-lines-v1:sha256:0cacd4e30160f93b04fff9b8b12c9bc403dbf2e6498bf4348ecc17ae7e9a5a23:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWEwN2NkN2ZjZDY2NzEzODI3MGUyMTRjYjUwOThlMDc4MGZhOTRjMjI5MmQ5MzE4OTdkMGZjMmYwZDkyYmQ1NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGIyZmE2ZjE2ZDdhODFlYzVlOTExNDAxOWM0MTg5YmUxNmI2YjFkNjBhNTQ0YzRiZGM4OTMyNmEwNjA2NDBiMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmJhY2QzM2IzZTZlZTE5MjgxMmM5ZmRkZWNjNzM3NTIyMDc3MGRiOGU5ZWUxODZhMDE5ZjMxYWQ2ODU0ZTYyNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGQ2MTJkMjZiOTJjYjU0ZjJlYjc2NTY0NWY1ZjhhMjU4YTY3ZGJiMGVjM2MwMzIzNDc3MTIwNmJmY2UyYThkZiJ9"
         },
         {
-          "resource": "repo://Makefile#L153-L154",
-          "version": "repo-lines-v1:sha256:95c829d716fcb5c710146fc31863a7d7c4ede6866d4f881c5ce11f30db01a8e0:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDRkMjBhYzE5NzZmYzgyODY4ZGE5ZGU5MDYxZDU4Mzg5MWFjZjM5NWUyNmY3NWJmNDc5ZDUxY2QzNWU5YzI0NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODRjNjMxOTE4M2NjZTcwZWE4Mzk2ZTllNWVkMjdmZGZhZGI3ZTIwNTEyZDNmOGMxNjY3NTFjYjMwYjdjNTkwNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWEzYjY4ZWU3MjlhNTgzYTA4ZTJiYmVjNDNkNmQzMDc4YTg2NGZlZjIyOTA5MjIxZTc2Yjc4YzFjNTYzNGRiNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWQwOWE2Mjc1MjdmNGFmNGRmM2EzYjg4NWEzMDNlZDk5MDc3Yzk4N2QzNDcyMjE2MDZlZDVmOWE5ZmY5ODk0ZiJ9"
+          "resource": "repo://Makefile#L169-L171",
+          "version": "repo-lines-v1:sha256:c4c0d1923f361b4b107da4fef6bfbf06c4cc81365be30dbf19cd00973d337b29:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDRkMjBhYzE5NzZmYzgyODY4ZGE5ZGU5MDYxZDU4Mzg5MWFjZjM5NWUyNmY3NWJmNDc5ZDUxY2QzNWU5YzI0NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODRjNjMxOTE4M2NjZTcwZWE4Mzk2ZTllNWVkMjdmZGZhZGI3ZTIwNTEyZDNmOGMxNjY3NTFjYjMwYjdjNTkwNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWEzYjY4ZWU3MjlhNTgzYTA4ZTJiYmVjNDNkNmQzMDc4YTg2NGZlZjIyOTA5MjIxZTc2Yjc4YzFjNTYzNGRiNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2M0ZjgxNDJjMzI0Njk4ODkwYjk0NTAxYzg2MTc4ODZkMjgwZThiNzM4MWMwZGNjNDMzOTIwZGYzZjgxNzk2NCJ9"
         },
         {
-          "resource": "repo://backend/app/ingest/pool/worker.py#L38-L40",
+          "resource": "repo://backend/app/ingest/pool/worker.py#L37-L39",
           "version": "repo-lines-v1:sha256:b62b8ecca0cc174a5278038e5320857eacae2406d421ea6eb20cbcd9c3579df7:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTAxOWVkNzc3MjQwOWU2ZDBjMTg2YzkxMTU4MzE1MTA5OGFjNmViZGY5ZDk0MGMxOGU4ZGU1NjdjMTBjZjIyYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2RmNjUyNDU3M2QyNjk4MjMxZWUwYzI2MjA4Y2M2M2YxNDczN2E0OWI3OGYzNmI5Y2NkNzM0MDY3NTU3NTVkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTVmMTUzNDQ3ZmZiZjIwNjBmZGU1ZDQ2MTJmYTQwNzc5OGEyYTJlNWQzMWZhYWViZDVjMzg3ODNlMmEwZTZiOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmU4Y2ExMTAwMzAxMjdlODJiODBjNzVlYzQxYTUwYzJhM2VhNzdkMjVlM2RmNzNkZWQwNDE2NDg0YTI5MThkZSJ9"
         },
         {
-          "resource": "repo://docker-compose.yml#L143-L153",
-          "version": "repo-lines-v1:sha256:2ddae5ed79ce9e4b68e9041f9f3a853a7119fafe25e8a62360528a081e5e9e26:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkZjk0ZDVjMWFjNGM2YzZhNGY0NDQ3Y2FjYTZlMmY3YjU3YTI4MjgxZTc0MTJjNDZjN2E1MTMxZDcwNjIwNWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmOTQxOTk3Njk5MWI0YTVmNDU2OTMxNjdlMjBiMzI3NWE5ODljZGI3Y2FhNjY1Mzk0MGExZDA2NzAwODEyOTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmOThmYjRiNTQ5NjQwMjMxMTkxNDExMjM5MWVmNTczYTljYWI5ZjI1ODFmM2ZmNjk2MjcxYmM5ZmU1OGQ4N2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU2ZWUyZGRmYzgyNzczZDQ2MmY0NDY4MWE4NmEyMTUyMTgyOTdmNmIxODFmYzkxYzBiMjMzZDFjNGJlNzMwZjAifQ"
+          "resource": "repo://docker-compose.yml#L147-L157",
+          "version": "repo-lines-v1:sha256:2ddae5ed79ce9e4b68e9041f9f3a853a7119fafe25e8a62360528a081e5e9e26:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkZjk0ZDVjMWFjNGM2YzZhNGY0NDQ3Y2FjYTZlMmY3YjU3YTI4MjgxZTc0MTJjNDZjN2E1MTMxZDcwNjIwNWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmOTQxOTk3Njk5MWI0YTVmNDU2OTMxNjdlMjBiMzI3NWE5ODljZGI3Y2FhNjY1Mzk0MGExZDA2NzAwODEyOTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmOThmYjRiNTQ5NjQwMjMxMTkxNDExMjM5MWVmNTczYTljYWI5ZjI1ODFmM2ZmNjk2MjcxYmM5ZmU1OGQ4N2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ0NDNkNTZmOGIzNzVhNmM1MzE1YWVmNGY5YTBiZDRiZTE4ZGM3ZTc1MDVkZjllNDMwMDQ2M2RhN2IyZmQ1NDEifQ"
         },
         {
-          "resource": "repo://docker-compose.yml#L82-L83",
-          "version": "repo-lines-v1:sha256:4be958c5e6be08cdaf1cd0e890d64b54ed6e167e71affeef5a48b7b751cd3675:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTliYjYxOTlkOGYxZWY3N2FiODIyYTI3OWZhZjA5ZGE4YWIzMTUzM2MyMjNkOGQyYjY4YzZmZmMyNTMxMmZiNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmI1Yjg0ZjQ1YTdlM2M2MGE1ZmVjNTIzMzMzYjEyYThmYTMwYzIzNDc2NjNmMDIxYmU4ZDllNTA0NTk2ZGU1YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTFiMzg3ZDI3ZjBkNWQwZGM3NDlhYTllNjA1ODE1MDg0MWJhNDkxMzdkNzVmNDJhZTJmMzczMzY2OWM3NWNiZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjhiYjhlODhiOTU0MjQwN2M3YjY2YThkYjczNmY2YTJjYzQyMzAwMzc3NGJkNWJmNmJiOWIxNTcwY2NhODVlMSJ9"
+          "resource": "repo://docker-compose.yml#L86-L87",
+          "version": "repo-lines-v1:sha256:4be958c5e6be08cdaf1cd0e890d64b54ed6e167e71affeef5a48b7b751cd3675:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTliYjYxOTlkOGYxZWY3N2FiODIyYTI3OWZhZjA5ZGE4YWIzMTUzM2MyMjNkOGQyYjY4YzZmZmMyNTMxMmZiNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmI1Yjg0ZjQ1YTdlM2M2MGE1ZmVjNTIzMzMzYjEyYThmYTMwYzIzNDc2NjNmMDIxYmU4ZDllNTA0NTk2ZGU1YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTFiMzg3ZDI3ZjBkNWQwZGM3NDlhYTllNjA1ODE1MDg0MWJhNDkxMzdkNzVmNDJhZTJmMzczMzY2OWM3NWNiZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODBkM2I1Y2JiYWVhMWZjZGUyMWJkNGUxMjllZDkxZjUzNjFmYWVmM2ZmMDJlMDMyNmUzZGVmOTg2MGJlZWMwZSJ9"
         }
       ]
     },
     {
       "id": "claim_dd15e3b6d5e842d4b2908dd408a15353",
-      "statement": "A compat:<model> tier calls an OpenAI-compatible endpoint from COMPAT_BASE_URL/COMPAT_API_KEY and must run alone: Settings refuses boot if only some tiers (including the source-check, research judge and identity follower tiers; SQL_AUDIT_MODEL may be off) are compat, or if all are compat without base URL and key; empty follower tiers default to UTILITY_MODEL (identity follows RESEARCH_MODEL) and 'off' disables the research judge and identity models.",
+      "statement": "A compat:<model> tier calls an OpenAI-compatible endpoint from COMPAT_BASE_URL/COMPAT_API_KEY and must run alone: Settings refuses boot if only some tiers (including the source-check, research judge, brief summary and identity follower tiers; SQL_AUDIT_MODEL may be off) are compat, or if all are compat without base URL and key; empty follower tiers default to UTILITY_MODEL (identity and OCR follow RESEARCH_MODEL), 'off' disables the research judge, brief summary, identity and OCR models, and a compat: OCR_MODEL is emptied rather than refused.",
       "evidence": [
         {
-          "resource": "repo://.env.example#L129-L135",
+          "resource": "repo://.env.example#L134-L140",
           "version": "repo-lines-v1:sha256:3f004054ce49bef14044cd8d87e3e7921e82b859f5fab4b86f55986a7e330344:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDQwMjQwZTAzNjNjYjFlMTNjNWExYmM0NmU1NTcyNjg1YTM0ZTRjNTJlZmFiMWQyN2JiZTIyMmZhOWE3M2QxNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDAxMjRiY2I4Y2VkZDFmMzU4ZjUyYmVhNGJhODRhNjc0MjUyOTUzMDhiZTA5N2M2ZWVmYTgyZGUyYTk5ZTk5NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmE3NmVjNmMyYWU1ZTEzZDFmY2UyYzFhN2I1YjE0YTRkNjgwMzljMjI3MDAzMWY5NjQ5YzliYzhmNDg5MGFmYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2NiZmFkMTg5OWY5YTAyNzMyODgwMjQ1NTE0ZWY4ZGE3MzEyZWEzMDNhNGM1NDczYjkwODczMGY1OGYxMjlhZSJ9"
         },
         {
-          "resource": "repo://.env.example#L148-L159",
-          "version": "repo-lines-v1:sha256:183b5e86e0338486da844fc3057430fb0baea99d1e4c5aa5961bcacb998c5717:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3OGI2ZjAzMzEwMGY1ZTJmNjZjODllNWE5OTlkNzM3ZTRmMTk1YmRmMzFhMDY1Zjk2YjRmMTcwN2YxNDI0YTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiYjQyZTU4NGU2ZmM3ODg0YTA3YWE1YjUzMTY5YzA4OTljMTY2MzBmYzA0MDcwYWUzMzRiMmZkMjA2OWVlOTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjExZjU5ZWVlYWFiYTkzNGJkMjI2MjAwOWQ2MTE2NjRhYzc4YjIwNzNjNTVjYzQ2YmQ0NzNjNzBlZTkyNjRmMjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU5ZjUwMThmNTdmYWEwYTI0ZjkxZGZlZWUwM2IzYTY3MjM1ZjhkZDE1YWNhMmQ4ZTc5ODRlZTM4MzEzZDgwODIifQ"
+          "resource": "repo://.env.example#L147-L171",
+          "version": "repo-lines-v1:sha256:75fa6fb569c71a495be2bfbf56bebbe3c85f1570b3ea417a48999e337da66774:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1MzhiNGNiY2MzOGE2NjI2ZTlhMTgxOTVlNzljOWFkNzhiYWE4MzhlYWViMGJkZGQ1NDNkNDhhYTE0MWUwMDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIxOGQ0NDcxMGIyYTU4M2FhNjNiOTk5YmRiYWYxYzdiMzEwNWEyZjMxN2I2M2EzOTMzZGE1OTA4MGFkY2RlNDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNkNTFlMTNlMDQxOTBiNTQ5ZGYwMGFkMTFiZTY3ZTVlMjQwZmYyN2U3MTQ4NWE4MTU0MmFiYTk2YzU2OTA1NDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU5ZjUwMThmNTdmYWEwYTI0ZjkxZGZlZWUwM2IzYTY3MjM1ZjhkZDE1YWNhMmQ4ZTc5ODRlZTM4MzEzZDgwODIifQ"
         },
         {
           "resource": "repo://backend/app/agentkit/models.py#L30-L35",
           "version": "repo-lines-v1:sha256:8ceaff6cf6a67122f756efc3f172715d04f79a6d8a6abfa21d258ade100de092:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTdmYTA3ZjEzYzBmZTE5ZmY2YTllNGIxZTQ2ZmVmMWJhMTc0YmMxZjE3MTY4NGQ0YTdiYmEzMDhiMGEwNGViMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDJlMWU5MTc2NDQyMTlhZDZhNzExZTA3MmZkNGI4OGE5MDQ2Y2I4ZWE0MGY2ODg5OTAzMDRkN2EzN2U5Y2MzNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmNhZWVkYmNmOWMzNzgxNjQwMDA0OTcyZWZjZGVjZjkxNjA0NzUyYWNmMmFiYjFkNjk5YjhmNTNlY2M4ZmE3NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGE4Yjk0NjA0YTZmNjI5OWRmMjFiMmU4MGNmOTY1OWRkOWU1MzczYWUxOTk0NzEwY2M3YWNhNzY0N2RlMzg1MCJ9"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L197-L227",
-          "version": "repo-lines-v1:sha256:7d54b3f9ec0bbfabd48275e7266de945711c74d7365349b1ee95d7c335d1efa6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFlZjFjZGQwZjU3NDMzY2U1MDc3OTA3MjJlMmY1MWQ5NzM1NmNiZmZhN2IyNGRkN2NhMTM0NDgzMmQ0ZTUyNDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyYWIwOTBiY2QxNjIwZmE2MmVhZWUxNTdhNzRmY2E2MzVhYTI5ZTEyY2JmZmQ2MThiNTc5MmQ4N2JjMDNhM2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYwZDA5YmQ4NTE3YWZhMzI4ZTcyMDE1MzU0ZTk2NDMzYThmZDExZWNkNDdjZWUwMjBlYTQzNmJhMWI2OGM1NjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcxMzY1OGY5MzU3YTk3ODFlYzUwMzA2ZmU5MDY2MmI5YjJmMmUwMmViZTA4Y2RjMTJiNDExZjk0MmEzZGE0NzcifQ"
+          "resource": "repo://backend/app/core/config.py#L207-L246",
+          "version": "repo-lines-v1:sha256:5a9b58d553a68c33bfac029c1f6b7f71ec4e0e31cad24456c7aa97129e4be08a:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFlZjFjZGQwZjU3NDMzY2U1MDc3OTA3MjJlMmY1MWQ5NzM1NmNiZmZhN2IyNGRkN2NhMTM0NDgzMmQ0ZTUyNDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyYWIwOTBiY2QxNjIwZmE2MmVhZWUxNTdhNzRmY2E2MzVhYTI5ZTEyY2JmZmQ2MThiNTc5MmQ4N2JjMDNhM2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYwZDA5YmQ4NTE3YWZhMzI4ZTcyMDE1MzU0ZTk2NDMzYThmZDExZWNkNDdjZWUwMjBlYTQzNmJhMWI2OGM1NjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcxMzY1OGY5MzU3YTk3ODFlYzUwMzA2ZmU5MDY2MmI5YjJmMmUwMmViZTA4Y2RjMTJiNDExZjk0MmEzZGE0NzcifQ"
         }
       ]
     },
@@ -424,52 +432,56 @@
     },
     {
       "id": "claim_a9d8f3bcab44484183fc58bff183d835",
-      "statement": "Several Make targets pin ENV regardless of compose: foreign-funder-data, foreign-load and audit-review run only with ENV=local, staff-source only with ENV=staging, and make evals/client-docs use the published local Postgres on 5433 for local but $(DB_URL) for staging.",
+      "statement": "Several Make targets pin ENV regardless of compose: foreign-funder-data, foreign-load and audit-review run only with ENV=local, staff-source only with ENV=staging, and make evals/client-docs/brief-refresh use the published local Postgres on 5433 for local but $(DB_URL) for staging.",
       "evidence": [
         {
-          "resource": "repo://Makefile#L142-L146",
-          "version": "repo-lines-v1:sha256:f4a5b48f0fa3d7aeb494bcd1da3c983053bd8a0f1ec43c1cfdb0103f17180fbe:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjAzY2QwMmZiMGMzMjZhZmExNWUwY2VjNWVmNTYwNzgxYWQ0YTIyNDkyNDdiOGUwOTRjMzNhYjFkNDliNjkxYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWFkOTUwZTVlMWI5ZmNiZmY3MjBjM2Q4YjUxNDFkYmZkNzU0NDUwYTgwNzg5ODZhZTA4NzIyYTdlY2Y3OTQ1NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzg3YWFhNTMyZTQxM2EzOWNiMzFmODk0YjE1MWExMTQ3ZmMyNjViMWMyZTk4N2Q5ODcxOWQ5MjdmOGJiMzg1OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmRkM2ZiZWRkMThhZGVmNjc0YzAxYWJlMzQ4MmU3OGFkZGQwODI3ZTNkYTZhY2RjYmVmZmYyMGNkNzU3OWY0ZCJ9"
+          "resource": "repo://Makefile#L158-L159",
+          "version": "repo-lines-v1:sha256:a0f7872a9d24ffbd741e51dd1a0bd3e194314bd0366c17cf678ddfb5cde3b109:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjAzY2QwMmZiMGMzMjZhZmExNWUwY2VjNWVmNTYwNzgxYWQ0YTIyNDkyNDdiOGUwOTRjMzNhYjFkNDliNjkxYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjNkMTU0OTI0ZjM2MTU2NmRjNTQzMTg2MzMxZmJhMmVmY2M2MGViNWFhZGQyNmY5OGI0NmE0YTVlN2YyZDgxZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODExMjJkY2I5ZDYyMjk0MGJmODdlOGE3ZGM0MGY5NzRkYjY5NTk0MmViOTQ2Y2VlNTI5ZWE2N2YxMTI1ZTBhNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2ZmZTZhMDhlZTg1MWJhZTI0MWIxZjExNzNhODZiMmNiMzkzNDNhZWRjODJkZDgxMzY5ZmRmYWZkODJlN2FjYiJ9"
         },
         {
-          "resource": "repo://Makefile#L208-L212",
-          "version": "repo-lines-v1:sha256:2d73c4e4beb02e4c4516d96d24f56868b7b6e1edb6128f54398639636be1425e:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGJmYWI5MGVhY2Y5ZTUzNDk4MmIxODNkMDFmYTQ5MWQzOWM1NjA1NTAxYzJmYWNhNjYzYTU3OGNlZGEyMGQxOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjc0MmU2MTdjMjg5NGEzODQxOTM4YTdmNzYwMWIwOTE0M2M2ZWMwNTFjYzBlNjBmNWM5NWNiMGVjOWVjYzE3NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzAyNDg3MGY5YWQ0ZGFmNjRmMWRjZTIzZDhhZTdlNGQyNWY2Y2MyMTcwMDZkYWMxNjgwZTM0MTE3MzM3ZGVjYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTg1YzExMzc1YmZlYzY2ZmY5MTcxYTk5NGViZmRhZjIyMTY4NzJlNjNmMGRjZWI2ZjQzYTdmYmRmNjI5NzgwOCJ9"
+          "resource": "repo://Makefile#L237-L241",
+          "version": "repo-lines-v1:sha256:2d73c4e4beb02e4c4516d96d24f56868b7b6e1edb6128f54398639636be1425e:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGJmYWI5MGVhY2Y5ZTUzNDk4MmIxODNkMDFmYTQ5MWQzOWM1NjA1NTAxYzJmYWNhNjYzYTU3OGNlZGEyMGQxOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjc0MmU2MTdjMjg5NGEzODQxOTM4YTdmNzYwMWIwOTE0M2M2ZWMwNTFjYzBlNjBmNWM5NWNiMGVjOWVjYzE3NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzAyNDg3MGY5YWQ0ZGFmNjRmMWRjZTIzZDhhZTdlNGQyNWY2Y2MyMTcwMDZkYWMxNjgwZTM0MTE3MzM3ZGVjYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjkxNzA4ZmIxYzAxZDA3NTc4ZmVkNjYxZTc2NmJlYzQ0MjhjY2YxYmE2ZmEwMmNiZjM1NWU1MDc5YjY1MjJjMSJ9"
         },
         {
-          "resource": "repo://Makefile#L245-L267",
-          "version": "repo-lines-v1:sha256:0cfbac0e67030047a054516d9ff02512f6339b56e5ae3643bd694d75d0f44aac:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4NTc5OTZlNjQ2Y2NlMmM4NzcyODE0N2YyNmE5YWE1ZWNlNjExMDAxZmU3ODBiNjJmMWYxM2VjODA1ZDlhOGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0MjliNTA4NmQ4YTFiMmM3NjM0MTY0YTU3YTAzZTE0MWQ3OWRhMTMxODYzMTUzNTY0MDA0YTI3NzFjYzA1OTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM3MTliYmY5ZjFjMmQ5OGU4ZTNjMmY3ZjkwOTQxODY4ZDE1NzgxOTdlNjA2NmQ1NmE4ODBhM2QyMTVkOTYyNTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMwNmIzMjQxMzhmMzBlZjY5OWYxOWJlNmI3N2I0N2ZhNjhmY2JjMzUyNjdmOGMzYzdjODE5ZTdmNjEzNzU1ZjQifQ"
+          "resource": "repo://Makefile#L284-L298",
+          "version": "repo-lines-v1:sha256:ffdd63e63132729f6851de72697790451aa9cf02d3d107385f9159a9ce07c4c2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4NTc5OTZlNjQ2Y2NlMmM4NzcyODE0N2YyNmE5YWE1ZWNlNjExMDAxZmU3ODBiNjJmMWYxM2VjODA1ZDlhOGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhNTg2NTVkZjA1OWQ5YmQwMTc1ODQ0NjAyMGJhNjI4ZmY1NzlmZDBmOTQ2ZDA0YTMwOWRlNjNiOTQwY2FkOWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM3MTliYmY5ZjFjMmQ5OGU4ZTNjMmY3ZjkwOTQxODY4ZDE1NzgxOTdlNjA2NmQ1NmE4ODBhM2QyMTVkOTYyNTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFmMjZiNDJmNjlmMzZmNzg1Y2RkZWYxZjk0NTIwMzZmNjA4NGU2YWVhN2I3OTg3YmRhZDU0YTc2MjRkMGQ4NjcifQ"
         },
         {
-          "resource": "repo://Makefile#L316-L319",
-          "version": "repo-lines-v1:sha256:0b44a796746edec43111365b77d7cf230431aa4913249c5e4c5cdcf39cac08ab:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjA5MjZhZjQ2MTJhMjljYjMxYzM1NTA1YjEwMDFkOTc1YmM0YmYzNTNkZDMwMGFkMDBmZGRhNGZmNzJkMzUyZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTZiNmRkMGY4NjQ0Y2I3NzI4ZmVkMjMwMDQ4ZDc2MTY1ZDIwYzI5MzFmY2UxYTY5YjQ5NmYzOWI3MzhjMDRhNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjM1NWI4NTYyNDFkZDIxOWVlYTc1NzZlZDhmYTc4Njg1ZDc4MjE5MjMzOTY1YmZjZTNlMDUzODEzNGU4YjJhOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjRiZjRmMmY4NjFiMGIxMTI0ZjA4NTk1NjQ3OTY4NjFlNGMzZjNiOTI3Y2U0OWU0NmQyZjdkODBiZTY4NDQ0OCJ9"
+          "resource": "repo://Makefile#L304-L312",
+          "version": "repo-lines-v1:sha256:d10fab0cab3ccee3a47f4188208f52584ffc86e8a8f798f6954d90e2dc8f6c38:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmRlM2NjMGUzNjVlMzllNjFjOThjODIxNWNmNGYxYzQ5MjFiNGIwMmEwMWRjZGQ1OTk4Y2ViNGY4MTQwMTVjNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjQyOWI1MDg2ZDhhMWIyYzc2MzQxNjRhNTdhMDNlMTQxZDc5ZGExMzE4NjMxNTM1NjQwMDRhMjc3MWNjMDU5NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjU2NjU5NGIxZjk2YzkwZGE1OWY1YTk5MGFlOTk0MTVlMjkyNmJlNGE4OWY4NWVjZGRjODlhODM0ZWMxZDdmNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzA2YjMyNDEzOGYzMGVmNjk5ZjE5YmU2Yjc3YjQ3ZmE2OGZjYmMzNTI2N2Y4YzNjN2M4MTllN2Y2MTM3NTVmNCJ9"
+        },
+        {
+          "resource": "repo://Makefile#L361-L363",
+          "version": "repo-lines-v1:sha256:2ac06992939b344bf78df34838e341c5975ba188653832faa189e0d67a91c9a5:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjA5MjZhZjQ2MTJhMjljYjMxYzM1NTA1YjEwMDFkOTc1YmM0YmYzNTNkZDMwMGFkMDBmZGRhNGZmNzJkMzUyZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDk1N2I5ZWIwMTJkNTM2Mjc1MmFhYzUxMzhjOWQ4NDgyMDJjOTM4NDI2M2NlNjI5NzZjZWMxYTJmZmEwNjY0OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjM1NWI4NTYyNDFkZDIxOWVlYTc1NzZlZDhmYTc4Njg1ZDc4MjE5MjMzOTY1YmZjZTNlMDUzODEzNGU4YjJhOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGRiOWMwOGVkMTVlZjBkNmE1NWExMTkzMGY3ZDI5OTdiYjE1YmFlMjIxY2U0MGFiMmJmNTY1YzIzZWUyNzZhOCJ9"
         }
       ]
     },
     {
       "id": "claim_b3c6de26d63e488ab2ac62aac640c367",
-      "statement": "Ask's native web tools are gated by the derived Settings.ask_web_enabled: ASK_WEB must be 'native' (blank means native, case-insensitive) and both MODEL and RESEARCH_MODEL must be anthropic: specs; when true, build_agent appends the web_search and web_fetch tool definitions and inserts NativeWeb middleware, and the system prompt keeps its web section, otherwise Ask runs with only its other tools.",
+      "statement": "Ask's native web tools are gated by the derived Settings.ask_web_enabled: ASK_WEB must be 'native' (blank means native, case-insensitive) and both MODEL and RESEARCH_MODEL must be anthropic: specs; when true, build_agent appends the web_search and web_fetch tool definitions and inserts NativeWeb middleware, and render_prompt keeps the web section, otherwise Ask runs with only its other tools and the prompt carries a short 'no web search' section.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/agent.py#L100-L103",
+          "resource": "repo://backend/app/ask/agent.py#L108-L111",
           "version": "repo-lines-v1:sha256:628dd25205b9e3169b395486dfd22f489b292081bebbe959427922db3c04de2d:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWYyMzliY2QxZTczNDYwODBhNDI3ZDFjMzQ0OTgzNzAwMDc3NDYwNWIxNzBiZmQ2M2JjNDlkMzI0Yzg0MTJkNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTc5NWQ0NjViYzQ2OWJjYjRiMTJlMzljNjdhYmUyZTZhOWM0ODBlM2U0YWQ0MDYxMmIzMzZhZWJiYzBmNTZjNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODdmMTJlMTQ0M2Y1MTA4MDJiMTc2OGQwZDlhNjA5NWJkNzY5MGM3ZTY5YWYwZTNkNmIwMDI1OWYzNjY0OGNhZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODVlYmNjZDRkOTY4ZjIxZDNmZmI0ZDY3OTc0ZTUyOTgyMmIwMTA5OTBiYjc4MjVhMjAwNTMxNDM3MDViNDcyNiJ9"
         },
         {
-          "resource": "repo://backend/app/ask/agent.py#L49-L54",
+          "resource": "repo://backend/app/ask/agent.py#L55-L60",
           "version": "repo-lines-v1:sha256:3a95e8ffdab45c98de956db8bcd32462d931ba6ad8096f1a7e389987b1f70eee:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDI2ZDFmYTRjOTgyZDk3NGZhNjg5MmU4ZWY2MDVmYjJhMDk4MGE4MzNhYzEyN2Y1Y2M1ZmY3NzcwM2M1MDBhYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjk0MTZlMDlmNzhiYTMxNmMwMzI1NjgyMTNiODU1ZWU3NTZlNDE1NjVkOTE4ZjA5NTE5YzgxZmQ2MjBmNDA2MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjFjMmE2YjNiMjkwMTkyYTU3YzY1MTg4NmZjNDYwZjYzZjZhNWVmNDNjZGIxZjViZDFiNTJlYjU3YWU4NDMxYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjdkNmRjMGJkYjYzYzI5MmVhYzY0NWFiZGE1NTU5MTYwMGFhMzg3NGNmMzZlMzEzNTJkODEwMWRjNTA0M2U2ZSJ9"
         },
         {
-          "resource": "repo://backend/app/ask/prompt.py#L38-L38",
-          "version": "repo-lines-v1:sha256:99f566248bfa078653013403234e5eddd8298716ab31f4cd37a65fb6e6e85714:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTlmNTY2MjQ4YmZhMDc4NjUzMDEzNDAzMjM0ZTVlZGRkODI5ODcxNmFiMzFmNGNkMzdhNjVmYjZlNmU4NTcxNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTlmNTY2MjQ4YmZhMDc4NjUzMDEzNDAzMjM0ZTVlZGRkODI5ODcxNmFiMzFmNGNkMzdhNjVmYjZlNmU4NTcxNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGVlN2YwNmM3N2ZkZmRhZjA5NDU4ZGViYWNiYTM4NTQ4NzNjYTg4ZGRmZmQ4M2JlZjFkNTQ5NzRkYmM5NGYxNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTlhM2Q4NWUwOGFkMjY4ZDEwOThlYWYyODE1ZGFhNmJlYTQwMDhmNDE3NzIwZDBhZDY5YzMwY2FkNWVhYjkxYSJ9"
+          "resource": "repo://backend/app/ask/prompt.py#L21-L39",
+          "version": "repo-lines-v1:sha256:0d93b15bc1a946312b7dbb16b1916b920f7ca1fd52f06fbf91ed5e2fc6ffad8d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxNjVlM2UwM2MwZjliNzQzZDE3OWY3ZjM4MGI2ZjY0MDRlYzkyYjRjNDQ3MjllM2NkN2Q4NGEzMDExNTZkOGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAyMmUwZmI1N2VkMjA2Yjg5ZmVmMjc0OWJmNzY5NWU3ZjQ0OGVjNmM2ODdjZmFlZDIxZmVlY2UxOTBkOGRjNDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYxMzRlZmY5OTM5YWQ2MjFhN2M4ZTBiZGYzMGYyYTg0ODY1ODU4MGYyMDBiZTVjYzRlZjFlZmViZjk1NjNiNzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU5YTNkODVlMDhhZDI2OGQxMDk4ZWFmMjgxNWRhYTZiZWE0MDA4ZjQxNzcyMGQwYWQ2OWMzMGNhZDVlYWI5MWEifQ"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L125-L126",
+          "resource": "repo://backend/app/core/config.py#L134-L135",
           "version": "repo-lines-v1:sha256:7cf28c120bc7f117038dfb760259b7efe73b2d3489d1689075d6184106a57e63:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzEyYTljMWUyMjhlODQ1MDI4NWVlYWEwMTg0OGUwM2Y3MzM0ZjY5MDczNGI4YmE3OGFkOWIwMTNlYWFiY2RiMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWY0ZDRkZjAxNDFiN2UzYjUzMmU0ZjhmNTk0OTY4NTY3NzM0YTFiYzY0Njk5NGEwOGJiMTJhYTE2MzM2MGM1ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODJlNGE0ZWI3MzkzNjhlZGNiZTlmOTNkOTBmMDBiZjE2MzU1MjdmYTNlYWY4YTI2ZTBjMWFmMTNlMzFkODE2ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGIxZTY4YmRmNDAwOGE3YzQ2ZmUxY2JhZjhkZDY1Y2I0MmYxODMyNGYwZTUxODljNjAwZjU3ZGI0YmJiMjQ3ZiJ9"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L187-L190",
+          "resource": "repo://backend/app/core/config.py#L197-L200",
           "version": "repo-lines-v1:sha256:69a78388abbb5d4484980880ce1c503fefc0b24bc756525defdc1f4df794323b:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjkzMzI0ZWRlOGY0YzFiMmVlNzdhZTNhNGY5NjEyZTJiYTVmNDc0MDkzODQ2MTQ1NTA0YThjZWNmNmU0YzA4OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGJmZjk5MDQzNWEwNWY4MDMzYWIzMTBjZTNkZTI2N2QxMzI0OWRhYzM2Mjc5MGVjOTkwMDNkNWZlNDZiNzFiZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjg0YzY5NTI1NmMzMTM4YjcwNjI2MzkxMDZkMGM2ZWI3OWQzNTRhZWNjNTBmNmU2NGFmM2QwMjA4ODY1ZDQ5NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWQyOTg3MzQ2ZDM3ZDA4NDA2Yjk3OThiN2FiOTY5ZWUzYWU2OTUxNzFkOTI5Y2Q1MGQ4YWNiNDMwNzcwN2QwMCJ9"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L247-L250",
+          "resource": "repo://backend/app/core/config.py#L266-L269",
           "version": "repo-lines-v1:sha256:d1072718ad7391e0cb17fce1d12c2b2598bada9294474e00b248817f2de5fc32:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjNkMDBjZjI3MDk2NGQ0NGExM2RmYWM4NzUyYjA5ZmNjNDM1YjBmMTliMzE2YWJjZjgxYTdhYTY0YmIxMjJkNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDE0NDMwMjNiZWUzYTg2NDU0NDAwMGMwOTY1NTYxNTYyZGYzZjllZTUzZmM4OGFkZDY3MjczZTk5MWZmZmIwYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzU3Y2FmMTg2NDE3ZGM5MDc5NGNhZWNmMDJkOWNmZTFlYWJkZDZmNDI3ZDRjZTM2MTkzZjdmY2RkYWEwYTk1ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWU5NWFmYmYyNDgyZmJlYWJjMDE5YjE0ODYxN2ZjOTBlYTUxY2U3ODRiOGM3ODUwMDE2YTBjZjdmNTIyYmYxZCJ9"
         }
       ]
@@ -479,15 +491,15 @@
       "statement": "QUICK_SCAN_DAILY_CAP (default 200, forwarded by compose) bounds how many quick scans Ask may run per day across all users; quick-scan tools refuse once the day's count reaches it, and also refuse when TAVILY_API_KEY is unset.",
       "evidence": [
         {
-          "resource": "repo://backend/app/ask/tools/matching_tools.py#L398-L403",
+          "resource": "repo://backend/app/ask/tools/matching_tools.py#L512-L517",
           "version": "repo-lines-v1:sha256:4e6f3bd7e1d760f005dd88271b602b62197ea7a3b4319574368b866e92066f05:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmU1ZTU4YjNiOWQ1ZDA0YTgxYjdlMmZhNmJhMDQ1YWUxNzczZjhiNjdhOTBiNGVlMzBjN2QwY2QxMWNmMGIyYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5NjAwYTczZDJlMDJmMzUyYjkwZmVmMWQ4ZDYzODExYmE0YThlZTBjMWJlYWE3YWU0NjU4ZjM2YWEyZTE5OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjg1ODM5MzkyNDc2Y2Y1YzkwM2IwMWY1MjNjZTNlMzNmZGQxNGIzYzI1YTcwNjY1OGM3OGIzYmEzZDVjZWUxMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmJhNDk3OTU0Njc2YTFkOGM1Mzk0YTBkNzMyOWFiZmY0NjA5NjNlMzhmNWQ5NjFjZDAzN2Q4OTk5ZDdiYWM1OCJ9"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L129-L130",
+          "resource": "repo://backend/app/core/config.py#L138-L139",
           "version": "repo-lines-v1:sha256:2ee1d384d4d22cd20c7434fe26105d47b4ccb9e9080144e451c6774e655d8b37:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTlmOGI2YWJjYmEwMzU4NmQ5NzdkYWQxMjM0Y2Q0NDc4NmI4YTdkMjYyMDNiMTAzZGFiYjNmNzExMDkzYjBhMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjc5NTc0MDNhNDRjM2U3MWRiZGJkMzIwYTI2MTlhZjIxMmQxMjMzNzk5ZTRmODkwZDBhMDEyYmQ3ZjVjMzU3NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWNlNTRlZDIwMjI3NDllOTY4YzI5ZTk4MTg4ZmNiYzM2MmE2YmY5YjRlNzVkMGE3YjZjYWNjZDQ0YzMxZWQwZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmUxY2EwNWIwMGM0ODQzN2QwOGExMDY2NGI5ZTk3NTVjOGI1NTQ3ZjVhNDQ2YTkyMzk0ZThhZWNmZmU1MzVkYSJ9"
         },
         {
-          "resource": "repo://docker-compose.yml#L93-L93",
+          "resource": "repo://docker-compose.yml#L97-L97",
           "version": "repo-lines-v1:sha256:2a0cc1d6a2486166601f72284a17feeefd8961611ac3a1bc142c59e853d504ba:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmEwY2MxZDZhMjQ4NjE2NjYwMWY3MjI4NGExN2ZlZWVmZDg5NjE2MTFhYzNhMWJjMTQyYzU5ZTg1M2Q1MDRiYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmEwY2MxZDZhMjQ4NjE2NjYwMWY3MjI4NGExN2ZlZWVmZDg5NjE2MTFhYzNhMWJjMTQyYzU5ZTg1M2Q1MDRiYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWUxMzRkOWNiNzNlNGU3OTcyZmQwODU3YzhkNDZhNGY1ZGU5NGQ0M2Y4ZjViMDkzOTFlNDVkZGVhYTExNmM3NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzQzYjQ1ZDA0Mzk3ODAyYmRlOWM3MjdlMjEzM2I3ZGVkMWYzYTE3YTc5NzdjYTFmZTUyMzMxMjE1ZWY3NGRhYiJ9"
         }
       ]
@@ -497,26 +509,100 @@
       "statement": "The funder pool worker's disk guard is configured by POOL_MIN_FREE_DISK_MB (default 2048) and DOWNLOADS_MAX_AGE_MIN (default 60, minimum 30): each tick prunes downloads older than the age, then claims no jobs while free disk is below the floor; both are forwarded by compose and blank means default.",
       "evidence": [
         {
-          "resource": "repo://.env.example#L180-L183",
+          "resource": "repo://.env.example#L192-L195",
           "version": "repo-lines-v1:sha256:2e1fba666a99cdf9ec12ff776df7a4be346d57eb5c2c38bfecc5eb38d6db6bb5:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTdkZWJmM2YxYTYxYTkyMzUxZmZmZGUwY2U2MDE4YTIyZTlkNThlOTY0NTk3YWQ0YzU4ZWE3YmVjMTEyOTVmNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWQwNmYzNjFmNzhjNTYzY2M4ZGQ2ODgwNDhiZTY3NTU1ODMzY2NlN2RkNTA5N2Q2MmNhOWUzYWRkMWY2MWE4OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTA5MWM3Y2U5MWVjMzdlODFlNzZiMGRlOTMyMjdhNmJkYzc3YjNiYTZjNTMyOTQ1Mjk3MDg5MjRkYjAxYTlkOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODQ4MTdhYjAwNmVhYWUxMzA1MTY0ZGFhMTY3NzkxMDExYTUzY2RmNzUxNGY5ZjIwMjYyNTNmZDZhZTRiN2RlNSJ9"
         },
         {
-          "resource": "repo://backend/app/core/config.py#L52-L57",
+          "resource": "repo://backend/app/core/config.py#L54-L59",
           "version": "repo-lines-v1:sha256:ddfcc342150e924019178930d345c3d15bd4fe4c6520b17ba6550e0fc0f1d47e:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmU4NjgyY2IxY2NlZmE4YjBkMzM4NGY4MTc5OTY3OWI3ZGFhMTAxYmY0ZjE3M2QxMmRhMzFhMTBiOWY1YTIzMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzk4ZmNiZGQzOGRmYmFlM2E3OWJlMjJmMGIzMTIxOTE0Mzk3MjE2MzA5NjFmZDI2NDBkOTIzNTY5NGNmOTI5YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjRjMDUyNGM2NDA1NGNkODgzYmFlYTkzMWJhZmNhMWNmYWFmZDZlMGE1YjBlMmI2ZTU3NjM1NzY0ZTU3NTU2MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjIwMzU2NDZjYWM5ZjUxMjMxODYzNTRmNmRlYTNlZDcwOTFlMDA2ZDg1YTVjMGY5ZWU5YzQ5OTRmZmM1Yjk5YSJ9"
         },
         {
-          "resource": "repo://backend/app/ingest/pool/worker.py#L152-L159",
-          "version": "repo-lines-v1:sha256:eeb0a0d611e4730449c8cf7613cbe64710c8f98ce0b97069d75b64a83edb1813:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzY4MGRjNzFiMmEyNDIwY2NjODkzYmI0NGNjYjc0ZGRiYzRkZDM5ZDk4OGY4MTczN2FiYzg4NmU2MmZhMGY1ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWI1YzgyNjMyZmM4MmQ0YjJjMzQwZjQyNTU4YmEzZGZhMzFjNzY1NWRmNmZjYzE2OGI0ZmRjZTU3ZmFjNjA0MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjhkZGZhMDkwNDFlZWQ5MWJmMWNkNGQ1MWFmYzJlYmJiOGZlZjcwNjNhYjNjNjE5MGM0OTk1ZDQ4NDhjY2U3ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2I5NjYzZDE2NzJiMjViNGIxMjljMmUwNmVhYzZhN2IyYTQxYjI2NmU5MjEwYWY0NDE1YTVjMGM1MzNhYjEyZSJ9"
+          "resource": "repo://backend/app/ingest/pool/worker.py#L161-L170",
+          "version": "repo-lines-v1:sha256:9942f4fa56ad04a2695705f85421d49da1f65ef2935bcb96b951607215e1514b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyOTRlMGEwODE5MWQ4M2Y4YWMwNzBjNGM3ZWU1NGNiZTE0NWY4NjM2YjZjNzU2YTU4YjRkYjU2NzlkOTNhY2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiNWM4MjYzMmZjODJkNGIyYzM0MGY0MjU1OGJhM2RmYTMxYzc2NTVkZjZmY2MxNjhiNGZkY2U1N2ZhYzYwNDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmNGViYzEzYWFiODg3ZWMwYzkxNmQ2OGRjMDBiN2Q0N2FiOTNhYzkwYmI4NDU2NGNkMDMxMDVlOTg2ZWM2NzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY4Yzg5YjUzYTE4ODY5NjVlMTQxNDViNDJhNDBiNzVhODI2MmM0Mjc0ZDMzNDZiMWQ0NGRhNDhmYWI3NzEyZWEifQ"
         },
         {
-          "resource": "repo://docker-compose.yml#L84-L85",
+          "resource": "repo://docker-compose.yml#L88-L89",
           "version": "repo-lines-v1:sha256:eb4fc17ed0ba9c30743d2eb16d38ff9504fa36efbc4042075cba6e60222c87a0:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzkwYTA0NDQ2OGI5ZjdmZTBlNzkxNmNkOWQ0NDU1NTg0ZWNmMWY3OWU5MzkzMDA2ZDczYjUxMzc2NTAxYzlhNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTNiYTJlMDY3YmVlMWYzNjQzNmQ1MmY2NmQ0YWMzNGVjMTAyYWNjOWVjY2E1ZWFiM2JjNDAwMjNjOGY2YmE1OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzUwMmFlNjk0NzI0YmY2NmNmN2I3MGM1MzdmMTAxM2Q5MDNiZmQ4ZDkwZDg1YmE2ZTUxOTYxYzRkOTNkYTI0MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjhiYjhlODhiOTU0MjQwN2M3YjY2YThkYjczNmY2YTJjYzQyMzAwMzc3NGJkNWJmNmJiOWIxNTcwY2NhODVlMSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_4e8851f42249439fa5384ee13e2b3345",
+      "statement": "The backend fails closed on open auth: refuse_open_auth runs first in the lifespan, before the pool opens, and unless ALLOW_DEV_USER is on it raises RuntimeError when SUPABASE_URL is empty or DEV_AUTH is on. ALLOW_DEV_USER (Settings.allow_dev_user, default off) is set only by local config: docker-compose uses ${ALLOW_DEV_USER-1} and make dev-backend uses \"${ALLOW_DEV_USER-1}\", so unset means on locally (including make up ENV=staging) while an explicit 0 or empty value boots like a deployed host; resolve_principal is a backstop that returns anonymous when sign-in is off and the switch is off.",
+      "evidence": [
+        {
+          "resource": "repo://.env.example#L109-L112",
+          "version": "repo-lines-v1:sha256:150d7f59b2e23fe3f440be97c509cd3d435c70b616223ee4f4734003d6ad903b:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjkyNjJhM2ZlMzNlOTgzMjNiY2QwMDMzOTAyM2JiMzg1NzViMTMzOTYyYmQzY2RiYjY5ODliYzM2M2M2M2IwOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2NmMjI0NzZkOTY4MTRhNDhjM2IyZTdjOGMxOTU3MGIwMmQxYmYyMzM1ZDY5NDI3ZWE4NzRiM2ZkYjM0ZDExZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWE0MGRiNjJhZTQ4OWFkOWQ1MjVmNWM5Yjc4MDhiODA3YTcyMDc2Nzg2YWNiNzdkNzczMWU2ZjlkNzU0YThlOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWViNTA3OGEyNWViMzE0OTI3YThhMjNmZGIzMGQyNTQ1ZDY5MjdhMDU1ZTY4N2RjMjEzN2U4NjdlZWIxNDhiOCJ9"
+        },
+        {
+          "resource": "repo://Makefile#L432-L436",
+          "version": "repo-lines-v1:sha256:33e51c9bb5a184f27f5985cbabe8700c75de581590f245c251ee7b037b6379cd:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODBiYzc4NTY0OGMwNzk2ZTMxNjc5MjlkNmMxOGFmY2M3YmU5OTlkODMwMDI4OTA1NWZmNmI2MDE3OTlkNzE0ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzRiZGIwNTg2MGJlZTAyM2M1OTVkNjQwYmM5NzFiMGE1MjBmNWVmZjE0ZDQ5NWM2ZjBjMTk4NmQzMDMzZGY1NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzE5ZDdmMDA1ODE1ZWY3MjJkNDVjOTkxNmY2Mjk5OGUzMTI5MjE1ZDZiYTJiMjJkN2M3NjdjOTM5YzcyMDE0YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODgxOTFmZjUwOTZlYWFjMDcyNzBkZWU5YjIxODNhNTM4NGNhMTdhZTFiYzQ3NjAwNDc3NmNjNWM2YTJkMzcxNCJ9"
+        },
+        {
+          "resource": "repo://backend/app/core/config.py#L33-L36",
+          "version": "repo-lines-v1:sha256:a832d2adbf346999a02074aa9d3793cfeeb1fec416e7621ae5e203a97103b118:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjZlODEyMjM5MzhmMTI1MjUwMDhlZTQxZDdiNmJmZWJlNDQzODdiYmZkMzgxNGFlYWFhYTU4ZWQ3Y2VmMjRkOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWM0YmU2MTM4M2I3Y2FhNDE4NTUyZmEyOWQ0ZGE4MTMwMDZkZjc2NDMzNzQ1MTJkYTA5YjI3ZGE1YWJiNDQ0YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzk4NDNhOTM1MDM1N2IyYWU1YWRkYzA3ZWY0ZDdiYmMwMDQ2YmQ0OTcxN2Q0MGU0YzliMDRlN2QxZTY2NTIwYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGM4Y2RkOWU5MzM2MWY1ZmI3MzM1MjNhMGM3OWIzMzFiMWMyNDRlODdmMjg4Y2Y1YjMzN2U3NGJjZThjMjZiOCJ9"
+        },
+        {
+          "resource": "repo://backend/app/core/lifespan.py#L178-L181",
+          "version": "repo-lines-v1:sha256:373e3eb14e5f2b1392e6b2cbe5b11b787b3db795239fac57b17791f5ea00d022:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTQyMDE4ZDBjNjliODQ2YTU4NTBiYjZkYWFjZjA4YTdhZTNhNDk3MGJmN2QyNWE2MDllNmI0ZWU0YTExZTAwYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGQ3MmY0NGRmZTZjMDQ5ZWE0MGIwZWEwZmFkZGRhMTBkMDQyMjFiNGZjZDM0YzI3ZDk3NjdiNWRlMTY1MmViMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWE5YzRmZjdiYjUyN2ZlODUyNmQ2NjVlOGFhZGMyMDdmOGNiZGQ0NDk0MGYyMWI0NDgzN2NkMzNiZWNjNjQ0YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGRjOGM4OWNkMjlhNzBjZGMyZWU2OTFkNzAzYmY2ZDkyNjRhNWQ4ZWU3NjA3MTQ0YjMzYTQ2YWNhYjYwMDY1YiJ9"
+        },
+        {
+          "resource": "repo://backend/app/core/lifespan.py#L224-L237",
+          "version": "repo-lines-v1:sha256:ea956e5fa3d6bb9fbfe36d233d580e542895332853d0c3b70e1fc54c48551770:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExNWE4NGM3ZTUzMmM3NWRlYTAwOGQxZTUwOGNiNWZmZjVhYjJmNmNmMmIyZDU2NzQwMjAzNjBiZDhlMWU5MDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU5NjRmYjUzYjI3MjE2MzZkNDg0NjljZTdjNDNkOWU5YjJlODQ2NWQzNmNhZTI0ZjMwN2MzZWY0M2I3MDNjYTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNhZjY2OWI1M2QzYTIwYTI0N2U1NGZmNDc4MTQ5MmVjYWU4ZjQ4MTJjZmU0MTY4ZWRjZjQ5NDg3NzFhOTc1NjcifQ"
+        },
+        {
+          "resource": "repo://backend/app/core/security.py#L90-L106",
+          "version": "repo-lines-v1:sha256:8a54160281614023f079d5951018e4487e3b552ea201312e64fe1e2bec15d12d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkYmEzZTlmY2ZiNWYwYzIwYTI2MjIyNTNlZmZkZDY1YzYxZDU0YzNkOWMyZmVkZWE4MGMxNzhlNjc0YzhjNmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4NDNiMjgxYWY5YTkxMTYzMGJiMGQ1NDMxZjk2MGI1OWZmZjY3Njk1NTcyMjI5MTdlM2ZlYjAxOGNlMGJiY2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5OGIwNjNkOWI0N2U2NTM3OTYyNTU3MmNjZTE5NzY2OWQ1NzY3ZTEyYzE4YmUwNzU2NTJiOGNkOTgxY2U4ZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ2MTIwNGJhNGYyMTlkNThjOThlNWE4NjcyNGE1ZmFlZDA0M2MxZDcwNjg1ZjM4NmQ1ODk0YTA1ZTNjNDkxN2QifQ"
+        },
+        {
+          "resource": "repo://docker-compose.yml#L61-L62",
+          "version": "repo-lines-v1:sha256:7a1d1c06d4403086559947a6d9d4c5633f5c6df18197ec088f4f530b8746a03d:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWVmYjEzYjUxMTgzM2IxMWRkODY1YjRmYWQ2MzAwNjZjODE5YTExMTY1ODRlYzAwY2YzMWFhZWQ4ZDZlZDI2MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzE4ZjcwYzg1ZWFlMWRiZWY3OTM5MDc0ZDRhMTcyYTBkMTQ4MjJiYjhiYjk1MzhhOTJlYWU2NDE3YWE2MTcwNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzk2MGU2MzViZWMyY2E3MGFkODRlMTNlNTgzYmI2NGRjN2UyODkyNGY0YzBkYWQ1YTQyMzdiZjZkN2NiZjYyNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmE2OWQwZWQ2ZjAyMTk5MzE4ODk0ZGM3ODRiOGRjNTZiYWY2MzQxYWE2NWNlMmY2NWE4NTFhYTliYzg3NmFhNyJ9"
+        },
+        {
+          "resource": "repo://features-plans/access/2026-12-21-dev-user-local-only.md#L12-L74",
+          "version": "repo-lines-v1:sha256:f8c3fe42b5e881d501569941327886fe25323361f8da586f34746dd515119084:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhZGM5ZTc1MTE5YTZhMDNiMjkyMzYwMzEwZDNkNDBmMmNhNDU4ODE1NmVkODM0Y2U0Y2Q0MzNiNWU3MWRiZDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjNDNmNDAxMDRhNjYyNjRkOGQ0YjZlOTdlZGQ4ZmU0NDFmZTJlMTlmZGM1NTMzN2E5ZDNkYjc2YTk0MDc2YWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIyNDY1MWRkNjdjOTRlYzFjYmI5ZWUzZjY0MzYzMWJjMTE2MjE1MDBlODYwMWIxN2RjOTY5ZmQ0NjY4MTkzMzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkMzVjMTcxOTUzOGJjOTQxZjYyMTYxM2MxNzMyMGE5ZDRjMjY4Y2IwZDRjMTAzZjNhMTlkYzg5YTAwMDQwMTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c8f3db6da56048eeb16797c1508acbff",
+      "statement": "ngo-pool-worker is a compose service on the pool profile that extends pool-worker and runs python -m app.ingest.ngo_pool.worker (started with make ngo-pool-worker); it inherits the backend environment, POOL_WORKER_MEM_LIMIT and the same tick/MAX_JOBS logic (so POOL_MAX_JOBS and the disk guard apply), and the staging overlay gives it the staging DATABASE_URL through the shared anchor.",
+      "evidence": [
+        {
+          "resource": "repo://Makefile#L178-L179",
+          "version": "repo-lines-v1:sha256:977716580ae730a34c451fe247098c2b112c7b0e3a8bb6cc9d4058ed7588aa3b:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmQ3NmVjM2E1ZWExMWE3OGNmZDZmNzY1YzY4NzQ0NTUxYjMzODBhYzc2NjRiNmNhYzI2ZDM1OTNkMWQxZjdlYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjNiODFjYjAxMzE4MjNhMWZlMWJiNGFjOTA3ZTE1OWZiMGQyM2IyYzc0YmExYTQwYzM2MjJkNGVhYWY3NmFkMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2Q2YTc5YTkxNTUyN2QxNTc2M2E4NDY0M2QxODc1Y2Q4Mjg5ZjBiZDI0MTc1YWEyOGJlNTQ4NTE0ODMzODVjZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjY1MGYxODA5NjdhZTg2NzI4Y2FlMTEwMGY5MWMyZTVlN2EyN2FlMjcxZmVjNTQ4MjU2ODg3ZjY3MDY2ZjUxNiJ9"
+        },
+        {
+          "resource": "repo://backend/app/ingest/ngo_pool/worker.py#L1-L12",
+          "version": "repo-lines-v1:sha256:ded8793b999cff2c203be6d36f91bc18cb39622b490ff9c68db4169389416caa:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmMWRlMWQ4NDFkYTgwMzI2MGE4YzAyOWYxODU3MmE2OGQ1ZDZkNmRiZGU2N2Q4Nzg4NDIxNWEwMWIwMDI4NjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0ODZmZjVjZjkzNjNiNDQyOTMzNjgwM2IyYzk2MGU3M2RhOGM0N2ZhMGM2ZjY3NjU4ZDE0YjMyM2NkMjJkMzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk3YWM1ZjI5ODc1ZmQ5ZGQ2YTQ5NjZiZjA4MTkzNTI2NTk3OTU2OWEzZTU1YjhiYWEwZTYyYTAwM2FlMDAwZTAifQ"
+        },
+        {
+          "resource": "repo://docker-compose.staging.yml#L23-L33",
+          "version": "repo-lines-v1:sha256:195e895f4f3563a801ccb54e4f98468c7bc363eb8d5c494d4d854111c6d933c2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhNzNmY2NkYzk5ZWE4MzU5NjdjN2RlZTdlZmJlZDFmM2NhODcyNjBkOTI5MzE4NTBmZGQ2NmRhOGNiMTJmMWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjODk2ZTU1YjU3MDdjYjRiZDk0ZTBkNjFiMjc0MThhMGYyM2UyMjIzMmU4ZTVjMzIzNGJmMGJjNGQxMGUzMTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc3NzliYzgzNDk5ZjEzNDY0NjUxMzU2ODZlYzYxZmFkMWE3NGZiNDc4NDYyODRmMTJmZTAwOGFmNTk0NTA4NDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://docker-compose.yml#L147-L162",
+          "version": "repo-lines-v1:sha256:752f4087816a88390390f4c2722f294fa6a6d50ffeb43efb45ddd7ef15760da8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkZjk0ZDVjMWFjNGM2YzZhNGY0NDQ3Y2FjYTZlMmY3YjU3YTI4MjgxZTc0MTJjNDZjN2E1MTMxZDcwNjIwNWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmOThmYjRiNTQ5NjQwMjMxMTkxNDExMjM5MWVmNTczYTljYWI5ZjI1ODFmM2ZmNjk2MjcxYmM5ZmU1OGQ4N2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFmMTFkM2M2YjFiMjIyZTk4MTgyYWE4MGMzOTI4NjY4Y2NjZGE2NGJiNTA4NGJjMWVlYzA0NGQ3YmNhOTAwNzEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_092b1042d704483ca9d07f1ba489730e",
+      "statement": "Even when ask_web_enabled is true, the NativeWeb middleware keeps the web tools to signed-in callers: for an anonymous caller it removes the dict web tool definitions and the web section of the system prompt on each model call, and it reduces each tool's max_uses by what the turn already used so the allowance is spent once per question.",
+      "evidence": [
+        {
+          "resource": "repo://.env.example#L208-L209",
+          "version": "repo-lines-v1:sha256:884da8db92e6c4b0ff0fecdd99ad0dd9282b48d2223fa092904d0b2a7ef10f5b:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWNjMDBmYThiNzkzYjdjMTU0YTM0ZTIzMTU4MjI5ZmZkODQ5NGZhMGY4ODQ4ZDhhYjU0MjQ1NWNiZDA3ZTEyOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzFkZDdhM2I2ZWNiMmI2YmJkZTdmNzQ3NzBhNTU3YjI4OTMxMjAyYTQ3MTI2ZWU5NDgyNDJhYTA0OWRmY2Q3OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWM4NDY4Yzk1Y2ZlNzYxZDkwMmI5ODY1OTU5YzZmNjYwOWQyMmM3YjMzYTdmMDY4NTU4Njc2NGRjNWRhMmZlYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODNmZGUzZTg2MDdmMGY1YWVjMTZhOWUyZTIyMWQ4OGQ2Mzk3YzZmOGEwZTgzMGE5MzExNzliNzVlZmY5YjZmNiJ9"
+        },
+        {
+          "resource": "repo://backend/app/ask/middleware.py#L276-L305",
+          "version": "repo-lines-v1:sha256:5ec69a330288a39f9074d7542df90ea51d40b30c13aa9d495e1ba7df90a87c44:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyZWYzZWE4ZDk1MzY0ZDkxMjAzZjU1MzNiNDgwM2Q3ZDRiOTQ5ODlhZTAxNWZhM2ZhNjkwYWJlMzgwNzllNjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzMDM1NDE0ODk4ZjJjMTJjOGU3MjYwYzIxZDZmODljMGRjYTEzYWNiZmY1ZWIxNzY2NjAxNDA2YjQ4ZTFmNDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5MmI3ZTY3OTU2NWRjM2Q2MzU2NWRiYWQwYTBlMjc3ZGJkODUyYTE2YjY4MDJiODc5YzNkNDk1ZjdlYmNlYmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY5M2JmM2UzNzc1Mzc3NGM3YTFhNjk1MzFiMGY0NDI1NDIzMTY1NzhmZGEzMTc0ZGM3ZDY5MTU5NjkxZjlhZjYifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.2",
-    "at": "2026-12-09T09:16:22.239Z"
+    "at": "2026-12-21T13:34:21.062Z"
   }
 }

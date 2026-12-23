@@ -6,7 +6,7 @@ import hashlib
 from typing import Any
 
 from tests.evals.claims import funder_key
-from tests.evals.report import percentile
+from tests.evals.report import invented_markers, percentile, uncited_figures
 
 Run = dict[str, dict[str, Any]]  # {case id: output}, one arm of one ANALYST_OUT file
 
@@ -89,6 +89,18 @@ def mean(values: list[float]) -> float:
     return sum(values) / len(values) if values else 0.0
 
 
+def measures(runs: list[Run], cases: list[str]) -> dict[str, float]:
+    """Per-question figures the verdict reports but never checks, until A/A runs give them a band."""
+    outs = [r[c] for r in runs for c in cases]
+    stats = [o["stats"] for o in outs]
+    return {"invented_markers": round(mean([len(invented_markers(o)) for o in outs]), 2),
+            "uncited_figures": round(mean([len(uncited_figures(o)) for o in outs]), 2),
+            "tool_calls": round(mean([s.get("total_tool_calls", 0) for s in stats]), 1),
+            "web_calls": round(mean([s.get("searches", 0) + s.get("fetches", 0) for s in stats]), 1),
+            "model_calls": round(mean([s.get("model_calls", 0) for s in stats]), 1),
+            "p90_seconds": percentile([s.get("seconds", 0) for s in stats], 90)}
+
+
 def verdict(base: list[Run], branch: list[Run], targets: set[str] | None,
             bands: dict[str, float] | None = None, usd_rise: float = USD_RISE,
             seconds_rise: float = SECONDS_RISE) -> dict[str, Any]:
@@ -143,5 +155,6 @@ def verdict(base: list[Run], branch: list[Run], targets: set[str] | None,
         result = "keep"
     else:
         result = "discard"
-    return {"verdict": result, "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in checks.items()}}
+    return {"verdict": result, "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in checks.items()},
+            "measures": {"base": measures(base, paired), "branch": measures(branch, paired)}}
 

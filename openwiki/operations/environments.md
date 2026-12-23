@@ -1,7 +1,7 @@
 ---
 type: operations reference
 title: Environments and Env Vars
-description: How ENV=local and ENV=staging select a database for local Docker tooling, how the two docker-compose files and the Makefile fit together, a grouped reference of the env vars (model tiers, compat endpoint, funder pool worker, tracing), and how blank values and defaults resolve in Settings.
+description: How ENV=local and ENV=staging select a database for local Docker tooling, how the two docker-compose files and the Makefile fit together, a grouped reference of the env vars (model tiers, compat endpoint, pool workers, local-only dev user, tracing), and how blank values and defaults resolve in Settings.
 tags: [operations, environments, env-vars, docker-compose, makefile, configuration, staging, funder-pool]
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
@@ -12,6 +12,8 @@ sources:
     resource: repo://backend/app/agentkit/models.py
   - id: openwiki-source-319a08aaeaf88078bae3e2e9
     resource: repo://backend/app/ask/agent.py
+  - id: openwiki-source-f675a01c36b7a806924914b8
+    resource: repo://backend/app/ask/middleware.py
   - id: openwiki-source-cbf2d06ce414c4b575976bab
     resource: repo://backend/app/ask/prompt.py
   - id: openwiki-source-d55b72c3daac4208de6d9806
@@ -26,6 +28,8 @@ sources:
     resource: repo://backend/app/core/security.py
   - id: openwiki-source-62958d5b14b0717233a7ec0b
     resource: repo://backend/app/ingest/agent.py
+  - id: openwiki-source-2f211539470cf9057a8820e1
+    resource: repo://backend/app/ingest/ngo_pool/worker.py
   - id: openwiki-source-743bfe424fe58517ff750c74
     resource: repo://backend/app/ingest/pool/worker.py
   - id: openwiki-source-77f44179d2b1ede3192f7afe
@@ -38,14 +42,16 @@ sources:
     resource: repo://docker-compose.staging.yml
   - id: openwiki-source-b79fbbd921df689b4bbdc82f
     resource: repo://docker-compose.yml
+  - id: openwiki-source-a408dd3627b6426c7a1dd669
+    resource: repo://features-plans/access/2026-12-21-dev-user-local-only.md
   - id: openwiki-source-012f2c78e3b1446dfc35803f
     resource: repo://Makefile
   - id: openwiki-source-41397cbbfbde65db108b394c
     resource: repo://scripts/db-url.sh
-generated: { by: "openwiki/0.7.2", at: "2026-12-09T09:16:22.239Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-21T13:34:21.062Z" }
 verified:
   - by: openwiki/0.7.2
-    at: 2026-12-09T09:16:22.239Z
+    at: 2026-12-21T13:34:21.062Z
 ---
 
 # Environments and Env Vars
@@ -93,7 +99,7 @@ Compose is the single source of truth for the connection string. `scripts/db-url
 
 ### Which targets honour `ENV`
 
-`make help` states it: `ENV` is honoured by `up`, `down`, `logs`, `seed`, `migrate`, `psql`, `client-docs` and the remote targets. In practice every target that runs through `$(COMPOSE)` follows it, including `migrate-status`, the data-loading targets, `checkpoint-sizes` and `prune-checkpoints` (the last two resolve `$(DB_URL)`).
+`make help` states it: `ENV` is honoured by `up`, `down`, `logs`, `seed`, `migrate`, `psql`, `client-docs` and the remote targets. In practice every target that runs through `$(COMPOSE)` follows it, including `migrate-status`, the data-loading targets, the pool workers, `checkpoint-sizes` and `prune-checkpoints` (the last two resolve `$(DB_URL)`). The host-venv targets `brief-refresh` and `improve-ask-gate` also take `ENV=staging` and then use `$(DB_URL)`.
 
 Several targets pin `ENV`:
 
@@ -102,7 +108,7 @@ Several targets pin `ENV`:
 - `foreign-funder-data`, `foreign-load` and `audit-review` run with `ENV=local` only (the first two "until the production plan is agreed"; `audit-review` reads local checkpoints).
 - `staff-source` runs only with `ENV=staging`, because Storage is global (below).
 
-`make client-docs` and `make evals` run on the host venv; for local they use the published port `5433` rather than `$(DB_URL)`, whose host `postgres` exists only on the compose network. `make evals` under `ENV=staging` uses `$(DB_URL)` instead, against the managed rows.
+`make client-docs`, `make brief-refresh` and `make evals` run on the host venv; for local they use the published port `5433` rather than `$(DB_URL)`, whose host `postgres` exists only on the compose network. Under `ENV=staging` they use `$(DB_URL)` instead, against the managed rows (`make evals` then runs on read-only connections).
 
 ## Pinned to local: `make up` and `make seed`
 
@@ -118,9 +124,9 @@ For writing the migrations themselves see [Writing a Migration](../workflows/wri
 `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` are not environment-scoped: there is a single Supabase Storage project. What keeps a local backend's files apart from the deployed ones is `STORAGE_BUCKET_SUFFIX`:
 
 - The suffix is appended to every bucket name on the wire, so `-local` sends files to `org-vault-local`, `source-archive-local` and `staff-sources-local`. `documents` rows keep the plain bucket name. The `-local` buckets must exist in the Supabase project, private, with the same size limits as the plain ones.
-- `docker-compose.yml` and `make dev-backend` both default it to `-local` using the `${NAME--local}` form (no colon): an *unset* variable becomes `-local`, but a variable set to an empty string means no suffix.
+- `docker-compose.yml` and `make dev-backend` both default it to `-local` using the `${NAME--local}` form (no colon): an *unset* variable becomes `-local`, but a variable set to an empty string means no suffix. `.env.example` ships `STORAGE_BUCKET_SUFFIX=-local`.
 - `Settings.bucket_suffix` ignores the suffix when `DATABASE_URL` is the Storage project's own database (direct host `db.<ref>.supabase.co` or a pooler user ending `.<ref>`). So under `ENV=staging`, and on deployed hosts, rows and objects both name the plain buckets.
-- A backend with Storage on, no suffix, and a database outside the Storage project logs a boot warning (`_warn_on_shared_storage`) that files will land in the deployed buckets while rows stay local. It never blocks boot.
+- A backend with Storage on, no suffix, and a database outside the Storage project logs a boot warning (`_warn_on_shared_storage`, run after the SQL catalog check) that files will land in the deployed buckets while rows stay local. It never blocks boot.
 
 This is also why `staff-source` is staging-only: a local row would name a cloud object. Local development without `SUPABASE_URL`/`SUPABASE_SERVICE_KEY` simply skips archiving (see Optional integrations below).
 
@@ -132,11 +138,14 @@ This is also why `staff-source` is staging-only: a local row would name a cloud 
 | `neo4j` | always | `neo4j:5-community`, ports `7474` and `7687`, fixed `neo4j/sangamneo4j` credentials |
 | `backend` | always | `uvicorn app.main:app --reload` on container `8000`, host `8010`; mounts `backend/app`, `seed` and `db` |
 | `pool-worker` | `pool` | The funder pool worker; off unless asked for |
+| `ngo-pool-worker` | `pool` | The NGO pool worker; `extends: pool-worker` with `python -m app.ingest.ngo_pool.worker` |
 | `frontend` | always | Next.js dev server on `3000`, waits for a healthy backend |
 
 The backend's `depends_on` on Postgres is `required: false`, so it still starts when the bundled DB is switched off.
 
-`pool-worker` `extends: backend`, so it has the backend's image, environment block and settings, but resets the published port and the healthcheck and runs `python -m app.ingest.pool.worker`. Start it with `make pool-worker` (`docker compose --profile pool up -d pool-worker`); it claims nothing until a funder category is enabled. It restarts `unless-stopped`, has a 150 s `stop_grace_period` (the worker's own grace is 120 s, `POOL_SHUTDOWN_GRACE_SECONDS`), and `mem_limit` comes from `POOL_WORKER_MEM_LIMIT` (default `2g`, about 1 GB per concurrent job). See [Funder Pool](../architecture/funder-pool.md) for what it does.
+`pool-worker` `extends: backend`, so it has the backend's image, environment block and settings, but resets the published port and the healthcheck and runs `python -m app.ingest.pool.worker`. Start it with `make pool-worker` (which first prunes Docker build cache older than a week, because a full disk fails every PDF the worker downloads, then runs `docker compose --profile pool up -d pool-worker`); it claims nothing until a funder category is enabled. It restarts `unless-stopped`, has a 150 s `stop_grace_period` (the worker's own grace is 120 s, `POOL_SHUTDOWN_GRACE_SECONDS`), and `mem_limit` comes from `POOL_WORKER_MEM_LIMIT` (default `2g`, about 1 GB per concurrent job). See [Funder Pool](../architecture/funder-pool.md) for what it does.
+
+`ngo-pool-worker` (`make ngo-pool-worker`) is the same image on the same profile and inherits the same environment, so `POOL_MAX_JOBS`, the disk guard and `POOL_WORKER_MEM_LIMIT` apply to it too, and the staging overlay points it at the managed database through the same anchor. It reuses the funder worker's `tick` and `MAX_JOBS`; see [NGO Pool](../architecture/ngo-pool.md).
 
 ## Env var reference
 
@@ -160,11 +169,11 @@ The tier fields are declared (with their defaults) in `Settings` in `backend/app
 - `RESEARCH_MODEL` (`anthropic:claude-sonnet-5-5`) runs the entity-researchers (and the vault reader), which consume most of an import's tokens.
 - `UTILITY_MODEL` (`anthropic:claude-haiku-5-5`) handles fixed-shape work: the catalog-writer, the workbook-reader and the cheap context summaries on the agents. Haiku 5.5 is resolved with low reasoning effort.
 - `SQL_AUDIT_MODEL` (Haiku by default) runs a post-answer audit of each SQL answer and costs one extra model call per SQL turn; setting it to `off` (case-insensitive) disables it. It also needs Langfuse, since the verdict is only a Langfuse score.
-- Follower tiers that default to another tier when blank: `SOURCE_CHECK_JUDGE_MODEL` and `SOURCE_CHECK_GAP_MODEL` (for `make source-check`) follow `UTILITY_MODEL`; `RESEARCH_JUDGE_MODEL` (Scout research quality scores in Langfuse) follows `UTILITY_MODEL` and `off` disables it; `IDENTITY_MODEL` (is a close name the same funder or NGO before an automatic save) follows `RESEARCH_MODEL`, and `off` holds every close name for a person.
+- Follower tiers that default to another tier when blank: `SOURCE_CHECK_JUDGE_MODEL` and `SOURCE_CHECK_GAP_MODEL` (for `make source-check`) follow `UTILITY_MODEL`; `RESEARCH_JUDGE_MODEL` (Scout research quality scores in Langfuse) follows `UTILITY_MODEL` and `off` disables it; `IDENTITY_MODEL` (is a close name the same funder or NGO before an automatic save) follows `RESEARCH_MODEL`, and `off` holds every close name for a person; `BRIEF_SUMMARY_MODEL` (words a brief's executive summary from its fact sheet, only when the facts changed) follows `UTILITY_MODEL`, and `off` writes template sentences with no model call; `OCR_MODEL` (transcribes scanned PDF pages a researcher asks for) follows `RESEARCH_MODEL`, and `off`, or a `compat:` value, disables it. `OCR_MAX_PAGES` (default 30) caps newly transcribed pages per researcher run; pages kept from an earlier run are free.
 
 Format is `provider:model_name`.
 
-**The `compat` provider.** `compat:<model>` calls any OpenAI-compatible endpoint, named by `COMPAT_BASE_URL` and `COMPAT_API_KEY`, so `OPENAI_API_KEY` stays the graph's. `Settings` validates that it runs alone: if any tier is `compat:`, every tier must be (`SQL_AUDIT_MODEL` may be `off`), and an all-compat setup needs both the base URL and the key, or boot refuses. `resolve_model` also raises if a `compat:` spec has no base URL.
+**The `compat` provider.** `compat:<model>` calls any OpenAI-compatible endpoint, named by `COMPAT_BASE_URL` and `COMPAT_API_KEY`, so `OPENAI_API_KEY` stays the graph's. `Settings` validates that it runs alone: if any tier is `compat:`, every tier must be (`SQL_AUDIT_MODEL` may be `off`; the other optional tiers are only checked when they are not `off`), and an all-compat setup needs both the base URL and the key, or boot refuses. `OCR_MODEL` is the exception: a `compat:` value is silently emptied (OCR off) rather than refusing boot. `resolve_model` also raises if a `compat:` spec has no base URL.
 
 Tiers also act as a fallback chain through `fallback()` in `backend/app/agentkit/middleware.py`, which picks the first candidate that differs from the primary and retries a failed call on it. Ask's supervisor falls back from `MODEL` to `RESEARCH_MODEL`. On Import the researcher and vault reader fall back to `MODEL`, the writer and workbook reader fall back to `RESEARCH_MODEL` then `MODEL`, and the supervisor falls back to `RESEARCH_MODEL`. If `RESEARCH_MODEL` differs from `MODEL`, a researcher whose save is refused as malformed escalates to the strong model. Setting all three tiers to the same spec therefore also removes the fallback.
 
@@ -186,14 +195,14 @@ Provider keys: `ANTHROPIC_API_KEY` is the one required key and must match `MODEL
 
 ### Ask web tools
 
-`Settings.ask_web_enabled` is derived, not a flag of its own: it is true only when `ASK_WEB=native` **and** both `MODEL` and `RESEARCH_MODEL` start with `anthropic:`. Anthropic's web tools exist only on its own API, so a `compat:` tier, or any tier off Anthropic, runs Ask without them even with `ASK_WEB` unset. When enabled, `build_agent()` appends the `web_search` (up to 8 uses) and `web_fetch` (up to 5 uses) tool definitions to Ask's tools and inserts the `NativeWeb` middleware first; `render_prompt` also strips the web section from the system prompt when it is off, so the model is not told about tools it lacks. The quick scans are separate: they use Tavily and the utility tier, and work whether or not `ASK_WEB` is on.
+`Settings.ask_web_enabled` is derived, not a flag of its own: it is true only when `ASK_WEB=native` **and** both `MODEL` and `RESEARCH_MODEL` start with `anthropic:`. Anthropic's web tools exist only on its own API, so a `compat:` tier, or any tier off Anthropic, runs Ask without them even with `ASK_WEB` unset. When enabled, `build_agent()` appends the `web_search` (up to 8 uses) and `web_fetch` (up to 5 uses) tool definitions to Ask's tools and inserts the `NativeWeb` middleware first. `render_prompt` appends the web section (`web.md`) when enabled and a short "no web search here" section otherwise, so the model is not told about tools it lacks. Even when enabled, `NativeWeb` strips the web tools and the prompt section for a signed-out caller on each model call, and it counts uses across the turn so `max_uses` is spent once per question. The quick scans are separate: they use Tavily and the utility tier, and work whether or not `ASK_WEB` is on.
 
 ### Funder pool worker
 
 - `POOL_MAX_JOBS`: jobs at once in one worker process, across all categories. It is **not** a `Settings` field: `app/ingest/pool/worker.py` reads it from the process environment with `int(os.environ.get("POOL_MAX_JOBS") or 2)`, so blank means 2. `.env.example` ships `5`. A category's own `max_parallel` (default 5) and daily cap live in the database table `funder_ingest_settings`, not in env.
 - `POOL_WORKER_MEM_LIMIT`: the worker container's memory (compose `mem_limit`). One job peaked near 940 MiB, so give it about 1g per job; `.env.example` ships `6g`, the compose default is `2g`.
-- `POOL_SHUTDOWN_GRACE_SECONDS` (default 120): how long running jobs get on SIGTERM before they are put back to pending.
-- `POOL_MIN_FREE_DISK_MB` (default 2048) and `DOWNLOADS_MAX_AGE_MIN` (default 60, minimum 30 because a run is capped at 30 minutes): both are `Settings` fields, forwarded by compose, and blank means the default. On every tick the worker first deletes downloads older than `DOWNLOADS_MAX_AGE_MIN`, then claims nothing (logging "heartbeat paused: low disk") while less than `POOL_MIN_FREE_DISK_MB` is free where downloads are written, since a full disk would read as a gap in every source. `DOWNLOADS_DIR` itself is not forwarded.
+- `POOL_SHUTDOWN_GRACE_SECONDS` (default 120): how long running jobs get on SIGTERM before they are put back to pending. Like `POOL_MAX_JOBS` it is read from `os.environ`, and compose does not forward it, so in Docker it stays at 120.
+- `POOL_MIN_FREE_DISK_MB` (default 2048) and `DOWNLOADS_MAX_AGE_MIN` (default 60, minimum 30 because a run is capped at 30 minutes): both are `Settings` fields, forwarded by compose, and blank means the default. On every tick (before the web-search health check and any claim) the worker first deletes downloads older than `DOWNLOADS_MAX_AGE_MIN`, then claims nothing (logging "heartbeat paused: low disk") while less than `POOL_MIN_FREE_DISK_MB` is free where downloads are written, since a full disk would read as a gap in every source. `DOWNLOADS_DIR` itself is not forwarded.
 - Each job holds pooled connections too: with 5 jobs, raise `DB_POOL_MAX_SIZE` to about 15.
 
 Compose forwards `POOL_MAX_JOBS`, `POOL_MIN_FREE_DISK_MB` and `DOWNLOADS_MAX_AGE_MIN` through the backend block, which the worker inherits; `POOL_WORKER_MEM_LIMIT` is read by compose itself at the service level.
@@ -204,9 +213,14 @@ There is no FX env var. Foreign amounts are converted to INR by `app/core/fx.py`
 
 ### Auth and the Supabase project
 
-- `SUPABASE_URL` is the project API URL (`https://<ref>.supabase.co`), not the database host. **Setting it turns auth on**: a request with no `Authorization` header is anonymous, a valid Supabase access token is that user, and anything else is 401. Empty means every request is the seeded dev user (with `DEV_AUTH` on, `Bearer dev:<email>@local.test` instead picks a seeded local test user). Compose forwards `SUPABASE_URL` defaulting to `NEXT_PUBLIC_SUPABASE_URL`.
+- `SUPABASE_URL` is the project API URL (`https://<ref>.supabase.co`), not the database host. **Setting it turns auth on**: a request with no `Authorization` header is anonymous, a valid Supabase access token is that user, and anything else is 401. Empty means sign-in is off, and then every request is the seeded dev user only where `ALLOW_DEV_USER` is on (with `DEV_AUTH` also on, `Bearer dev:<email>@local.test` instead picks a seeded local test user); without `ALLOW_DEV_USER` such a backend refuses to boot (below). Compose forwards `SUPABASE_URL` defaulting to `NEXT_PUBLIC_SUPABASE_URL`.
 - `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` serve the frontend's sign-in. Unset, public pages and the `/ask` preview still render but nobody can sign in. They are inlined at build time on Vercel.
-- `DEV_AUTH` (default off; blank is off): a local-only switch that never belongs on a deployed backend. Its meaning depends on `SUPABASE_URL`. With auth enabled it accepts `Authorization: Bearer dev` as the dev user. With auth disabled it accepts `Bearer dev:<email>`, which resolves a seeded `@local.test` user that already has an `auth_user_id` (other domains or unknown emails are 401), so each role can be tried without Supabase; any other header is still the dev user. `make smoke` sends `Bearer dev`, which only needs `DEV_AUTH` when `SUPABASE_URL` is set. See [Auth, Roles and RLS](../architecture/auth-roles-rls.md).
+- `DEV_AUTH` (default off; blank is off): a local-only switch that never belongs on a deployed backend. It does nothing without `ALLOW_DEV_USER`. With auth enabled it accepts `Authorization: Bearer dev` as the dev user. With auth disabled it accepts `Bearer dev:<email>`, which resolves a seeded `@local.test` user that already has an `auth_user_id` (other domains or unknown emails are 401), so each role can be tried without Supabase; any other header is still the dev user. `make smoke` sends `Bearer dev`, so it needs `DEV_AUTH` and `ALLOW_DEV_USER` when `SUPABASE_URL` is set. See [Auth, Roles and RLS](../architecture/auth-roles-rls.md).
+- `ALLOW_DEV_USER` (default off; blank is off): the local-only switch that lets the staff dev user exist at all. The `docker-compose.yml` backend block sets `${ALLOW_DEV_USER-1}` and `make dev-backend` sets `"${ALLOW_DEV_USER-1}"`, using the no-colon form, so *unset* means on locally while an explicit `ALLOW_DEV_USER=0` or empty value boots the stack like a deployed host. This includes `make up ENV=staging`, which still runs locally. It is not set on Vercel or any other deployed host, and it must never be.
+
+#### Fail-closed boot
+
+`refuse_open_auth` runs first in the lifespan, before the pool opens. Unless `ALLOW_DEV_USER` is on, it raises `RuntimeError` when `SUPABASE_URL` is empty (sign-in off would make every request staff) or when `DEV_AUTH` is on (`Bearer dev` would sign in as staff). So a deployed host that loses `SUPABASE_URL` becomes a visible outage rather than an open staff site. As a backstop for a server that starts without running the lifespan, `resolve_principal` also checks the switch: with sign-in off and no `ALLOW_DEV_USER` the caller is anonymous, and `Bearer dev` is verified like any other token (401). The plan is in `features-plans/access/2026-12-21-dev-user-local-only.md`.
 
 ### Optional integrations (all degrade, none crash)
 
@@ -243,15 +257,15 @@ Neo4j in the compose file is **pinned**: the backend service sets `NEO4J_URI=bol
 The rule: **`config.py` is the only place defaults are written, and a blank value means "use the default".**
 
 - Compose forwards optional variables as `${NAME:-}`, so an unset variable reaches the container as an empty string, not as a missing variable. A hand-edited `.env` line with nothing after `=` does the same.
-- `Settings._blank_means_default` is a `mode="before"` validator on `model`, `research_model`, `utility_model`, `sql_audit_model`, `source_check_judge_model`, `source_check_gap_model`, `research_judge_model`, `identity_model`, `max_parallel_research`, `research_page_limit`, `research_model_call_limit`, `ask_model_call_limit`, `ask_web`, `free_questions`, `quick_scan_daily_cap`, `scout_auto_save`, `auto_save_floor`, `db_pool_max_size`, `db_pool_timeout_s`, `db_connect_timeout_s`, `db_statement_timeout_ms`, `pool_min_free_disk_mb` and `downloads_max_age_min`. If the value is a blank string it returns the field's declared default. Without it, an empty integer made the container refuse to boot.
+- `Settings._blank_means_default` is a `mode="before"` validator on `model`, `research_model`, `utility_model`, `sql_audit_model`, `source_check_judge_model`, `source_check_gap_model`, `research_judge_model`, `brief_summary_model`, `identity_model`, `ocr_model`, `ocr_max_pages`, `max_parallel_research`, `research_page_limit`, `research_model_call_limit`, `ask_model_call_limit`, `ask_web`, `free_questions`, `quick_scan_daily_cap`, `scout_auto_save`, `auto_save_floor`, `db_pool_max_size`, `db_pool_timeout_s`, `db_connect_timeout_s`, `db_statement_timeout_ms`, `pool_min_free_disk_mb` and `downloads_max_age_min`. If the value is a blank string it returns the field's declared default. Without it, an empty integer made the container refuse to boot.
 - For `research_page_limit` and `research_model_call_limit` the declared default is `None`, so blank means no limit.
-- `dev_auth` has its own validator: an empty string means `False`.
+- `dev_auth` and `allow_dev_user` share a validator: an empty string means `False`.
 - Other string settings (for example `SUPABASE_URL`, `NEO4J_URI`, `COMPAT_BASE_URL`) default to `""`, which is itself the "disabled" state, so blank and unset are equivalent there too.
-- After validation, `_judge_follows_the_utility_tier` fills the empty follower tiers (above) and turns `off` into an empty string for `RESEARCH_JUDGE_MODEL` and `IDENTITY_MODEL`; `_compat_runs_alone` enforces the all-or-nothing compat rule.
+- After validation, `_judge_follows_the_utility_tier` fills the empty follower tiers (above) and turns `off` into an empty string for `RESEARCH_JUDGE_MODEL`, `BRIEF_SUMMARY_MODEL`, `IDENTITY_MODEL` and `OCR_MODEL`; `_compat_runs_alone` enforces the all-or-nothing compat rule.
 - `SQL_AUDIT_MODEL=off` is converted to the empty string after validation, and `build_agent()` in `backend/app/ask/agent.py` only appends the `answer_audit` middleware when `settings.sql_audit_model` is truthy **and** `settings.langfuse_enabled`, so the audit is disabled. Note the order: a *blank* value gets the Haiku default (audit on, given Langfuse); only the literal `off` turns it off.
 - `Settings` reads `.env` (`env_file=".env"`, `extra="ignore"`, so unknown keys are harmless) and `get_settings()` is `lru_cache`d, so values are fixed per process.
 
-Feature switches are derived properties, not separate flags: `auth_enabled` (`SUPABASE_URL`), `graph_enabled` (`NEO4J_URI` and `OPENAI_API_KEY`), `langfuse_enabled` (both Langfuse keys), `storage_enabled` (`SUPABASE_URL` and `SUPABASE_SERVICE_KEY`) and `ask_web_enabled` (`ASK_WEB=native` with `MODEL` and `RESEARCH_MODEL` both on Anthropic).
+Feature switches are derived properties, not separate flags: `auth_enabled` (`SUPABASE_URL`), `graph_enabled` (`NEO4J_URI` and `OPENAI_API_KEY`), `langfuse_enabled` (both Langfuse keys), `storage_enabled` (`SUPABASE_URL` and `SUPABASE_SERVICE_KEY`) and `ask_web_enabled` (`ASK_WEB=native` with `MODEL` and `RESEARCH_MODEL` both on Anthropic). The dev-user switch is the one flag that is a plain setting, `allow_dev_user`, defaulting to off.
 
 ### The forwarding trap
 
@@ -266,12 +280,13 @@ A variable absent from the compose `backend.environment` block never reaches the
 | Postgres (container `5432`) | `5433` |
 | Neo4j | `7474` (browser), `7687` (bolt) |
 
-`make dev-backend` runs `uvicorn` on the host against `localhost:5433` with inline credentials (and `STORAGE_BUCKET_SUFFIX` defaulting to `-local`, like compose) and serves on `8000`; that is why `make dev-frontend` targets `8000` while `make smoke` defaults to `8010`. The migration runner needs `MIGRATIONS_DIR` outside Docker, since it defaults to the container path `/srv/db/migrations`. `make evals` sources `.env` quietly on the host venv and, for local, points `TEST_DATABASE_URL` at the local Postgres on `5433`.
+`make dev-backend` runs `uvicorn` on the host against `localhost:5433` with inline credentials (and `STORAGE_BUCKET_SUFFIX` defaulting to `-local` and `ALLOW_DEV_USER` to `1`, like compose) and serves on `8000`; that is why `make dev-frontend` targets `8000` while `make smoke` defaults to `8010`. The migration runner needs `MIGRATIONS_DIR` outside Docker, since it defaults to the container path `/srv/db/migrations`. `make evals` sources `.env` quietly on the host venv and, for local, points `TEST_DATABASE_URL` at the local Postgres on `5433`.
 
 ## Safe-change checklist
 
 - New backend setting: add the field with its default in `config.py`, add it to the compose `backend.environment` block as `${NAME:-}`, document it in `.env.example`, and add it to the blank validator if it is not a plain optional string. A value read straight from `os.environ` (like `POOL_MAX_JOBS`) needs its own blank handling.
 - New per-environment database behaviour: change the `:?`-guarded overlay (and keep `pool-worker` on the same anchor), not the Makefile, since `scripts/db-url.sh` and every `$(COMPOSE)` target read from compose.
 - Anything destructive or schema-changing against a managed database must stay an explicit `ENV=staging` command, never a side effect of `up` or `seed`.
+- Never default `ALLOW_DEV_USER` on in `config.py` or in anything a deployed host reads; the local opt-in belongs in compose and `make dev-backend` only.
 
 See also [Platform](../architecture/platform.md) for how settings feed the lifespan and app assembly, and [Deploying by hand](../workflows/deploying-by-hand.md) for the deployed side.

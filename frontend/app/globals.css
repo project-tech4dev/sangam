@@ -429,7 +429,8 @@ body:has([data-app-shell]) .nav-inner { max-width: none; padding-inline: 14px; }
   outline: none;
   width: 100%;
 }
-.input:focus { border-color: var(--color-accent-2-600); }
+.input:focus,
+.input:focus-within { border-color: var(--color-accent-2-600); }
 textarea.input { resize: vertical; min-height: 64px; border-radius: var(--radius-surface); }
 
 /* --- Segmented control ----------------------------------------------------- */
@@ -1055,10 +1056,18 @@ textarea.input { resize: vertical; min-height: 64px; border-radius: var(--radius
 .view-title { font-size: var(--fs-lg); }
 .view-measure { max-width: 760px; }
 .soon-card { align-items: flex-start; }
-.vault-upload { cursor: pointer; }
-.vault-upload[data-busy="true"] { cursor: wait; }
-.vault-upload[data-off="true"] { opacity: 0.5; }
-.vault-orgs { display: flex; gap: 8px; flex-wrap: wrap; }
+.vault-drop {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 20px;
+  border: 1.5px dashed var(--color-neutral-300); border-radius: var(--radius-surface);
+  background: var(--color-neutral-200);
+  font-size: var(--fs-sm); color: var(--color-neutral-700); text-align: center; cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.vault-drop:hover, .vault-drop:focus-within, .vault-drop[data-drag="true"] {
+  border-color: var(--color-accent-2-600); background: var(--color-accent-2-100);
+}
+.vault-drop[data-busy="true"] { cursor: wait; opacity: 0.7; }
+.vault-drop-types { font-size: var(--fs-xs); color: var(--color-neutral-600); }
 .vault-list { gap: 0; padding: 0; }
 .vault-row { display: flex; gap: 12px; align-items: center; padding: 12px 18px; border-bottom: 1px solid var(--color-divider); }
 .vault-type { font-size: var(--fs-xs); font-weight: 700; background: var(--color-neutral-200); border-radius: var(--radius-sm); padding: 3px 7px; color: var(--color-neutral-700); }

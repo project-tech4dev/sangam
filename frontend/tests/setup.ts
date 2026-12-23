@@ -38,6 +38,14 @@ class NoopIntersectionObserver {
 // Assigned, not stubbed, so a test's vi.unstubAllGlobals() cannot take it away.
 globalThis.IntersectionObserver ??= NoopIntersectionObserver as unknown as typeof IntersectionObserver;
 
+// Radix popovers measure their trigger with ResizeObserver, which jsdom lacks.
+class NoopResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+globalThis.ResizeObserver ??= NoopResizeObserver as unknown as typeof ResizeObserver;
+
 afterEach(() => {
   cleanup();
   navigation.pathname = "/";

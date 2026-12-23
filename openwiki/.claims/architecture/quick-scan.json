@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:c3c268bc92a8522d74269803b7d69d2917552a5494e0daaf263988eb8077b3c2",
+  "claims": [
+    {
+      "id": "claim_c65535f63c75418e994d368d22b42ce8",
+      "statement": "quick_scan_funder and quick_scan_org are Ask tools for a funder or organisation Sangam does not hold. Each does two concurrent Tavily basic searches (up to 8 pages) and one structured utility-model read, all under a 15 s SCAN_SECONDS timeout. On timeout the tool reports it and saves nothing.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ask/tools/matching_tools.py#L378-L381",
+          "version": "repo-lines-v1:sha256:2857d71e9b924560df1efc702e98e2ae4ba4cdd9f21d6220fcece638de40a1b4:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjc5MjYyODBhYmVhMDkwMzA5OGMzY2JiMGZkNjU4Y2ExZTNmODkxYTE5NTExZTU4ZjgyMmZkMWQ0ODc1MDYyMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDJmNTc5OGFmZTA4OTJlZmZhM2VjYTQwMDJiMDdmOTM5N2YyNDE2YzRkOGJlYTBmOWU3ZmQwNDBkNDkxZjI2NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmY0YjQwNjc3NjY1NTgwMTM1MGJiNTQzMTMxM2UzNTU4MWIzYTc4ZmUwZTc2N2Y2YjNlOGRmZjg5NTI2ZWYxMyJ9"
+        },
+        {
+          "resource": "repo://backend/app/ask/tools/matching_tools.py#L465-L474",
+          "version": "repo-lines-v1:sha256:b3c71286d42ed3bcabdf41b6c1ce26947669a466398a5830f988824d05ac7adc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlODY0YWQxOWE1YmY3Yzg3ODJhYWI4YTA1ZmIxZTQ5ODJmYWZlNTA5YzlkMTcyMDc4OTgwNGQ3NzM3MWMwZWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwYmQ4Mjg1MDUxNzljYWM0OGQxZWRhYzM3Mjc5NjU4ZDIzZTZjZGI5ZWYyMGVhZjgzY2UwYjVjZjkzY2Q2YjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE4ZmEzZWEzODNmM2Y2ZjViMDUxNDEyZjViZmJhMzFmY2JkZjM3Y2U3YjNmYjA5ZmI5ZmM4MDU4ZDFlMTMxZTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQzOTY5ZGU5OGZlMThlZTdiNTFlN2Q5NTY4NWFiODIyMjM4MTMzZDk2OWM3OTRlMDIxYjYwZWQ4Y2U3ZTE3ODMifQ"
+        },
+        {
+          "resource": "repo://backend/app/matching/scan.py#L109-L147",
+          "version": "repo-lines-v1:sha256:2699097e1d6cb4a4352c64b6b94a285f2ed3fdc7f52050e74aa3f746e9d1fa5d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyYWYzZDMwZjk4MjU2ZWM5ZDhjM2ExMGU3MTc1NjBhNWZmMzk0MTc2ZWY0YWE5NWVlMjFlZTQ2M2NjZTdjMmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzNmUyZTUxZTczZmVjYTBhZDdmNDIwMWQ0MDM0YzNlM2RlMGM3NWI4YmZmMWM1ZmM5YWI1NGU2OGRlMDMzOTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3MDE0OWUwNjlhZDY3ZWNjZjQ3MzY0NmZmMWM3NTAwNTBkMzI5ZDExMDAxOGRjNTc2Njg3OGVhZmExZDYwN2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQzNTBkYTI3MzhhZWFlMDliODdmYTYyYmIxZDE3NTA1ODE4NjZkNWE5NmE1YmE5YjYxMGZjN2YxZDkwYzUxODIifQ"
+        },
+        {
+          "resource": "repo://backend/app/matching/scan.py#L33-L47",
+          "version": "repo-lines-v1:sha256:192e7e2cd479f80d5b60e0430900ab0445179710edd09d8d43c72d94f634d63f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhmMGM0MzAyOWViOTZlMDkwNzhiZmNhNzJhZDE5NWMzY2JkZDdjYzU2NGU5OTY1YmQ2NjNjYmYxMjczM2M3YWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdjYjZmODYxZDgyNjg1ZjBiMjQ4NTNmNGVmYzUyN2E1Zjc4NzkwZDY2ZmU0YjI5YzA0NjYwYTYzMzE2NzVjYWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQwNDRjMjdmYTFlOWUzZGFkZjliYTA1NWExN2E0MWFhNzMwZGFlM2ZmOWRmZjQxZmE3MzhhNDg4MzgzYTljYTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkxOWUyZWZhMzYzNWQwNWUxOWMzMjc1MzU1MjZiZjg2YjgxMWNkNzMxMDIyOWU5MDhlNzM1OWQxYzc0YzgwNTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_55d3568684124a368492c744c7f4d029",
+      "statement": "The funder scan does no scoring of its own. It builds an in-memory FunderProfile (scanned=True) from the findings and scores it with the same compare/render path and matching rules as compare_fit. Theme and population codes map through taxonomy slugs, and places resolve against the existing locations table without inserting any.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ask/tools/matching_tools.py#L493-L500",
+          "version": "repo-lines-v1:sha256:67708b65c37490b8fbe70d142adc93b8e953eaefa61fa05c83c8299415535e8b:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmQ0ZTUxNzYyNGY5NGYxYjlmMjE4ZmNjNDMzNzVjNWM2MjlhZTE4MjlhMzA3ZThiZDJkY2ZkNDEzYzJhNjliZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjFkMDEyYjQ4ZDRhNjY5MGYxNGVkODY0YTUyY2QxYzY1M2Q5NjVjZjBkODIyOWYxNjljMDRlZjkxMDc4Y2ZjOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmM0NDU2ZjllMDRiYTA3NDdlMTk3MjU0Mzk1NjY4MTczYTJhMzU5ODQ5MDliYmYyM2ZjMjNkMmQ4ZjU2YzY5OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzcyZTFiMzA3ZmVlYzcxZjg5ZmM0MTljMWJiODAwMzZjNWE5N2YxZDcwZGU5NDA2NzM4YTEyNTZmYTkxZWQyNCJ9"
+        },
+        {
+          "resource": "repo://backend/app/matching/scan.py#L241-L286",
+          "version": "repo-lines-v1:sha256:8823db116197355e3657e3bf7a45ef7b4a60b99e63c27b093d948f01ddced23e:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0OTM0ZGZlN2UxOGQxMzhlMmQ0ODVmYmNkNzMxNTJlYTc3ODg4YTQzNjZhMGM5ZmQ3ZDg5NWMxMjlmMTIzMTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhmYmE5YjVjNDhjN2Q3YWI5NzJmZTBhZTUzNjVkNjNlMzJjOTk4ZThjZjk2NTNjOGFmYjNjMzdlNjkwYmNmYTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjczM2U4NDg3Yzg1ZGZkY2Y5ZmE3YjkzYzc0NmM5NDYyNWFlNDdlMTIwYzc5N2U3OTFlNzM3ZjllZDdmZmM3M2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg5ZGM1YjZhNDM1YTJmODg0ZTUzN2ZhNmI5OTQ0Zjc1OWIyYWE0MzQzZGFiN2QwODIxMzVhNDk0MzgwMTZhZjEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b57192f40a134d89b3b2990ef928f895",
+      "statement": "FunderProfile.scanned makes the rules treat missing data as unknown rather than absent. A scanned funder with no place found is unknown on geography, not zero, and a scanned funder's filing is treated as unknown so the discount is kept. STRONG_MIN_JUDGED caps how strong a thinly judged profile can read.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/matching/rubric.py#L120-L127",
+          "version": "repo-lines-v1:sha256:4106cc2e122b5b217f3dad40faa2586c86a860b59949249f8abebfb6c3802a37:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmEyYjU0YTQ3ODU4NTRmODQxMzliZTEyZWRiOTgyZDVmY2ZmYmI4ZGYxYjNkZDdjMjRhZTU1ZTM2Nzg4ODViOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGM1NDVkYWIzZWU2YzZiZjMyODg5MTQ5ZTlhMTdjMTE1MTdiYjExNTYyYzNmNDRjMGRlNjYwNWE2MWFlNmQ3MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGRiMzE5ZjZhNzg2MjAzZDEzMzJjYTUyYmEzMTljZGM1OWZmODVkMGY3MjJlMzU4YThhNDgzOWFkZmRkNTY3OSJ9"
+        },
+        {
+          "resource": "repo://backend/app/matching/rubric.py#L34-L34",
+          "version": "repo-lines-v1:sha256:b8193e8476bf430c6bc0c5bdf746e61e18eb0a7a8ca1ae17cd91e4cb525e0fa3:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjgxOTNlODQ3NmJmNDMwYzZiYzBjNWJkZjc0NmU2MWUxOGViMGE3YThjYTFhZTE3Y2Q5MWU0Y2I1MjVlMGZhMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjgxOTNlODQ3NmJmNDMwYzZiYzBjNWJkZjc0NmU2MWUxOGViMGE3YThjYTFhZTE3Y2Q5MWU0Y2I1MjVlMGZhMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWRhNTBjZTI2MDZhNGJmOGViMmZhZWY2Mzc0ODE0ZjBkM2I5YmQyNTY2MWE3OGRmNGQ1YmJjYmQ0ZTFiZmNhNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWU5YjIzN2ViYTk4ZGZlNTYwNGJmMjRiNzVjNjRiNmU2OWQ5ZWZmZjc2Nzc1MzY0MGYxMTk1ZDg1ODMxOGQ5OCJ9"
+        },
+        {
+          "resource": "repo://backend/app/matching/rules.py#L136-L139",
+          "version": "repo-lines-v1:sha256:ff39ca94568113c92ca75e0ec61fdf2a49b57b18f73eb8efb5fee3f76a02dcee:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTBiNDg1ZjRjZjNjYmI5ODhiNDM3NDljY2ZjOTlkMDVhODUyMTg5Zjk2ZGVkNmNkZmVhZTQxMTZlNjQ2MjQ0NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGJlZmFhNjc2NzE4NmNlZjE1MGVmZDNmOGU5NTY2NDU3Njg3MGIwMmUwNzZkZDA5NzI1N2ZkZDQ4YjAxMzI4ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjc5YzVmZThjMjJkZWIyYWY1YTkzMzYyODkzYmQ1ZGUxNjNhNmVjODRlYzkwMjIwNjg2YzEwMjIwODFhMWIxNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWViYzYzMDVlN2I0NjU3MzhiZDI4NWRkYTEyMWQ2M2E0YTI5YWU1ZmVjNjkxYzQxYjRkZjkzN2M5NGVmMTJmZSJ9"
+        },
+        {
+          "resource": "repo://backend/app/matching/rules.py#L327-L369",
+          "version": "repo-lines-v1:sha256:2de20985d7ad69c46863ce3687a70f70d68fc99d3dbee9ccccc5e62d47260997:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlMTAxNDYyMTE1ZGFlOWM0NDdmZTZkMjYxYWI1MTRmN2U2NWY2MmFkNjk3YzcyMjA2N2YzNmExMzNjNWYxYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1ZmIxNTE1MmY3Zjg3MzQ0MzhiY2QzZWY4OTlmNDYwZjE2NzA4YTZkM2ZjNWE5NWM2ZTUxMWY2OTBjOTc5MmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUyZDY4ZDMwM2FlOGYwNWVhZTczYTA3YWExODg4ZmE1MTY3ZDY2YjJhNGQwOTRkMTlmYmIzNWM1MTE5ZmQ1OTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYyYWQwNjA5Yzc3YzhhYWZiMjIzYTRjM2FiMWUzNjZlNTM1N2E1ODBhMWU1ZWYzNTdmMjQ3NWU1NzYzODA5MzAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_adf0e516d7d7487d8b5e95860f569efc",
+      "statement": "Scan facts are constrained and verified in code. Every fact carries a verbatim quote and URL, and the reader can flag a different organisation with is_this_funder or is_this_org. Findings from URLs not among the searched pages are dropped, and each finding is validated against Scout's finding models, with invalid ones dropped alone. A reply that fails the schema is recovered field by field, and amounts from directory or media pages are not trusted.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/matching/scan.py#L150-L221",
+          "version": "repo-lines-v1:sha256:2130cc289185673a479fbd05b7e88308dd449ac4b428cf06a99110c7d2402412:eyJzZWxlY3RlZExpbmVDb3VudCI6NzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwM2YzZTk4ZDg0NmQ0MWY2MjFmZmVlYTkwNGVmOTdlZDBkZWQzZjgyZWY4ODQ3ZjAxZTAwYmRhM2U0YmE1MGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5OTQ5YjAxZjUzYTNmZmJiODBlOTk1ZDlmZWNiOTllZmM5OGRmMTYwNjZmNjIzMzRlZmJkNTYyN2NhZjc5YzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ5YWIyMjE5ZmIwOTg1ZTI2Zjk0YzNkMDI0NWYzOTJhY2I2OTMxY2Y0ZjgzMmQzNzM3OWJmYWQ0OWM5OWM3MmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRhZjQ3NjBiMmJjZjQzOTJlMzRjMDU0M2E0YzQwOTdlNjJkYmZmZGU4MDUzMzJhNjBhZjhiNDM3NjE2M2NkYzIifQ"
+        },
+        {
+          "resource": "repo://backend/app/matching/scan.py#L50-L88",
+          "version": "repo-lines-v1:sha256:4162991d431397272ce1cdc440eedf8a04b555ca324db3269b734ea53a2dc517:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwZGU2ZGNkOTczMTIyNDlkNzUzMDk4NTFjNWI2NjQyYzgxMDgwNDZjODczNmMyMjNlYjZjY2QwOTVhZTBiNDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYwOWQ3OWY5OWQ2ZTIyOTRjMWQwOGY2Mjk0MmY5ZjI5MzhkZWYxZGEwMjkxYWVkZGJmY2UzNjU1ZWU1ZjQwNGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE3Y2I2YmJmNmFhOTliNTc4NzQwMGQ4NDNhZmQyZjc5MjEzNjcyNzZmZDZmMTU0NzgzZjNjNDE3OTJjZmEwOWUifQ"
+        },
+        {
+          "resource": "repo://backend/app/matching/scan_org.py#L25-L78",
+          "version": "repo-lines-v1:sha256:2d089416cfea2de74844ebe69ffab32a315f9ebda27bba87678984a0423ac5e4:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwMTM5MmViYjY4OWIwZjEzNDNkYzgwODVmZmQyODAyMWQxMmI0YjgzNzU5Nzg2M2RiNTE2MGM2MzYwMjY4ZTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5OTQ5YjAxZjUzYTNmZmJiODBlOTk1ZDlmZWNiOTllZmM5OGRmMTYwNjZmNjIzMzRlZmJkNTYyN2NhZjc5YzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJiZGI3NGEzZjJkMWJjNzMyNWJlN2JhZTA2YWJjOTRmNzdkYTU0ZmEzMDVkMWMzNDVmZTNhNzk5MTc1Yzk5ZDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdmNjIwMWVlNzgzYTE2ZmJlNjZhNTQyNmE1NmRiMDgxOGQ3ZTkyZmNmOWRiZmIyOTc2YTEyZjI5YTI5NmZmYWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_00f81af0e8834f9f8d65deb8e5d59d92",
+      "statement": "The scan persists only to entity_research. A day's row is claimed before the search, so failed searches still count toward the daily cap, which funder and organisation scans share through ALL_SCANS. claim takes over only a scan's own unfinished PENDING row and never replaces a researcher's row. finish updates only rows with this scan's stopped_reason.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ask/tools/matching_tools.py#L512-L517",
+          "version": "repo-lines-v1:sha256:4e6f3bd7e1d760f005dd88271b602b62197ea7a3b4319574368b866e92066f05:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmU1ZTU4YjNiOWQ1ZDA0YTgxYjdlMmZhNmJhMDQ1YWUxNzczZjhiNjdhOTBiNGVlMzBjN2QwY2QxMWNmMGIyYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5NjAwYTczZDJlMDJmMzUyYjkwZmVmMWQ4ZDYzODExYmE0YThlZTBjMWJlYWE3YWU0NjU4ZjM2YWEyZTE5OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjg1ODM5MzkyNDc2Y2Y1YzkwM2IwMWY1MjNjZTNlMzNmZGQxNGIzYzI1YTcwNjY1OGM3OGIzYmEzZDVjZWUxMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmJhNDk3OTU0Njc2YTFkOGM1Mzk0YTBkNzMyOWFiZmY0NjA5NjNlMzhmNWQ5NjFjZDAzN2Q4OTk5ZDdiYWM1OCJ9"
+        },
+        {
+          "resource": "repo://backend/app/matching/scan_org.py#L21-L22",
+          "version": "repo-lines-v1:sha256:233f536ebcec5b806e31b6a63687e7bd2a96a937d392f6a74c17ccb8046ea381:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWU1ZWNkYTk5Zjg4MTdhMDNmMDA0NzI3MmYwMGViNDY0MTUxNDg2ZmNlMDYxODc2OTk0Y2ZjYWM2YzAwMzQ2YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmY4Zjk1YWEzOWNmMjRiMzEwY2M1YWI3NmZhMGRkNDkxYjRlZTQzN2E0MTY0ODBiZTE4MjkwYmRkNjY4ZWFlYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWU3Yzg5OGY2MDllODUzZjVkOTk5NTQyY2E1NzlkYjBhNDg4YzQ5MjdhMjRmYjE0ZGQ0MGJkYjNhZDJlMTVkYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzY3MDU5MGRjYzA2Mzg1Mzg5ZDJmNDlmNGI5OTQ2YmE1N2RkMmI1NjI3OThiYTM3MDExMzE3MmE1NGViOTc2OCJ9"
+        },
+        {
+          "resource": "repo://backend/app/repositories/quick_scan.py#L19-L22",
+          "version": "repo-lines-v1:sha256:230cf4bceb2d27ee6ec53fb967830e27e29ef1f436cbae27da155cc2c2ebc7ff:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDI0YTU2MWUxY2UwZjYwNDE4MzU4ZjY5NmMyZjczM2Y4OWZlOGZlYjQ3MTE5ZDIwZjYwZjMyN2QzMjBjMWNkNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzliNzJhNTAzZWVkOWEzYmYyMGYyMzhjMmE3MWI0NmZmNTYyNDk2YmIwMGRjZTk4YjcwNTFkNDQyNjFlMzZiYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDA0NGMyN2ZhMWU5ZTNkYWRmOWJhMDU1YTE3YTQxYWE3MzBkYWUzZmY5ZGZmNDFmYTczOGE0ODgzODNhOWNhOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDkzZThiNTA0ZDQ0NzkzYjM0Mzg4M2MxMWFjYTg1ZThkNmQ0ZTc4ZjQ0MzM0YmQ1ODQyNzJjNzBmZjIzNjkzZiJ9"
+        },
+        {
+          "resource": "repo://backend/app/repositories/quick_scan.py#L63-L99",
+          "version": "repo-lines-v1:sha256:0b6c74e012581b602344df1de71515abfced2cc795a9be57c2ea02438502f416:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkYjYwMjE0MmMyZThmNDJmYzY3ODM1ODcxYmM4NWE3Y2QwYzliOGNlZjFhZmE1MDE2MDgzMDgzM2U4NGY4NDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3MjVkYzBhYTdlMjZiZjA0M2Q0MGFjYjZhNzI4ODc4M2ViMDRhY2E3NDE0YmU5YjFmM2QwYTI1NDhkMWFmNjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlmMmMxYmY0MzQ1YTBmODFmNjE0MzgwMjUwZjYzMjY4OGI2MzVjZmZiZjQ2YzE1Yjc2MmY2NjJhNmY3NTZiYjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFmYTA2MjhlZTNlMWMyY2FkYzljNmVhNGEwY2IyZjg4MWE4YWJlNjQ4NTYwZjY5NjViNTZjMmViNzU2NDFiYTYifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_quick_scan_repo.py",
+          "version": "repo-file-v1:sha256:13903220c2efa7e1773041b05e7135b8df0f24da7c576c5549151f5a5aba4280"
+        }
+      ]
+    },
+    {
+      "id": "claim_b25278d8a0bb4558a601aa50c3f0068f",
+      "statement": "Scan results are stored as partial EntityResearch briefs (kind funder or org) with a quick-scan stopped_reason and gaps for unanswered concepts. recent_brief reuses a complete or partial brief of the same scan kind for 30 days, or any row from today, and skips unfinished PENDING rows, so a repeat triggers no new search. Briefs are filed under a slug of the typed name, which becomes a hash for non-ASCII or long names.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ask/tools/matching_tools.py#L451-L492",
+          "version": "repo-lines-v1:sha256:72b96408a573639e7d606f1d0deaf2f54d2328f694b2cea9a1971c6f660317bb:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNkODA2ZmMxY2E4MDUxZTI0ZjFlNDRiZjg5YTRlODhjOTdiNTVjNTFkODc5ODljNzI4ZjA4MTdmOGEwZmJjN2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlOTRlZmIxZjdlN2MyYjQ4YmE4OWZmYWQ0YjU0ZTkzMWU2Y2ZkMThkZmQ3M2I0OGU5YWI2ZWU0MTc2ZDBkMTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMwODgxZWEyN2Q4YjY2NjJlOWVhNDBkOTM1NmJlYzI4YThlNjU0OWUxZjI0YjRjOGRkYzYzMTAzZGM5YWZhYzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY1YjcwYzRiZjg0MTYzZDAwMzNmM2YyYmFkNGVmYTFmNjgyMjk3NDI4OTVkODExMTg5NDBjYjc0MjJkZmNmNzcifQ"
+        },
+        {
+          "resource": "repo://backend/app/matching/scan.py#L224-L238",
+          "version": "repo-lines-v1:sha256:53feb3a7d0840feef6b1caa6ffc0c9c72fa792231c0c1ee2e1ca61b6502b1274:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1OGE1ZTgwNGM5MmMyMmMwMDMyNTM1YmRmMzViODlhMGZmYTg3NjE4MzQ0N2MxOTdlNzU4N2Q4NjRkYWIyNDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlN2M5NTdiY2I0NGZiNjczYzk4YjAwNTBhNzVkMzgwODJkYjgxZDkxOGRlMzEzYTNmMDdjMTIzNTMwNmQ3ZWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkwNGE4YjUwMTkzODJkYjFjY2EwMDBmZTBmMzY2MmY5OThkODE0OGQ2NjE5NjcwYWM3NzJhNmUyMzFjNjAxNzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE0MGYwZTVjNTkwMTM2NDdjYWE5NTQxNTdjYTBjZWFlODQ5YTUyNDkwODRjNTgzNmM3NDdlMDk5ZWUyMGZhMjcifQ"
+        },
+        {
+          "resource": "repo://backend/app/matching/scan.py#L90-L95",
+          "version": "repo-lines-v1:sha256:e54a5e3201ea2bec654722b0df0e2d0329915b0100805793c71d8b990b13c2c4:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmFmZDFlMzk3MDg0YzI3MGM5MjQ0OWU4MTg0NWE3ZGUwMDgzY2VmMDA2NjQzNzllM2RkYjgzZWE1ODVlZTkyMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWQ1M2I2OTdjOTI0NDBjYWJlYjVmZmQwZmQ4ODdjMGNhN2UyNmNiMmM1N2IyM2IyNGEyNjdkNzdiYjlmYjllNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmFmNDc0ODg2OWVkMDQ1YTliNmZlYmU0YWNlM2E3ZDkyZjg3NzM4YjgxYjU0MGIxOGNmMDZmNWZiNDQxNGZhNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjVkYzUyNjUxMmFjMWVlOGY0NjhmNTVjYTc0ZDZhNTYxYmVjZjE0MjExNDgwNjUzZjZiOGFhYjNiOGUxZWU3MiJ9"
+        },
+        {
+          "resource": "repo://backend/app/repositories/quick_scan.py#L50-L60",
+          "version": "repo-lines-v1:sha256:d96985808332b9e178744364ab8e73f7e878d9242ee20db446e7bce748e3879a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0NzY4MzYxYmVjZWUyODU2MDgxNDc0ZDJkNGM5Y2FlNGQ0YzNjZThjMzRlYjI5ZjE2OTIzYzVlNmZiMmFkNmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1MzdmNmI0Yzg1ZTZmYzU1NmFmMDQyZmQ3N2E2ZDBlZDlkYTlkZmE5ODQ2YWE0NGJmMTJkYjk2MGY3YTg3MTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFlNTIzZjFhOWI5ZWNlNGJjN2MwZDM5MTkyNjNiM2VjMThjYzVmYTgxNjYwNGU4MDNlN2ZiNmMzMDAyNjBiMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIyYWJhZjUyNjU0MjQ5NWYxOWFjYzI5MzdmMDZhNTcxYTk3NmQ5ZDIwMDAwMDlmOWEwOTI4ZDliY2EwYjQyNTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_fdc090a3aada4c06995cadecea96bbf0",
+      "statement": "A scan never searches for something Sangam already holds. held_funder and held_org resolve by name or website with Scout's matcher, ignore hidden rows, and ignore shared-host websites for organisations. A held hit, including one found only after the read from the site's canonical name, returns a pointer to compare_fit. A wrong-entity or not-found result is kept as a brief so it counts toward the cap and a repeat does not search again.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ask/tools/matching_tools.py#L451-L492",
+          "version": "repo-lines-v1:sha256:72b96408a573639e7d606f1d0deaf2f54d2328f694b2cea9a1971c6f660317bb:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNkODA2ZmMxY2E4MDUxZTI0ZjFlNDRiZjg5YTRlODhjOTdiNTVjNTFkODc5ODljNzI4ZjA4MTdmOGEwZmJjN2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlOTRlZmIxZjdlN2MyYjQ4YmE4OWZmYWQ0YjU0ZTkzMWU2Y2ZkMThkZmQ3M2I0OGU5YWI2ZWU0MTc2ZDBkMTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMwODgxZWEyN2Q4YjY2NjJlOWVhNDBkOTM1NmJlYzI4YThlNjU0OWUxZjI0YjRjOGRkYzYzMTAzZGM5YWZhYzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY1YjcwYzRiZjg0MTYzZDAwMzNmM2YyYmFkNGVmYTFmNjgyMjk3NDI4OTVkODExMTg5NDBjYjc0MjJkZmNmNzcifQ"
+        },
+        {
+          "resource": "repo://backend/app/ask/tools/matching_tools.py#L505-L509",
+          "version": "repo-lines-v1:sha256:58f9cac68a2a603723753a819ccca02123bd2d29274556f442d524171fe35f8f:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTZhNGI1NGNlOTc2MjlmMTFlNTBlOTYwOTJhZTZlNWNmZTJmZGNkY2YwYmIxMjIyOWIxZmJhMzgzNmEzMDU1NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmE4ZjAzOTY5MjgwMWZhZGI4NzEwNGFiZjNmZjdlYzZlZDFhNWZiZjk5M2I4YzFlZjE2NGI5NWQ0N2ZiZDYzZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjk1ZmExZDg1Mzg0ODk5NmJhNDYzMTFjODljNWRiMzg0ZmRhYTRkMDEzMmNiZDQ2NTQ3NWE0ODM3ZmE1N2QyNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTk4NGZkNmI5YTc1NWViNjViMGYwZjU2Nzc5NzE3Y2ZmMTljZjVhMTA5ZGJjM2QwYjMyODUxYzViOTg4ZjI1YiJ9"
+        },
+        {
+          "resource": "repo://backend/app/repositories/quick_scan.py#L25-L47",
+          "version": "repo-lines-v1:sha256:7bcc77b72eacc62f7dee31f624f540ed5c22a9b03d3e6fca57ad090a81880e7e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5ZWE1Y2YzZDkzYjA0OGMxOTEwZDg2YjRmZTAyMTY3MzA2YWVmOTlhYjUxNDliMjk4ZDA2NTk4YjQxYmQ3OTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2YmQ0Njc3NjE5ZDEzNWJhNjU0MmZjOGU1MTUyODRkYzBiOTdmZjIzZjk3MTQyM2E0MjI5YWFkNGM5MGUzMDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyOGNkY2ZhMjljODczNjVkNGU4Y2QzOGFjYzQ0NGRkNGRhNjM0MDg2NzQ1MTRmYzk5ZjIwYjYyNjEyYTM4MTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZkMDM0YmE5MzE0OWRjMjRhNjMxMGQ2MTY1ZDNlOWU4ZTdiMWVlZjAyN2I0YjRmNTE2MTFhYWMwZDAzMmE0OTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_fe5eae9275c0412db54dc4e20012c05c",
+      "statement": "Access and outbound limits. Only Sangam staff and admins or stewards may run a scan: may_run for an org_id, may_scan with no org. The name sent out is limited to 120 characters and refused if it contains ://, www. or @. A daily cap (quick_scan_daily_cap, default 200) and a configured Tavily key are required before any search. Every failure is returned as text, not raised.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ask/tools/matching_tools.py#L383-L402",
+          "version": "repo-lines-v1:sha256:d7a31228ae5e083e0711c523d2c087018a0507c29114b4bf55bc14c0590b7875:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyMzE2ZTRhNDc3NmRhYjIxMDc2NzVlOWFkOWFhNDJlYjc1Zjk1YzY0NzRhMWJiNzM5MzRhZDNiOTRmMGEyYzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxM2Y5ZTQ2ZDg5NWQxMjUzZWEwMGZlZTQ1ZDUwNmU1MjhmOTIzZmU1NDMyMjg2MTdkZmZiNTU0ZTZiYjc3N2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA1Mjc4YTlmNTk0ZGQzZDU1ZmIzMGRjZTJkNzczODRmYmM5ZTJiMGI5ZGQyMmQ3ZmMyNDAyMmRjZTRkZjNkNDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJjNzQyNzIzMTA1NmU4OTY1NjkxY2JjM2I1MmY4YjM1OWVkYWY0YWM4ODI4ZGEwMmFkN2U1MGMzNTg1YjZmMzEifQ"
+        },
+        {
+          "resource": "repo://backend/app/ask/tools/matching_tools.py#L512-L517",
+          "version": "repo-lines-v1:sha256:4e6f3bd7e1d760f005dd88271b602b62197ea7a3b4319574368b866e92066f05:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmU1ZTU4YjNiOWQ1ZDA0YTgxYjdlMmZhNmJhMDQ1YWUxNzczZjhiNjdhOTBiNGVlMzBjN2QwY2QxMWNmMGIyYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5NjAwYTczZDJlMDJmMzUyYjkwZmVmMWQ4ZDYzODExYmE0YThlZTBjMWJlYWE3YWU0NjU4ZjM2YWEyZTE5OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjg1ODM5MzkyNDc2Y2Y1YzkwM2IwMWY1MjNjZTNlMzNmZGQxNGIzYzI1YTcwNjY1OGM3OGIzYmEzZDVjZWUxMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmJhNDk3OTU0Njc2YTFkOGM1Mzk0YTBkNzMyOWFiZmY0NjA5NjNlMzhmNWQ5NjFjZDAzN2Q4OTk5ZDdiYWM1OCJ9"
+        },
+        {
+          "resource": "repo://backend/app/core/config.py#L139-L139",
+          "version": "repo-lines-v1:sha256:f7957403a44c3e71dbdbd320a2619af212d1233799e4f890d0a012bd7f5c3576:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjc5NTc0MDNhNDRjM2U3MWRiZGJkMzIwYTI2MTlhZjIxMmQxMjMzNzk5ZTRmODkwZDBhMDEyYmQ3ZjVjMzU3NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjc5NTc0MDNhNDRjM2U3MWRiZGJkMzIwYTI2MTlhZjIxMmQxMjMzNzk5ZTRmODkwZDBhMDEyYmQ3ZjVjMzU3NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGIxZTY4YmRmNDAwOGE3YzQ2ZmUxY2JhZjhkZDY1Y2I0MmYxODMyNGYwZTUxODljNjAwZjU3ZGI0YmJiMjQ3ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmUxY2EwNWIwMGM0ODQzN2QwOGExMDY2NGI5ZTk3NTVjOGI1NTQ3ZjVhNDQ2YTkyMzk0ZThhZWNmZmU1MzVkYSJ9"
+        },
+        {
+          "resource": "repo://backend/app/matching/scan.py#L33-L35",
+          "version": "repo-lines-v1:sha256:4b95a2a3738ee1997675f28d295ce0394b1e456a88e9aeb9e7f7dbe31ef8b234:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGYwYzQzMDI5ZWI5NmUwOTA3OGJmY2E3MmFkMTk1YzNjYmRkN2NjNTY0ZTk5NjViZDY2M2NiZjEyNzMzYzdhZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2YxY2U4OGRjODgxNjUxMGQ2NjEzYjU1MmI2YjFmNzkxNjc2ZWM1ZmRjNmJmYWY5MTJhZDE5OWU1ZTk4ZjE2NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDA0NGMyN2ZhMWU5ZTNkYWRmOWJhMDU1YTE3YTQxYWE3MzBkYWUzZmY5ZGZmNDFmYTczOGE0ODgzODNhOWNhOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzVkOWNmNTcwNzI1ZGUxNjVjOGU5NTk3YzY4MmI0NzhkYTJjODc4N2E5YzM3ZmE4NmI0NDYzNjYyOGE0M2ZkMCJ9"
+        },
+        {
+          "resource": "repo://backend/app/matching/scan.py#L98-L106",
+          "version": "repo-lines-v1:sha256:e34b6c99c894ec553fc18c5f39f41d22fa2247abcd92a33cd68a42ef5dec4cba:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDI1ZGNlZjBjMTk3MTVmZDBkYWZjZTk2NDExZjhjNDlhOGQxOTBmMTRkN2Q1YzY1NmIzNjczM2ZkZjdkOTY3YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5NjAwYTczZDJlMDJmMzUyYjkwZmVmMWQ4ZDYzODExYmE0YThlZTBjMWJlYWE3YWU0NjU4ZjM2YWEyZTE5OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGQ4MjI4ZmY3M2M4OWM3NTc0Zjk1MTNhMzQ4MWQ1MjBjYWIwMDAzOGMxMmZiOWI5NDg5MGJkMjY4ZDY2Mjk0NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmFjYWI4ZjQxNTQ1NDRlYzkyNTY4YWFlMzc0OTI5YTAyYzgxNzQxN2UzYmE1MzVjN2MwMjNhMzczMzg0N2Q2NyJ9"
+        },
+        {
+          "resource": "repo://backend/app/repositories/matching.py#L429-L454",
+          "version": "repo-lines-v1:sha256:abee7f9ee909928be9ebc1ccef9298987f68e00b29128dfa712afc3d37a9ca83:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFhMjcyOTQwY2E3Mjg4Y2QxMjg5NTAxM2E3ZGM3ZWI1NGYyNGNkMzdmOGI5MjkwNzFlNjJiNTY4NjRlMjc3ZTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4YjIwMjIxZmZhMTA3MGVmMjFlZDVlZDA4ZTk5YmZjZTU4ZTcyZDA3MWY4OWNiOGYyOWJkODZhNmM5NjJjMTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNhOWYzNzEwYTM0YjRmZGYxMzU4OWI3ZDllNjg1NWMwYTQxNmM0NjE2MzllNDlkMjliNDFhZTQwNDkxMjU2MDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6a1a49cdbd73407ca1b0851bf89c62f7",
+      "statement": "CompareFitBudget middleware allows each web scan tool once per question. After any web result is in the thread, a scan runs only on a name that appears in the user's latest message, so page text cannot steer a scan.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ask/middleware.py#L136-L195",
+          "version": "repo-lines-v1:sha256:e057fde3e12ba2aa7884e9553c178117ea64edcc53142929a2c8287e02f8e3f6:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmMzY4NjllOTNmZmY0ZmM3YmIwODJhNDdmYmIxYWJiMjVhOWQ1Zjk1YTFjMTQ5NTE0NzUxNmU4ZTVlOGUwYmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiMGJlYjEzYjZiNzljNjRiNmJhZWE3NGY2MmIzZDcyZjhmZDJkMjIyNDkzYzE3YzkwN2ZhOGUyYjRjYmZmNWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3MDE0OWUwNjlhZDY3ZWNjZjQ3MzY0NmZmMWM3NTAwNTBkMzI5ZDExMDAxOGRjNTc2Njg3OGVhZmExZDYwN2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZhNDZiN2E0ZWJjZjI3NTRhYWYwYTQ5NWNmZGU4MTZhZGMyYmE5Mzg1ZjUyYjA3OGM3MTkzODg4ZDg5OTRmYzIifQ"
+        },
+        {
+          "resource": "repo://backend/tests/test_quick_scan_org.py#L240-L252",
+          "version": "repo-lines-v1:sha256:ab5f59eed6d8236265242e68bb95f741d56b14b547401baaa11b074e23b5f534:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4YmE1NzIyM2UxZTM3NDY1ZDdkNDRiNmZmYzc4ZTY5NTMwMWQ3M2Q5YzQ4NzE4NjAwZWMxYTI2NzRkMTA4OGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxMjY5M2NjZmFjMTk0MWQ0ZTMxOGUzMDdmZDZhMTVlNzU5ZDhlN2Y2NzE3ZGU0MmE3NWY1ZmE2MzJlNzExMTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhhNmNkY2U3MmFiZGYxMjM4ZjZmMmUyMjgyYTJiNjI2MjdhYjMxYzU0Y2JjMGVhMzg0ZDY2MGFkMjUzZjZlYzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBhMTEwNTk5NjRmZjhkNGYzMDdjZDJjN2UwNzljZmFmMzJhYThmMzQwYTNkNjI3NDUzOTAzZGUwZTNkMmUzMWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_903229d7e3f44d6c9216fc3801e027c7",
+      "statement": "quick_scan_org returns facts plus place, theme and population ids for compare_fit instead of a score. Findings use the role operates, and unresolved place names are reported. If no place or theme resolves, it tells the user compare_fit cannot match the organisation.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ask/tools/matching_tools.py#L591-L599",
+          "version": "repo-lines-v1:sha256:fd3228b5bcb5ece63c4293f70d0942dbfe718a60450bb6d6c898cc49e08d46b8:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGNiYjEyNDNjMDA1NTRjYmY0Y2Q3ZjQ1YWQ2YjM3NmYyZTAzZTMzZjY3ODFlNDgzNzVlZDI4NGI1Nzc0YWZiMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWYzM2M0MWYyZjdlZDZkOGJmMTFlN2I2NWZmMjg0OTVkYTliYjcxZDJmMmExMjJmYmQwNTFjODJkMDA2YTAxZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzFkODI0NzZkYjVmZWQwM2I5Y2MxYTBiMzI0MzhlZWRjNjFmYjRlOWJjZWViMjg2ZWFlNWMyNzNiMGZmMTNhNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDQ2YmM4MGFmNDViNzQzZTY2ZTZkNDdjZWNjNWJlYWE3NWZiY2FjMmQwN2ZjZGI0NWRhM2MyMjJlZmU2ODZjNCJ9"
+        },
+        {
+          "resource": "repo://backend/app/matching/scan_org.py#L58-L115",
+          "version": "repo-lines-v1:sha256:77889e9ab4735a43c4466b8bb90b0da700ffb11d232070aaadd731f91fd36c3a:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdiMTYwODAwNWU2N2U1NWJmOTE0MWMzYTEwYWI5NGEyYzFkNmNhOTE2MzEwYzdmMmRiYTM1ZTJjM2NhODQ2MTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyY2Y5YjYyNzk3MGVmY2Q3NWQxMzU0NTY3N2Q0ZDJhZDIwMDc2YWUxYjIzNTgwZTE5ZDY4NGIzMjIxY2EyOGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkxN2ZkYWZhZjhjZGQ4YjM5MThkMDIzYmNiYzdjMzliMGIzY2Q2YzVlMzUwMWQ2ZTY3Mjg3ZDE5NGNhZTU4OTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7f9906e211f04b55b5983e5b8c125b01",
+      "statement": "The feature plan docs/features/2026-11-19-funder-quick-scan.md still says Nothing built yet and scopes the scan to funders only, although code for both scans is registered in Ask. The Not finished table in docs/CHANGELOG.md has no row for the quick scan, so no shipped-in-part remainder is recorded there.",
+      "evidence": [
+        {
+          "resource": "repo://backend/app/ask/agent.py#L29-L52",
+          "version": "repo-lines-v1:sha256:548a67eee3ee9238f28c2fcad51a4b250e4074296f6cf51ef49e2fbe68d54811:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhZjhiZTE2NmM1MDM5Njg4YWE0N2RhY2FiMWExYzVjMWJhN2U0NWE4NDAwNWFjNjEzYTQ2MWNlODg2MDE1M2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllYTc5MTZmMTU3NjA3MjRhMTRiZDUxZDBiZjE5NDZlOTIzOTQwMGNhNzQyNzJiNDFhNTZkMDIxNmFlOWNiOTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ5MTI4YmE4NzJjOWE0ZWQzYWJiYmRhNWYyNWIwZGZlOTIwYjI4ODIzMjg1YzU2YTNlYWY5MzMwMTBlN2U5NmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU2MTQxYzI5Y2NhZGFkOTkyZGNhOGYwYjRmNWYyNDk2YWM0MTVhZDVjMjM5NDMwMTZhNDAzZTZiNjdiZTk1MTIifQ"
+        },
+        {
+          "resource": "repo://docs/CHANGELOG.md#L397-L415",
+          "version": "repo-lines-v1:sha256:a4da9efda99382d5474d7215a4abf66ff1e505940c77335cc7fa7b299817b7b4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzMjFiNDQyYWM0YTE2NTY1YjhlYjQ5MWEyNGNiNGM0Yzk3ZmY3MGY1OWVmODcyYWRmOGMwNjg0NGE4MGMyYmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkNzMwNTdhNGNiNjgxYTM4MzQ0ZDQ0NWYwOTVmMTRiMDBiNWZhZjQyODg4YmRiYjMyN2M2MDE2YTBjMWQwNmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAwMWYyZWMxNzU5M2MxMDU0ZWI0NjM2N2Q4NDUzZWYyNGExNzNjZTk2YjcxMTdkOTFmOWE2OGQ0NGZlZjhiMDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkzZjA3OGRiYjkxY2Q2MjZhZjdiMWFkYzkzNjcxNjQyZTZmMGZlYTBlY2Y5MmI3OTY0YWY0NDZlZWFmNWY1NWUifQ"
+        },
+        {
+          "resource": "repo://docs/features/2026-11-19-funder-quick-scan.md#L1-L3",
+          "version": "repo-lines-v1:sha256:a4559e96d8c678b1ea711ee53bb667ec4bfac0564fdf356b8c43f3a8dcb80a2d:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjU1ZTkwMGNjZjUzNTE3MzY3MDEwMmE2NWRlOWU3NTEwZDkxZjNjMTQyNzNlODdjMmM5NjJlMDVjYmYwYzA4NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWIyNGY0MTZhN2E1OWIxMjFmYjQ1ZDBjOGY0MGM4ZjNjMmFjZGZkMjY5YjEzZTZjYmY1NTU3MzIzMTdkZjVmNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDU1OTFlOTAzNDEzNjg1Njg1YTE1NDVjNThjZTMxMjc0NGJjMTk5YzVlY2MwNzZiMjJlN2EyYTA4YmZkZGJlMSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.2",
+    "at": "2026-12-21T13:34:21.062Z"
+  }
+}

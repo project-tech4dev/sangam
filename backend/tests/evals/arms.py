@@ -27,6 +27,16 @@ SCANS = {"quick_scan_funder", "quick_scan_org"}
 _LIVE = [t for t in ask_agent.TOOLS if t.name != "remember"]
 TOOLS = {"ask-v2": [t for t in _LIVE if t.name not in SCANS], "ask-v2-quick": _LIVE, "ask-web": _LIVE}
 SETTINGS = {"ask-v2": {"ask_web": "off"}, "ask-v2-quick": {"ask_web": "off"}, "ask-web": {"ask_web": "native"}}
+# Anthropic's server tools come from NativeWeb, not TOOLS, so a case's must_call would never see them.
+NATIVE_WEB = ("web_fetch", "web_search")
+
+
+def offered(arm: str, settings: Settings) -> list[str]:
+    """Every tool the arm could call, so must_call holds a run only to tools it had."""
+    web = arm in SETTINGS and settings.model_copy(update=SETTINGS[arm]).ask_web_enabled
+    return sorted([t.name for t in TOOLS.get(arm, [])] + list(NATIVE_WEB if web else ()))
+
+
 WEB_MODEL = "claude-opus-5-5"
 # Ask's Opus runs at the model's default effort, which is medium on Opus 5.5.
 WEB_EFFORT = "medium"

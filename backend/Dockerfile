@@ -3,10 +3,10 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /usr/local/bin/uv
 
 WORKDIR /srv
 
-# Install dependencies first for layer caching, at the versions uv.lock pins, as CI does.
+# Install dependencies first for layer caching, at the versions and hashes uv.lock pins, as CI does.
 COPY pyproject.toml uv.lock ./
-RUN uv export --locked --no-dev --no-emit-project --no-hashes -o /tmp/requirements.txt \
-    && uv pip install --system --no-cache -r /tmp/requirements.txt
+RUN uv export --locked --no-dev --no-emit-project -o /tmp/requirements.txt \
+    && uv pip install --system --no-cache --require-hashes -r /tmp/requirements.txt
 
 COPY app/ app/
 

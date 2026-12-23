@@ -32,6 +32,8 @@ class Settings(BaseSettings):
 
     # Local only: also accept `Authorization: Bearer dev` as the seeded dev user. Never set when deployed.
     dev_auth: bool = False
+    # Local only: the dev user (staff) may exist at all. Without it, sign-in off or DEV_AUTH refuses to boot.
+    allow_dev_user: bool = False
 
     # Postgres connection string; holds app data AND LangGraph checkpoints.
     database_url: str = "postgresql://sangam:sangam@localhost:5433/sangam"
@@ -252,9 +254,9 @@ class Settings(BaseSettings):
         """
         return max(2, self.db_pool_max_size - 3)
 
-    @field_validator("dev_auth", mode="before")
+    @field_validator("dev_auth", "allow_dev_user", mode="before")
     @classmethod
-    def _empty_dev_auth_is_off(cls, value: object) -> object:
+    def _empty_flag_is_off(cls, value: object) -> object:
         return False if value == "" else value
 
     @property

@@ -2,14 +2,14 @@
 
 import re
 from datetime import date
-from pathlib import Path
 
+from app.ask.prompt import SYSTEM_PROMPT
 from app.core.sources import SOURCE_WORDS, source_words
 from app.matching.rules import Identifier, _credential
 from tests.test_matching_rules import org
 
-RULE_5 = next(line for line in (Path(__file__).resolve().parents[1] / "app/ask/instructions.md").read_text().splitlines()
-              if line.startswith("5. "))
+# The paragraph that gives the words, found by a word it must hold rather than by its number.
+SOURCES_LINE = next(line for line in SYSTEM_PROMPT.splitlines() if SOURCE_WORDS["staff_dataset"] in line)
 
 
 def test_a_known_code_reads_as_words():
@@ -21,13 +21,13 @@ def test_an_unknown_or_empty_code_reads_as_another_source():
     assert source_words(None) == "another source"
 
 
-def test_rule_5_lists_the_words_and_no_code():
+def test_the_prompt_lists_the_words_and_no_code():
     for words in SOURCE_WORDS.values():
-        assert words in RULE_5, words
-    assert "<source_type>" not in RULE_5
+        assert words in SOURCES_LINE, words
+    assert "<source_type>" not in SOURCES_LINE
     for code in SOURCE_WORDS:
         if not any(code in w for w in SOURCE_WORDS.values()):
-            assert not re.search(rf"\b{code}\b", RULE_5), code
+            assert not re.search(rf"\b{code}\b", SOURCES_LINE), code
 
 
 def test_a_claim_from_seed_data_names_it_in_words():

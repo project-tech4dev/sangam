@@ -4,7 +4,7 @@
 set -e
 
 STAMP=/app/node_modules/.deps-stamp
-want=$(cat /app/package.json /app/package-lock.json | md5sum | cut -d' ' -f1)
+want=$(cat /app/package.json /app/package-lock.json /app/.npmrc | md5sum | cut -d' ' -f1)
 have=$(cat "$STAMP" 2>/dev/null || echo none)
 
 if [ "$want" = "$have" ]; then

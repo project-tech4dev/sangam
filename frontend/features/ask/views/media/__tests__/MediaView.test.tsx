@@ -11,8 +11,8 @@ import { MediaView } from "@/features/ask/views/media/MediaView";
 import { StoryCard } from "@/features/ask/views/media/StoryCard";
 
 const ORGS = [
-  { slug: "kabil", name: "KABIL" },
-  { slug: "seva", name: "Seva" },
+  { id: 1, slug: "kabil", name: "KABIL" },
+  { id: 2, slug: "seva", name: "Seva" },
 ];
 const staff: MeOut = { id: "u", email: null, is_staff: true, is_anonymous: false, memberships: [] };
 const member: MeOut = { ...staff, is_staff: false, memberships: [{ org_id: 1, org_slug: "kabil", org_name: "KABIL", role: "member" }] };
