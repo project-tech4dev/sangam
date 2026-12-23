@@ -23,22 +23,26 @@ Each milestone is one PR, or one settings change, and stops for review before th
 
 - **Why:** GitHub's auto-merge waits for the checks a branch rule marks as *required*, so the list has to be agreed first.
 - **Change:** a rule for `master`: changes arrive by PR, with `backend-lint`, `backend-unit`, `backend-integration`, `frontend`
-  and `dependency-review` required. These five run on every PR, Dependabot's included. An admin applies it once the team agrees.
+  and `dependency-review` required. These five run on every PR, Dependabot's included. The branch must also be up to date
+  with `master`. Vinod and Apeksha are told before an admin turns it on.
 - **Exit:** auto-merge switched on by hand on one PR waits for all five.
 
 ## M3. Merge small security fixes automatically
 
 - **Example:** `pillow 12.1.0 → 12.1.1` merges itself once the checks pass; `langchain 1.6 → 1.7` waits for a person.
 - **Change:** `.github/workflows/dependabot-auto-merge.yml` turns on auto-merge for a Dependabot PR only when all of these hold:
-  - every package in it is on the approved list, and every one is a patch-size update;
-  - only lockfiles changed, and every commit is Dependabot's;
-  - the five checks of M2 are required on `master`, since without them GitHub merges at once.
+  - only lockfiles changed, and every commit is signed by Dependabot;
+  - every package that changed in the lockfile is on the approved list and is a patch-size update. Dependabot's own description
+    is not enough: #380 and #387 each changed six packages it did not mention;
+  - `master` requires the five checks of M2 and an up-to-date branch, since without them GitHub merges at once.
 - **Approved list, to agree:** `dnspython`, `fast-uri`, `follow-redirects`, `lxml-html-clean`, `minimatch`, `pillow`, `pyasn1`, `semver`.
 - **Always a person:** minor and major updates, GitHub Actions, sign-in libraries, and the core ones (LangChain, LangGraph,
   deepagents, CopilotKit, Next.js, Supabase).
-- **Tried on the past:** of 27 Dependabot PRs, 7 would have merged themselves. Most fixes are minor updates, so a person still merges them.
+- **Tried on the past:** of 27 Dependabot PRs, 5 would have merged themselves. Most fixes are minor updates or bring other packages along, so a
+  person still merges them.
 - **Switched off:** it only writes its decision to the run's summary. Turning it on takes M2, the repository's *Allow auto-merge*
-  setting, and the repository variable `DEPENDABOT_AUTO_MERGE` set to `on`, after the policy is agreed.
+  setting, and the repository variable `DEPENDABOT_AUTO_MERGE` set to `on`, after the policy is agreed. When turning it off again,
+  also cancel auto-merge on any open Dependabot PR, since GitHub keeps an earlier yes until the workflow next runs on it.
 - **Limits:**
   - It cannot tell a security fix from an ordinary update without an extra token. Only security fixes arrive today; if weekly
     updates are turned on (#705), ordinary patches on the list would merge too.

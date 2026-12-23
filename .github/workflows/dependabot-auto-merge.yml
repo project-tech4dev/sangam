@@ -21,54 +21,105 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
     steps:
-      - id: meta
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      # First, so a later failure cannot leave an earlier yes in place. One a person turned on is left alone.
+      - name: Withdraw this workflow's earlier yes
+        run: |
+          set -euo pipefail
+          by=$(gh pr view "$PR" -R "$REPO" --json autoMergeRequest --jq '.autoMergeRequest.enabledBy.login // ""')
+          if [[ "$by" == *github-actions* ]]; then gh pr merge "$PR" -R "$REPO" --disable-auto; fi
       - name: Decide
+        shell: python
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-          DEPS: ${{ steps.meta.outputs.updated-dependencies-json }}
           SWITCH: ${{ vars.DEPENDABOT_AUTO_MERGE }}
           # Small packages other packages pull in. Never the core or sign-in libraries.
           APPROVED: dnspython fast-uri follow-redirects lxml-html-clean minimatch pillow pyasn1 semver
           LOCKFILES: backend/uv.lock frontend/package-lock.json package-lock.json
           CHECKS: backend-lint backend-unit backend-integration frontend dependency-review
         run: |
-          set -euo pipefail
-          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename' | jq -Rn '[inputs]')
-          authors=$(gh api --paginate "repos/$REPO/pulls/$PR/commits" --jq '.[].author.login // "unknown"' | jq -Rn '[inputs]')
-          # Each package is judged alone: the action's own update-type ignores a package whose old version it cannot read.
-          reasons=$(jq -rn --argjson deps "$DEPS" --argjson files "$files" --argjson authors "$authors" '
-            ($ENV.APPROVED | split(" ")) as $ok | ($ENV.LOCKFILES | split(" ")) as $locks |
-            (if ($deps | length) == 0 then "no package details found" else empty end),
-            ($deps[] | select(.dependencyName as $n | $ok | index($n) | not) | "\(.dependencyName) is not on the approved list"),
-            ($deps[] | select(.updateType != "version-update:semver-patch") | "\(.dependencyName) is not a patch update"),
-            (if ($files | length) == 0 then "no changed files found" else empty end),
-            ($files[] | select(. as $f | $locks | index($f) | not) | "\(.) is not a lockfile"),
-            (if ($authors | length) == 0 then "no commits found" else empty end),
-            ($authors | unique[] | select(. != "dependabot[bot]") | "a commit is by \(.), not Dependabot")')
+          import json, os, re, subprocess, sys, tomllib
 
-          if [ -n "$reasons" ]; then
-            { echo "**A person merges this one:**"; echo "- ${reasons//$'\n'/$'\n'- }"; } >> "$GITHUB_STEP_SUMMARY"
-            # An earlier push may have qualified.
-            if [ "$(gh pr view "$PR" -R "$REPO" --json autoMergeRequest --jq '.autoMergeRequest != null')" = true ]; then
-              gh pr merge "$PR" -R "$REPO" --disable-auto
-            fi
-            exit 0
-          fi
-          if [ "$SWITCH" != on ]; then
-            echo "**Would merge itself once the checks pass.** Auto-merge is switched off, so a person merges it." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          # Without required checks, --auto merges at once.
-          required=$(gh api "repos/$REPO/rules/branches/master" \
-            --jq '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context]')
-          for check in $CHECKS; do
-            jq -e --arg c "$check" 'index($c) != null' <<< "$required" > /dev/null \
-              || { echo "$check is not a required check on master, so nothing merges itself"; exit 1; }
-          done
-          gh pr merge "$PR" -R "$REPO" --auto --squash --match-head-commit "$HEAD"
-          echo "**Merges itself once the required checks pass.**" >> "$GITHUB_STEP_SUMMARY"
+          env = os.environ
+          repo, pr, head = env["REPO"], env["PR"], env["HEAD"]
+
+          def gh(*args):
+              return subprocess.run(["gh", *args], check=True, capture_output=True, text=True).stdout
+
+          def lines(path, jq):
+              return [json.loads(line) for line in gh("api", "--paginate", path, "--jq", jq).splitlines()]
+
+          def versions(path, ref):
+              """Every locked copy of every package: {where: (name, version)}."""
+              text = gh("api", f"repos/{repo}/contents/{path}?ref={ref}", "-H", "Accept: application/vnd.github.raw+json")
+              if path.endswith("uv.lock"):
+                  found = {}
+                  for p in tomllib.loads(text)["package"]:
+                      found.setdefault(p["name"], []).append(p.get("version", ""))
+                  return {name: (name, " ".join(sorted(v))) for name, v in found.items()}
+              return {where: (p.get("name") or where.split("node_modules/")[-1], p.get("version", ""))
+                      for where, p in json.loads(text)["packages"].items() if where}
+
+          def is_patch(old, new):
+              a, b = (re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", v) for v in (old, new))
+              return bool(a and b) and a.groups()[:2] == b.groups()[:2] and int(b[3]) > int(a[3])
+
+          def summary(text):
+              print(text)
+              with open(env["GITHUB_STEP_SUMMARY"], "a") as out:
+                  out.write(text + "\n")
+
+          reasons = []
+          commits = lines(f"repos/{repo}/pulls/{pr}/commits", ".[] | {by: .author.login, signed: .commit.verification.verified}")
+          # The author is only an email anyone can type; GitHub's signature is what proves it.
+          if not commits or any(c["by"] != "dependabot[bot]" or c["signed"] is not True for c in commits):
+              reasons.append("not every commit is signed by Dependabot")
+
+          files = [f["name"] for f in lines(f"repos/{repo}/pulls/{pr}/files", ".[] | {name: .filename}")]
+          other = [f for f in files if f not in env["LOCKFILES"].split()]
+          reasons += [f"{f} is not a lockfile" for f in other]
+          if not files:
+              reasons.append("no changed files found")
+
+          # Read the lockfiles, not Dependabot's description, which leaves out packages that changed along the way.
+          changed = 0
+          if not other:
+              start = gh("api", f"repos/{repo}/compare/{env['BASE']}...{head}", "--jq", ".merge_base_commit.sha").strip()
+              for path in files:
+                  before, after = versions(path, start), versions(path, head)
+                  for where in sorted(before.keys() | after.keys()):
+                      old, new = before.get(where), after.get(where)
+                      if old == new:
+                          continue
+                      changed += 1
+                      name = (new or old)[0]
+                      if name not in env["APPROVED"].split():
+                          reasons.append(f"{name} changed and is not on the approved list")
+                      elif not old or not new:
+                          reasons.append(f"a copy of {name} was {'removed' if old else 'added'}")
+                      elif old[0] != new[0] or not is_patch(old[1], new[1]):
+                          reasons.append(f"{name} {old[1]} → {new[1]} is not a patch update")
+              if files and not changed:
+                  reasons.append("no package version changed")
+
+          if reasons:
+              summary("**A person merges this one:**\n" + "\n".join(f"- {r}" for r in dict.fromkeys(reasons)))
+              sys.exit()
+          if env["SWITCH"] != "on":
+              summary("**Would merge itself once the checks pass.** Auto-merge is switched off, so a person merges it.")
+              sys.exit()
+
+          # Without these rules --auto merges at once, or merges code that was tested against an older master.
+          rules = [r["parameters"] for r in json.loads(gh("api", f"repos/{repo}/rules/branches/master"))
+                   if r["type"] == "required_status_checks"]
+          required = {c["context"] for r in rules for c in r["required_status_checks"]}
+          missing = set(env["CHECKS"].split()) - required
+          if missing or not any(r["strict_required_status_checks_policy"] for r in rules):
+              sys.exit(f"master must require every check and an up-to-date branch; missing checks: {sorted(missing)}")
+          gh("pr", "merge", pr, "-R", repo, "--auto", "--squash", "--match-head-commit", head)
+          summary("**Merges itself once the required checks pass.**")
