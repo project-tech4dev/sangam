@@ -29,9 +29,12 @@ jobs:
       # First, so a later failure cannot leave an earlier yes in place. One a person turned on is left alone.
       - name: Withdraw this workflow's earlier yes
         run: |
-          set -euo pipefail
-          by=$(gh pr view "$PR" -R "$REPO" --json autoMergeRequest --jq '.autoMergeRequest.enabledBy.login // ""')
-          if [[ "$by" == *github-actions* ]]; then gh pr merge "$PR" -R "$REPO" --disable-auto; fi
+          withdraw() {
+            by=$(gh pr view "$PR" -R "$REPO" --json autoMergeRequest --jq '.autoMergeRequest.enabledBy.login // ""') || return 1
+            [[ "$by" != *github-actions* ]] || gh pr merge "$PR" -R "$REPO" --disable-auto
+          }
+          for wait in 2 5 10; do withdraw && exit 0; sleep "$wait"; done
+          withdraw
       - name: Decide
         shell: python
         env:
@@ -41,7 +44,7 @@ jobs:
           # Small packages other packages pull in. Never the core or sign-in libraries.
           APPROVED: dnspython fast-uri follow-redirects lxml-html-clean minimatch pillow pyasn1 semver
           LOCKFILES: backend/uv.lock frontend/package-lock.json package-lock.json
-          CHECKS: backend-lint backend-unit backend-integration frontend dependency-review
+          CHECKS: backend-lint backend-unit backend-integration frontend dependency-review decide
         run: |
           import json, os, re, subprocess, sys, tomllib
 
@@ -54,16 +57,19 @@ jobs:
           def lines(path, jq):
               return [json.loads(line) for line in gh("api", "--paginate", path, "--jq", jq).splitlines()]
 
-          def versions(path, ref):
-              """Every locked copy of every package: {where: (name, version)}."""
+          def packages(path, ref):
+              """Every locked copy of every package: {where: (name, version, from a public registry, the whole entry)}."""
               text = gh("api", f"repos/{repo}/contents/{path}?ref={ref}", "-H", "Accept: application/vnd.github.raw+json")
               if path.endswith("uv.lock"):
                   found = {}
                   for p in tomllib.loads(text)["package"]:
-                      found.setdefault(p["name"], []).append(p.get("version", ""))
-                  return {name: (name, " ".join(sorted(v))) for name, v in found.items()}
-              return {where: (p.get("name") or where.split("node_modules/")[-1], p.get("version", ""))
-                      for where, p in json.loads(text)["packages"].items() if where}
+                      found.setdefault(p["name"], []).append(p)
+                  return {name: (name, " ".join(sorted(p.get("version", "") for p in copies)),
+                                 all(p["source"] == {"registry": "https://pypi.org/simple"} for p in copies), copies)
+                          for name, copies in found.items()}
+              return {where: (p.get("name") or where.split("node_modules/")[-1], p.get("version", ""),
+                              p.get("resolved", "").startswith("https://registry.npmjs.org/"), p)
+                      for where, p in json.loads(text)["packages"].items()}
 
           def is_patch(old, new):
               a, b = (re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", v) for v in (old, new))
@@ -75,9 +81,11 @@ jobs:
                   out.write(text + "\n")
 
           reasons = []
-          commits = lines(f"repos/{repo}/pulls/{pr}/commits", ".[] | {by: .author.login, signed: .commit.verification.verified}")
-          # The author is only an email anyone can type; GitHub's signature is what proves it.
-          if not commits or any(c["by"] != "dependabot[bot]" or c["signed"] is not True for c in commits):
+          commits = lines(f"repos/{repo}/pulls/{pr}/commits",
+                          ".[] | {by: .author.login, via: .committer.login, signed: .commit.verification.verified}")
+          # The author is only an email anyone can type, and a signature proves the committer: GitHub itself, as web-flow.
+          genuine = {"by": "dependabot[bot]", "via": "web-flow", "signed": True}
+          if not commits or any(c != genuine for c in commits):
               reasons.append("not every commit is signed by Dependabot")
 
           files = [f["name"] for f in lines(f"repos/{repo}/pulls/{pr}/files", ".[] | {name: .filename}")]
@@ -91,17 +99,19 @@ jobs:
           if not other:
               start = gh("api", f"repos/{repo}/compare/{env['BASE']}...{head}", "--jq", ".merge_base_commit.sha").strip()
               for path in files:
-                  before, after = versions(path, start), versions(path, head)
+                  before, after = packages(path, start), packages(path, head)
                   for where in sorted(before.keys() | after.keys()):
                       old, new = before.get(where), after.get(where)
                       if old == new:
                           continue
                       changed += 1
-                      name = (new or old)[0]
+                      name = (new or old)[0] or "the project itself"
                       if name not in env["APPROVED"].split():
                           reasons.append(f"{name} changed and is not on the approved list")
                       elif not old or not new:
                           reasons.append(f"a copy of {name} was {'removed' if old else 'added'}")
+                      elif not new[2]:
+                          reasons.append(f"{name} does not come from the public registry")
                       elif old[0] != new[0] or not is_patch(old[1], new[1]):
                           reasons.append(f"{name} {old[1]} → {new[1]} is not a patch update")
               if files and not changed:

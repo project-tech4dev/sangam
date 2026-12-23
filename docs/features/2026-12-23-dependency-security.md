@@ -31,8 +31,8 @@ Each milestone is one PR, or one settings change, and stops for review before th
 
 - **Example:** `pillow 12.1.0 → 12.1.1` merges itself once the checks pass; `langchain 1.6 → 1.7` waits for a person.
 - **Change:** `.github/workflows/dependabot-auto-merge.yml` turns on auto-merge for a Dependabot PR only when all of these hold:
-  - only lockfiles changed, and every commit is signed by Dependabot;
-  - every package that changed in the lockfile is on the approved list and is a patch-size update. Dependabot's own description
+  - only lockfiles changed, and every commit is Dependabot's, signed by GitHub;
+  - every lockfile entry that changed in any way is an approved package, from the public registry, with a patch-size update. Dependabot's own description
     is not enough: #380 and #387 each changed six packages it did not mention;
   - `master` requires the five checks of M2 and an up-to-date branch, since without them GitHub merges at once.
 - **Approved list, to agree:** `dnspython`, `fast-uri`, `follow-redirects`, `lxml-html-clean`, `minimatch`, `pillow`, `pyasn1`, `semver`.
@@ -40,7 +40,8 @@ Each milestone is one PR, or one settings change, and stops for review before th
   deepagents, CopilotKit, Next.js, Supabase).
 - **Tried on the past:** of 27 Dependabot PRs, 5 would have merged themselves. Most fixes are minor updates or bring other packages along, so a
   person still merges them.
-- **Switched off:** it only writes its decision to the run's summary. Turning it on takes M2, the repository's *Allow auto-merge*
+- **Switched off:** it only writes its decision to the run's summary. Turning it on takes M2 with this workflow's `decide` job added to the
+  required checks (so an error in it blocks the merge), the repository's *Allow auto-merge*
   setting, and the repository variable `DEPENDABOT_AUTO_MERGE` set to `on`, after the policy is agreed. When turning it off again,
   also cancel auto-merge on any open Dependabot PR, since GitHub keeps an earlier yes until the workflow next runs on it.
 - **Limits:**
