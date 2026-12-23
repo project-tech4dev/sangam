@@ -36,7 +36,7 @@ export function OrgSwitch({
         onPick={onPick}
         label={label}
         search={staff ? orgsRequest : undefined}
-        boxClass="input focus-within:border-(--color-accent-2-600)"
+        boxClass="input"
       />
     </div>
   );
