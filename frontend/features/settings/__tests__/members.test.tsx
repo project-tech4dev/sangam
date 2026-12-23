@@ -128,7 +128,7 @@ describe("StaffMembersCard", () => {
 
   it("searches organisations, picks with the keyboard, and starts fresh when reopened", async () => {
     request.mockResolvedValue({ members: [] });
-    search.mockResolvedValue({ orgs: [{ id: 99, name: "Pratham" }, { id: 98, name: "Pratham Books" }] });
+    search.mockResolvedValue({ orgs: [{ id: 99, name: "Pratham" }, { id: 98, name: "Pratham Books" }], more: false });
     render(<StaffMembersCard orgs={orgs} meId="staff" />);
     await userEvent.click(picker());
     await userEvent.type(field(), "prat");
@@ -143,8 +143,19 @@ describe("StaffMembersCard", () => {
     expect(screen.getByRole("option", { name: "KABIL" })).toBeInTheDocument();
   });
 
+  it("tells staff when a list is cut off, for the first page and for a search", async () => {
+    const first = Array.from({ length: 10 }, (_, i) => ({ id: i + 1, name: `Org ${i + 1}` }));
+    const hits = Array.from({ length: 50 }, (_, i) => ({ id: i + 100, name: `Seva ${i}` }));
+    search.mockResolvedValue({ orgs: hits, more: true });
+    render(<StaffMembersCard orgs={first} meId="staff" />);
+    await userEvent.click(picker());
+    expect(screen.getByText("Showing the first 10. Type to search every organisation.")).toBeInTheDocument();
+    await userEvent.type(field(), "seva");
+    expect(await screen.findByText("Showing the first 50 matches. Type more to narrow them.")).toBeInTheDocument();
+  });
+
   it("says so when no organisation matches or the search fails", async () => {
-    search.mockResolvedValueOnce({ orgs: [] }).mockResolvedValueOnce({ error: "Could not search organisations. Try again." });
+    search.mockResolvedValueOnce({ orgs: [], more: false }).mockResolvedValueOnce({ error: "Could not search organisations. Try again." });
     render(<StaffMembersCard orgs={orgs} meId="staff" />);
     await userEvent.click(picker());
     const box = field();

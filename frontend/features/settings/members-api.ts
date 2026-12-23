@@ -30,12 +30,17 @@ export async function membersRequest(
 
 export type OrgOption = { id: number; name: string };
 
-export async function orgsRequest(q: string): Promise<{ orgs: OrgOption[] } | { error: string }> {
+export const ORG_LIST_LIMIT = 10;
+export const ORG_SEARCH_LIMIT = 50;
+
+export async function orgsRequest(q: string): Promise<{ orgs: OrgOption[]; more: boolean } | { error: string }> {
   try {
-    const res = await fetch(`${API}/api/orgs?limit=10&q=${encodeURIComponent(q)}`, { headers: await authHeaders() });
+    const url = `${API}/api/orgs?limit=${ORG_SEARCH_LIMIT + 1}&q=${encodeURIComponent(q)}`;
+    const res = await fetch(url, { headers: await authHeaders() });
     if (!res.ok) return { error: "Could not search organisations. Try again." };
     const rows: OrgOption[] = await res.json();
-    return { orgs: rows.map((o) => ({ id: o.id, name: o.name })) };
+    const orgs = rows.slice(0, ORG_SEARCH_LIMIT).map((o) => ({ id: o.id, name: o.name }));
+    return { orgs, more: rows.length > ORG_SEARCH_LIMIT };
   } catch {
     return { error: "Could not reach Sangam. Try again." };
   }

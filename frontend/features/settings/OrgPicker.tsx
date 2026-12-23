@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Popover } from "radix-ui";
 import { Check, Search } from "lucide-react";
-import { orgsRequest, type OrgOption } from "./members-api";
+import { ORG_LIST_LIMIT, orgsRequest, type OrgOption } from "./members-api";
 
 const SEARCH_DELAY_MS = 300;
 
@@ -18,7 +18,7 @@ export function OrgPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [result, setResult] = useState<{ q: string; orgs: OrgOption[] | null } | null>(null);
+  const [result, setResult] = useState<{ q: string; orgs: OrgOption[] | null; more: boolean } | null>(null);
   const [active, setActive] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -31,7 +31,7 @@ export function OrgPicker({
     let live = true;
     const timer = setTimeout(async () => {
       const answer = await orgsRequest(q);
-      if (live) setResult({ q, orgs: "error" in answer ? null : answer.orgs });
+      if (live) setResult({ q, orgs: "error" in answer ? null : answer.orgs, more: "error" in answer ? false : answer.more });
     }, SEARCH_DELAY_MS);
     return () => {
       live = false;
@@ -47,6 +47,9 @@ export function OrgPicker({
   if (!settled) note = "Searching…";
   else if (q !== "" && result?.orgs === null) note = "Could not search organisations. Try again.";
   else if (listed.length === 0) note = q ? "No organisation matches" : "No organisations yet";
+
+  const more = q === "" ? orgs.length >= ORG_LIST_LIMIT : settled && !!result?.more;
+  const moreNote = q === "" ? `Showing the first ${listed.length}. Type to search every organisation.` : `Showing the first ${listed.length} matches. Type more to narrow them.`;
 
   function show() {
     setQuery("");
@@ -142,27 +145,30 @@ export function OrgPicker({
           {note ? (
             <p className="px-2.5 py-2 text-sm text-neutral-600">{note}</p>
           ) : (
-            <ul id={`${id}-list`} role="listbox" aria-label="Organisations" className="max-h-72 overflow-y-auto">
-              {listed.map((o, i) => (
-                <li
-                  key={o.id}
-                  id={`${id}-${o.id}`}
-                  ref={(el) => {
-                    rows.current[i] = el;
-                  }}
-                  role="option"
-                  aria-selected={o.id === value?.id}
-                  onMouseEnter={() => setActive(i)}
-                  onClick={() => choose(o)}
-                  className={`flex cursor-pointer items-center gap-2 rounded-(--radius-row) px-2.5 py-2 text-sm select-none ${
-                    i === current ? "bg-(--color-neutral-100)" : ""
-                  }`}
-                >
-                  <Check className={`icon icon-sm ${o.id === value?.id ? "" : "invisible"}`} />
-                  <span className="truncate">{o.name}</span>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul id={`${id}-list`} role="listbox" aria-label="Organisations" className="max-h-72 overflow-y-auto">
+                {listed.map((o, i) => (
+                  <li
+                    key={o.id}
+                    id={`${id}-${o.id}`}
+                    ref={(el) => {
+                      rows.current[i] = el;
+                    }}
+                    role="option"
+                    aria-selected={o.id === value?.id}
+                    onMouseEnter={() => setActive(i)}
+                    onClick={() => choose(o)}
+                    className={`flex cursor-pointer items-center gap-2 rounded-(--radius-row) px-2.5 py-2 text-sm select-none ${
+                      i === current ? "bg-(--color-neutral-100)" : ""
+                    }`}
+                  >
+                    <Check className={`icon icon-sm ${o.id === value?.id ? "" : "invisible"}`} />
+                    <span className="truncate">{o.name}</span>
+                  </li>
+                ))}
+              </ul>
+              {more && <p className="px-2.5 pt-2 text-xs text-neutral-600">{moreNote}</p>}
+            </>
           )}
         </Popover.Content>
       </Popover.Portal>
