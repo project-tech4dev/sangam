@@ -13,7 +13,7 @@ import { useSangamChat } from "@/features/ask/lib/useSangamChat";
 
 afterEach(() => vi.clearAllMocks());
 
-const orgs = [{ slug: "kabil", name: "KABIL" }, { slug: "x", name: "X" }];
+const orgs = [{ id: 1, slug: "kabil", name: "KABIL" }, { id: 2, slug: "x", name: "X" }];
 
 describe("useOrgChoices", () => {
   it("gives staff every organisation", async () => {
@@ -26,13 +26,13 @@ describe("useOrgChoices", () => {
   it("gives everyone else only their memberships", async () => {
     getMe.mockResolvedValue({ is_staff: false, memberships: [{ org_slug: "x", org_name: "X", org_id: 2, role: "member" }] });
     const { result } = renderHook(() => useOrgChoices(orgs));
-    await waitFor(() => expect(result.current.choices).toEqual([{ slug: "x", name: "X" }]));
+    await waitFor(() => expect(result.current.choices).toEqual([{ id: 2, slug: "x", name: "X" }]));
   });
 
   it("uses the page's answer and never asks /api/me again", () => {
     const seed = { id: "u", email: null, is_staff: false, is_anonymous: false, memberships: [{ org_slug: "x", org_name: "X", org_id: 2, role: "admin" }] };
     const { result } = renderHook(() => useOrgChoices(orgs, seed));
-    expect(result.current.choices).toEqual([{ slug: "x", name: "X" }]);
+    expect(result.current.choices).toEqual([{ id: 2, slug: "x", name: "X" }]);
     expect(getMe).not.toHaveBeenCalled();
   });
 

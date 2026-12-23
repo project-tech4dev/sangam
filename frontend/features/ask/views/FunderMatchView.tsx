@@ -14,12 +14,18 @@ import { MatchCard } from "./funder-match/MatchCard";
 import { MatchRow as Row, PLACE_UNKNOWN } from "./funder-match/MatchRow";
 import { useProposals } from "./proposals/api";
 import { COMING_SOON } from "../lib/comingSoon";
+import { OrgSwitch } from "../components/OrgSwitch";
+import type { OrgOption } from "@/components/ui/OrgPicker";
 
 export type ProposalNav = { open: (id: number) => void; list: (funderId: number) => void };
 
 type Bucket = "shortlist" | "strong" | "medium" | "unknown" | "hidden";
 
 const SHORTLIST = 15;
+
+// An address can name an organisation that was renamed or removed; say so, not the server's "org x not found".
+const NOT_FOUND = "We couldn't find this organisation. It may have been renamed or removed. Choose one from the list above.";
+const loadProblem = (error: Error & { status?: number }) => (error.status === 404 ? NOT_FOUND : error.message);
 
 // What search reads: the funder's name and type, and every reason on its card.
 const haystack = (m: MatchRow) =>
@@ -48,12 +54,20 @@ export function FunderMatchView({
   const [running, setRunning] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [picked, setPicked] = useState<OrgOption | null>(null);
 
-  const { me, choices, problem: meProblem } = useOrgChoices(orgs, seed);
+  const { me, choices, label, problem: meProblem } = useOrgChoices(orgs, seed);
+  const isStaff = !!me?.is_staff;
 
   // The first organisation until one is picked; a slug from the address counts only if it is one of yours.
-  const orgSlug = choices.some((c) => c.slug === orgParam) ? orgParam : "";
+  // Staff may open any organisation, since search reaches past the ones listed.
+  const orgSlug = isStaff || choices.some((c) => c.slug === orgParam) ? orgParam : "";
   const active = orgSlug || choices[0]?.slug || "";
+  // The pick itself first: one found by search may be in neither `choices` nor a loaded list.
+  const activeOrg: OrgOption | null =
+    (picked?.slug === active ? picked : null) ??
+    choices.find((c) => c.slug === active) ??
+    (list?.org.slug === active ? list.org : null);
 
   useEffect(() => {
     if (!active) return;
@@ -62,7 +76,7 @@ export function FunderMatchView({
         setProblem(null);
         setList(next);
       },
-      (error: Error) => setProblem(error.message),
+      (error: Error) => setProblem(loadProblem(error)),
     );
   }, [active, reload]);
 
@@ -72,8 +86,12 @@ export function FunderMatchView({
     setOpenId(null);
   };
 
-  function pick(slug: string) {
+  function pick(org: OrgOption) {
+    const { slug } = org;
+    if (!slug) return;
+    setPicked(org);
     setList(null);
+    setProblem(null);
     setSaved(null);
     setBucket("shortlist");
     setType("all");
@@ -81,7 +99,9 @@ export function FunderMatchView({
     setChecks("any");
     setOpenId(null);
     setQuery("");
-    setUrlParams({ org: slug }, "replace");
+    // The address already names it when its first load failed, so ask again.
+    if (slug === active) setReload((n) => n + 1);
+    else setUrlParams({ org: slug }, "replace");
   }
 
   async function rerun() {
@@ -132,7 +152,6 @@ export function FunderMatchView({
   const shown = q && bucket !== "hidden" ? narrowed : inBucket[bucket];
   const [limit, showMore] = useShowMore(`${active}|${bucket}|${type}|${proposal}|${checks}|${q}`, SHORTLIST);
   const types = [...new Set(all.map((m) => funderTypeGroup(m.funder.funder_type)))].sort();
-  const stewarded = me?.memberships.filter((m) => m.role === "steward").length ?? 0;
   const run = list?.run ?? null;
   // A run saved before match-v5 never computed the Place unknown flag.
   const beforeV5 = Number(run?.rubric_version?.replace("match-v", "") ?? 5) < 5;
@@ -166,25 +185,7 @@ export function FunderMatchView({
             </div>
           )}
         </div>
-        {choices.length === 1 ? (
-          <div className="fm-org-pick">
-            <span className="eyebrow">Your organisation</span>
-            <span className="fm-org-fixed">{choices[0].name}</span>
-          </div>
-        ) : choices.length > 1 ? (
-          <label className="fm-org-pick">
-            <span className="eyebrow">
-              {me?.is_staff ? "Organisation · all" : stewarded > 1 ? `Organisation · ${stewarded} you steward` : "Organisation"}
-            </span>
-            <select className="input" value={active} onChange={(event) => pick(event.target.value)}>
-              {choices.map((org) => (
-                <option key={org.slug} value={org.slug}>
-                  {org.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
+        <OrgSwitch choices={choices} label={label} staff={isStaff} value={activeOrg} onPick={pick} />
       </div>
 
       {(problem ?? meProblem) && <p className="import-error" role="alert">{problem ?? meProblem}</p>}

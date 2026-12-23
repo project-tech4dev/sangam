@@ -429,7 +429,8 @@ body:has([data-app-shell]) .nav-inner { max-width: none; padding-inline: 14px; }
   outline: none;
   width: 100%;
 }
-.input:focus { border-color: var(--color-accent-2-600); }
+.input:focus,
+.input:focus-within { border-color: var(--color-accent-2-600); }
 textarea.input { resize: vertical; min-height: 64px; border-radius: var(--radius-surface); }
 
 /* --- Segmented control ----------------------------------------------------- */

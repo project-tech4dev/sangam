@@ -4,7 +4,8 @@ import type { AskMemory } from "./ask-memory-api";
 import { AskMemoryCard } from "./AskMemoryCard";
 import { OrgMembersCard } from "./OrgMembersCard";
 import type { OrgMember } from "./members-api";
-import { StaffMembersCard, type OrgOption } from "./StaffMembersCard";
+import { StaffMembersCard } from "./StaffMembersCard";
+import type { OrgOption } from "@/components/ui/OrgPicker";
 
 type Me = {
   id: string;
@@ -24,7 +25,7 @@ export async function SettingsPage() {
   const adminOrgs = me && !me.is_staff ? me.memberships.filter((m) => m.role === "admin") : [];
   const [members, allOrgs, memory] = await Promise.all([
     Promise.all(adminOrgs.map((m) => apiGet<OrgMember[]>(`/api/orgs/${m.org_id}/members`))),
-    me?.is_staff ? apiGet<OrgOption[]>("/api/orgs") : Promise.resolve([] as OrgOption[]),
+    me?.is_staff ? apiGet<OrgOption[]>("/api/orgs?limit=10") : Promise.resolve([] as OrgOption[]),
     me ? apiGet<AskMemory[]>("/api/ask-memory").catch(() => null) : Promise.resolve(null),
   ]);
 

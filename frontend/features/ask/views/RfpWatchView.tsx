@@ -5,6 +5,8 @@ import { BucketCards, FilterRow, SearchBox } from "@/components/ui";
 import { dayMonthYear } from "@/lib/format";
 import type { MeOut } from "@/lib/api";
 import { useOrgChoices } from "../lib/useOrgChoices";
+import { OrgSwitch } from "../components/OrgSwitch";
+import type { OrgOption } from "@/components/ui/OrgPicker";
 import { CallCard, SOON_DAYS, daysLeft } from "./rfp-watch/CallCard";
 import { type Feed, type FeedCall, getFeed, setStatus } from "./rfp-watch/api";
 
@@ -31,7 +33,7 @@ export function RfpWatchView({
   onFunderMatch: () => void;
   me?: MeOut | null;
 }) {
-  const [orgSlug, setOrgSlug] = useState("");
+  const [picked, setPicked] = useState<OrgOption | null>(null);
   const [feed, setFeed] = useState<Feed | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [bucket, setBucket] = useState<Bucket>("foryou");
@@ -39,8 +41,10 @@ export function RfpWatchView({
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<number | null>(null);
 
-  const { me, choices, problem: meProblem } = useOrgChoices(orgs, seed);
-  const active = orgSlug || choices[0]?.slug || "";
+  const { me, choices, label, problem: meProblem } = useOrgChoices(orgs, seed);
+  // Kept whole, since staff may pick one found by search that is not in `choices`.
+  const activeOrg: OrgOption | null = picked ?? choices[0] ?? null;
+  const active = activeOrg?.slug ?? "";
 
   useEffect(() => {
     if (!active) return;
@@ -53,12 +57,14 @@ export function RfpWatchView({
     );
   }, [active]);
 
-  function pick(slug: string) {
+  function pick(org: OrgOption) {
+    if (!org.slug) return;
     setFeed(null);
+    setProblem(null);
     setBucket("foryou");
     setTheme("all");
     setQuery("");
-    setOrgSlug(slug);
+    setPicked(org);
   }
 
   async function change(c: FeedCall, status: "flagged" | "saved" | "dismissed") {
@@ -96,7 +102,6 @@ export function RfpWatchView({
     saved: all.filter((c) => c.status === "saved").filter(passes),
   };
   const shown = lists[bucket];
-  const stewarded = me?.memberships.filter((m) => m.role === "steward").length ?? 0;
 
   return (
     <div className="view">
@@ -111,25 +116,7 @@ export function RfpWatchView({
             </p>
           )}
         </div>
-        {choices.length === 1 ? (
-          <div className="fm-org-pick">
-            <span className="eyebrow">Your organisation</span>
-            <span className="fm-org-fixed">{choices[0].name}</span>
-          </div>
-        ) : choices.length > 1 ? (
-          <label className="fm-org-pick">
-            <span className="eyebrow">
-              {me?.is_staff ? "Organisation · all" : stewarded > 1 ? `Organisation · ${stewarded} you steward` : "Organisation"}
-            </span>
-            <select className="input" value={active} onChange={(event) => pick(event.target.value)}>
-              {choices.map((org) => (
-                <option key={org.slug} value={org.slug}>
-                  {org.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
+        <OrgSwitch choices={choices} label={label} staff={!!me?.is_staff} value={activeOrg} onPick={pick} />
       </div>
 
       {(problem ?? meProblem) && <p className="import-error" role="alert">{problem ?? meProblem}</p>}
