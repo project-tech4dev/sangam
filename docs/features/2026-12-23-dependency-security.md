@@ -45,15 +45,14 @@ Each milestone is one PR, or one settings change, and stops for review before th
   deepagents, CopilotKit, Next.js, Supabase).
 - **Tried on the past:** of 27 Dependabot PRs, 3 would have merged themselves. Most fixes are minor updates or bring other
   packages along, so a person still merges them.
-- **If a run fails or is cancelled:** it withdraws its earlier yes. If it cannot even start, the required `decide` check
-  blocks the merge.
+- **If a run fails or is cancelled:** it withdraws its earlier yes, and a person can still merge the PR. The required `decide`
+  check blocks the merge only if the yes cannot be withdrawn, or the run cannot start.
 - **Turning it on**, once its decisions on real PRs look right. Until then it only writes them to the run's summary:
   1. In a real Dependabot run's log, *GITHUB_TOKEN Permissions* shows `Contents: write` and `PullRequests: write`.
   2. Add `decide` to the required checks of the `master` ruleset, with GitHub Actions as its source.
   3. As an admin, check that the ruleset's bypass list is empty. The workflow cannot see that list.
   4. Turn on *Allow auto-merge*, then set the repository variable `DEPENDABOT_AUTO_MERGE` to `on`.
-- **Turning it off:** set the variable to `off`, then run the workflow by hand (Actions → Dependabot auto-merge → Run
-  workflow). That cancels every merge it left waiting; ones a person turned on stay.
+- **Turning it off:** set the variable to `off`, then run Actions → *Dependabot auto-merge off* from `master`. That cancels every merge it left waiting; ones a person turned on stay.
 - **Limits:**
   - It cannot tell a security fix from an ordinary update without an extra token. Only security fixes arrive today; if weekly
     updates are ever turned on, ordinary patches on the list would merge too.
