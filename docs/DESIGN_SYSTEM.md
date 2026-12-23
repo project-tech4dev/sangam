@@ -51,6 +51,7 @@ and Tailwind. A component change means making both look and behave the same.
 | `components/core/Avatar` | `frontend/components/ui/avatar.tsx` |
 | `components/forms/{Input, Checkbox}` | `frontend/components/ui/{input,checkbox}.tsx` and `.input` |
 | `components/forms/{SegmentedControl, Pill, PillTabs}` | `.seg`, `.pill`, `frontend/components/ui/PillTabs.tsx` |
+| `components/forms/OrgPicker` | `frontend/components/ui/OrgPicker.tsx`; `features/ask/components/OrgSwitch.tsx` puts it on Funder Match and RFP Watch |
 | `components/surfaces/{Card, CardBody, Hero, Dialog, Toast}` | `frontend/components/ui/{card,Hero,dialog,Toast}.tsx` and `.card`, `.dialog`, `.toast`; `HeroFacets` = `features/registry/profile/ProfileHero.tsx` |
 | `components/surfaces/DropdownMenu` | `frontend/components/ui/dropdown-menu.tsx` |
 | `components/layout/{Nav, Footer}` | `frontend/components/layout/{Nav,NavBar,Footer}.tsx` |
