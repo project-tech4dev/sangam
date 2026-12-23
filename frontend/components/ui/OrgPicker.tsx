@@ -3,8 +3,14 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Popover } from "radix-ui";
 import { Check, Search } from "lucide-react";
-import { ORG_LIST_LIMIT, orgsRequest, type OrgOption } from "./members-api";
+import { menuRow, menuSurface } from "./dropdown-menu";
 
+export type OrgOption = { id: number; name: string; slug?: string };
+/** Finds organisations by name; `more` says the answer was cut off. */
+export type OrgSearch = (q: string) => Promise<{ orgs: OrgOption[]; more: boolean } | { error: string }>;
+
+/** How many organisations a picker lists before anything is typed. */
+export const ORG_LIST_LIMIT = 10;
 const SEARCH_DELAY_MS = 300;
 // Outside .sangam-ui (the Ask screens) the browser's own button and input styles still apply.
 const BARE = "m-0 border-0 bg-transparent p-0 [font:inherit]";
@@ -16,14 +22,15 @@ export function OrgPicker({
   value,
   onPick,
   label = "Organisation",
-  searchAll = true,
+  search,
   boxClass = BOX,
 }: {
   orgs: OrgOption[];
   value: OrgOption | null;
   onPick: (org: OrgOption) => void;
   label?: string;
-  searchAll?: boolean;
+  /** Searches every organisation; without it, typing only filters `orgs`. */
+  search?: OrgSearch;
   /** The closed box's look, so a screen can keep its own field style. */
   boxClass?: string;
 }) {
@@ -35,20 +42,21 @@ export function OrgPicker({
   const field = useRef<HTMLInputElement>(null);
   const rows = useRef<(HTMLLIElement | null)[]>([]);
   const id = useId();
+  const searchAll = !!search;
 
   useEffect(() => {
     const q = query.trim();
-    if (!q || !searchAll) return;
+    if (!q || !search) return;
     let live = true;
     const timer = setTimeout(async () => {
-      const answer = await orgsRequest(q);
+      const answer = await search(q);
       if (live) setResult({ q, orgs: "error" in answer ? null : answer.orgs, more: "error" in answer ? false : answer.more });
     }, SEARCH_DELAY_MS);
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [query, searchAll]);
+  }, [query, search]);
 
   const q = query.trim();
   const settled = q === "" || !searchAll || result?.q === q;
@@ -154,7 +162,7 @@ export function OrgPicker({
         onInteractOutside={(e) => {
           if (box.current?.contains(e.target as Node)) e.preventDefault();
         }}
-        className="z-60 w-(--radix-popover-trigger-width) min-w-64 rounded-(--radius-surface) border border-(--color-divider) bg-(--color-bg) p-2 shadow-(--shadow-md)"
+        className={`${menuSurface} w-(--radix-popover-trigger-width)`}
       >
         {note ? (
           <p className="m-0 px-2.5 py-2 text-sm text-neutral-600">{note}</p>
@@ -172,7 +180,7 @@ export function OrgPicker({
                   aria-selected={o.id === value?.id}
                   onMouseEnter={() => setActive(i)}
                   onClick={() => choose(o)}
-                  className={`flex cursor-pointer items-center gap-2 rounded-(--radius-row) px-2.5 py-2 text-sm select-none ${
+                  className={`${menuRow} flex items-center gap-2 ${
                     i === current ? "bg-(--color-neutral-100)" : ""
                   }`}
                 >

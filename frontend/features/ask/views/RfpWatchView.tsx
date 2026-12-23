@@ -6,7 +6,7 @@ import { dayMonthYear } from "@/lib/format";
 import type { MeOut } from "@/lib/api";
 import { useOrgChoices } from "../lib/useOrgChoices";
 import { OrgSwitch } from "../components/OrgSwitch";
-import type { OrgOption } from "@/features/settings/members-api";
+import type { OrgOption } from "@/components/ui/OrgPicker";
 import { CallCard, SOON_DAYS, daysLeft } from "./rfp-watch/CallCard";
 import { type Feed, type FeedCall, getFeed, setStatus } from "./rfp-watch/api";
 

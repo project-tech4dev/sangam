@@ -4,7 +4,8 @@ import type { AskMemory } from "./ask-memory-api";
 import { AskMemoryCard } from "./AskMemoryCard";
 import { OrgMembersCard } from "./OrgMembersCard";
 import type { OrgMember } from "./members-api";
-import { StaffMembersCard, type OrgOption } from "./StaffMembersCard";
+import { StaffMembersCard } from "./StaffMembersCard";
+import type { OrgOption } from "@/components/ui/OrgPicker";
 
 type Me = {
   id: string;

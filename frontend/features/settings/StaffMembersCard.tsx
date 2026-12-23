@@ -2,10 +2,8 @@
 
 import { useRef, useState } from "react";
 import { OrgMembersList } from "./OrgMembersCard";
-import { OrgPicker } from "./OrgPicker";
-import { membersRequest, type OrgMember, type OrgOption } from "./members-api";
-
-export type { OrgOption };
+import { OrgPicker, type OrgOption } from "@/components/ui/OrgPicker";
+import { membersRequest, orgsRequest, type OrgMember } from "./members-api";
 
 export function StaffMembersCard({ orgs, meId }: { orgs: OrgOption[]; meId: string }) {
   const [org, setOrg] = useState<OrgOption | null>(null);
@@ -34,7 +32,7 @@ export function StaffMembersCard({ orgs, meId }: { orgs: OrgOption[]; meId: stri
           they can be added.
         </p>
       </div>
-      <OrgPicker orgs={orgs} value={org} onPick={pick} />
+      <OrgPicker orgs={orgs} value={org} onPick={pick} search={orgsRequest} />
       {error && <p className="text-sm text-terracotta-750">{error}</p>}
       {org && members && (
         <div className="border-t border-neutral-200 pt-4">

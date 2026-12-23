@@ -5,7 +5,10 @@ import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 
-// A menu is a surface (14px corners); its items are rows inside it (8px).
+// A menu is a surface (14px corners); its items are rows inside it (8px). The org picker's list shares both.
+export const menuSurface =
+  "z-60 min-w-55 rounded-(--radius-surface) border border-(--color-divider) bg-(--color-bg) p-2 shadow-(--shadow-md)"
+export const menuRow = "cursor-pointer rounded-(--radius-row) px-2.5 py-2 text-sm outline-none select-none"
 
 function DropdownMenu(props: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
   return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
@@ -28,7 +31,7 @@ function DropdownMenuContent({
         sideOffset={sideOffset}
         align={align}
         className={cn(
-          "z-60 min-w-55 rounded-(--radius-surface) border border-(--color-divider) bg-(--color-bg) p-2 shadow-(--shadow-md)",
+          menuSurface,
           "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
           className
         )}
@@ -59,7 +62,7 @@ function DropdownMenuItem({
     <DropdownMenuPrimitive.Item
       data-slot="dropdown-menu-item"
       className={cn(
-        "cursor-pointer rounded-(--radius-row) px-2.5 py-2 text-sm outline-none select-none",
+        menuRow,
         "data-highlighted:bg-(--color-neutral-100)",
         className
       )}

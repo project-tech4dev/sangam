@@ -15,7 +15,7 @@ import { MatchRow as Row, PLACE_UNKNOWN } from "./funder-match/MatchRow";
 import { useProposals } from "./proposals/api";
 import { COMING_SOON } from "../lib/comingSoon";
 import { OrgSwitch } from "../components/OrgSwitch";
-import type { OrgOption } from "@/features/settings/members-api";
+import type { OrgOption } from "@/components/ui/OrgPicker";
 
 export type ProposalNav = { open: (id: number) => void; list: (funderId: number) => void };
 

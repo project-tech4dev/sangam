@@ -1,7 +1,7 @@
 "use client";
 
-import { OrgPicker } from "@/features/settings/OrgPicker";
-import { ORG_LIST_LIMIT, type OrgOption } from "@/features/settings/members-api";
+import { ORG_LIST_LIMIT, OrgPicker, type OrgOption } from "@/components/ui/OrgPicker";
+import { orgsRequest } from "@/features/settings/members-api";
 import type { OrgChoice } from "../lib/useOrgChoices";
 
 /* Which organisation a use-case view shows: fixed when you have one; staff list 10 and search every one. */
@@ -35,7 +35,7 @@ export function OrgSwitch({
         value={value}
         onPick={onPick}
         label={label}
-        searchAll={staff}
+        search={staff ? orgsRequest : undefined}
         boxClass="input focus-within:border-(--color-accent-2-600)"
       />
     </div>
