@@ -29,16 +29,25 @@ Each milestone is one PR, or one settings change, and stops for review before th
 ## M3. Merge small security fixes automatically
 
 - **Example:** `pillow 12.1.0 → 12.1.1` merges itself once the checks pass; `langchain 1.6 → 1.7` waits for a person.
-- **Change:** a workflow that turns on auto-merge for a Dependabot PR only when all of these hold:
-  - the PR's author is Dependabot, and it is a patch-size update that fixes a security advisory;
-  - the package is on a short approved list, which starts small and grows;
-  - only manifests and lockfiles changed.
-- **Always a person:** major updates, GitHub Actions, sign-in libraries, and the core ones (LangChain, LangGraph, deepagents,
-  CopilotKit, Next.js, Supabase).
-- **Needs:** M2, and agreement on #705, whose plan says nothing auto-merges.
-- **To check first:** whether the workflow can tell a security update from an ordinary one without an extra token, and that
-  a merge it makes still runs CI on `master`.
-- **Exit:** one approved patch merges itself, and one update off the list does not.
+- **Change:** `.github/workflows/dependabot-auto-merge.yml` turns on auto-merge for a Dependabot PR only when all of these hold:
+  - every package in it is on the approved list, and every one is a patch-size update;
+  - only lockfiles changed, and every commit is Dependabot's;
+  - the five checks of M2 are required on `master`, since without them GitHub merges at once.
+- **Approved list, to agree:** `dnspython`, `fast-uri`, `follow-redirects`, `lxml-html-clean`, `minimatch`, `pillow`, `pyasn1`, `semver`.
+- **Always a person:** minor and major updates, GitHub Actions, sign-in libraries, and the core ones (LangChain, LangGraph,
+  deepagents, CopilotKit, Next.js, Supabase).
+- **Tried on the past:** of 27 Dependabot PRs, 7 would have merged themselves. Most fixes are minor updates, so a person still merges them.
+- **Switched off:** it only writes its decision to the run's summary. Turning it on takes M2, the repository's *Allow auto-merge*
+  setting, and the repository variable `DEPENDABOT_AUTO_MERGE` set to `on`, after the policy is agreed.
+- **Limits:**
+  - It cannot tell a security fix from an ordinary update without an extra token. Only security fixes arrive today; if weekly
+    updates are turned on (#705), ordinary patches on the list would merge too.
+  - A PR that falls behind `master` waits. Comment `@dependabot rebase`; the *Update branch* button adds a person's commit, and
+    then a person merges it.
+  - GitHub does not run CI on `master` after a merge this workflow makes. The same code has already passed on the PR.
+  - Merging does not deploy.
+- **Exit:** while off, its decisions on real PRs match what we would have chosen. Once on, one approved patch merges itself and one
+  update off the list does not.
 
 ## M4. Scan the Docker images on PRs
 

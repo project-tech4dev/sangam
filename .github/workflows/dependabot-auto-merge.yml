@@ -1,0 +1,74 @@
+# Decides whether a Dependabot PR may merge itself once the required checks pass; the policy is in
+# docs/features/2026-12-23-dependency-security.md (M3). It only reports until the repo variable DEPENDABOT_AUTO_MERGE is "on".
+name: Dependabot auto-merge
+
+on:
+  pull_request:
+    branches: [master]
+
+permissions: {}
+
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  decide:
+    # The PR's author, not github.actor, which is whoever triggered this run. Never check out the PR's code here.
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      - name: Decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          DEPS: ${{ steps.meta.outputs.updated-dependencies-json }}
+          SWITCH: ${{ vars.DEPENDABOT_AUTO_MERGE }}
+          # Small packages other packages pull in. Never the core or sign-in libraries.
+          APPROVED: dnspython fast-uri follow-redirects lxml-html-clean minimatch pillow pyasn1 semver
+          LOCKFILES: backend/uv.lock frontend/package-lock.json package-lock.json
+          CHECKS: backend-lint backend-unit backend-integration frontend dependency-review
+        run: |
+          set -euo pipefail
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename' | jq -Rn '[inputs]')
+          authors=$(gh api --paginate "repos/$REPO/pulls/$PR/commits" --jq '.[].author.login // "unknown"' | jq -Rn '[inputs]')
+          # Each package is judged alone: the action's own update-type ignores a package whose old version it cannot read.
+          reasons=$(jq -rn --argjson deps "$DEPS" --argjson files "$files" --argjson authors "$authors" '
+            ($ENV.APPROVED | split(" ")) as $ok | ($ENV.LOCKFILES | split(" ")) as $locks |
+            (if ($deps | length) == 0 then "no package details found" else empty end),
+            ($deps[] | select(.dependencyName as $n | $ok | index($n) | not) | "\(.dependencyName) is not on the approved list"),
+            ($deps[] | select(.updateType != "version-update:semver-patch") | "\(.dependencyName) is not a patch update"),
+            (if ($files | length) == 0 then "no changed files found" else empty end),
+            ($files[] | select(. as $f | $locks | index($f) | not) | "\(.) is not a lockfile"),
+            (if ($authors | length) == 0 then "no commits found" else empty end),
+            ($authors | unique[] | select(. != "dependabot[bot]") | "a commit is by \(.), not Dependabot")')
+
+          if [ -n "$reasons" ]; then
+            { echo "**A person merges this one:**"; echo "- ${reasons//$'\n'/$'\n'- }"; } >> "$GITHUB_STEP_SUMMARY"
+            # An earlier push may have qualified.
+            if [ "$(gh pr view "$PR" -R "$REPO" --json autoMergeRequest --jq '.autoMergeRequest != null')" = true ]; then
+              gh pr merge "$PR" -R "$REPO" --disable-auto
+            fi
+            exit 0
+          fi
+          if [ "$SWITCH" != on ]; then
+            echo "**Would merge itself once the checks pass.** Auto-merge is switched off, so a person merges it." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Without required checks, --auto merges at once.
+          required=$(gh api "repos/$REPO/rules/branches/master" \
+            --jq '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context]')
+          for check in $CHECKS; do
+            jq -e --arg c "$check" 'index($c) != null' <<< "$required" > /dev/null \
+              || { echo "$check is not a required check on master, so nothing merges itself"; exit 1; }
+          done
+          gh pr merge "$PR" -R "$REPO" --auto --squash --match-head-commit "$HEAD"
+          echo "**Merges itself once the required checks pass.**" >> "$GITHUB_STEP_SUMMARY"
