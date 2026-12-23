@@ -5,6 +5,7 @@ import { BucketCards, FilterRow, SearchBox } from "@/components/ui";
 import { dayMonthYear } from "@/lib/format";
 import type { MeOut } from "@/lib/api";
 import { useOrgChoices } from "../lib/useOrgChoices";
+import { NoOrgCard } from "../components/NoOrgCard";
 import { OrgSwitch } from "../components/OrgSwitch";
 import type { OrgOption } from "@/components/ui/OrgPicker";
 import { CallCard, SOON_DAYS, daysLeft } from "./rfp-watch/CallCard";
@@ -122,13 +123,7 @@ export function RfpWatchView({
       {(problem ?? meProblem) && <p className="import-error" role="alert">{problem ?? meProblem}</p>}
 
       {me && choices.length === 0 ? (
-        <div className="card view-measure">
-          <div className="card-title">RFP Watch works for an organisation</div>
-          <div className="card-body">
-            You are signed in but not a member of an organisation yet. Ask your organisation&apos;s admin to add you, or ask
-            Sangam staff. Once you belong to one, open calls in its theme appear here.
-          </div>
-        </div>
+        <NoOrgCard view="RFP Watch" shows="open calls in its theme" />
       ) : !feed ? (
         !problem && <div className="muted">Loading…</div>
       ) : feed.domains.length === 0 ? (

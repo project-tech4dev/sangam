@@ -14,6 +14,7 @@ import { MatchCard } from "./funder-match/MatchCard";
 import { MatchRow as Row, PLACE_UNKNOWN } from "./funder-match/MatchRow";
 import { useProposals } from "./proposals/api";
 import { COMING_SOON } from "../lib/comingSoon";
+import { NoOrgCard } from "../components/NoOrgCard";
 import { OrgSwitch } from "../components/OrgSwitch";
 import type { OrgOption } from "@/components/ui/OrgPicker";
 
@@ -191,13 +192,7 @@ export function FunderMatchView({
       {(problem ?? meProblem) && <p className="import-error" role="alert">{problem ?? meProblem}</p>}
 
       {me && choices.length === 0 ? (
-        <div className="card view-measure">
-          <div className="card-title">Funder Match works for an organisation</div>
-          <div className="card-body">
-            You are signed in but not a member of an organisation yet. Ask your organisation&apos;s admin to add you, or
-            ask Sangam staff. Once you belong to one, its matches appear here.
-          </div>
-        </div>
+        <NoOrgCard view="Funder Match" shows="its matches" />
       ) : !list ? (
         !problem && <div className="muted">Loading…</div>
       ) : !run ? (
