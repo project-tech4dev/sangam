@@ -2,14 +2,17 @@
 # docs/features/2026-12-23-dependency-security.md (M3). It only reports until the repo variable DEPENDABOT_AUTO_MERGE is "on".
 name: Dependabot auto-merge
 
-# No branch filter: a stacked PR retargeted to master starts no new run, and would wait for `decide` forever.
+# `edited` covers a PR retargeted to master. No branch filter: `decide` must report on every PR once it is required.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
+  # The off button: set DEPENDABOT_AUTO_MERGE to off, then run this by hand to cancel what is already waiting to merge.
+  workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  group: dependabot-auto-merge-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -28,7 +31,7 @@ jobs:
     steps:
       # First, so a later failure cannot leave an earlier yes in place. One a person turned on is left alone.
       - name: Withdraw this workflow's earlier yes
-        run: |
+        run: &withdraw |
           withdraw() {
             by=$(gh pr view "$PR" -R "$REPO" --json autoMergeRequest --jq '.autoMergeRequest.enabledBy.login // ""') || return 1
             [[ "$by" != *github-actions* ]] || gh pr merge "$PR" -R "$REPO" --disable-auto
@@ -36,6 +39,7 @@ jobs:
           for wait in 2 5 10; do withdraw && exit 0; sleep "$wait"; done
           withdraw
       - name: Decide
+        id: decide
         shell: python
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -44,6 +48,7 @@ jobs:
           # Small packages other packages pull in. Never the core or sign-in libraries.
           APPROVED: dnspython fast-uri follow-redirects lxml-html-clean minimatch pillow pyasn1 semver
           LOCKFILES: backend/uv.lock frontend/package-lock.json package-lock.json
+          MAY_CHANGE: version resolved integrity sdist wheels
           CHECKS: backend-lint backend-unit backend-integration frontend dependency-review decide
         run: |
           import json, os, re, subprocess, sys, tomllib
@@ -57,19 +62,34 @@ jobs:
           def lines(path, jq):
               return [json.loads(line) for line in gh("api", "--paginate", path, "--jq", jq).splitlines()]
 
-          def packages(path, ref):
-              """Every locked copy of every package: {where: (name, version, from a public registry, the whole entry)}."""
+          def once(pairs):
+              if len(dict(pairs)) != len(pairs):
+                  sys.exit("a lockfile repeats a key")
+              return dict(pairs)
+
+          def read(path, ref):
+              """A lockfile as (every locked copy: {where: (name, entry)}, everything else in the file)."""
               text = gh("api", f"repos/{repo}/contents/{path}?ref={ref}", "-H", "Accept: application/vnd.github.raw+json")
               if path.endswith("uv.lock"):
-                  found = {}
-                  for p in tomllib.loads(text)["package"]:
-                      found.setdefault(p["name"], []).append(p)
-                  return {name: (name, " ".join(sorted(p.get("version", "") for p in copies)),
-                                 all(p["source"] == {"registry": "https://pypi.org/simple"} for p in copies), copies)
-                          for name, copies in found.items()}
-              return {where: (p.get("name") or where.split("node_modules/")[-1], p.get("version", ""),
-                              p.get("resolved", "").startswith("https://registry.npmjs.org/"), p)
-                      for where, p in json.loads(text)["packages"].items()}
+                  lock = tomllib.loads(text)
+                  entries = lock.pop("package")
+                  names = [p["name"] for p in entries]
+                  return {p["name"] if names.count(p["name"]) == 1 else f"{p['name']} {p.get('version')}": (p["name"], p)
+                          for p in entries}, lock
+              lock = json.loads(text, object_pairs_hook=once)
+              return {where: (p.get("name") or where.split("node_modules/")[-1], p)
+                      for where, p in lock.pop("packages").items()}, lock
+
+          def from_registry(name, p):
+              """Whether the entry downloads this very package and version from the public registry, with a hash."""
+              if "source" not in p:
+                  url = f"https://registry.npmjs.org/{name}/-/{name.split('/')[-1]}-{p.get('version')}.tgz"
+                  return p.get("resolved") == url and p.get("integrity", "").startswith("sha512-")
+              files = p.get("wheels", []) + ([p["sdist"]] if "sdist" in p else [])
+              start = re.compile(re.escape(f"{name.replace('-', '_')}-{p.get('version')}") + r"(-|\.tar\.gz$|\.zip$)")
+              return p["source"] == {"registry": "https://pypi.org/simple"} and bool(files) and all(
+                  f["url"].startswith("https://files.pythonhosted.org/packages/")
+                  and start.match(f["url"].rsplit("/", 1)[-1]) and f.get("hash", "").startswith("sha256:") for f in files)
 
           def is_patch(old, new):
               a, b = (re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", v) for v in (old, new))
@@ -99,7 +119,9 @@ jobs:
           if not other:
               start = gh("api", f"repos/{repo}/compare/{env['BASE']}...{head}", "--jq", ".merge_base_commit.sha").strip()
               for path in files:
-                  before, after = packages(path, start), packages(path, head)
+                  (before, rest), (after, new_rest) = read(path, start), read(path, head)
+                  reasons += [f"{key} changed in {path}" for key in sorted(rest.keys() | new_rest.keys())
+                              if rest.get(key) != new_rest.get(key)]
                   for where in sorted(before.keys() | after.keys()):
                       old, new = before.get(where), after.get(where)
                       if old == new:
@@ -110,10 +132,13 @@ jobs:
                           reasons.append(f"{name} changed and is not on the approved list")
                       elif not old or not new:
                           reasons.append(f"a copy of {name} was {'removed' if old else 'added'}")
-                      elif not new[2]:
-                          reasons.append(f"{name} does not come from the public registry")
-                      elif old[0] != new[0] or not is_patch(old[1], new[1]):
-                          reasons.append(f"{name} {old[1]} → {new[1]} is not a patch update")
+                      elif not is_patch(old[1].get("version", ""), new[1].get("version", "")):
+                          reasons.append(f"{name} {old[1].get('version')} → {new[1].get('version')} is not a patch update")
+                      elif not from_registry(*new):
+                          reasons.append(f"{name} is not that version from the public registry")
+                      else:
+                          reasons += [f"{key} of {name} changed" for key in sorted(old[1].keys() | new[1].keys())
+                                      if key not in env["MAY_CHANGE"].split() and old[1].get(key) != new[1].get(key)]
               if files and not changed:
                   reasons.append("no package version changed")
 
@@ -125,11 +150,50 @@ jobs:
               sys.exit()
 
           # Without these rules --auto merges at once, or merges code that was tested against an older master.
+          # 15368 is GitHub Actions, so no other app can report a check. Only an admin can see who may bypass the rule.
           rules = [r["parameters"] for r in json.loads(gh("api", f"repos/{repo}/rules/branches/master"))
                    if r["type"] == "required_status_checks"]
-          required = {c["context"] for r in rules for c in r["required_status_checks"]}
+          required = {c["context"] for r in rules for c in r["required_status_checks"] if c.get("integration_id") == 15368}
           missing = set(env["CHECKS"].split()) - required
           if missing or not any(r["strict_required_status_checks_policy"] for r in rules):
-              sys.exit(f"master must require every check and an up-to-date branch; missing checks: {sorted(missing)}")
+              sys.exit("a ruleset on master must require an up-to-date branch and every check, from GitHub Actions; "
+                       f"missing checks: {sorted(missing)}")
           gh("pr", "merge", pr, "-R", repo, "--auto", "--squash", "--match-head-commit", head)
           summary("**Merges itself once the required checks pass.**")
+      - name: Withdraw again if this run failed or was cancelled
+        if: always() && steps.decide.outcome != 'success'
+        run: *withdraw
+
+  stop:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SWITCH: ${{ vars.DEPENDABOT_AUTO_MERGE }}
+    steps:
+      - name: Cancel every auto-merge this workflow turned on
+        run: |
+          armed() {
+            gh pr list -R "$REPO" --app dependabot --limit 500 --json number,autoMergeRequest \
+              --jq '.[] | select((.autoMergeRequest.enabledBy.login // "") | contains("github-actions")) | .number'
+          }
+          cancel() { list=$(armed); for pr in $list; do gh pr merge "$pr" -R "$REPO" --disable-auto || true; done; }
+          running() {
+            gh run list -R "$REPO" --workflow dependabot-auto-merge.yml --limit 100 --json databaseId,status \
+              --jq "[.[] | select(.status != \"completed\" and .databaseId != $GITHUB_RUN_ID)] | length"
+          }
+          cancel
+          # A run that began before the switch was turned off may still say yes, so wait for it and cancel again.
+          for _ in $(seq 40); do busy=$(running); [ "$busy" != 0 ] || break; sleep 10; done
+          cancel
+          [ "$busy" = 0 ] || { echo "::error::$busy runs are still going; run this again"; exit 1; }
+          left=$(armed)
+          [ -z "$left" ] || { echo "::error::still set to merge: $left"; exit 1; }
+          [ "$SWITCH" != on ] || { echo "::error::cancelled, but DEPENDABOT_AUTO_MERGE is still on"; exit 1; }
+          echo "Nothing is waiting to merge itself." | tee -a "$GITHUB_STEP_SUMMARY"
