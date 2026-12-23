@@ -19,12 +19,12 @@ Each milestone is one PR, or one settings change, and stops for review before th
   pointed to on 2026-12-23, so nothing is upgraded.
 - **Exit:** no `uses:` without a commit SHA, and CI passes on the PR.
 
-## M2. Required checks on `master`
+## M2. The checks auto-merge waits for
 
-- **Problem:** auto-merge waits only for checks that are *required*. Without them it has nothing to wait for.
-- **Change:** a repository rule: changes arrive by PR, and `backend-lint`, `backend-unit`, `backend-integration`, `frontend`
-  and `dependency-review` must pass. An admin applies it once the team agrees.
-- **Exit:** a test PR with a failing check cannot be merged.
+- **Why:** GitHub's auto-merge waits for the checks a branch rule marks as *required*, so the list has to be agreed first.
+- **Change:** a rule for `master`: changes arrive by PR, with `backend-lint`, `backend-unit`, `backend-integration`, `frontend`
+  and `dependency-review` required. These five run on every PR, Dependabot's included. An admin applies it once the team agrees.
+- **Exit:** auto-merge switched on by hand on one PR waits for all five.
 
 ## M3. Merge small security fixes automatically
 
