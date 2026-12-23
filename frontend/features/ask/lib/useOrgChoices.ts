@@ -4,10 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import type { MeOut } from "@/lib/api";
 import { getMe } from "@/lib/api/rest";
 
-export type OrgChoice = { slug: string; name: string };
+export type OrgChoice = { id: number; slug: string; name: string };
 
 /** Staff pick from every organisation; everyone else from the ones they belong to. Asks /api/me only without `seed`. */
-export function useOrgChoices(orgs: { slug: string; name: string }[], seed: MeOut | null = null) {
+export function useOrgChoices(orgs: OrgChoice[], seed: MeOut | null = null) {
   const [me, setMe] = useState<MeOut | null>(seed);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -18,9 +18,12 @@ export function useOrgChoices(orgs: { slug: string; name: string }[], seed: MeOu
 
   const choices: OrgChoice[] = useMemo(() => {
     if (!me) return [];
-    if (me.is_staff) return orgs.map(({ slug, name }) => ({ slug, name }));
-    return me.memberships.map((m) => ({ slug: m.org_slug, name: m.org_name }));
+    if (me.is_staff) return orgs.map(({ id, slug, name }) => ({ id, slug, name }));
+    return me.memberships.map((m) => ({ id: m.org_id, slug: m.org_slug, name: m.org_name }));
   }, [me, orgs]);
 
-  return { me, choices, problem };
+  const stewarded = me?.memberships.filter((m) => m.role === "steward").length ?? 0;
+  const label = me?.is_staff ? "Organisation · all" : stewarded > 1 ? `Organisation · ${stewarded} you steward` : "Organisation";
+
+  return { me, choices, label, problem };
 }

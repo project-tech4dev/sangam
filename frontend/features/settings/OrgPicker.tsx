@@ -6,15 +6,21 @@ import { Check, Search } from "lucide-react";
 import { ORG_LIST_LIMIT, orgsRequest, type OrgOption } from "./members-api";
 
 const SEARCH_DELAY_MS = 300;
+// Outside .sangam-ui (the Ask screens) the browser's own button and input styles still apply.
+const BARE = "m-0 border-0 bg-transparent p-0 [font:inherit]";
 
 export function OrgPicker({
   orgs,
   value,
   onPick,
+  label = "Organisation",
+  searchAll = true,
 }: {
   orgs: OrgOption[];
   value: OrgOption | null;
   onPick: (org: OrgOption) => void;
+  label?: string;
+  searchAll?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -27,7 +33,7 @@ export function OrgPicker({
 
   useEffect(() => {
     const q = query.trim();
-    if (!q) return;
+    if (!q || !searchAll) return;
     let live = true;
     const timer = setTimeout(async () => {
       const answer = await orgsRequest(q);
@@ -37,18 +43,22 @@ export function OrgPicker({
       live = false;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, searchAll]);
 
   const q = query.trim();
-  const settled = q === "" || result?.q === q;
-  const listed = q === "" ? orgs : settled ? (result?.orgs ?? []) : [];
+  const settled = q === "" || !searchAll || result?.q === q;
+  const listed =
+    q === "" ? orgs
+    : !searchAll ? orgs.filter((o) => o.name.toLowerCase().includes(q.toLowerCase()))
+    : settled ? (result?.orgs ?? [])
+    : [];
   const current = Math.min(active, listed.length - 1);
   let note: string | null = null;
   if (!settled) note = "Searching…";
-  else if (q !== "" && result?.orgs === null) note = "Could not search organisations. Try again.";
+  else if (q !== "" && searchAll && result?.orgs === null) note = "Could not search organisations. Try again.";
   else if (listed.length === 0) note = q ? "No organisation matches" : "No organisations yet";
 
-  const more = q === "" ? orgs.length >= ORG_LIST_LIMIT : settled && !!result?.more;
+  const more = searchAll && (q === "" ? orgs.length >= ORG_LIST_LIMIT : settled && !!result?.more);
   const moreNote = q === "" ? `Showing the first ${listed.length}. Type to search every organisation.` : `Showing the first ${listed.length} matches. Type more to narrow them.`;
 
   function show() {
@@ -105,17 +115,17 @@ export function OrgPicker({
                 setActive(0);
               }}
               onKeyDown={onKeyDown}
-              className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-neutral-600"
+              className={`${BARE} min-w-0 flex-1 text-inherit outline-none placeholder:text-neutral-600`}
             />
           ) : (
             <button
               type="button"
               role="combobox"
-              aria-label="Organisation"
+              aria-label={label}
               aria-expanded={false}
               aria-controls={`${id}-list`}
               onClick={show}
-              className={`min-w-0 flex-1 cursor-pointer truncate text-left outline-none ${value ? "" : "text-neutral-600"}`}
+              className={`${BARE} min-w-0 flex-1 cursor-pointer truncate text-left outline-none ${value ? "text-inherit" : "text-neutral-600"}`}
             >
               {value?.name ?? "Choose an organisation"}
             </button>
@@ -125,7 +135,7 @@ export function OrgPicker({
             tabIndex={-1}
             aria-label="Search"
             onClick={() => (open ? field.current?.focus() : show())}
-            className="flex cursor-pointer items-center"
+            className={`${BARE} flex cursor-pointer items-center text-inherit`}
           >
             <Search className="icon icon-sm" />
           </button>
@@ -142,10 +152,10 @@ export function OrgPicker({
         className="z-60 w-(--radix-popover-trigger-width) min-w-64 rounded-(--radius-surface) border border-(--color-divider) bg-(--color-bg) p-2 shadow-(--shadow-md)"
       >
         {note ? (
-          <p className="px-2.5 py-2 text-sm text-neutral-600">{note}</p>
+          <p className="m-0 px-2.5 py-2 text-sm text-neutral-600">{note}</p>
         ) : (
           <>
-            <ul id={`${id}-list`} role="listbox" aria-label="Organisations" className="max-h-72 overflow-y-auto">
+            <ul id={`${id}-list`} role="listbox" aria-label="Organisations" className="m-0 max-h-72 list-none overflow-y-auto p-0">
               {listed.map((o, i) => (
                 <li
                   key={o.id}
@@ -166,7 +176,7 @@ export function OrgPicker({
                 </li>
               ))}
             </ul>
-            {more && <p className="px-2.5 pt-2 text-xs text-neutral-600">{moreNote}</p>}
+            {more && <p className="m-0 px-2.5 pt-2 text-xs text-neutral-600">{moreNote}</p>}
           </>
         )}
       </Popover.Content>

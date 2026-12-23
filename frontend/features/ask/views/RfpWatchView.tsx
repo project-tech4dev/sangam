@@ -39,7 +39,7 @@ export function RfpWatchView({
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<number | null>(null);
 
-  const { me, choices, problem: meProblem } = useOrgChoices(orgs, seed);
+  const { me, choices, label, problem: meProblem } = useOrgChoices(orgs, seed);
   const active = orgSlug || choices[0]?.slug || "";
 
   useEffect(() => {
@@ -96,7 +96,6 @@ export function RfpWatchView({
     saved: all.filter((c) => c.status === "saved").filter(passes),
   };
   const shown = lists[bucket];
-  const stewarded = me?.memberships.filter((m) => m.role === "steward").length ?? 0;
 
   return (
     <div className="view">
@@ -118,9 +117,7 @@ export function RfpWatchView({
           </div>
         ) : choices.length > 1 ? (
           <label className="fm-org-pick">
-            <span className="eyebrow">
-              {me?.is_staff ? "Organisation · all" : stewarded > 1 ? `Organisation · ${stewarded} you steward` : "Organisation"}
-            </span>
+            <span className="eyebrow">{label}</span>
             <select className="input" value={active} onChange={(event) => pick(event.target.value)}>
               {choices.map((org) => (
                 <option key={org.slug} value={org.slug}>

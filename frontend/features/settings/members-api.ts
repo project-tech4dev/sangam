@@ -1,4 +1,5 @@
 import { authHeaders } from "@/lib/api/auth-headers";
+import { call } from "@/lib/api/rest";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8010";
 
@@ -28,20 +29,17 @@ export async function membersRequest(
   }
 }
 
-export type OrgOption = { id: number; name: string };
+export type OrgOption = { id: number; name: string; slug?: string };
 
 export const ORG_LIST_LIMIT = 10;
 export const ORG_SEARCH_LIMIT = 50;
 
 export async function orgsRequest(q: string): Promise<{ orgs: OrgOption[]; more: boolean } | { error: string }> {
   try {
-    const url = `${API}/api/orgs?limit=${ORG_SEARCH_LIMIT + 1}&q=${encodeURIComponent(q)}`;
-    const res = await fetch(url, { headers: await authHeaders() });
-    if (!res.ok) return { error: "Could not search organisations. Try again." };
-    const rows: OrgOption[] = await res.json();
-    const orgs = rows.slice(0, ORG_SEARCH_LIMIT).map((o) => ({ id: o.id, name: o.name }));
+    const rows = await call<Required<OrgOption>[]>(`/api/orgs?limit=${ORG_SEARCH_LIMIT + 1}&q=${encodeURIComponent(q)}`);
+    const orgs = rows.slice(0, ORG_SEARCH_LIMIT).map((o) => ({ id: o.id, name: o.name, slug: o.slug }));
     return { orgs, more: rows.length > ORG_SEARCH_LIMIT };
   } catch {
-    return { error: "Could not reach Sangam. Try again." };
+    return { error: "Could not search organisations. Try again." };
   }
 }

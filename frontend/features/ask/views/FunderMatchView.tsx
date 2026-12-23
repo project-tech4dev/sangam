@@ -14,6 +14,8 @@ import { MatchCard } from "./funder-match/MatchCard";
 import { MatchRow as Row, PLACE_UNKNOWN } from "./funder-match/MatchRow";
 import { useProposals } from "./proposals/api";
 import { COMING_SOON } from "../lib/comingSoon";
+import { OrgPicker } from "@/features/settings/OrgPicker";
+import { ORG_LIST_LIMIT, type OrgOption } from "@/features/settings/members-api";
 
 export type ProposalNav = { open: (id: number) => void; list: (funderId: number) => void };
 
@@ -49,11 +51,15 @@ export function FunderMatchView({
   const [saved, setSaved] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
 
-  const { me, choices, problem: meProblem } = useOrgChoices(orgs, seed);
+  const { me, choices, label, problem: meProblem } = useOrgChoices(orgs, seed);
+  const isStaff = !!me?.is_staff;
 
   // The first organisation until one is picked; a slug from the address counts only if it is one of yours.
-  const orgSlug = choices.some((c) => c.slug === orgParam) ? orgParam : "";
+  // Staff may open any organisation, since search reaches past the ones listed.
+  const orgSlug = isStaff || choices.some((c) => c.slug === orgParam) ? orgParam : "";
   const active = orgSlug || choices[0]?.slug || "";
+  const activeOrg: OrgOption | null =
+    choices.find((c) => c.slug === active) ?? (list?.org.slug === active ? list.org : null);
 
   useEffect(() => {
     if (!active) return;
@@ -72,7 +78,8 @@ export function FunderMatchView({
     setOpenId(null);
   };
 
-  function pick(slug: string) {
+  function pick({ slug }: OrgOption) {
+    if (!slug) return;
     setList(null);
     setSaved(null);
     setBucket("shortlist");
@@ -132,7 +139,6 @@ export function FunderMatchView({
   const shown = q && bucket !== "hidden" ? narrowed : inBucket[bucket];
   const [limit, showMore] = useShowMore(`${active}|${bucket}|${type}|${proposal}|${checks}|${q}`, SHORTLIST);
   const types = [...new Set(all.map((m) => funderTypeGroup(m.funder.funder_type)))].sort();
-  const stewarded = me?.memberships.filter((m) => m.role === "steward").length ?? 0;
   const run = list?.run ?? null;
   // A run saved before match-v5 never computed the Place unknown flag.
   const beforeV5 = Number(run?.rubric_version?.replace("match-v", "") ?? 5) < 5;
@@ -172,18 +178,16 @@ export function FunderMatchView({
             <span className="fm-org-fixed">{choices[0].name}</span>
           </div>
         ) : choices.length > 1 ? (
-          <label className="fm-org-pick">
-            <span className="eyebrow">
-              {me?.is_staff ? "Organisation · all" : stewarded > 1 ? `Organisation · ${stewarded} you steward` : "Organisation"}
-            </span>
-            <select className="input" value={active} onChange={(event) => pick(event.target.value)}>
-              {choices.map((org) => (
-                <option key={org.slug} value={org.slug}>
-                  {org.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="fm-org-pick">
+            <span className="eyebrow">{label}</span>
+            <OrgPicker
+              orgs={isStaff ? choices.slice(0, ORG_LIST_LIMIT) : choices}
+              value={activeOrg}
+              onPick={pick}
+              label={label}
+              searchAll={isStaff}
+            />
+          </div>
         ) : null}
       </div>
 

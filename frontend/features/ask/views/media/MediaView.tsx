@@ -13,7 +13,7 @@ const COUNT_CAP = 501;
 const shown = (n: number | undefined) => (n === undefined ? "–" : n >= COUNT_CAP ? "500+" : n);
 
 /* News about the caller's organisations, every watched funder, and the sector: three buckets, one list. */
-export function MediaView({ orgs, me: seed = null }: { orgs: { slug: string; name: string }[]; me?: MeOut | null }) {
+export function MediaView({ orgs, me: seed = null }: { orgs: { id: number; slug: string; name: string }[]; me?: MeOut | null }) {
   const { me, choices, problem } = useOrgChoices(orgs, seed);
   const [bucket, setBucket] = useState<BucketKey>("org");
   const [entity, setEntity] = useState("all");

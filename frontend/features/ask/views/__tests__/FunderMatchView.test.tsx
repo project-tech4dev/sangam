@@ -12,6 +12,11 @@ vi.mock("@/features/ask/views/proposals/api", () => ({
   useProposals: () => proposals.rows,
   startProposal: (...a: unknown[]) => proposals.start(...a),
 }));
+const orgsRequest = vi.hoisted(() => vi.fn());
+vi.mock("@/features/settings/members-api", async (original) => ({
+  ...(await original<typeof import("@/features/settings/members-api")>()),
+  orgsRequest: (...a: unknown[]) => orgsRequest(...a),
+}));
 const setUrlParams = vi.fn();
 vi.mock("@/lib/url", async (original) => ({
   ...(await original<typeof import("@/lib/url")>()),
@@ -91,7 +96,7 @@ describe("FunderMatchView", () => {
     expect(bucketBtn(/Hidden/)).toHaveTextContent("1");
     expect(screen.getByText(/Latest run .* 4 funders checked · 2 earlier runs/)).toBeInTheDocument();
     expect(call).toHaveBeenCalledWith("/api/funder-matches?org=kabil");
-    expect(screen.getByRole("combobox", { name: /Organisation · all/ })).toHaveValue("kabil");
+    expect(screen.getByRole("combobox", { name: /Organisation · all/ })).toHaveTextContent("KABIL");
     await userEvent.click(bucketBtn(/Hidden/));
     expect(screen.getByText("Hidden by Asha, 2 Oct 2026")).toBeInTheDocument();
   });
@@ -298,8 +303,32 @@ describe("FunderMatchView", () => {
     route(list());
     render(<FunderMatchView orgs={ORGS} nav={nav} />);
     await screen.findByRole("button", { name: /Axis/ });
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: /Organisation/ }), "seva");
+    await userEvent.click(screen.getByRole("combobox", { name: /Organisation/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Seva" }));
     expect(setUrlParams).toHaveBeenCalledWith({ org: "seva" }, "replace");
+  });
+
+  it("lists staff the first 10 organisations and searches every one", async () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, slug: `org-${i + 1}`, name: `Org ${String(i + 1).padStart(2, "0")}` }));
+    orgsRequest.mockResolvedValue({ orgs: [{ id: 99, slug: "pratham", name: "Pratham" }], more: false });
+    route(list({ org: { id: 1, slug: "org-1", name: "Org 01" } }));
+    render(<FunderMatchView orgs={many} nav={nav} me={staff} />);
+    await userEvent.click(screen.getByRole("combobox", { name: /Organisation · all/ }));
+    expect(within(screen.getByRole("listbox", { name: "Organisations" })).getAllByRole("option")).toHaveLength(10);
+    expect(screen.queryByRole("option", { name: "Org 11" })).toBeNull();
+    await userEvent.type(screen.getByRole("combobox", { name: "Search organisations" }), "prat");
+    await userEvent.click(await screen.findByRole("option", { name: "Pratham" }));
+    expect(orgsRequest).toHaveBeenLastCalledWith("prat");
+    expect(setUrlParams).toHaveBeenCalledWith({ org: "pratham" }, "replace");
+  });
+
+  it("opens for staff an organisation from the address that is not listed", async () => {
+    navigation.search = new URLSearchParams("org=pratham");
+    route(list({ org: { id: 99, slug: "pratham", name: "Pratham" } }));
+    render(<FunderMatchView orgs={ORGS} nav={nav} me={staff} />);
+    await screen.findByRole("button", { name: /Axis/ });
+    expect(call).toHaveBeenCalledWith("/api/funder-matches?org=pratham");
+    expect(screen.getByRole("combobox", { name: /Organisation · all/ })).toHaveTextContent("Pratham");
   });
 
   it("uses the organisation in the address when it is one of yours", async () => {
@@ -338,6 +367,18 @@ describe("FunderMatchView", () => {
     route(list());
     render(<FunderMatchView orgs={ORGS} nav={nav} />);
     expect(await screen.findByRole("combobox", { name: /Organisation · 2 you steward/ })).toBeInTheDocument();
+  });
+
+  it("filters a steward's own organisations without searching the rest", async () => {
+    const memberships = ORGS.map((o) => ({ org_id: o.id, org_slug: o.slug, org_name: o.name, role: "steward" }));
+    getMe.mockResolvedValue({ ...staff, is_staff: false, memberships });
+    route(list());
+    render(<FunderMatchView orgs={ORGS} nav={nav} />);
+    await userEvent.click(await screen.findByRole("combobox", { name: /you steward/ }));
+    await userEvent.type(screen.getByRole("combobox", { name: "Search organisations" }), "sev");
+    expect(screen.getByRole("option", { name: "Seva" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "KABIL" })).toBeNull();
+    expect(orgsRequest).not.toHaveBeenCalled();
   });
 
   it("tells someone with no organisation what to do", async () => {
