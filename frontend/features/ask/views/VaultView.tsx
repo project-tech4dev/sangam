@@ -16,6 +16,9 @@ import { type Doc, VAULT_ACCEPT, deleteFromVault, uploadToVault } from "../lib/v
 
 type Problem = { title: string; body: string };
 
+const VAULT_TYPES = "PDF, Word, Excel, PowerPoint, CSV, text or images";
+const accepted = (name: string) => VAULT_ACCEPT.split(",").some((ext) => name.toLowerCase().endsWith(ext));
+
 export function VaultView({ orgs, me: seed = null }: { orgs: { id: number; slug: string; name: string }[]; me?: MeOut | null }) {
   const { me, choices, label, problem: meProblem } = useOrgChoices(orgs, seed);
   const isStaff = !!me?.is_staff;
@@ -56,6 +59,11 @@ export function VaultView({ orgs, me: seed = null }: { orgs: { id: number; slug:
 
   async function upload(file: File) {
     if (!activeOrg || !orgSlug || uploading) return;
+    if (!accepted(file.name)) {
+      setNotice(null);
+      setProblem({ title: "This file type isn't supported", body: `${file.name} wasn't uploaded. The Doc Vault takes ${VAULT_TYPES}.` });
+      return;
+    }
     const target = { slug: orgSlug, name: activeOrg.name };
     setUploading({ file: file.name, org: target.name });
     setProblem(null);
@@ -133,7 +141,7 @@ export function VaultView({ orgs, me: seed = null }: { orgs: { id: number; slug:
                 </>
               )}
             </span>
-            <span className="vault-drop-types">PDF, Word, Excel, CSV, text or images</span>
+            <span className="vault-drop-types">{VAULT_TYPES}</span>
             <input type="file" accept={VAULT_ACCEPT} onChange={onPick} disabled={uploading !== null} className="sr-only" />
           </label>
           {docs !== null && (

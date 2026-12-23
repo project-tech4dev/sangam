@@ -294,6 +294,19 @@ describe("VaultView", () => {
     expect(uploadToVault).toHaveBeenCalledWith("kabil", expect.any(File));
   });
 
+  it("refuses a dropped file of a type the vault does not take, without sending it", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ items: [] }) })));
+    render(<VaultView orgs={ORGS} me={STAFF} />);
+    const zone = screen.getByText("Drop a file here, or browse").closest("label")!;
+    fireEvent.drop(zone, { dataTransfer: { files: [new File(["x"], "photos.zip")] } });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("This file type isn't supported");
+    expect(alert).toHaveTextContent("photos.zip wasn't uploaded");
+    expect(uploadToVault).not.toHaveBeenCalled();
+    fireEvent.drop(zone, { dataTransfer: { files: [new File(["x"], "Report.PDF")] } });
+    expect(uploadToVault).toHaveBeenCalledWith("kabil", expect.any(File));
+  });
+
   it("uploads a file dropped on the drop zone", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ items: [] }) })));
     let finish!: () => void;
