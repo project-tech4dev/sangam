@@ -135,6 +135,14 @@ describe("VaultView", () => {
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Seva", "Asha"]);
   });
 
+  it("shows why, not a loading line that never ends, when who you are cannot be loaded", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("down"))));
+    render(<VaultView orgs={ORGS} />);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText("Loading…")).toBeNull();
+    expect(screen.queryByText("Drop a file here, or browse")).toBeNull();
+  });
+
   it("shows a single organisation as fixed, and says so when there is none", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ items: [] }) })));
     const { unmount } = render(<VaultView orgs={ORGS} me={member("seva")} />);

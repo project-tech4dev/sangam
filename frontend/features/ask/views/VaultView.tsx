@@ -106,34 +106,34 @@ export function VaultView({ orgs, me: seed = null }: { orgs: { id: number; slug:
       {notice ? <Toast onDismiss={() => setNotice(null)}>{notice}</Toast> : null}
       {me && choices.length === 0 ? (
         <NoOrgCard view="Doc Vault" shows="its documents" />
+      ) : !activeOrg ? (
+        !meProblem && <div className="muted">Loading…</div>
       ) : (
         <>
-          {activeOrg && (
-            <label
-              className="vault-drop"
-              data-drag={dragging}
-              data-busy={uploading !== null}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDragging(true);
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={onDrop}
-            >
-              <Upload className="icon" />
-              <span>
-                {uploading ? (
-                  `Uploading ${uploading}…`
-                ) : (
-                  <>
-                    <strong>Drop a file here, or browse</strong> — for {activeOrg.name}
-                  </>
-                )}
-              </span>
-              <span className="vault-drop-types">PDF, Word, Excel, CSV, text or images</span>
-              <input type="file" accept={VAULT_ACCEPT} onChange={onPick} disabled={uploading !== null} className="sr-only" />
-            </label>
-          )}
+          <label
+            className="vault-drop"
+            data-drag={dragging}
+            data-busy={uploading !== null}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={onDrop}
+          >
+            <Upload className="icon" />
+            <span>
+              {uploading ? (
+                `Uploading ${uploading}…`
+              ) : (
+                <>
+                  <strong>Drop a file here, or browse</strong> — for {activeOrg.name}
+                </>
+              )}
+            </span>
+            <span className="vault-drop-types">PDF, Word, Excel, CSV, text or images</span>
+            <input type="file" accept={VAULT_ACCEPT} onChange={onPick} disabled={uploading !== null} className="sr-only" />
+          </label>
           {docs !== null && (
             <span className="muted text-sm">{`${docs.length} ${docs.length === 1 ? "document" : "documents"}`}</span>
           )}
