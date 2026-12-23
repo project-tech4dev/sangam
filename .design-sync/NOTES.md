@@ -21,7 +21,9 @@ Read `docs/DESIGN_SYSTEM.md` first; it has the mapping tables and the step-by-st
   and UI-kit page starts with a `<!-- @dsCard group="…" -->` line.
 - **Don't write `_ds_bundle.js`, `_ds_manifest.json`, `_adherence.oxlintrc.json` or
   `_ds_sync.json`.** UI-kit pages load their `.jsx` through Babel, so a kit change shows on publish.
-  Whether a component `.jsx` change rebuilds `_ds_bundle.js` in the artifact is untested: check the card.
+  A component `.jsx` change does **not** rebuild `_ds_bundle.js`: on 23 Dec 2026 it still lacked `ArticleCard`,
+  published on 10 Dec. A page that uses a component missing from the bundle renders blank, so load its source
+  in the page, as `forms.card.html`, `index.html` and `import.html` do for `OrgPicker`.
 - **Bundle global:** `window.SangamDesignSystemV2_3b0e9a` (Claude Design derives it from the
   project name and id). Every card and UI-kit page reads the components from it.
 - **Fonts:** `fonts/PublicSans-*.woff2` come from `@fontsource/public-sans` (npm), latin and
