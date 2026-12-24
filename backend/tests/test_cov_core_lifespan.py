@@ -196,12 +196,91 @@ async def test_an_agent_route_streams_a_cloned_agents_events(monkeypatch):
     app = FastAPI()
     for check in ls.AGENT_ACCESS["/agent"]:
         app.dependency_overrides[check] = lambda: None
+    app.dependency_overrides[ls.take_slot] = lambda: None
     ls._add_agent_route(app, "/agent")
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
         streamed = await client.post("/agent", json=RUN)
         health = await client.get("/agent/health")
     assert streamed.status_code == 200 and "RUN_STARTED" in streamed.text and runs == ["t1"]
     assert health.json() == {"status": "ok", "agent": {"name": "sangam_agent"}}
+
+
+async def test_an_agent_turn_holds_its_slot_while_streaming_and_frees_it_after(monkeypatch):
+    from app.core.security import CurrentUser, get_principal
+
+    slots = ls.AgentSlots(0)
+    held: list[int] = []
+
+    class Agent:
+        def clone(self):
+            return self
+
+        async def run(self, input_data):
+            held.append(len(slots.active))
+            yield RunStartedEvent(thread_id=input_data.thread_id, run_id=input_data.run_id)
+
+    async def agents(app):
+        return {"/agent": Agent()}
+
+    monkeypatch.setattr(ls, "load_agents", agents)
+    app = FastAPI()
+    app.state.agent_slots = slots
+    app.dependency_overrides[get_principal] = lambda: CurrentUser(id="u1", is_staff=False)
+    for check in ls.AGENT_ACCESS["/agent"]:
+        app.dependency_overrides[check] = lambda: None
+    ls._add_agent_route(app, "/agent")
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+        streamed = await client.post("/agent", json=RUN)
+    assert streamed.status_code == 200 and held == [1] and slots.active == set()
+
+
+def test_slots_refuse_a_second_turn_of_the_same_user_and_agent_only():
+    slots = ls.AgentSlots(0)
+    assert slots.acquire(("/agent", "u1")) is None
+    assert slots.acquire(("/agent", "u1")) == "user"
+    assert slots.acquire(("/ingest", "u1")) is None  # another agent, same user
+    assert slots.acquire(("/agent", "u2")) is None  # same agent, another user
+
+
+def test_slots_refuse_past_the_global_cap_and_free_on_release():
+    slots = ls.AgentSlots(2)
+    assert slots.acquire(("/agent", "u1")) is None and slots.acquire(("/agent", "u2")) is None
+    assert slots.acquire(("/agent", "u3")) == "global"
+    slots.release(("/agent", "u1"))
+    slots.release(("/agent", "u1"))  # a second release frees nothing more
+    assert slots.acquire(("/agent", "u3")) is None
+    assert slots.acquire(("/agent", "u4")) == "global"
+
+
+async def test_take_slot_holds_it_for_the_request_and_refuses_a_second_with_429():
+    from fastapi import HTTPException
+
+    request = SimpleNamespace(
+        app=SimpleNamespace(state=SimpleNamespace(agent_slots=ls.AgentSlots(0))), scope={"path": "/agent"}
+    )
+    caller = SimpleNamespace(id="u1")
+    first = ls.take_slot(request, caller)
+    await anext(first)
+    with pytest.raises(HTTPException) as refused:
+        await anext(ls.take_slot(request, caller))
+    assert refused.value.status_code == 429 and "already have a turn" in refused.value.detail
+    await first.aclose()  # the request ended: the slot is free again
+    again = ls.take_slot(request, caller)
+    await anext(again)
+    await again.aclose()
+
+
+async def test_take_slot_says_busy_when_the_global_cap_is_reached():
+    from fastapi import HTTPException
+
+    slots = ls.AgentSlots(1)
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(agent_slots=slots)), scope={"path": "/agent"})
+    held = ls.take_slot(request, SimpleNamespace(id="u1"))
+    await anext(held)
+    with pytest.raises(HTTPException) as refused:
+        await anext(ls.take_slot(request, SimpleNamespace(id="u2")))
+    assert refused.value.status_code == 429 and "busy" in refused.value.detail
+    await held.aclose()
 
 
 @pytest.fixture

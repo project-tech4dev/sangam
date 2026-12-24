@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, Paperclip } from "lucide-react";
 import type { FreeQuestions } from "@/lib/api";
-import { MAX_MESSAGE_CHARS, overLimitHint } from "@/lib/chatLimits";
+import { MAX_MESSAGE_CHARS, overLimitHint, TURN_REFUSED_HINT } from "@/lib/chatLimits";
 import type { RegistryIndex } from "../lib/citations";
 import { saveThread, titleFrom } from "../lib/threads";
 import { useSangamChat } from "../lib/useSangamChat";
@@ -48,6 +48,7 @@ export function ChatPane({
   const isReady = agentReady && !isLoadingHistory;
   const [paused, setPaused] = useState(false);
   const [draft, setDraft] = useState(seed ?? "");
+  const [refused, setRefused] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const sentTitle = useRef(resume);
@@ -68,6 +69,7 @@ export function ChatPane({
     const question = (text ?? draft).trim();
     if (!question || question.length > MAX_MESSAGE_CHARS || isRunning || paused) return;
     setDraft("");
+    setRefused(false);
     // A suggestion pill disappears once sent; keep the cursor in the box for the follow-up.
     inputRef.current?.focus();
     if (!sentTitle.current) {
@@ -78,7 +80,8 @@ export function ChatPane({
     try {
       await send(question);
     } catch {
-      // A refused run (the free questions spent in another tab): the refreshed count below says why.
+      // A refused run: spent free questions show as the card below; a busy or doubled turn shows the hint.
+      setRefused(true);
     } finally {
       onRunEnd?.();
     }
@@ -101,7 +104,7 @@ export function ChatPane({
         }}
       />
       <div className="composer-row">
-        <span className="muted-2 composer-hint">{overLimitHint(draft.trim().length) ?? (paused ? "Answer Save or No above first" : isReady ? "⌘↵ to send" : isLoadingHistory && agentReady ? "Loading this chat…" : "Connecting to the agent…")}</span>
+        <span className="muted-2 composer-hint">{overLimitHint(draft.trim().length) ?? (refused ? TURN_REFUSED_HINT : paused ? "Answer Save or No above first" : isReady ? "⌘↵ to send" : isLoadingHistory && agentReady ? "Loading this chat…" : "Connecting to the agent…")}</span>
         <div className="composer-actions">
           {/* Stubs: attaching a file and asking by voice are not built yet. */}
           <button type="button" className="btn btn-icon composer-stub" aria-disabled="true" title="Attach a file (coming soon)" aria-label="Attach a file (coming soon)">

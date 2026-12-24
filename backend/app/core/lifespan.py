@@ -7,7 +7,7 @@ import logging
 import os
 import time
 from contextlib import AsyncExitStack, asynccontextmanager
-from typing import Any
+from typing import Annotated, Any
 
 from ag_ui.core.types import RunAgentInput
 from ag_ui.encoder import EventEncoder
@@ -16,7 +16,14 @@ from fastapi.responses import StreamingResponse
 
 from app.ask.tools.sql import catalog as sql_catalog
 from app.core.config import Settings, get_settings
-from app.core.security import ask_access, chat_access, proposal_chat_access, require_scout
+from app.core.security import (
+    CurrentUser,
+    ask_access,
+    chat_access,
+    proposal_chat_access,
+    require_principal,
+    require_scout,
+)
 from app.db import pool as db_pool
 from app.db.checkpointer import make_pool, open_checkpointer
 from app.integrations import graphiti
@@ -151,66 +158,61 @@ async def get_graph(app: FastAPI, name: str) -> Any | None:
 
 
 class AgentSlots:
-    """In-memory concurrency slots for agent turns: one per user, plus a global cap. One process, so no lock."""
+    """In-memory concurrency slots for agent turns: one per user per agent, plus a global cap. One process, so no lock."""
 
     def __init__(self, global_max: int) -> None:
         self.global_max = global_max
-        self.active_global = 0
-        self.active_users: set[Any] = set()
+        self.active: set[tuple[str, Any]] = set()
 
-    def acquire(self, user_key: Any) -> str | None:
+    def acquire(self, key: tuple[str, Any]) -> str | None:
         """None if a slot was taken; otherwise "user" or "global" to say which cap refused it."""
-        if user_key is not None and user_key in self.active_users:
+        if key in self.active:
             return "user"
-        if self.global_max > 0 and self.active_global >= self.global_max:
+        if self.global_max > 0 and len(self.active) >= self.global_max:
             return "global"
-        if user_key is not None:
-            self.active_users.add(user_key)
-        self.active_global += 1
+        self.active.add(key)
         return None
 
-    def release(self, user_key: Any) -> None:
-        if user_key is not None:
-            self.active_users.discard(user_key)
-        if self.active_global > 0:
-            self.active_global -= 1
+    def release(self, key: tuple[str, Any]) -> None:
+        self.active.discard(key)
+
+
+async def take_slot(request: Request, principal: Annotated[CurrentUser, Depends(require_principal)]):
+    """Holds the caller's slot for the whole request, taken before any access check meters a question."""
+    slots: AgentSlots = request.app.state.agent_slots
+    key = (request.scope["path"], principal.id)
+    refused = slots.acquire(key)
+    if refused == "user":
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "You already have a turn running. Wait for it to finish, then try again.",
+            headers={"Retry-After": "5"},
+        )
+    if refused == "global":
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Sangam is busy right now. Please try again in a few seconds.",
+            headers={"Retry-After": "10"},
+        )
+    try:
+        yield
+    finally:
+        slots.release(key)
 
 
 def _add_agent_route(app: FastAPI, path: str) -> None:
     """The AG-UI route add_langgraph_fastapi_endpoint registers, minus its need for a built agent."""
 
-    @app.post(path, dependencies=[Depends(check) for check in AGENT_ACCESS[path]])
+    @app.post(path, dependencies=[Depends(take_slot), *(Depends(check) for check in AGENT_ACCESS[path])])
     async def run_agent(input_data: RunAgentInput, request: Request) -> StreamingResponse:
         agents = await load_agents(request.app)
         # Cloned per request: LangGraphAgent keeps per-run state on the instance.
         agent = agents[path].clone()
         encoder = EventEncoder(accept=request.headers.get("accept"))
 
-        # The slot is taken here, before streaming, so a refusal is a 429; it is released in events()'s
-        # finally, so it is held for the whole run and freed on success, error, timeout or disconnect.
-        slots: AgentSlots = request.app.state.agent_slots
-        principal = getattr(request.state, "principal", None)
-        user_key = getattr(principal, "id", None)
-        refused = slots.acquire(user_key)
-        if refused == "user":
-            raise HTTPException(
-                status.HTTP_429_TOO_MANY_REQUESTS,
-                "You already have a turn running. Wait for it to finish, then try again.",
-                headers={"Retry-After": "5"},
-            )
-        if refused == "global":
-            raise HTTPException(
-                status.HTTP_429_TOO_MANY_REQUESTS,
-                "Sangam is busy right now. Please try again in a few seconds.",
-                headers={"Retry-After": "10"},
-            )
-
         async def events():
-            try:
-                async for event in agent.run(input_data):
-                    yield encoder.encode(event)
-            finally:
-                slots.release(user_key)
+            async for event in agent.run(input_data):
+                yield encoder.encode(event)
 
         return StreamingResponse(events(), media_type=encoder.get_content_type())
 

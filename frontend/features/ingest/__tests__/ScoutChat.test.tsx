@@ -215,6 +215,16 @@ describe("ScoutChat, during and after a run", () => {
     expect((box as HTMLTextAreaElement).value).toHaveLength(8001);
   });
 
+  it("tells the user when the backend refuses a turn because one is already running", async () => {
+    chat.turns = [turn()];
+    chat.send.mockRejectedValueOnce(new Error("429"));
+    renderChat();
+    const box = screen.getByRole("textbox", { name: "Message Scout" });
+    fireEvent.change(box, { target: { value: "Check Tata too" } });
+    await userEvent.click(screen.getByRole("button", { name: "Send to Scout" }));
+    expect(await screen.findByText(/Sangam could not take that just now/)).toBeInTheDocument();
+  });
+
   it("says when the run waits on a card that never opened", () => {
     chat.turns = [turn()];
     chat.waitingOn = "promote_research";

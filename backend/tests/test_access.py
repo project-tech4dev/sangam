@@ -74,10 +74,11 @@ async def test_scout_refuses_anyone_not_a_steward_or_staff(roles, monkeypatch):
 
 @pytest.mark.parametrize(("roles", "status"), [(("member",), 403), (("member", "steward"), 422)])
 async def test_the_scout_agent_route_lets_in_only_stewards_and_staff(roles, status, monkeypatch):
-    from app.core.lifespan import _add_agent_route
+    from app.core.lifespan import AgentSlots, _add_agent_route
 
     memberships(monkeypatch, *roles)
     app = as_caller(make_app(), MEMBER)
+    app.state.agent_slots = AgentSlots(0)
     _add_agent_route(app, "/ingest")
     async with client(app) as c:
         response = await c.post("/ingest", json={})

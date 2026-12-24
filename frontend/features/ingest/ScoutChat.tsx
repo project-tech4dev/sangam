@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useAgentContext } from "@copilotkit/react-core/v2";
-import { MAX_MESSAGE_CHARS, overLimitHint } from "@/lib/chatLimits";
+import { MAX_MESSAGE_CHARS, overLimitHint, TURN_REFUSED_HINT } from "@/lib/chatLimits";
 import { useAgentChat, type TraceStep } from "@/lib/useAgentChat";
 import { DoneReport } from "./components/DoneReport";
 import { SaveQuestions } from "./components/SaveQuestions";
@@ -123,6 +123,7 @@ export function ScoutChat({
   const [pinned, setPinned] = useState<string | null>(null);
   // Opened or closed by hand on this step; otherwise the panel is open only while Working.
   const [opened, setOpened] = useState<{ step: number; open: boolean } | null>(null);
+  const [refused, setRefused] = useState(false);
   // Questions asked while Scout researches, answered from the run's state, and one instruction held for after.
   const [live, setLive] = useState<{ id: number; turn?: string; question: string; answer: string | null; queued?: boolean }[]>([]);
   const queued = useRef<string | null>(null);
@@ -200,7 +201,12 @@ export function ScoutChat({
     setReviewed(false);
     setCounts({ pending: 0, saved: 0 });
     setSince((prev) => prev ?? Date.now());
-    await send(value);
+    setRefused(false);
+    try {
+      await send(value);
+    } catch {
+      setRefused(true);
+    }
   }
 
   // An instruction asked mid-run goes to Scout as the next message once the run ends.
@@ -215,7 +221,7 @@ export function ScoutChat({
       const next = queued.current;
       if (!next || pausedNow.current) return;
       queued.current = null;
-      void send(next);
+      send(next).catch(() => setRefused(true));
     }, 300);
     return () => clearTimeout(timer);
   }, [isRunning, paused, send]);
@@ -247,7 +253,7 @@ export function ScoutChat({
       />
       <div className="composer-row">
         <span className="composer-hint muted">
-          {overLimitHint(draft.trim().length) ?? (!isReady
+          {overLimitHint(draft.trim().length) ?? (refused ? TURN_REFUSED_HINT : !isReady
             ? "Connecting to Scout…"
             : isRunning
               ? live.some((n) => n.queued)
