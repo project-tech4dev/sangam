@@ -149,6 +149,12 @@ class Settings(BaseSettings):
     rate_limit_public_per_min: int = 120
     rate_limit_signed_in_per_min: int = 60
     rate_limit_agent_per_min: int = 10
+    # Where the windows live. The default is per process, so on several instances (Vercel) each counts alone;
+    # a shared store such as "async+redis://host:6379" makes the caps hold across them (needs the redis package).
+    rate_limit_storage_uri: str = "async+memory://"
+    # Same value as the frontend's RATE_LIMIT_FRONTEND_TOKEN: its server-side anonymous reads then skip the per-IP
+    # cap, since they all come from one address. Empty counts them by IP.
+    rate_limit_frontend_token: str = ""
     # Quick scans of unheld funders Ask may run in a day, across everyone: each is one search and one utility read.
     quick_scan_daily_cap: int = 200
 

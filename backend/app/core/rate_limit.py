@@ -6,13 +6,14 @@ Plain ASGI, not BaseHTTPMiddleware, which buffers responses and would break the 
 
 from __future__ import annotations
 
+import hmac
 import logging
 import time
 from dataclasses import dataclass
 
 from limits import RateLimitItemPerMinute
-from limits.aio.storage import MemoryStorage
 from limits.aio.strategies import MovingWindowRateLimiter
+from limits.storage import storage_from_string
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -20,6 +21,7 @@ from app.core.config import Settings, get_settings
 
 logger = logging.getLogger(__name__)
 
+FRONTEND_TOKEN_HEADER = b"x-sangam-frontend-token"
 AGENT_PATHS = frozenset({"/agent", "/ingest", "/proposal"})
 # Auth endpoints (the issue's per-IP group) live on the frontend/Supabase, not here, so they are not classified.
 
@@ -36,24 +38,33 @@ class RateLimiter:
 
     def __init__(self, settings: Settings) -> None:
         self.mode = settings.rate_limit_mode
-        self._limiter = MovingWindowRateLimiter(MemoryStorage())
+        self._limiter = MovingWindowRateLimiter(storage_from_string(settings.rate_limit_storage_uri))
         self._agent = _item(settings.rate_limit_agent_per_min)
         self._signed_in = _item(settings.rate_limit_signed_in_per_min)
         self._public = _item(settings.rate_limit_public_per_min)
+        self._frontend_token = settings.rate_limit_frontend_token
 
-    def classify(self, path: str, principal, client_ip: str) -> Decision | None:
+    def classify(self, path: str, principal, client_ip: str, trusted_frontend: bool = False) -> Decision | None:
         """The group, key and limit for a request, or None when nothing limits it (exempt, or the group lifted)."""
         uid = getattr(principal, "id", None)
         signed_in = uid is not None and not getattr(principal, "is_anonymous", False)
         if path in AGENT_PATHS:
-            if not signed_in: 
+            if not signed_in:
                 return None
             return _decide("agent", f"agent:{uid}", self._agent)
         if path.startswith("/api/"):
             if signed_in:
                 return _decide("signed_in", f"user:{uid}", self._signed_in)
-            return _decide("public", f"ip:{client_ip}", self._public)
+            # The frontend's server-side reads all arrive from its one address, so they have no visitor to count.
+            return None if trusted_frontend else _decide("public", f"ip:{client_ip}", self._public)
         return None
+
+    def is_trusted_frontend(self, scope: Scope) -> bool:
+        """True when the request carries the shared token only the Next.js server holds."""
+        if not self._frontend_token:
+            return False
+        sent = dict(scope.get("headers") or []).get(FRONTEND_TOKEN_HEADER, b"")
+        return hmac.compare_digest(sent, self._frontend_token.encode())
 
     async def allow(self, decision: Decision) -> bool:
         """Records the request and returns False once the window is full."""
@@ -85,7 +96,9 @@ class RateLimitMiddleware:
             return
         principal = (scope.get("state") or {}).get("principal")
         client = scope.get("client")
-        decision = self.limiter.classify(scope["path"], principal, client[0] if client else "unknown")
+        decision = self.limiter.classify(
+            scope["path"], principal, client[0] if client else "unknown", self.limiter.is_trusted_frontend(scope)
+        )
         if decision is not None and not await self.limiter.allow(decision):
             logger.warning(
                 "rate-limit %s key=%s path=%s mode=%s", decision.group, decision.key, scope["path"], self.limiter.mode

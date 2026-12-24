@@ -19,13 +19,17 @@ export class NotFoundError extends Error {
 const ANON_REVALIDATE_SECONDS = 300;
 const CACHE_ANON = process.env.NODE_ENV === "production";
 // Headers are part of the cache key, so each deploy starts clean instead of serving the last one's shapes.
+// Shared with the backend's RATE_LIMIT_FRONTEND_TOKEN so these reads, which all leave from one address, are not counted as one visitor.
+const FRONTEND_TOKEN = process.env.RATE_LIMIT_FRONTEND_TOKEN ?? "";
 const BUILD = process.env.VERCEL_DEPLOYMENT_ID ?? process.env.VERCEL_GIT_COMMIT_SHA ?? "";
 
 export async function apiGet<T>(path: string): Promise<T> {
   const headers = await serverAuthHeaders();
-  const res = await fetch(`${BASE}${path}`, CACHE_ANON && !headers.Authorization
-    ? { headers: { "x-sangam-build": BUILD }, next: { revalidate: ANON_REVALIDATE_SECONDS } }
-    : { headers, cache: "no-store" });
+  const anon = !headers.Authorization;
+  const token = anon && FRONTEND_TOKEN ? { "x-sangam-frontend-token": FRONTEND_TOKEN } : {};
+  const res = await fetch(`${BASE}${path}`, CACHE_ANON && anon
+    ? { headers: { "x-sangam-build": BUILD, ...token }, next: { revalidate: ANON_REVALIDATE_SECONDS } }
+    : { headers: { ...headers, ...token }, cache: "no-store" });
   if (res.status === 404) throw new NotFoundError(path);
   if (!res.ok) throw new Error(`GET ${path} failed: ${res.status}`);
   return res.json();

@@ -11,12 +11,14 @@ from starlette.responses import JSONResponse
 from app.core.rate_limit import RateLimiter, RateLimitMiddleware
 
 
-def _settings(mode="report", public=120, signed_in=60, agent=10):
+def _settings(mode="report", public=120, signed_in=60, agent=10, token="", storage="async+memory://"):
     return SimpleNamespace(
         rate_limit_mode=mode,
         rate_limit_public_per_min=public,
         rate_limit_signed_in_per_min=signed_in,
         rate_limit_agent_per_min=agent,
+        rate_limit_frontend_token=token,
+        rate_limit_storage_uri=storage,
     )
 
 
@@ -90,3 +92,33 @@ async def test_a_different_ip_keeps_its_own_window():
     app = _wrapped(_settings(mode="enforce", public=1), None)
     assert (await _get(app, client=("10.0.0.1", 1))).status_code == 200
     assert (await _get(app, client=("10.0.0.2", 1))).status_code == 200  # a different caller, own slot
+
+
+def test_a_trusted_frontend_read_is_not_counted_per_ip_but_a_signed_in_user_still_is():
+    rl = RateLimiter(_settings())
+    assert rl.classify("/api/registry", None, "10.0.0.1", trusted_frontend=True) is None
+    assert rl.classify("/api/orgs", USER, "10.0.0.1", trusted_frontend=True).key == "user:u1"
+
+
+def test_the_frontend_token_must_match_and_be_configured():
+    scope = {"headers": [(b"x-sangam-frontend-token", b"s3cret")]}
+    assert RateLimiter(_settings(token="s3cret")).is_trusted_frontend(scope)
+    assert not RateLimiter(_settings(token="other")).is_trusted_frontend(scope)
+    assert not RateLimiter(_settings(token="")).is_trusted_frontend(scope)  # unset: no one is trusted
+    assert not RateLimiter(_settings(token="s3cret")).is_trusted_frontend({"headers": []})
+
+
+async def test_middleware_skips_the_public_cap_for_the_frontend_token_only():
+    app = _wrapped(_settings(mode="enforce", public=1, token="s3cret"), None)
+    headers = {"x-sangam-frontend-token": "s3cret"}
+    transport = httpx.ASGITransport(app=app, client=("10.0.0.1", 1))
+    async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
+        assert [(await c.get("/api/registry", headers=headers)).status_code for _ in range(3)] == [200] * 3
+        assert (await c.get("/api/registry")).status_code == 200
+        assert (await c.get("/api/registry")).status_code == 429
+
+
+def test_the_storage_uri_picks_the_backing_store():
+    from limits.aio.storage import MemoryStorage
+
+    assert isinstance(RateLimiter(_settings())._limiter.storage, MemoryStorage)
