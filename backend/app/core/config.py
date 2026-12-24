@@ -150,7 +150,7 @@ class Settings(BaseSettings):
     rate_limit_signed_in_per_min: int = 60
     rate_limit_agent_per_min: int = 10
     # Where the windows live. The default is per process, so on several instances (Vercel) each counts alone;
-    # a shared store such as "async+redis://host:6379" makes the caps hold across them (needs the redis package).
+    # a shared store such as "async+redis://host:6379" makes the caps hold across them. One that cannot be opened falls back to per process.
     rate_limit_storage_uri: str = "async+memory://"
     # Same value as the frontend's RATE_LIMIT_FRONTEND_TOKEN: its server-side anonymous reads then skip the per-IP
     # cap, since they all come from one address. Empty counts them by IP.

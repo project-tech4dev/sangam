@@ -21,6 +21,7 @@ from app.core.config import Settings, get_settings
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_STORAGE_URI = "async+memory://"
 FRONTEND_TOKEN_HEADER = b"x-sangam-frontend-token"
 AGENT_PATHS = frozenset({"/agent", "/ingest", "/proposal"})
 # Auth endpoints (the issue's per-IP group) live on the frontend/Supabase, not here, so they are not classified.
@@ -38,13 +39,15 @@ class RateLimiter:
 
     def __init__(self, settings: Settings) -> None:
         self.mode = settings.rate_limit_mode
-        self._limiter = MovingWindowRateLimiter(storage_from_string(settings.rate_limit_storage_uri))
+        self._limiter = MovingWindowRateLimiter(_open_storage(settings.rate_limit_storage_uri))
         self._agent = _item(settings.rate_limit_agent_per_min)
         self._signed_in = _item(settings.rate_limit_signed_in_per_min)
         self._public = _item(settings.rate_limit_public_per_min)
         self._frontend_token = settings.rate_limit_frontend_token
 
-    def classify(self, path: str, principal, client_ip: str, trusted_frontend: bool = False) -> Decision | None:
+    def classify(
+        self, path: str, principal, client_ip: str, trusted_frontend: bool = False
+    ) -> Decision | None:
         """The group, key and limit for a request, or None when nothing limits it (exempt, or the group lifted)."""
         uid = getattr(principal, "id", None)
         signed_in = uid is not None and not getattr(principal, "is_anonymous", False)
@@ -67,12 +70,29 @@ class RateLimiter:
         return hmac.compare_digest(sent, self._frontend_token.encode())
 
     async def allow(self, decision: Decision) -> bool:
-        """Records the request and returns False once the window is full."""
-        return await self._limiter.hit(decision.item, decision.key)
+        """Records the request and returns False once the window is full; a store failure lets it through."""
+        try:
+            return await self._limiter.hit(decision.item, decision.key)
+        except Exception:
+            logger.exception("rate-limit store failed; letting the request through")
+            return True
 
     async def retry_after(self, decision: Decision) -> int:
-        reset, _remaining = await self._limiter.get_window_stats(decision.item, decision.key)
+        try:
+            reset, _remaining = await self._limiter.get_window_stats(decision.item, decision.key)
+        except Exception:
+            logger.exception("rate-limit store failed reading the window")
+            return 1
         return max(1, int(reset - time.time()))
+
+
+def _open_storage(uri: str):
+    """The configured store, or the per-process one when it cannot be opened: limits degrade, they do not stop boot."""
+    try:
+        return storage_from_string(uri)
+    except Exception:
+        logger.exception("rate-limit storage %r could not be opened; counting per process", uri)
+        return storage_from_string(DEFAULT_STORAGE_URI)
 
 
 def _item(per_minute: int) -> RateLimitItemPerMinute | None:
@@ -97,11 +117,18 @@ class RateLimitMiddleware:
         principal = (scope.get("state") or {}).get("principal")
         client = scope.get("client")
         decision = self.limiter.classify(
-            scope["path"], principal, client[0] if client else "unknown", self.limiter.is_trusted_frontend(scope)
+            scope["path"],
+            principal,
+            client[0] if client else "unknown",
+            self.limiter.is_trusted_frontend(scope),
         )
         if decision is not None and not await self.limiter.allow(decision):
             logger.warning(
-                "rate-limit %s key=%s path=%s mode=%s", decision.group, decision.key, scope["path"], self.limiter.mode
+                "rate-limit %s key=%s path=%s mode=%s",
+                decision.group,
+                decision.key,
+                scope["path"],
+                self.limiter.mode,
             )
             if self.limiter.mode == "enforce":
                 retry = await self.limiter.retry_after(decision)

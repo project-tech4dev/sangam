@@ -31,7 +31,7 @@ dependencies = [
     "rapidfuzz>=3.9",
     "pypdfium2>=4.30",
     "pillow>=11",
-    "limits>=5.8.0",
+    "limits[async-redis]>=5.8.0",
 ]
 
 [dependency-groups]

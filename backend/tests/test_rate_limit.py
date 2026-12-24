@@ -122,3 +122,28 @@ def test_the_storage_uri_picks_the_backing_store():
     from limits.aio.storage import MemoryStorage
 
     assert isinstance(RateLimiter(_settings())._limiter.storage, MemoryStorage)
+
+
+async def test_a_failing_store_lets_requests_through_even_in_enforce_mode(caplog):
+    rl = RateLimiter(_settings(mode="enforce", signed_in=1))
+
+    class Broken:
+        async def hit(self, *_):
+            raise ConnectionError("down")
+
+        async def get_window_stats(self, *_):
+            raise ConnectionError("down")
+
+    rl._limiter = Broken()
+    decision = rl.classify("/api/orgs", USER, "x")
+    with caplog.at_level(logging.ERROR):
+        assert await rl.allow(decision)
+        assert await rl.retry_after(decision) == 1
+    assert "rate-limit store failed" in caplog.text
+
+
+def test_an_unopenable_storage_uri_falls_back_to_per_process_counting():
+    from limits.aio.storage import MemoryStorage
+
+    rl = RateLimiter(_settings(storage="async+nonsense://nowhere"))
+    assert isinstance(rl._limiter.storage, MemoryStorage)
