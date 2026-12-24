@@ -6,6 +6,7 @@ Plain ASGI, not BaseHTTPMiddleware, which buffers responses and would break the 
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import logging
 import time
@@ -22,6 +23,8 @@ from app.core.config import Settings, get_settings
 logger = logging.getLogger(__name__)
 
 DEFAULT_STORAGE_URI = "async+memory://"
+# A shared store that hangs must not stall requests: past this the call counts as failed and the request goes through.
+STORE_TIMEOUT_S = 0.5
 FRONTEND_TOKEN_HEADER = b"x-sangam-frontend-token"
 AGENT_PATHS = frozenset({"/agent", "/ingest", "/proposal"})
 # Auth endpoints (the issue's per-IP group) live on the frontend/Supabase, not here, so they are not classified.
@@ -39,7 +42,7 @@ class RateLimiter:
 
     def __init__(self, settings: Settings) -> None:
         self.mode = settings.rate_limit_mode
-        self._limiter = MovingWindowRateLimiter(_open_storage(settings.rate_limit_storage_uri))
+        self._limiter = _open_limiter(settings.rate_limit_storage_uri)
         self._agent = _item(settings.rate_limit_agent_per_min)
         self._signed_in = _item(settings.rate_limit_signed_in_per_min)
         self._public = _item(settings.rate_limit_public_per_min)
@@ -72,27 +75,31 @@ class RateLimiter:
     async def allow(self, decision: Decision) -> bool:
         """Records the request and returns False once the window is full; a store failure lets it through."""
         try:
-            return await self._limiter.hit(decision.item, decision.key)
-        except Exception:
-            logger.exception("rate-limit store failed; letting the request through")
+            return await asyncio.wait_for(self._limiter.hit(decision.item, decision.key), STORE_TIMEOUT_S)
+        except Exception as exc:  # noqa: BLE001 - a failing store must never fail the request
+            logger.error("rate-limit store failed (%s); letting the request through", type(exc).__name__)
             return True
 
     async def retry_after(self, decision: Decision) -> int:
         try:
-            reset, _remaining = await self._limiter.get_window_stats(decision.item, decision.key)
-        except Exception:
-            logger.exception("rate-limit store failed reading the window")
+            stats = self._limiter.get_window_stats(decision.item, decision.key)
+            reset, _remaining = await asyncio.wait_for(stats, STORE_TIMEOUT_S)
+        except Exception as exc:  # noqa: BLE001 - a failing store must never fail the request
+            logger.error("rate-limit store failed reading the window (%s)", type(exc).__name__)
             return 1
         return max(1, int(reset - time.time()))
 
 
-def _open_storage(uri: str):
-    """The configured store, or the per-process one when it cannot be opened: limits degrade, they do not stop boot."""
+def _open_limiter(uri: str) -> MovingWindowRateLimiter:
+    """The limiter on the configured store, or on the per-process one when that store cannot be used.
+
+    Never logs the URI (it may hold a password) or the error text, only the kind of error.
+    """
     try:
-        return storage_from_string(uri)
-    except Exception:
-        logger.exception("rate-limit storage %r could not be opened; counting per process", uri)
-        return storage_from_string(DEFAULT_STORAGE_URI)
+        return MovingWindowRateLimiter(storage_from_string(uri))
+    except Exception as exc:  # noqa: BLE001 - a store that cannot be used degrades to per process
+        logger.error("rate-limit storage could not be used (%s); counting per process", type(exc).__name__)
+        return MovingWindowRateLimiter(storage_from_string(DEFAULT_STORAGE_URI))
 
 
 def _item(per_minute: int) -> RateLimitItemPerMinute | None:

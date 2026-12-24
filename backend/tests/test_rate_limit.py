@@ -147,3 +147,37 @@ def test_an_unopenable_storage_uri_falls_back_to_per_process_counting():
 
     rl = RateLimiter(_settings(storage="async+nonsense://nowhere"))
     assert isinstance(rl._limiter.storage, MemoryStorage)
+
+
+def test_a_sync_storage_uri_the_async_limiter_refuses_also_falls_back():
+    from limits.aio.storage import MemoryStorage
+
+    assert isinstance(RateLimiter(_settings(storage="memory://"))._limiter.storage, MemoryStorage)
+
+
+def test_the_fallback_log_never_holds_the_uri(caplog):
+    with caplog.at_level(logging.ERROR):
+        RateLimiter(_settings(storage="rediss://default:hunter2@host:6379"))
+    assert "rate-limit storage could not be used" in caplog.text
+    assert "hunter2" not in caplog.text and "host:6379" not in caplog.text
+
+
+async def test_a_store_that_hangs_is_cut_off_and_the_request_goes_through(monkeypatch):
+    import asyncio
+
+    from app.core import rate_limit
+
+    monkeypatch.setattr(rate_limit, "STORE_TIMEOUT_S", 0.05)
+    rl = RateLimiter(_settings(mode="enforce", signed_in=1))
+
+    class Hangs:
+        async def hit(self, *_):
+            await asyncio.sleep(5)
+
+        async def get_window_stats(self, *_):
+            await asyncio.sleep(5)
+
+    rl._limiter = Hangs()
+    decision = rl.classify("/api/orgs", USER, "x")
+    assert await rl.allow(decision)
+    assert await rl.retry_after(decision) == 1
