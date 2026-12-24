@@ -5,7 +5,9 @@ v1.1, same day: Langfuse watches and triggers; our side runs the gate.
 v1.2, 9 Dec: production has only 73 Ask answers since 1 Oct (7, 13 and 3 in the last three weeks), so the eval is the
 main signal and is built first; Langfuse watching shrinks to scoring every answer plus a weekly digest.
 
-**Which plan is live:** this one, for Ask. `docs/features/2026-11-29-self-improving-agents.md` (PR #519, v3) planned
+**Superseded** on 2026-12-21 by `docs/features/2026-12-21-agent-improvement-loop-v4.md`; kept as the record of v1.
+
+**Which plan was live:** this one, for Ask. `docs/features/2026-11-29-self-improving-agents.md` (PR #519, v3) planned
 Scout first, with Ask copying it as M5. The user reversed that on 2026-12-08: Ask goes first. #519 stays the plan for
 Scout, and Scout later reuses the trace reader, the verdict rule and the ledger built here. Nothing in #519 is built.
 
