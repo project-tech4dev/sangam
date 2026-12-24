@@ -342,16 +342,14 @@ async def _answers_interrupt(request: Request, run: RunAgentInput) -> bool:
     return any(write[1] == "__interrupt__" for write in (found.pending_writes if found else None) or [])
 
 
-def _longest_user_message(run: RunAgentInput) -> int:
-    longest = 0
-    for message in run.messages:
-        if message.role != "user":
-            continue
-        content = message.content
-        if not isinstance(content, str):
-            content = " ".join(getattr(part, "text", "") or "" for part in content)
-        longest = max(longest, len(content))
-    return longest
+def _newest_user_message(run: RunAgentInput) -> int:
+    for message in reversed(run.messages):
+        if message.role == "user":
+            content = message.content
+            if not isinstance(content, str):
+                content = " ".join(getattr(part, "text", "") or "" for part in content)
+            return len(content)
+    return 0
 
 
 async def _own_thread(request: Request, pool: OwnerPoolDep, principal: CurrentUser, *, metered: bool = False) -> None:
@@ -360,9 +358,9 @@ async def _own_thread(request: Request, pool: OwnerPoolDep, principal: CurrentUs
     except (ValueError, ValidationError):
         return  # the endpoint's own body validation answers 422
     cap = get_settings().max_message_chars
-    if cap > 0 and _longest_user_message(run) > cap:
+    if cap > 0 and _newest_user_message(run) > cap:
         raise HTTPException(
-            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, f"Your message is too long. Keep it under {cap:,} characters."
+            status.HTTP_413_CONTENT_TOO_LARGE, f"Your message is too long. Keep it under {cap:,} characters."
         )
     scope = await caller_scope(pool, principal)
     limit = free_question_limit(scope) if metered else None

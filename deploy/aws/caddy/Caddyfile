@@ -1,6 +1,8 @@
 # Domains come from the instance's .env, so none is written in this public repo. Caddy fetches the certificates.
 {$APP_DOMAIN} {
-	request_body {
+	# Chat turns post the whole history, which can pass 2 MB; the backend caps each message instead.
+	@not_chat not path /api/copilotkit*
+	request_body @not_chat {
 		max_size 2MB
 	}
 	reverse_proxy frontend:3000

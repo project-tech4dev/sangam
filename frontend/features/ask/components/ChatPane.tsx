@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, Paperclip } from "lucide-react";
 import type { FreeQuestions } from "@/lib/api";
+import { MAX_MESSAGE_CHARS } from "@/lib/chatLimits";
 import type { RegistryIndex } from "../lib/citations";
 import { saveThread, titleFrom } from "../lib/threads";
 import { useSangamChat } from "../lib/useSangamChat";
@@ -94,6 +95,7 @@ export function ChatPane({
         className="input composer-input"
         placeholder="Ask about an organisation, a funder, or a fit…"
         value={draft}
+        maxLength={MAX_MESSAGE_CHARS}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
           if ((e.metaKey || e.ctrlKey) && e.key === "Enter") submit();

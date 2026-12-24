@@ -125,6 +125,42 @@ async def run(app: FastAPI, thread_id: str, **extra) -> httpx.Response:
         return await c.post("/agent", json={"threadId": thread_id, "runId": "r1", "messages": [], **extra})
 
 
+def says(text, role="user"):
+    return {"messages": [{"id": "m1", "role": role, "content": text}]}
+
+
+async def test_an_old_long_message_does_not_block_a_short_new_one(owners):
+    cap = security.get_settings().max_message_chars
+    history = [
+        {"id": "m1", "role": "user", "content": "x" * (cap + 1)},
+        {"id": "m2", "role": "assistant", "content": "ok"},
+        {"id": "m3", "role": "user", "content": "short"},
+    ]
+    assert (await run(chat_app(MEMBER), "history", messages=history)).status_code == 200
+
+
+async def test_a_message_over_the_cap_is_413_before_the_thread_is_claimed(owners):
+    cap = security.get_settings().max_message_chars
+    response = await run(chat_app(MEMBER), "long", **says("x" * (cap + 1)))
+    assert response.status_code == 413
+    assert "long" not in owners
+
+
+async def test_a_message_at_the_cap_is_accepted(owners):
+    cap = security.get_settings().max_message_chars
+    assert (await run(chat_app(MEMBER), "exact", **says("x" * cap))).status_code == 200
+
+
+async def test_only_the_newest_user_message_counts_toward_the_cap(owners):
+    cap = security.get_settings().max_message_chars
+    assert (await run(chat_app(MEMBER), "agent-long", **says("x" * (cap + 1), role="assistant"))).status_code == 200
+
+
+async def test_a_zero_cap_lifts_the_message_limit(owners, monkeypatch):
+    monkeypatch.setattr(security, "get_settings", lambda: SimpleNamespace(max_message_chars=0))
+    assert (await run(chat_app(MEMBER), "unbounded", **says("x" * 50_000))).status_code == 200
+
+
 async def test_a_new_thread_is_claimed_and_the_run_knows_who_asked(owners):
     response = await run(chat_app(MEMBER), "new")
     assert response.status_code == 200
@@ -210,7 +246,7 @@ def ledger(monkeypatch):
         return None if limit is not None and len(calls) > limit else user_id
 
     monkeypatch.setattr(security.threads, "claim_thread", claim)
-    monkeypatch.setattr(security, "get_settings", lambda: SimpleNamespace(free_questions=2))
+    monkeypatch.setattr(security, "get_settings", lambda: SimpleNamespace(free_questions=2, max_message_chars=8000))
     return calls
 
 

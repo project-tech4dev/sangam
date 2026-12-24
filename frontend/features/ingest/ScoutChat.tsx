@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useAgentContext } from "@copilotkit/react-core/v2";
+import { MAX_MESSAGE_CHARS } from "@/lib/chatLimits";
 import { useAgentChat, type TraceStep } from "@/lib/useAgentChat";
 import { DoneReport } from "./components/DoneReport";
 import { SaveQuestions } from "./components/SaveQuestions";
@@ -168,9 +169,17 @@ export function ScoutChat({
       since,
       steps.map((s) => ({ owner: (s.lane && laneOwners[s.lane]) || null, tool: s.tool, running: s.running })),
     ).catch((e: Error) => ({ answer: e.message, kind: "status" as const }));
-    if (reply.kind === "instruction") queued.current = queued.current ? `${queued.current}\n${value}` : value;
+    const joined = queued.current ? `${queued.current}\n${value}` : value;
+    const fits = joined.length <= MAX_MESSAGE_CHARS;
+    if (reply.kind === "instruction" && fits) queued.current = joined;
     setLive((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, answer: reply.answer, queued: reply.kind === "instruction" } : n)),
+      prev.map((n) =>
+        n.id === id
+          ? reply.kind === "instruction" && !fits
+            ? { ...n, answer: "That is more than Scout can take in one go. Send it again once the run ends." }
+            : { ...n, answer: reply.answer, queued: reply.kind === "instruction" }
+          : n,
+      ),
     );
   }
 
@@ -223,6 +232,7 @@ export function ScoutChat({
         rows={atStart ? undefined : 1}
         className="input composer-input"
         value={draft}
+        maxLength={MAX_MESSAGE_CHARS}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
