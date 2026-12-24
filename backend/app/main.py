@@ -13,6 +13,7 @@ from app.api.router import OPENAPI_TAGS, api_router
 from app.core.config import Settings, get_settings
 from app.core.lifespan import build_lifespan
 from app.core.logging import configure_logging
+from app.core.rate_limit import RateLimitMiddleware
 from app.core.security import AuthMiddleware
 from app.db import pool as db_pool
 
@@ -39,6 +40,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Langfuse drops HTTP spans, but as parents they would leave each agent run without a trace root.
         telemetry={"tracing": False},
     )
+    # Added before AuthMiddleware so it runs after it, with the caller resolved; CORS still wraps both.
+    app.add_middleware(RateLimitMiddleware, settings=resolved)
     # Added first, so CORS wraps it: preflights are answered before it runs, and its 401s carry CORS headers.
     app.add_middleware(AuthMiddleware)
     app.add_middleware(

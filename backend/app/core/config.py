@@ -142,6 +142,13 @@ class Settings(BaseSettings):
     # Longest a single agent turn may run, in seconds, before it is cancelled and its slot freed; set above the
     # slowest legitimate run (a large Scout Import) so it is not cut off. 0 lifts it.
     agent_run_timeout_s: int = 2700
+    # Request-rate limits (M2). "report" logs what it would refuse and lets it through; "enforce" returns 429.
+    rate_limit_mode: Literal["report", "enforce"] = "report"
+    # Per-minute request rate by route group; 0 lifts that group. Anonymous API reads are keyed by IP, signed-in
+    # calls by user, agent turns by user. Starting values, tuned after a week of report-mode logs.
+    rate_limit_public_per_min: int = 120
+    rate_limit_signed_in_per_min: int = 60
+    rate_limit_agent_per_min: int = 10
     # Quick scans of unheld funders Ask may run in a day, across everyone: each is one search and one utility read.
     quick_scan_daily_cap: int = 200
 
