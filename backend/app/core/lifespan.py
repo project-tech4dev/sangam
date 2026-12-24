@@ -236,9 +236,19 @@ def _add_agent_route(app: FastAPI, path: str) -> None:
         agent = agents[path].clone()
         encoder = EventEncoder(accept=request.headers.get("accept"))
 
+        timeout = request.app.state.settings.agent_run_timeout_s
+
         async def events():
-            async for event in _until_gone(agent.run(input_data), request):
-                yield encoder.encode(event)
+            try:
+                if timeout > 0:
+                    async with asyncio.timeout(timeout):
+                        async for event in _until_gone(agent.run(input_data), request):
+                            yield encoder.encode(event)
+                else:
+                    async for event in _until_gone(agent.run(input_data), request):
+                        yield encoder.encode(event)
+            except TimeoutError:
+                logger.warning("agent turn on %s exceeded %ss and was cancelled", path, timeout)
 
         return StreamingResponse(events(), media_type=encoder.get_content_type())
 
