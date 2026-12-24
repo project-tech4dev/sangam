@@ -6,6 +6,7 @@ import asyncio
 import logging
 import os
 import time
+from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Annotated, Any
 
@@ -200,6 +201,31 @@ async def take_slot(request: Request, principal: Annotated[CurrentUser, Depends(
         slots.release(key)
 
 
+async def _until_gone(source: AsyncIterator[Any], request: Request, poll: float = 1.0) -> AsyncIterator[Any]:
+    """Yields from `source` but stops it once the client is gone, even mid-silence, so its slot frees."""
+    gone = asyncio.create_task(_wait_gone(request, poll))
+    try:
+        while True:
+            step = asyncio.ensure_future(source.__anext__())
+            await asyncio.wait({step, gone}, return_when=asyncio.FIRST_COMPLETED)
+            if not step.done():
+                step.cancel()
+                await asyncio.gather(step, return_exceptions=True)
+                return
+            try:
+                yield step.result()
+            except StopAsyncIteration:
+                return
+    finally:
+        gone.cancel()
+        await source.aclose()
+
+
+async def _wait_gone(request: Request, poll: float) -> None:
+    while not await request.is_disconnected():
+        await asyncio.sleep(poll)
+
+
 def _add_agent_route(app: FastAPI, path: str) -> None:
     """The AG-UI route add_langgraph_fastapi_endpoint registers, minus its need for a built agent."""
 
@@ -211,7 +237,7 @@ def _add_agent_route(app: FastAPI, path: str) -> None:
         encoder = EventEncoder(accept=request.headers.get("accept"))
 
         async def events():
-            async for event in agent.run(input_data):
+            async for event in _until_gone(agent.run(input_data), request):
                 yield encoder.encode(event)
 
         return StreamingResponse(events(), media_type=encoder.get_content_type())

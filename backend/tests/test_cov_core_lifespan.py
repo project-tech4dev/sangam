@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import io
 import logging
 from contextlib import asynccontextmanager
@@ -382,3 +383,34 @@ def test_no_warning_without_storage(caplog):
     with caplog.at_level(logging.WARNING):
         ls._warn_on_shared_storage(Settings(database_url=LOCAL_DB, supabase_url="", supabase_service_key=""))
     assert caplog.text == ""
+
+
+class _Gone:
+    def __init__(self, after: int) -> None:
+        self.calls, self.after = 0, after
+
+    async def is_disconnected(self) -> bool:
+        self.calls += 1
+        return self.calls > self.after
+
+
+async def test_a_silent_run_is_stopped_once_the_client_is_gone():
+    closed = []
+
+    async def silent():
+        try:
+            await asyncio.sleep(60)
+            yield "never"
+        finally:
+            closed.append(True)
+
+    seen = [e async for e in ls._until_gone(silent(), _Gone(after=1), poll=0.01)]
+    assert seen == [] and closed == [True]
+
+
+async def test_events_pass_through_while_the_client_stays():
+    async def two():
+        yield "a"
+        yield "b"
+
+    assert [e async for e in ls._until_gone(two(), _Gone(after=10**6), poll=0.01)] == ["a", "b"]
