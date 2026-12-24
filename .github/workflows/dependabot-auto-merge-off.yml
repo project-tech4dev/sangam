@@ -1,0 +1,43 @@
+# The off button for dependabot-auto-merge.yml: set the repo variable DEPENDABOT_AUTO_MERGE to off, then run this from master.
+# A file of its own, because a run of the other one by hand would mark its required `decide` check as passed.
+name: Dependabot auto-merge off
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  stop:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SWITCH: ${{ vars.DEPENDABOT_AUTO_MERGE }}
+    steps:
+      - name: Cancel every auto-merge this workflow turned on
+        run: |
+          armed() {
+            gh pr list -R "$REPO" --limit 500 --json number,autoMergeRequest \
+              --jq '.[] | select((.autoMergeRequest.enabledBy.login // "") | contains("github-actions")) | .number'
+          }
+          cancel() { list=$(armed); for pr in $list; do gh pr merge "$pr" -R "$REPO" --disable-auto || true; done; }
+          running() {
+            gh run list -R "$REPO" --workflow dependabot-auto-merge.yml --limit 100 --json databaseId,status \
+              --jq "[.[] | select(.status != \"completed\" and .databaseId != $GITHUB_RUN_ID)] | length"
+          }
+          cancel
+          # A run that began before the switch was turned off may still say yes, so wait for it and cancel again.
+          for _ in $(seq 40); do busy=$(running); [ "$busy" != 0 ] || break; sleep 10; done
+          cancel
+          [ "$busy" = 0 ] || { echo "::error::$busy runs are still going; run this again"; exit 1; }
+          left=$(armed)
+          [ -z "$left" ] || { echo "::error::still set to merge: $left"; exit 1; }
+          [ "$SWITCH" != on ] || { echo "::error::cancelled, but DEPENDABOT_AUTO_MERGE is still on"; exit 1; }
+          echo "Nothing is waiting to merge itself." | tee -a "$GITHUB_STEP_SUMMARY"
