@@ -1,0 +1,206 @@
+# Decides whether a Dependabot PR may merge itself once the required checks pass; the policy is in
+# docs/features/2026-12-23-dependency-security.md (M3). It only reports until the repo variable DEPENDABOT_AUTO_MERGE is "on".
+name: Dependabot auto-merge
+
+# `edited` covers a PR retargeted to master. No branch filter: `decide` must report on every PR once it is required.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  decide:
+    # The PR's author, not github.actor, which is whoever triggered this run. Never check out the PR's code here.
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      # First, so a later failure cannot leave an earlier yes in place. One a person turned on is left alone.
+      # An error below leaves the PR to a person; `decide` goes red, and blocks everyone, only if a yes cannot be withdrawn.
+      - name: Withdraw this workflow's earlier yes
+        id: withdraw
+        continue-on-error: true
+        run: &withdraw |
+          withdraw() {
+            by=$(gh pr view "$PR" -R "$REPO" --json autoMergeRequest --jq '.autoMergeRequest.enabledBy.login // ""') || return 1
+            [[ "$by" != *github-actions* ]] || gh pr merge "$PR" -R "$REPO" --disable-auto
+          }
+          for wait in 2 5 10; do withdraw && exit 0; sleep "$wait"; done
+          withdraw
+      - name: Decide
+        id: decide
+        if: steps.withdraw.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 3
+        shell: python
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          SWITCH: ${{ vars.DEPENDABOT_AUTO_MERGE }}
+          # Small packages other packages pull in. Never the core or sign-in libraries.
+          APPROVED: dnspython fast-uri follow-redirects lxml-html-clean minimatch pillow pyasn1 semver
+          LOCKFILES: backend/uv.lock frontend/package-lock.json package-lock.json
+          # As in frontend/.npmrc and [tool.uv] exclude-newer: a hijacked release is usually found within days.
+          MIN_DAYS_OLD: 7
+          HISTORY: |
+            query($owner: String!, $repo: String!, $pr: Int!, $endCursor: String) {
+              repository(owner: $owner, name: $repo) { pullRequest(number: $pr) { timelineItems(first: 100, after: $endCursor,
+                itemTypes: [AUTO_MERGE_DISABLED_EVENT, BASE_REF_CHANGED_EVENT, AUTOMATIC_BASE_CHANGE_SUCCEEDED_EVENT]) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes { __typename ... on AutoMergeDisabledEvent { actor { __typename } } }
+              } } }
+            }
+          MAY_CHANGE: version resolved integrity sdist wheels
+          CHECKS: backend-lint backend-unit backend-integration frontend dependency-review decide
+        run: |
+          import datetime, json, os, re, subprocess, sys, tomllib, urllib.request
+
+          env = os.environ
+          repo, pr, head = env["REPO"], env["PR"], env["HEAD"]
+
+          def gh(*args):
+              return subprocess.run(["gh", *args], check=True, capture_output=True, text=True).stdout
+
+          def lines(path, jq, *more):
+              return [json.loads(line) for line in gh("api", "--paginate", path, "--jq", jq, *more).splitlines()]
+
+          def once(pairs):
+              if len(dict(pairs)) != len(pairs):
+                  sys.exit("a lockfile repeats a key")
+              return dict(pairs)
+
+          def read(path, ref):
+              """A lockfile as (every locked copy: {where: (name, entry)}, everything else in the file)."""
+              text = gh("api", f"repos/{repo}/contents/{path}?ref={ref}", "-H", "Accept: application/vnd.github.raw+json")
+              if path.endswith("uv.lock"):
+                  lock = tomllib.loads(text)
+                  entries = lock.pop("package")
+                  names = [p["name"] for p in entries]
+                  return {name if names.count(name) == 1 else f"{name} copy {i}": (name, p)
+                          for i, (name, p) in enumerate(zip(names, entries))}, lock
+              lock = json.loads(text, object_pairs_hook=once)
+              return {where: (p.get("name") or where.split("node_modules/")[-1], p)
+                      for where, p in lock.pop("packages").items()}, lock
+
+          def from_registry(name, p):
+              """Whether the entry downloads this very package and version from the public registry, with a hash."""
+              if "source" not in p:
+                  url = f"https://registry.npmjs.org/{name}/-/{name.split('/')[-1]}-{p.get('version')}.tgz"
+                  return p.get("resolved") == url and p.get("integrity", "").startswith("sha512-")
+              files = p.get("wheels", []) + ([p["sdist"]] if "sdist" in p else [])
+              start = re.compile(re.escape(f"{name.replace('-', '_')}-{p.get('version')}") + r"(-|\.tar\.gz$|\.zip$)")
+              return p["source"] == {"registry": "https://pypi.org/simple"} and bool(files) and all(
+                  f["url"].startswith("https://files.pythonhosted.org/packages/")
+                  and start.match(f["url"].rsplit("/", 1)[-1]) and f.get("hash", "").startswith("sha256:") for f in files)
+
+          def days_old(name, p):
+              """Whole days since this version was published."""
+              if "source" in p:
+                  published = max(f["upload-time"] for f in p.get("wheels", []) + ([p["sdist"]] if "sdist" in p else []))
+              else:
+                  with urllib.request.urlopen(f"https://registry.npmjs.org/{name}", timeout=30) as page:
+                      published = json.load(page)["time"][p["version"]]
+              published = datetime.datetime.fromisoformat(published.replace("Z", "+00:00"))
+              return (datetime.datetime.now(datetime.timezone.utc) - published).days
+
+          def is_patch(old, new):
+              a, b = (re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", v) for v in (old, new))
+              return bool(a and b) and a.groups()[:2] == b.groups()[:2] and int(b[3]) > int(a[3])
+
+          def summary(text):
+              print(text)
+              with open(env["GITHUB_STEP_SUMMARY"], "a") as out:
+                  out.write(text + "\n")
+
+          reasons = []
+          if env["GITHUB_BASE_REF"] != "master":
+              reasons.append("it does not go to master")
+
+          # A person's "Disable auto-merge" is a veto, and the other checks do not run again when the target branch changes.
+          owner, short = repo.split("/")
+          past = lines("graphql", ".data.repository.pullRequest.timelineItems.nodes[]", "-F", f"pr={pr}", "-f", f"owner={owner}",
+                       "-f", f"repo={short}", "-f", "query=" + env["HISTORY"])
+          if any(e["__typename"] == "AutoMergeDisabledEvent" and (e["actor"] or {}).get("__typename") != "Bot" for e in past):
+              reasons.append("a person turned auto-merge off on this PR")
+          if any(e["__typename"] != "AutoMergeDisabledEvent" for e in past):
+              reasons.append("its target branch was changed, so its checks may have run against the old one")
+
+          commits = lines(f"repos/{repo}/pulls/{pr}/commits",
+                          ".[] | {by: .author.login, via: .committer.login, signed: .commit.verification.verified}")
+          # The author is only an email anyone can type, and a signature proves the committer: GitHub itself, as web-flow.
+          genuine = {"by": "dependabot[bot]", "via": "web-flow", "signed": True}
+          if not commits or any(c != genuine for c in commits):
+              reasons.append("not every commit is signed by Dependabot")
+
+          files = [f["name"] for f in lines(f"repos/{repo}/pulls/{pr}/files", ".[] | {name: .filename}")]
+          other = [f for f in files if f not in env["LOCKFILES"].split()]
+          reasons += [f"{f} is not a lockfile" for f in other]
+          if not files:
+              reasons.append("no changed files found")
+
+          # Read the lockfiles, not Dependabot's description, which leaves out packages that changed along the way.
+          changed = 0
+          if not other:
+              start = gh("api", f"repos/{repo}/compare/{env['BASE']}...{head}", "--jq", ".merge_base_commit.sha").strip()
+              for path in files:
+                  (before, rest), (after, new_rest) = read(path, start), read(path, head)
+                  reasons += [f"{key} changed in {path}" for key in sorted(rest.keys() | new_rest.keys())
+                              if rest.get(key) != new_rest.get(key)]
+                  for where in sorted(before.keys() | after.keys()):
+                      old, new = before.get(where), after.get(where)
+                      if old == new:
+                          continue
+                      changed += 1
+                      name = (new or old)[0] or "the project itself"
+                      if name not in env["APPROVED"].split():
+                          reasons.append(f"{name} changed and is not on the approved list")
+                      elif not old or not new:
+                          reasons.append(f"a copy of {name} was {'removed' if old else 'added'}")
+                      elif not is_patch(old[1].get("version", ""), new[1].get("version", "")):
+                          reasons.append(f"{name} {old[1].get('version')} → {new[1].get('version')} is not a patch update")
+                      elif not from_registry(*new):
+                          reasons.append(f"{name} is not that version from the public registry")
+                      elif days_old(*new) < int(env["MIN_DAYS_OLD"]):
+                          reasons.append(f"{name} {new[1]['version']} is under {env['MIN_DAYS_OLD']} days old; re-run this job later")
+                      else:
+                          reasons += [f"{key} of {name} changed" for key in sorted(old[1].keys() | new[1].keys())
+                                      if key not in env["MAY_CHANGE"].split() and old[1].get(key) != new[1].get(key)]
+              if files and not changed:
+                  reasons.append("no package version changed")
+
+          if reasons:
+              summary("**A person merges this one:**\n" + "\n".join(f"- {r}" for r in dict.fromkeys(reasons)))
+              sys.exit()
+          if env["SWITCH"] != "on":
+              summary("**Would merge itself once the checks pass.** Auto-merge is switched off, so a person merges it.")
+              sys.exit()
+
+          # Without these rules --auto merges at once, or merges code that was tested against an older master.
+          # 15368 is GitHub Actions, so no other app can report a check. Only an admin can see who may bypass the rule.
+          rules = [r["parameters"] for r in json.loads(gh("api", f"repos/{repo}/rules/branches/master"))
+                   if r["type"] == "required_status_checks"]
+          required = {c["context"] for r in rules for c in r["required_status_checks"] if c.get("integration_id") == 15368}
+          missing = set(env["CHECKS"].split()) - required
+          if missing or not any(r["strict_required_status_checks_policy"] for r in rules):
+              sys.exit("a ruleset on master must require an up-to-date branch and every check, from GitHub Actions; "
+                       f"missing checks: {sorted(missing)}")
+          gh("pr", "merge", pr, "-R", repo, "--auto", "--squash", "--match-head-commit", head)
+          summary("**Merges itself once the required checks pass.**")
+      - name: Withdraw again if this run failed or was cancelled
+        if: always() && steps.decide.outcome != 'success'
+        run: *withdraw
+      - name: Leave it to a person
+        if: steps.decide.outcome != 'success'
+        run: echo "**A person merges this one:** the decision could not be made; the log says why." >> "$GITHUB_STEP_SUMMARY"

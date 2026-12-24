@@ -1,6 +1,6 @@
 # Dependency security: how a CVE gets from alert to deployed fix
 
-Draft v1, 2026-12-23. Covers this repository only. Related: #702 and #705 (Dependabot version updates).
+Draft v1, 2026-12-23. Covers this repository only. Weekly version updates (#702, #705) are left out.
 
 **Goal.** A known vulnerability in something we ship is noticed within a day, fixed by a small tested PR, and counted as
 resolved only when the fix is **running in production**, not when the PR is merged.
@@ -21,30 +21,53 @@ Each milestone is one PR, or one settings change, and stops for review before th
 
 ## M2. The checks auto-merge waits for
 
-- **Why:** GitHub's auto-merge waits for the checks a branch rule marks as *required*, so the list has to be agreed first.
+- **Why:** GitHub's auto-merge waits for the checks a branch rule marks as *required*, so the rule comes first.
 - **Change:** a rule for `master`: changes arrive by PR, with `backend-lint`, `backend-unit`, `backend-integration`, `frontend`
-  and `dependency-review` required. These five run on every PR, Dependabot's included. An admin applies it once the team agrees.
+  and `dependency-review` required. These five run on every PR, Dependabot's included. The branch must also be up to date
+  with `master`. On since 2026-12-23.
 - **Exit:** auto-merge switched on by hand on one PR waits for all five.
 
 ## M3. Merge small security fixes automatically
 
 - **Example:** `pillow 12.1.0 → 12.1.1` merges itself once the checks pass; `langchain 1.6 → 1.7` waits for a person.
-- **Change:** a workflow that turns on auto-merge for a Dependabot PR only when all of these hold:
-  - the PR's author is Dependabot, and it is a patch-size update that fixes a security advisory;
-  - the package is on a short approved list, which starts small and grows;
-  - only manifests and lockfiles changed.
-- **Always a person:** major updates, GitHub Actions, sign-in libraries, and the core ones (LangChain, LangGraph, deepagents,
-  CopilotKit, Next.js, Supabase).
-- **Needs:** M2, and agreement on #705, whose plan says nothing auto-merges.
-- **To check first:** whether the workflow can tell a security update from an ordinary one without an extra token, and that
-  a merge it makes still runs CI on `master`.
-- **Exit:** one approved patch merges itself, and one update off the list does not.
+- **Change:** `.github/workflows/dependabot-auto-merge.yml` turns on auto-merge for a Dependabot PR only when all of these hold:
+  - only lockfiles changed, and every commit is Dependabot's, signed by GitHub;
+  - nothing in the lockfile changed except approved packages, each a patch-size update, and in each entry only the version,
+    download address and hash. The address must be that very version on the public registry. Dependabot's own description is
+    not enough: #380 and #387 each changed six packages it did not mention;
+  - the new version is at least 7 days old, as `frontend/.npmrc` and `[tool.uv] exclude-newer` ask of every install. For a
+    younger one, re-run the job later or let a person merge;
+  - no person has turned auto-merge off on the PR, and its target branch was never changed;
+  - a ruleset on `master` requires the five checks of M2 plus `decide`, each reported by GitHub Actions, and an up-to-date
+    branch, since without them GitHub merges at once.
+- **Approved list:** `dnspython`, `fast-uri`, `follow-redirects`, `lxml-html-clean`, `minimatch`, `pillow`, `pyasn1`, `semver`.
+- **Always a person:** minor and major updates, GitHub Actions, sign-in libraries, and the core ones (LangChain, LangGraph,
+  deepagents, CopilotKit, Next.js, Supabase).
+- **Tried on the past:** of 27 Dependabot PRs, 3 would have merged themselves. Most fixes are minor updates or bring other
+  packages along, so a person still merges them.
+- **If a run fails or is cancelled:** it withdraws its earlier yes, and a person can still merge the PR. The required `decide`
+  check blocks the merge only if the yes cannot be withdrawn, or the run cannot start.
+- **Turning it on**, once its decisions on real PRs look right. Until then it only writes them to the run's summary:
+  1. In a real Dependabot run's log, *GITHUB_TOKEN Permissions* shows `Contents: write` and `PullRequests: write`.
+  2. Add `decide` to the required checks of the `master` ruleset, with GitHub Actions as its source.
+  3. As an admin, check that the ruleset's bypass list is empty. The workflow cannot see that list.
+  4. Turn on *Allow auto-merge*, then set the repository variable `DEPENDABOT_AUTO_MERGE` to `on`.
+- **Turning it off:** set the variable to `off`, then run Actions → *Dependabot auto-merge off* from `master`. That cancels every merge it left waiting; ones a person turned on stay.
+- **Limits:**
+  - It cannot tell a security fix from an ordinary update without an extra token. Only security fixes arrive today; if weekly
+    updates are ever turned on, ordinary patches on the list would merge too.
+  - A PR that falls behind `master` waits. Comment `@dependabot rebase`; the *Update branch* button adds a person's commit, and
+    then a person merges it.
+  - GitHub does not run CI on `master` after a merge this workflow makes. The same code has already passed on the PR.
+  - Merging does not deploy.
+- **Exit:** while off, its decisions on real PRs match what we would have chosen. Once on, one approved patch merges itself and one
+  update off the list does not.
 
 ## M4. Scan the Docker images on PRs
 
 - **Problem:** Dependabot reads our lockfiles, not the Debian and Alpine packages inside the images.
 - **Change:** Trivy scans both production images when a PR touches a Dockerfile or lockfile. Report-only at first, fixable
-  issues only, with results in the Security tab. #705 could also watch the Dockerfiles' base images.
+  issues only, with results in the Security tab.
 - **To check first:** Trivy's own security advisories, before choosing the version to pin.
 - **Exit:** the findings are visible, and we have decided which severity should block.
 
