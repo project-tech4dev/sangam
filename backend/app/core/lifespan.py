@@ -6,17 +6,25 @@ import asyncio
 import logging
 import os
 import time
+from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
-from typing import Any
+from typing import Annotated, Any
 
 from ag_ui.core.types import RunAgentInput
 from ag_ui.encoder import EventEncoder
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 
 from app.ask.tools.sql import catalog as sql_catalog
 from app.core.config import Settings, get_settings
-from app.core.security import ask_access, chat_access, proposal_chat_access, require_scout
+from app.core.security import (
+    CurrentUser,
+    ask_access,
+    chat_access,
+    proposal_chat_access,
+    require_principal,
+    require_scout,
+)
 from app.db import pool as db_pool
 from app.db.checkpointer import make_pool, open_checkpointer
 from app.integrations import graphiti
@@ -150,19 +158,111 @@ async def get_graph(app: FastAPI, name: str) -> Any | None:
     return graph
 
 
+class AgentSlots:
+    """In-memory concurrency slots for agent turns: one per user per agent, plus a global cap. One process, so no lock."""
+
+    def __init__(self, global_max: int) -> None:
+        self.global_max = global_max
+        self.active: set[tuple[str, Any]] = set()
+
+    def acquire(self, key: tuple[str, Any]) -> str | None:
+        """None if a slot was taken; otherwise "user" or "global" to say which cap refused it."""
+        if key in self.active:
+            return "user"
+        if self.global_max > 0 and len(self.active) >= self.global_max:
+            return "global"
+        self.active.add(key)
+        return None
+
+    def release(self, key: tuple[str, Any]) -> None:
+        self.active.discard(key)
+
+
+async def take_slot(request: Request, principal: Annotated[CurrentUser, Depends(require_principal)]):
+    """Holds the caller's slot for the whole request, taken before any access check meters a question."""
+    slots: AgentSlots = request.app.state.agent_slots
+    key = (request.scope["path"], principal.id)
+    refused = slots.acquire(key)
+    if refused == "user":
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "You already have a turn running. Wait for it to finish, then try again.",
+            headers={"Retry-After": "5"},
+        )
+    if refused == "global":
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Sangam is busy right now. Please try again in a few seconds.",
+            headers={"Retry-After": "10"},
+        )
+    try:
+        yield
+    finally:
+        slots.release(key)
+
+
+async def _until_gone(source: AsyncIterator[Any], request: Request, poll: float = 1.0) -> AsyncIterator[Any]:
+    """Yields from `source` but cancels it once the client is gone, even mid-silence, so its slot frees."""
+    queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue(maxsize=1)
+
+    async def pump() -> None:  # one task, so the source keeps one context (tracing attaches and detaches in it)
+        try:
+            async for item in source:
+                await queue.put(("item", item))
+        except Exception as exc:  # noqa: BLE001 - handed to the caller, which re-raises it
+            await queue.put(("error", exc))
+        else:
+            await queue.put(("end", None))
+
+    pumping = asyncio.create_task(pump())
+    gone = asyncio.create_task(_wait_gone(request, poll))
+    try:
+        while True:
+            got = asyncio.ensure_future(queue.get())
+            await asyncio.wait({got, gone}, return_when=asyncio.FIRST_COMPLETED)
+            if not got.done():
+                got.cancel()
+                return
+            kind, value = got.result()
+            if kind == "end":
+                return
+            if kind == "error":
+                raise value
+            yield value
+    finally:
+        pumping.cancel()
+        gone.cancel()
+        await asyncio.gather(pumping, gone, return_exceptions=True)
+
+
+async def _wait_gone(request: Request, poll: float) -> None:
+    while not await request.is_disconnected():
+        await asyncio.sleep(poll)
+
+
 def _add_agent_route(app: FastAPI, path: str) -> None:
     """The AG-UI route add_langgraph_fastapi_endpoint registers, minus its need for a built agent."""
 
-    @app.post(path, dependencies=[Depends(check) for check in AGENT_ACCESS[path]])
+    @app.post(path, dependencies=[Depends(take_slot), *(Depends(check) for check in AGENT_ACCESS[path])])
     async def run_agent(input_data: RunAgentInput, request: Request) -> StreamingResponse:
         agents = await load_agents(request.app)
         # Cloned per request: LangGraphAgent keeps per-run state on the instance.
         agent = agents[path].clone()
         encoder = EventEncoder(accept=request.headers.get("accept"))
 
+        timeout = request.app.state.settings.agent_run_timeout_s
+
         async def events():
-            async for event in agent.run(input_data):
-                yield encoder.encode(event)
+            try:
+                if timeout > 0:
+                    async with asyncio.timeout(timeout):
+                        async for event in _until_gone(agent.run(input_data), request):
+                            yield encoder.encode(event)
+                else:
+                    async for event in _until_gone(agent.run(input_data), request):
+                        yield encoder.encode(event)
+            except TimeoutError:
+                logger.warning("agent turn on %s exceeded %ss and was cancelled", path, timeout)
 
         return StreamingResponse(events(), media_type=encoder.get_content_type())
 
@@ -196,6 +296,7 @@ def build_lifespan(settings: Settings | None = None):
             app.state.checkpointer = await stack.enter_async_context(open_checkpointer(pool))
             app.state.agents = None
             app.state.agents_lock = asyncio.Lock()
+            app.state.agent_slots = AgentSlots(resolved.agent_max_concurrent)
             for path in AGENT_NAMES:
                 _add_agent_route(app, path)
 

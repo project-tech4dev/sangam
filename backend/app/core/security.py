@@ -342,11 +342,26 @@ async def _answers_interrupt(request: Request, run: RunAgentInput) -> bool:
     return any(write[1] == "__interrupt__" for write in (found.pending_writes if found else None) or [])
 
 
+def _newest_user_message(run: RunAgentInput) -> int:
+    for message in reversed(run.messages):
+        if message.role == "user":
+            content = message.content
+            if not isinstance(content, str):
+                content = " ".join(getattr(part, "text", "") or "" for part in content)
+            return len(content)
+    return 0
+
+
 async def _own_thread(request: Request, pool: OwnerPoolDep, principal: CurrentUser, *, metered: bool = False) -> None:
     try:
         run = RunAgentInput.model_validate(await request.json())
     except (ValueError, ValidationError):
         return  # the endpoint's own body validation answers 422
+    cap = get_settings().max_message_chars
+    if cap > 0 and _newest_user_message(run) > cap:
+        raise HTTPException(
+            status.HTTP_413_CONTENT_TOO_LARGE, f"Your message is too long. Keep it under {cap:,} characters."
+        )
     scope = await caller_scope(pool, principal)
     limit = free_question_limit(scope) if metered else None
     if limit is not None and await _answers_interrupt(request, run):

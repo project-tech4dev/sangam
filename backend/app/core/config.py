@@ -135,6 +135,13 @@ class Settings(BaseSettings):
     ask_web: Literal["native", "off"] = "native"
     # Ask questions a signed-in person outside every organisation may ask in all (#314); 0 lifts the limit.
     free_questions: int = 10
+    # Longest a single chat message may be, in characters; a longer one is refused before any model call. 0 lifts it.
+    max_message_chars: int = 8000
+    # Agent turns that may run at once across everyone; a further one gets 429. Per user it is one at a time per agent. 0 lifts it.
+    agent_max_concurrent: int = 8
+    # Longest a single agent turn may run, in seconds, before it is cancelled and its slot freed; set above the
+    # slowest legitimate run (a large Scout Import) so it is not cut off. 0 lifts it.
+    agent_run_timeout_s: int = 2700
     # Quick scans of unheld funders Ask may run in a day, across everyone: each is one search and one utility read.
     quick_scan_daily_cap: int = 200
 

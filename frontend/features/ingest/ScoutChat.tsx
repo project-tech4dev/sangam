@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useAgentContext } from "@copilotkit/react-core/v2";
+import { MAX_MESSAGE_CHARS, overLimitHint, TURN_REFUSED_HINT } from "@/lib/chatLimits";
 import { useAgentChat, type TraceStep } from "@/lib/useAgentChat";
 import { DoneReport } from "./components/DoneReport";
 import { SaveQuestions } from "./components/SaveQuestions";
@@ -122,6 +123,7 @@ export function ScoutChat({
   const [pinned, setPinned] = useState<string | null>(null);
   // Opened or closed by hand on this step; otherwise the panel is open only while Working.
   const [opened, setOpened] = useState<{ step: number; open: boolean } | null>(null);
+  const [refused, setRefused] = useState(false);
   // Questions asked while Scout researches, answered from the run's state, and one instruction held for after.
   const [live, setLive] = useState<{ id: number; turn?: string; question: string; answer: string | null; queued?: boolean }[]>([]);
   const queued = useRef<string | null>(null);
@@ -168,14 +170,23 @@ export function ScoutChat({
       since,
       steps.map((s) => ({ owner: (s.lane && laneOwners[s.lane]) || null, tool: s.tool, running: s.running })),
     ).catch((e: Error) => ({ answer: e.message, kind: "status" as const }));
-    if (reply.kind === "instruction") queued.current = queued.current ? `${queued.current}\n${value}` : value;
+    const joined = queued.current ? `${queued.current}\n${value}` : value;
+    const fits = joined.length <= MAX_MESSAGE_CHARS;
+    if (reply.kind === "instruction" && fits) queued.current = joined;
     setLive((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, answer: reply.answer, queued: reply.kind === "instruction" } : n)),
+      prev.map((n) =>
+        n.id === id
+          ? reply.kind === "instruction" && !fits
+            ? { ...n, answer: "That is more than Scout can take in one go. Send it again once the run ends." }
+            : { ...n, answer: reply.answer, queued: reply.kind === "instruction" }
+          : n,
+      ),
     );
   }
 
   async function submit() {
     const value = draft.trim();
+    if (value.length > MAX_MESSAGE_CHARS) return;
     if (value && isRunning) return void ask(value);
     if (!value || stuck || (needsSources && nothingChosen(sources))) return;
     if (atStart) {
@@ -190,7 +201,12 @@ export function ScoutChat({
     setReviewed(false);
     setCounts({ pending: 0, saved: 0 });
     setSince((prev) => prev ?? Date.now());
-    await send(value);
+    setRefused(false);
+    try {
+      await send(value);
+    } catch {
+      setRefused(true);
+    }
   }
 
   // An instruction asked mid-run goes to Scout as the next message once the run ends.
@@ -205,7 +221,7 @@ export function ScoutChat({
       const next = queued.current;
       if (!next || pausedNow.current) return;
       queued.current = null;
-      void send(next);
+      send(next).catch(() => setRefused(true));
     }, 300);
     return () => clearTimeout(timer);
   }, [isRunning, paused, send]);
@@ -216,6 +232,7 @@ export function ScoutChat({
     onStartOver();
   }
 
+  const overLimit = draft.trim().length > MAX_MESSAGE_CHARS;
   const composer = (
     <div className={atStart ? "card elev-sm composer" : "card elev-sm composer is-compact"}>
       <textarea
@@ -236,7 +253,7 @@ export function ScoutChat({
       />
       <div className="composer-row">
         <span className="composer-hint muted">
-          {!isReady
+          {overLimitHint(draft.trim().length) ?? (refused ? TURN_REFUSED_HINT : !isReady
             ? "Connecting to Scout…"
             : isRunning
               ? live.some((n) => n.queued)
@@ -246,7 +263,7 @@ export function ScoutChat({
                 ? `Scout is waiting for you to ${WAITING[waitingOn] ?? "answer its question"}, but the card did not open. Start a new chat to try again.`
                 : needsSources && nothingChosen(sources)
                 ? "Choose where Scout reads from first."
-                : "⌘↵ to send"}
+                : "⌘↵ to send")}
         </span>
         <div className="composer-actions">
           {turns.length > 0 && (
@@ -259,7 +276,7 @@ export function ScoutChat({
               <button type="button" className="btn btn-secondary" onClick={stop}>
                 Stop
               </button>
-              <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={!draft.trim()}>
+              <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={!draft.trim() || overLimit}>
                 Ask Scout
               </button>
             </>
@@ -268,7 +285,7 @@ export function ScoutChat({
               type="button"
               className="btn btn-primary"
               onClick={() => void submit()}
-              disabled={!isReady || !draft.trim() || stuck || (needsSources && nothingChosen(sources))}
+              disabled={!isReady || !draft.trim() || overLimit || stuck || (needsSources && nothingChosen(sources))}
             >
               Send to Scout
             </button>
