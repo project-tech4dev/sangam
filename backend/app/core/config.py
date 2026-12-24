@@ -137,6 +137,8 @@ class Settings(BaseSettings):
     free_questions: int = 10
     # Longest a single chat message may be, in characters; a longer one is refused before any model call. 0 lifts it.
     max_message_chars: int = 8000
+    # Agent turns that may run at once across everyone; a further one gets 429. Per user it is always one at a time. 0 lifts it.
+    agent_max_concurrent: int = 8
     # Quick scans of unheld funders Ask may run in a day, across everyone: each is one search and one utility read.
     quick_scan_daily_cap: int = 200
 
