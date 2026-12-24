@@ -195,6 +195,7 @@ async def test_an_agent_route_streams_a_cloned_agents_events(monkeypatch):
 
     monkeypatch.setattr(ls, "load_agents", agents)
     app = FastAPI()
+    app.state.settings = SimpleNamespace(agent_run_timeout_s=0)
     for check in ls.AGENT_ACCESS["/agent"]:
         app.dependency_overrides[check] = lambda: None
     app.dependency_overrides[ls.take_slot] = lambda: None
@@ -226,6 +227,7 @@ async def test_an_agent_turn_holds_its_slot_while_streaming_and_frees_it_after(m
     monkeypatch.setattr(ls, "load_agents", agents)
     app = FastAPI()
     app.state.agent_slots = slots
+    app.state.settings = SimpleNamespace(agent_run_timeout_s=60)
     app.dependency_overrides[get_principal] = lambda: CurrentUser(id="u1", is_staff=False)
     for check in ls.AGENT_ACCESS["/agent"]:
         app.dependency_overrides[check] = lambda: None
@@ -414,3 +416,52 @@ async def test_events_pass_through_while_the_client_stays():
         yield "b"
 
     assert [e async for e in ls._until_gone(two(), _Gone(after=10**6), poll=0.01)] == ["a", "b"]
+
+
+async def test_the_source_keeps_one_context_across_events_and_errors_reach_the_caller():
+    import contextvars
+
+    var: contextvars.ContextVar[int] = contextvars.ContextVar("var", default=0)
+
+    async def source():
+        var.set(7)
+        yield var.get()
+        await asyncio.sleep(0)
+        yield var.get()
+        raise ValueError("boom")
+
+    seen = []
+    with pytest.raises(ValueError, match="boom"):
+        async for event in ls._until_gone(source(), _Gone(after=10**6), poll=0.01):
+            seen.append(event)
+    assert seen == [7, 7]
+
+
+async def test_a_run_past_the_turn_cap_is_cancelled_and_frees_its_slot(monkeypatch, caplog):
+    from app.core.security import CurrentUser, get_principal
+
+    slots = ls.AgentSlots(0)
+
+    class Agent:
+        def clone(self):
+            return self
+
+        async def run(self, input_data):
+            await asyncio.sleep(60)
+            yield RunStartedEvent(thread_id=input_data.thread_id, run_id=input_data.run_id)
+
+    async def agents(app):
+        return {"/agent": Agent()}
+
+    monkeypatch.setattr(ls, "load_agents", agents)
+    app = FastAPI()
+    app.state.agent_slots = slots
+    app.state.settings = SimpleNamespace(agent_run_timeout_s=0.05)
+    app.dependency_overrides[get_principal] = lambda: CurrentUser(id="u1", is_staff=False)
+    for check in ls.AGENT_ACCESS["/agent"]:
+        app.dependency_overrides[check] = lambda: None
+    ls._add_agent_route(app, "/agent")
+    with caplog.at_level(logging.WARNING):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+            done = await client.post("/agent", json=RUN)
+    assert done.status_code == 200 and slots.active == set() and "exceeded" in caplog.text

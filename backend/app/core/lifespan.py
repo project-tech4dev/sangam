@@ -202,23 +202,37 @@ async def take_slot(request: Request, principal: Annotated[CurrentUser, Depends(
 
 
 async def _until_gone(source: AsyncIterator[Any], request: Request, poll: float = 1.0) -> AsyncIterator[Any]:
-    """Yields from `source` but stops it once the client is gone, even mid-silence, so its slot frees."""
+    """Yields from `source` but cancels it once the client is gone, even mid-silence, so its slot frees."""
+    queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue(maxsize=1)
+
+    async def pump() -> None:  # one task, so the source keeps one context (tracing attaches and detaches in it)
+        try:
+            async for item in source:
+                await queue.put(("item", item))
+        except Exception as exc:  # noqa: BLE001 - handed to the caller, which re-raises it
+            await queue.put(("error", exc))
+        else:
+            await queue.put(("end", None))
+
+    pumping = asyncio.create_task(pump())
     gone = asyncio.create_task(_wait_gone(request, poll))
     try:
         while True:
-            step = asyncio.ensure_future(source.__anext__())
-            await asyncio.wait({step, gone}, return_when=asyncio.FIRST_COMPLETED)
-            if not step.done():
-                step.cancel()
-                await asyncio.gather(step, return_exceptions=True)
+            got = asyncio.ensure_future(queue.get())
+            await asyncio.wait({got, gone}, return_when=asyncio.FIRST_COMPLETED)
+            if not got.done():
+                got.cancel()
                 return
-            try:
-                yield step.result()
-            except StopAsyncIteration:
+            kind, value = got.result()
+            if kind == "end":
                 return
+            if kind == "error":
+                raise value
+            yield value
     finally:
+        pumping.cancel()
         gone.cancel()
-        await source.aclose()
+        await asyncio.gather(pumping, gone, return_exceptions=True)
 
 
 async def _wait_gone(request: Request, poll: float) -> None:
