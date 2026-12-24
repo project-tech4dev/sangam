@@ -5,6 +5,9 @@ services:
     image: ghcr.io/project-tech4dev/sangam-backend:${TAG:-latest}
     build: ../../backend
     env_file: .env
+    # The backend publishes no port, so only Caddy on the internal network reaches it: trust its forwarded IP.
+    environment:
+      FORWARDED_ALLOW_IPS: "*"
     volumes:
       - ../../db:/srv/db:ro   # the migration runner reads db/migrations from here
     restart: unless-stopped
