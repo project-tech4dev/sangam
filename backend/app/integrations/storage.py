@@ -430,6 +430,9 @@ async def list_all(bucket: str, prefix: str = "") -> list[dict[str, Any]]:
     """Every file under a prefix, folders walked, as {key, size, updated_at}. Empty on any failure."""
     if _disabled():
         return []
+    folder, _, name = prefix.strip("/").rpartition("/")
+    if Path(name).suffix:  # a prefix naming one file lists just that file, not its whole folder
+        return await _one_file(bucket, folder, name)
     files: list[dict[str, Any]] = []
     folders = [prefix.strip("/")]
     try:
@@ -462,6 +465,27 @@ async def list_all(bucket: str, prefix: str = "") -> list[dict[str, Any]]:
         logger.warning("listing %s/%s failed (%s: %s)", _bucket(bucket), prefix, type(exc).__name__, exc)
         return []
     return sorted(files, key=lambda f: f["key"])[:LIST_MAX_FILES]
+
+
+async def _one_file(bucket: str, folder: str, name: str) -> list[dict[str, Any]]:
+    """The one file `folder/name` as list_all's single entry, or empty; Storage's search is a substring match."""
+    try:
+        async with _client() as client:
+            response = await client.post(
+                f"/object/list/{_bucket(bucket)}",
+                json={"prefix": folder, "search": name, "limit": LIST_PAGE, "offset": 0},
+            )
+        response.raise_for_status()
+        page = response.json()
+        entry = next((e for e in page if e["name"] == name and e.get("id")), None) if isinstance(page, list) else None
+    except (httpx.HTTPError, ValueError, KeyError) as exc:
+        logger.warning("finding %s/%s/%s failed (%s: %s)", _bucket(bucket), folder, name, type(exc).__name__, exc)
+        return []
+    if entry is None:
+        return []
+    meta = entry.get("metadata") or {}
+    key = f"{folder}/{name}" if folder else name
+    return [{"key": key, "size": meta.get("size"), "updated_at": entry.get("updated_at")}]
 
 
 async def archived_key(bucket: str, source_url: str) -> str | None:

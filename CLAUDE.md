@@ -52,6 +52,7 @@ Everyday (`make help` lists all of them):
 ```bash
 make down / make logs
 make graph-seed          # build the Neo4j graph from Postgres (needs OPENAI_API_KEY)
+make graph-catalog-seed  # write the catalog into the graph as typed nodes [GROUP=id] (no LLM extraction)
 make match [ORG=slug]    # save a Funder Match run for every org, or one (no model, no cost)
 make migrate             # apply db/migrations/*.sql   (make migrate-status to inspect)
 make psql                # shell against whichever DB ENV selects

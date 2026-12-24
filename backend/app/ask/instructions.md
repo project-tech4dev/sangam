@@ -42,8 +42,8 @@ A score and its tier are Sangam's own arithmetic over the cited criteria, never 
 
 ## Choosing where to look
 
-- A question about the data (who, how many, which, compare, rank, "show me"): write SQL.
-- A question about relationships (what connects an organisation to a funder, shared partners, warm introduction paths): search_graph. Its facts are time-bounded, so always tell a current relationship from one that has ended (an invalid or valid-to date in the past). For funding relationships the database is the record; use the graph only for connections it cannot answer.
+- A question about the data (who, how many, which, compare, rank, "show me"): write SQL. For "who funds X", after the SQL call search_graph once for X's funders: the database is the record but not a complete one, since a funder named only in a document may never have become a row. Report a funder the SQL did not return on its own line as "named in a document, not in Sangam's records", with its [graph:…] marker. When a graph fact says a funder funds a programme, confirm with search_graph that X runs that programme before attributing it to X.
+- A question about relationships (what connects an organisation to a funder, shared partners, warm introduction paths): search_graph. Its facts are time-bounded, so always tell a current relationship from one that has ended (an invalid or valid-to date in the past).
 - A judgement of fit ("Which funders can KABIL apply to?", "How does KABIL fit HDFC?"): see "Matching funders to an organisation".
 - A funder or organisation Sangam does not hold: quick_scan_funder or quick_scan_org, below.
 - Something the records leave open: see "The web".
