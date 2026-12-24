@@ -354,6 +354,7 @@ Which PR brought each remaining migration: `0011`–`0019` #58 · `0020` #61 · 
 - 2026-12-22 · (unmerged) · Installs check what they install: every `package-lock.json` entry carries its integrity hash (527 had none), `frontend/.npmrc` turns off install scripts and makes a new npm release wait 7 days (npm 11.10+; npm 10, as in the images and CI, ignores it), the backend image installs with `--require-hashes`, `[tool.uv] exclude-newer = "7 days"` delays new Python releases the same way, and the unused `cn` package is gone. No version changes.
 - 2026-12-23 · (unmerged) · langchain 1.7.0, langgraph 1.3.3, deepagents 0.7.53 (ag-ui-langgraph stays at 0.0.45, to move with CopilotKit): orjson, with one critical advisory and no fix, gives way to Trail of Bits' fork meteorjson. deepagents now raises when Claude refuses, so `fallback()` tries the next tier; if that refuses too, Ask, Scout and Pitch answer in words (`RefusalInWords`) and a subagent reports it to its caller.
 - 2026-12-23 · (unmerged) · Every GitHub Action in the workflows is pinned to a commit SHA, at the version its tag already gave; the wider plan is `docs/features/2026-12-23-dependency-security.md`.
+- 2026-12-23 · (unmerged) · `dependabot-auto-merge.yml` says which Dependabot PRs could merge themselves: patch-size updates of a short approved list, lockfiles only. It only reports until the repository variable `DEPENDABOT_AUTO_MERGE` is `on`.
 
 ## Tracing and evals
 
