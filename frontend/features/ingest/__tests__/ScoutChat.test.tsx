@@ -205,6 +205,16 @@ describe("ScoutChat, during and after a run", () => {
     await waitFor(() => expect(chat.send).toHaveBeenCalledWith("Also check Tata"));
   });
 
+  it("shows the limit and keeps the draft when a message is over 8,000 characters", async () => {
+    chat.turns = [turn()];
+    renderChat();
+    const box = screen.getByRole("textbox", { name: "Message Scout" });
+    fireEvent.change(box, { target: { value: "x".repeat(8001) } });
+    expect(screen.getByText(/Too long to send: 8,001 of 8,000 characters/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send to Scout" })).toBeDisabled();
+    expect((box as HTMLTextAreaElement).value).toHaveLength(8001);
+  });
+
   it("says when the run waits on a card that never opened", () => {
     chat.turns = [turn()];
     chat.waitingOn = "promote_research";

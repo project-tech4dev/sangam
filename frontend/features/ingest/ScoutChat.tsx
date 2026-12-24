@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useAgentContext } from "@copilotkit/react-core/v2";
-import { MAX_MESSAGE_CHARS } from "@/lib/chatLimits";
+import { MAX_MESSAGE_CHARS, overLimitHint } from "@/lib/chatLimits";
 import { useAgentChat, type TraceStep } from "@/lib/useAgentChat";
 import { DoneReport } from "./components/DoneReport";
 import { SaveQuestions } from "./components/SaveQuestions";
@@ -185,6 +185,7 @@ export function ScoutChat({
 
   async function submit() {
     const value = draft.trim();
+    if (value.length > MAX_MESSAGE_CHARS) return;
     if (value && isRunning) return void ask(value);
     if (!value || stuck || (needsSources && nothingChosen(sources))) return;
     if (atStart) {
@@ -225,6 +226,7 @@ export function ScoutChat({
     onStartOver();
   }
 
+  const overLimit = draft.trim().length > MAX_MESSAGE_CHARS;
   const composer = (
     <div className={atStart ? "card elev-sm composer" : "card elev-sm composer is-compact"}>
       <textarea
@@ -232,7 +234,6 @@ export function ScoutChat({
         rows={atStart ? undefined : 1}
         className="input composer-input"
         value={draft}
-        maxLength={MAX_MESSAGE_CHARS}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -246,7 +247,7 @@ export function ScoutChat({
       />
       <div className="composer-row">
         <span className="composer-hint muted">
-          {!isReady
+          {overLimitHint(draft.trim().length) ?? (!isReady
             ? "Connecting to Scout…"
             : isRunning
               ? live.some((n) => n.queued)
@@ -256,7 +257,7 @@ export function ScoutChat({
                 ? `Scout is waiting for you to ${WAITING[waitingOn] ?? "answer its question"}, but the card did not open. Start a new chat to try again.`
                 : needsSources && nothingChosen(sources)
                 ? "Choose where Scout reads from first."
-                : "⌘↵ to send"}
+                : "⌘↵ to send")}
         </span>
         <div className="composer-actions">
           {turns.length > 0 && (
@@ -269,7 +270,7 @@ export function ScoutChat({
               <button type="button" className="btn btn-secondary" onClick={stop}>
                 Stop
               </button>
-              <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={!draft.trim()}>
+              <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={!draft.trim() || overLimit}>
                 Ask Scout
               </button>
             </>
@@ -278,7 +279,7 @@ export function ScoutChat({
               type="button"
               className="btn btn-primary"
               onClick={() => void submit()}
-              disabled={!isReady || !draft.trim() || stuck || (needsSources && nothingChosen(sources))}
+              disabled={!isReady || !draft.trim() || overLimit || stuck || (needsSources && nothingChosen(sources))}
             >
               Send to Scout
             </button>

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAgent, useCopilotKit } from "@copilotkit/react-core/v2";
 import type { Message } from "@ag-ui/client";
-import { MAX_MESSAGE_CHARS } from "./chatLimits";
 
 export type TraceStep = {
   id: string;
@@ -131,7 +130,7 @@ export function useAgentChat(
 
   const send = useCallback(
     async (text: string) => {
-      if (!agent || !text.trim() || text.trim().length > MAX_MESSAGE_CHARS) return;
+      if (!agent || !text.trim()) return;
       agent.addMessage({ id: crypto.randomUUID(), role: "user", content: text.trim() });
       await copilotkit.runAgent({ agent });
     },
