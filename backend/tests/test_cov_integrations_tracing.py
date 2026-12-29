@@ -64,6 +64,11 @@ def test_export_drops_empty_hooks(monkeypatch):
     assert tracing.export_span(SimpleNamespace(name="sql_retry_limiter.before_model")) is False
     assert tracing.export_span(SimpleNamespace(name="_ParentNotifierMiddleware.after_agent")) is False
     assert tracing.export_span(SimpleNamespace(name="ModelCallCap.before_model")) is False
+    graph = SimpleNamespace(name="OpenAI-generation", attributes={"langfuse.trace.tags": ("graph",)})
+    agent = SimpleNamespace(name="OpenAI-generation", attributes={"langfuse.trace.tags": ("sangam",)})
+    assert tracing.export_span(graph) is True
+    assert tracing.export_span(agent) is False
+    assert tracing.export_span(SimpleNamespace(name="OpenAI-embedding")) is False
     assert tracing.export_span(SimpleNamespace(name="answer_audit.after_agent")) is True
     assert tracing.export_span(SimpleNamespace(name=None)) is True
 

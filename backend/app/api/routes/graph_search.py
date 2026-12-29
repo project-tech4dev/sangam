@@ -35,6 +35,7 @@ def graph_client():
         status = graphiti.graph_status(get_settings())
         reason = status if status != "ok" else "the graph failed to start"
         raise HTTPException(503, f"Knowledge graph unavailable: {reason}")
+    graphiti.ensure_tracing(get_settings())
     return graphiti.client
 
 
