@@ -24,6 +24,7 @@ in the PR that ships a change, under its subsystem.
 - 2026-10-21 · (unmerged) · Codecov's patch gate rises from 70% to 75% on both sides (the frontend's stays informational); the plan to reach 75% overall is `docs/features/2026-10-21-coverage-75.md`.
 - 2026-10-21 · (unmerged) · Backend tests for Import's write path, tools and pipelines, Pitch, tracing, storage, egress and the migration runner take backend coverage from 60% to 94%; the backend's project target is now 75%.
 - 2026-12-11 · (unmerged) · #620: Sangam is licensed AGPL-3.0-only, replacing MIT: `LICENSE`, the README, `pyproject.toml` and both `package.json`s.
+- 2026-12-31 · (unmerged) · Optional pre-commit hooks lint staged files: Ruff on the backend, ESLint on the frontend.
 
 ## Data model and migrations
 

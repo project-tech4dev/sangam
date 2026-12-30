@@ -1,0 +1,18 @@
+# Fast lint on staged files, before each commit. Types, tests and the build stay in CI.
+# Set up once per clone (see CONTRIBUTING.md): pre-commit install --allow-missing-config
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: 2eeb5678de71a00c0902cbda7105d328432f72cb # v0.16.8; keep equal to ruff in backend/pyproject.toml
+    hooks:
+      - id: ruff-check
+        files: ^backend/ # what CI lints
+
+  - repo: local
+    hooks:
+      - id: eslint
+        name: eslint (frontend)
+        language: system
+        files: ^frontend/.*\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$
+        require_serial: true
+        verbose: true # so the skip message shows
+        entry: scripts/eslint-staged.sh

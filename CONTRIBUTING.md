@@ -169,6 +169,13 @@ npm run coverage                # vitest with v8 coverage, as CI runs it
 npm run build                   # next build; type errors surface here, never in next dev
 ```
 
+To lint staged files before each commit, set up [pre-commit](https://pre-commit.com) once per clone:
+
+```bash
+uv tool install pre-commit
+pre-commit install --allow-missing-config   # worktrees share the hook; the flag lets older branches commit
+```
+
 CI runs all of it on every PR, plus the integration tier against a fresh pgvector Postgres, and uploads
 coverage to Codecov, where backend and frontend are gated separately: neither may drop by more than 1%,
 neither may fall under 75%, and 75% of the lines a PR changes, backend or frontend, must be covered.
