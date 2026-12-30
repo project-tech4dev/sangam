@@ -38,7 +38,7 @@ dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
     "httpx>=0.27",
-    "ruff==0.16.8",
+    "ruff==0.16.8", # keep equal to .pre-commit-config.yaml
     "pytest-cov>=6",
 ]
 
